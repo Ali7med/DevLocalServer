@@ -1,0 +1,24 @@
+<Application x:Class="DevServer.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        No StartupUri: the shell window is created by the composition root once the
+        startup sequence has established logging, configuration and storage. A window
+        shown before those exist would have nothing to report failures with.
+
+        The theme dictionary is added at startup, not here, so the user's stored choice is
+        the first theme ever applied and no other theme is briefly visible.
+    -->
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Resources/Tokens.xaml"/>
+                <ResourceDictionary Source="Resources/Controls.xaml"/>
+                <ResourceDictionary Source="Resources/PackageIcons.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
+</Application>

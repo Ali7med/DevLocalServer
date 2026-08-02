@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    DevServer.Core — Domain, module contracts, workflows, cross-cutting abstractions.
+
+    ARCHITECTURAL CONSTRAINT (00-ARCHITECTURE_RULES.md Rule 3;
+    14-SOLUTION_ARCHITECTURE.md C2/C3):
+    This project depends on NOTHING. It has no project references, and it targets a
+    platform-neutral framework so Windows-only, UI, storage and network APIs are
+    unreachable from here by construction. Adding a project reference, or a
+    UI/storage/transport package, to this file is an architecture violation.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>DevServer.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Logging ABSTRACTIONS only — never a logging product.
+         10-TECHNOLOGY_STACK.md: logging technology is implementation-defined. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+
+    <!-- Dependency-injection ABSTRACTIONS only — no container, no platform.
+         14-SOLUTION_ARCHITECTURE.md §9.2 groups registration per project, and this is what
+         lets that hold for the modules: their constructors change with almost every slice,
+         and a composition root naming those dependencies would change with each of them.
+         Justified per 10-TECHNOLOGY_STACK.md: abstractions carry no runtime behaviour and
+         no platform, so Rule 3's technology independence is untouched. -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>

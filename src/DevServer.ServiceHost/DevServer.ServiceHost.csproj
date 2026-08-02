@@ -1,0 +1,82 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    DevServer.ServiceHost — the generic Windows service host
+    (14-SOLUTION_ARCHITECTURE.md §21, CR-34, answered by the owner on 2026-08-01;
+    registration itself is CR-3, and CR-4 revision 2 says why nothing here stops on
+    application exit).
+
+    WHY THIS IMAGE EXISTS AT ALL. The Service Control Manager kills any program that does
+    not answer its control protocol inside its timeout. `nginx.exe` and `php-cgi.exe` do
+    not answer it and never will; no switch will make them. So the catalog either grows
+    two registration mechanisms — "this tool registers itself, that one does not" — with
+    the difference living in a code path, or it grows one image that answers the protocol
+    and runs somebody else's executable as its child. CR-34 chose the second, and this is
+    it. Apache is registered exactly the way nginx is, and no workflow above ever learns
+    they differ. That uniformity is the entire point, which is why nothing in this project
+    may ever vary per tool.
+
+    ARCHITECTURAL CONSTRAINT: this project references nothing in this solution and nothing
+    in this solution references it — the same trade DevServer.Elevation makes, for the same
+    reason. It is reached by being registered and launched, never by being linked. Its
+    whole dependency set is the base library plus the hosting package, so the surface that
+    runs under whatever account the SCM starts it with is the surface a reviewer can read
+    in one sitting. A helper is duplicated here rather than shared; the duplication is the
+    price and it is cheaper than the reference.
+
+    IT NEVER RETRIEVES ANYTHING. There is no HTTP client here and there must never be one.
+    It also reads no configuration file and looks up no environment variable: everything a
+    run of this host knows arrives as service arguments and nothing else (see
+    ServiceHostArguments). A host that read a file could be pointed at a different child by
+    editing that file; a host whose entire input is its image path can only be repointed by
+    re-registering it, which is an elevated operation (CR-3) and therefore visible.
+
+    NOT AN ARTIFACT, AND THE PRICE IS KEPT VISIBLE. This binary is produced by this project
+    rather than retrieved from a vendor, so it has no published digest and never will. It
+    is never downloaded, never cached and has no integrity entry (§12.6); it ships in the
+    application's own directory and its provenance IS the application's provenance. That
+    makes it CR-8's problem — signing the deliverable — and CR-8 is already open.
+  -->
+
+  <PropertyGroup>
+    <!-- A console executable, deliberately, and not WinExe as the elevated helper is.
+         Two reasons, both load-bearing:
+         1. The stop relay is a console control event (see ConsoleSignal). A console
+            subsystem image gets a console when one is available and can allocate one
+            when it is not.
+         2. It can be run by hand from a shell, which is the only way its supervision
+            behaviour can be exercised at all without registering it with the SCM. -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>DevServer.ServiceHost</RootNamespace>
+    <AssemblyName>DevServer.ServiceHost</AssemblyName>
+
+    <!-- asInvoker, stated rather than inherited. A service's privilege comes from the
+         account the SCM starts it under, so a manifest cannot grant it anything — but
+         writing it down is how a reader learns that this image never asks for elevation
+         the way DevServer.Elevation deliberately does. -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <!-- Required only because the P/Invoke source generator emits unsafe marshalling
+         stubs for the four kernel32 entry points in ConsoleSignal. No `unsafe` block is
+         written by hand in this project, and none should be. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The SCM protocol, and nothing else. This is the one dependency that cannot be
+         written out by hand at a reasonable cost: WindowsServiceLifetime is what reports
+         Running, answers a stop request and tells the SCM how long to wait for it. -->
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.0" />
+
+    <!-- Already arrives transitively with the package above. It is named explicitly
+         because Program binds a type from it (EventLogSettings) to set the event-log
+         threshold, and a compile-time dependency on a transitive package is the kind of
+         thing that breaks silently when the parent package reorganises. This is the
+         platform's own event-log sink — not a logging product, and Serilog (CR-11) is
+         deliberately absent: it would be a dependency, a configuration file and a writable
+         directory, all in an image whose value is having none of those. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.EventLog" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>

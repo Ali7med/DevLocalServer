@@ -1,0 +1,300 @@
+using System.IO.Compression;
+using DevServer.Core.Results;
+using Microsoft.Extensions.Logging;
+
+namespace DevServer.Infrastructure.Packages.Steps;
+
+/// <summary>
+/// Expands an archive into a root, refusing any entry that would land outside it.
+/// </summary>
+/// <remarks>
+/// <para>
+/// An archive entry's name is attacker-controlled data, not a file name. Nothing in the
+/// zip format stops an entry from being called <c>..\..\..\Startup\payload.exe</c>, and
+/// the framework's own <c>ExtractToDirectory</c> is the only reason that is not a routine
+/// remote code execution — this class exists because DevServer extracts entry by entry,
+/// with a strip level applied, and so cannot use it. Every entry is therefore resolved
+/// and confirmed inside the root <em>before</em> it is opened for writing (`14` §12.5,
+/// C37, and §3.5 rule 4's zip-slip case by name).
+/// </para>
+/// <para>
+/// The check is made three ways because the three escapes are unrelated. A <c>..</c>
+/// segment climbs out textually. A rooted name — <c>C:\\</c>, a UNC share, a leading
+/// separator — escapes through <c>Path.Combine</c> discarding its first argument. A
+/// symlink or junction entry escapes without any suspicious text at all, by making the
+/// destination itself a door to somewhere else. Defeating two of the three is defeating
+/// none.
+/// </para>
+/// <para>
+/// The first refusal aborts the extraction. Carrying on would finish writing an archive
+/// already known to be hostile or corrupt, and the payload of the entries after the bad
+/// one is no more trustworthy than the bad one. What is already on disk is left for the
+/// restore point to undo (CR-23); deleting it here would be this layer deciding how to
+/// recover, which belongs to the workflow (§5.7).
+/// </para>
+/// </remarks>
+internal static class ArchiveExtractor
+{
+    /// <summary>High half of the external attributes holds the Unix mode.</summary>
+    private const int UnixModeShift = 16;
+
+    /// <summary>Unix <c>S_IFMT</c>: the file-type field of a mode.</summary>
+    private const int UnixFileTypeMask = 0xF000;
+
+    /// <summary>Unix <c>S_IFLNK</c>: the file type of a symbolic link.</summary>
+    private const int UnixSymbolicLink = 0xA000;
+
+    /// <summary>Windows <c>FILE_ATTRIBUTE_REPARSE_POINT</c>: a junction or link.</summary>
+    private const int WindowsReparsePoint = 0x400;
+
+    /// <summary>
+    /// Extracts every entry of <paramref name="archivePath"/> into <paramref name="root"/>.
+    /// </summary>
+    /// <param name="archivePath">The retrieved, already verified archive.</param>
+    /// <param name="root">The only directory this extraction may write into.</param>
+    /// <param name="strip">Leading path components to drop from each entry.</param>
+    /// <param name="label">The step label, for the reported problem's component.</param>
+    /// <param name="log">Where refusals are recorded for diagnosis.</param>
+    /// <param name="cancellationToken">Stops between entries.</param>
+    /// <returns>Null when every entry was written; the first refusal otherwise.</returns>
+    internal static Problem? Extract(
+        string archivePath,
+        string root,
+        int strip,
+        string label,
+        ILogger log,
+        CancellationToken cancellationToken)
+    {
+        string destinationRoot;
+        string terminatedRoot;
+
+        try
+        {
+            destinationRoot = Path.GetFullPath(root);
+            terminatedRoot = PathContainment.Terminate(destinationRoot);
+        }
+        catch (Exception ex) when (ex is ArgumentException or PathTooLongException or NotSupportedException)
+        {
+            return Problem.Error(ProblemCodes.StepParameterInvalid, label, $"root: {ex.GetType().Name}");
+        }
+
+        try
+        {
+            Directory.CreateDirectory(destinationRoot);
+
+            using var archive = ZipFile.OpenRead(archivePath);
+            var written = 0;
+
+            foreach (var entry in archive.Entries)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var refusal = ExtractEntry(entry, destinationRoot, terminatedRoot, strip, label, log);
+
+                if (refusal is not null)
+                {
+                    return refusal;
+                }
+
+                written++;
+            }
+
+            log.LogInformation("Extracted {Count} entries into {Root} for step {Step}", written, destinationRoot, label);
+            return null;
+        }
+        catch (InvalidDataException ex)
+        {
+            // Not an archive, or a truncated one. The artifact passed integrity
+            // verification before this step ran (§12.5), so reaching here means the file
+            // is intact and still not what the declaration said it was.
+            log.LogError(ex, "Archive {Archive} is not readable for step {Step}", archivePath, label);
+            return Problem.Error(ProblemCodes.StepArchiveUnreadable, label, $"{archivePath}: {ex.GetType().Name}");
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            log.LogError(ex, "Archive {Archive} is absent for step {Step}", archivePath, label);
+            return Problem.Error(ProblemCodes.StepArchiveUnreadable, label, $"{archivePath}: {ex.GetType().Name}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A locked or unwritable destination is an environment condition, reported as
+            // data so the pipeline can say how far it got (§17.2 class 1, Rule 13).
+            log.LogError(ex, "Extraction into {Root} failed for step {Step}", destinationRoot, label);
+            return Problem.Error(ProblemCodes.StepExtractFailed, label, $"{destinationRoot}: {ex.GetType().Name}");
+        }
+    }
+
+    /// <summary>
+    /// Writes one entry, or refuses it.
+    /// </summary>
+    /// <param name="entry">The archive entry.</param>
+    /// <param name="destinationRoot">The absolute extraction root.</param>
+    /// <param name="terminatedRoot">The same root, terminated for prefix tests.</param>
+    /// <param name="strip">Leading path components to drop.</param>
+    /// <param name="label">The step label.</param>
+    /// <param name="log">Where refusals are recorded.</param>
+    /// <returns>Null when written or deliberately skipped; a problem when refused.</returns>
+    private static Problem? ExtractEntry(
+        ZipArchiveEntry entry,
+        string destinationRoot,
+        string terminatedRoot,
+        int strip,
+        string label,
+        ILogger log)
+    {
+        if (IsLink(entry))
+        {
+            // Refused rather than followed. A link entry is the one escape that needs no
+            // suspicious characters in its name: extracting it plants a door in the root,
+            // and every later entry written through that door lands wherever it points.
+            return Refuse(entry.FullName, "the entry is a link", label, log);
+        }
+
+        if (NameEscapes(entry.FullName))
+        {
+            // Refused on the text, before any resolution, mirroring the validator's
+            // treatment of declared paths. An archive containing a `..` segment or a
+            // rooted name has already told us what it is; there is no benign reading of it
+            // that is worth the risk of a resolution step getting the arithmetic wrong.
+            return Refuse(entry.FullName, "the name climbs out of the root or is rooted", label, log);
+        }
+
+        var relative = StripLeading(entry.FullName, strip);
+
+        if (relative is null)
+        {
+            // The entry lies entirely inside the stripped prefix — it is the wrapper
+            // directory the strip level exists to remove. Nothing to write.
+            return null;
+        }
+
+        if (!PathContainment.TryResolveWithin(destinationRoot, relative, out var destination))
+        {
+            return Refuse(entry.FullName, "the resolved path is outside the root", label, log);
+        }
+
+        if (IsDirectory(entry))
+        {
+            Directory.CreateDirectory(destination);
+            return null;
+        }
+
+        var parent = Path.GetDirectoryName(destination);
+
+        if (string.IsNullOrEmpty(parent))
+        {
+            return Refuse(entry.FullName, "the resolved path has no parent directory", label, log);
+        }
+
+        Directory.CreateDirectory(parent);
+
+        if (!PathContainment.StaysWithinAfterLinkResolution(parent, terminatedRoot))
+        {
+            return Refuse(entry.FullName, "the destination directory resolves outside the root", label, log);
+        }
+
+        // Overwriting is correct here and only here: update and repair re-extract over an
+        // existing installation on purpose (`17` §4.1), and a step that refused to
+        // overwrite would make repair a no-op that reports success.
+        entry.ExtractToFile(destination, overwrite: true);
+        return null;
+    }
+
+    /// <summary>Records a refusal and turns it into the reported problem.</summary>
+    /// <param name="entryName">The offending entry name, for the log and the detail.</param>
+    /// <param name="reason">Why it was refused.</param>
+    /// <param name="label">The step label.</param>
+    /// <param name="log">Where the refusal is recorded.</param>
+    /// <returns>The problem to report.</returns>
+    private static Problem Refuse(string entryName, string reason, string label, ILogger log)
+    {
+        log.LogError(
+            "Refused archive entry {Entry} in step {Step}: {Reason}",
+            entryName,
+            label,
+            reason);
+
+        return Problem.Error(
+            ProblemCodes.StepArchiveEntryEscapesRoot,
+            label,
+            $"{entryName}: {reason}");
+    }
+
+    /// <summary>True when the entry's name cannot be a contained relative path.</summary>
+    /// <param name="entryName">The entry name as the archive stores it.</param>
+    /// <returns>Whether the name must be refused on its text alone.</returns>
+    private static bool NameEscapes(string entryName)
+    {
+        if (string.IsNullOrWhiteSpace(entryName))
+        {
+            return true;
+        }
+
+        // Rooted in any of its three forms: a drive qualifier, a UNC share, or a leading
+        // separator. Each one makes Path.Combine discard the root it was given.
+        if (entryName.Length > 1 && entryName[1] == ':')
+        {
+            return true;
+        }
+
+        if (entryName.StartsWith('/') || entryName.StartsWith('\\'))
+        {
+            return true;
+        }
+
+        var segments = entryName.Split('/', '\\');
+
+        return Array.Exists(segments, segment => string.Equals(segment, "..", StringComparison.Ordinal));
+    }
+
+    /// <summary>True when the entry denotes a symbolic link, junction or reparse point.</summary>
+    /// <param name="entry">The archive entry.</param>
+    /// <returns>Whether the entry must be refused as a link.</returns>
+    private static bool IsLink(ZipArchiveEntry entry)
+    {
+        var attributes = entry.ExternalAttributes;
+
+        // A zip written on Unix carries its mode in the high half; one written on Windows
+        // leaves that half zero and puts FILE_ATTRIBUTE_* in the low half. Both are
+        // checked because an archive can be built anywhere and still be extracted here.
+        if (((attributes >> UnixModeShift) & UnixFileTypeMask) == UnixSymbolicLink)
+        {
+            return true;
+        }
+
+        return (attributes & WindowsReparsePoint) != 0;
+    }
+
+    /// <summary>True when the entry is a directory rather than a file.</summary>
+    /// <param name="entry">The archive entry.</param>
+    /// <returns>Whether the entry only needs a directory created.</returns>
+    private static bool IsDirectory(ZipArchiveEntry entry) =>
+        entry.FullName.EndsWith('/') ||
+        entry.FullName.EndsWith('\\') ||
+        entry.Name.Length == 0;
+
+    /// <summary>
+    /// Drops <paramref name="strip"/> leading components from an entry name.
+    /// </summary>
+    /// <remarks>
+    /// This is what lets a declaration name a wrapper directory away: the PHP archive
+    /// unpacks straight into its root (<c>strip: 0</c>) while the MariaDB one arrives
+    /// inside <c>mariadb-11.4.4-winx64/</c> and needs <c>strip: 1</c>. Without it, every
+    /// resolved path in the declaration would have to spell a version-specific directory
+    /// name that changes with every release.
+    /// </remarks>
+    /// <param name="entryName">The entry name as the archive stores it.</param>
+    /// <param name="strip">How many leading components to drop.</param>
+    /// <returns>The remaining relative path, or null when nothing remains.</returns>
+    private static string? StripLeading(string entryName, int strip)
+    {
+        var segments = entryName.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
+
+        if (segments.Length <= strip)
+        {
+            return null;
+        }
+
+        return string.Join(Path.DirectorySeparatorChar, segments, strip, segments.Length - strip);
+    }
+}

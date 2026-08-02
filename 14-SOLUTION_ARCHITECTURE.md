@@ -1,7 +1,14 @@
 # 14 - Solution Architecture
 
-Version: 1.0
-Status: DRAFT — AWAITING APPROVAL
+Version: 1.2
+Status: CORRECTED — AWAITING RE-APPROVAL
+
+Revision 1.1 corrected the defects found by review of revision 1.0. Revision 1.2
+corrects the defects that revision 1.1 itself introduced — chiefly an approval
+gate that froze all six phases at once, and two validation gates declared passing
+on mechanisms that had been described rather than built. The full list of
+corrections, the current gate status and the approval gate are in Section 22.
+Read that section first if you approved an earlier revision.
 
 ---
 
@@ -48,8 +55,10 @@ live, what is it allowed to depend on, and what is it forbidden from touching.*
   `02-SYSTEM_ARCHITECTURE.md` and their relationships are reproduced, not
   redesigned.
 - It redefines no requirement.
-- It contains no code, no project files, no folder structures, no interfaces, no
-  classes and no database schema.
+- It contains no code, no project files, no folder structures, no classes and no
+  database schema. It defines **no interface members and no signatures**; Section
+  6.13 names the contract surface and its home only, which is what makes C7 and
+  G1 checkable without turning this document into a header file.
 - Where an architectural decision cannot be made from the approved
   specifications, **no assumption is made**. A numbered Clarification Request is
   raised instead (Section 21), and the affected area is explicitly marked
@@ -68,8 +77,17 @@ Four characteristics define it:
 
 **1. Single process, single deployable.**
 One native Windows desktop application (`10-TECHNOLOGY_STACK.md`). There is no
-service boundary, no inter-process communication, and no runtime plugin loading
-in Version 1.
+service boundary and no runtime plugin loading in Version 1.
+
+The single-process property is a **consequence of the requirements, not an
+independent constraint.** It holds only while the application performs no action
+that requires elevation. If **CR-13** is answered such that elevation is
+required, exactly two dispositions are architecturally admissible — the whole
+application runs elevated, or a minimal elevated helper performs the privileged
+operations on request — and the second introduces a process boundary. Neither is
+chosen here. This paragraph exists so that the answer to CR-13 is treated as an
+architecture input rather than as a violation of a sentence written before the
+question was asked. See Section 19.5, C46.
 
 **2. Layered.**
 Responsibilities are stratified (Section 5). A layer may depend only on layers
@@ -106,13 +124,43 @@ data interpreted by generic code**, positioned at the outer edge of the system:
 - The **declarations themselves** are configuration data, not code, and live in
   JSON per `10-TECHNOLOGY_STACK.md` (Package Templates).
 
-Consequence, and the test of whether the architecture is being honored: **adding
-support for a new development tool must be a data addition, not a code change.**
-If supporting a new tool ever requires a new branch in shared code, the
-architecture has been violated.
+Consequence, and the test of whether the architecture is being honored:
+
+> **Adding support for a new development tool is a data addition whenever its
+> operations compose from the declared step kinds. A tool that needs a step kind
+> which does not exist requires adding that kind — a code change, reviewed as an
+> architecture change under Rule 15.**
+
+If supporting a new tool ever requires a branch keyed on that tool's **identity**,
+the architecture has been violated. A branch on a declared **kind** is not that
+violation; see Section 5.6.
 
 The detailed content of a package declaration is not defined by any approved
 document — **CR-1**.
+
+**This claim was proven, and the proof corrected it.** `17-PACKAGE_DECLARATION.md`
+demonstrates the format against three tools chosen because they fail a naive
+uniform format in three different ways: an archive to unpack, a tool that must
+initialize its own data directory and have a configuration file written before it
+will start at all, and a vendor installer executable.
+
+The outcome was the **second** of the two that were admissible: the format
+generalizes through a **closed, enumerated set of six step kinds**, and the
+interpreter dispatches on kind. That is why the claim above now has two halves
+instead of one. The original wording — "a data addition, not a code change",
+unqualified — was too strong, and a slogan that the first genuinely novel tool
+falsifies quietly is worse than no slogan: it is falsified by a branch someone
+adds under deadline, and nothing catches it.
+
+What remains inadmissible, and is enforced rather than promised: a declaration
+that carries a command line or a script for the interpreter to execute. That
+converts the declaration file into an execution engine and breaches Section 18.3
+and C47 directly — with whatever privilege the application holds. The six kinds
+name executables *inside the package's own installed root* and pass arguments as
+a list; there is no shell, so there is nothing to escape and nothing to inject.
+
+**CR-1 and CR-17 are answered** (Section 21). The specification is
+`17-PACKAGE_DECLARATION.md`; the demonstration is its Section 4.
 
 ## 2.3 Why This Architecture Was Selected
 
@@ -157,7 +205,7 @@ boundary exists because it prevents a specific rule violation.
 | 2 | `DevServer.Packages` | Package Definition | None — platform-neutral |
 | 3 | `DevServer.Infrastructure` | Infrastructure / platform adapters | Windows |
 | 4 | `DevServer.App` | Presentation + Composition Root | Windows + WPF |
-| 5 | `DevServer.Tests` | Verification (pending approval — CR-9) | Test host |
+| 5 | `DevServer.Tests` | Verification and architecture conformance (authorized — CR-9 answered) | Test host |
 
 `DevServer.Core` and `DevServer.Packages` are deliberately built without access to
 Windows-only or UI APIs. This is the structural enforcement of Rule 3 described
@@ -345,9 +393,21 @@ behavior, and of Infrastructure adapters exercisable without a live environment.
 **Internal responsibilities:** substitute implementations of Core contracts;
 fixtures; verification helpers.
 
-**Status:** `12-TEST_ACCEPTANCE_SPECIFICATION.md` places unit and integration
-tests outside its own scope and calls them implementation decisions. This project
-is therefore **proposed, not assumed** — **CR-9**.
+**Status:** authorized. `12-TEST_ACCEPTANCE_SPECIFICATION.md` places unit and
+integration tests outside its own scope and calls them implementation decisions,
+so the project required a decision; **CR-9 is answered** (Section 21) and the
+project exists.
+
+**Mandatory content — architecture conformance.** Section 4.6 records that the
+nine modules mostly live inside one project, so the compiler cannot enforce their
+edges. C6, C7 and C9 are therefore enforced by **executable tests in this
+project**, not by review: forbidden project references, forbidden layer
+dependencies, module edges outside those `02` permits, and the appearance of any
+named development tool inside `DevServer.Core` **or `DevServer.Packages`**
+(Section 5.6). Section 6.14 supplies the code-level mapping that makes the module
+and layer checks computable. A violation fails the build. This is the
+only mechanism in the solution that makes Section 20.4's per-phase re-validation
+repeatable rather than dependent on a reviewer's memory.
 
 ---
 
@@ -423,7 +483,7 @@ transitively. There is no path from `DevServer.Core` to any other project.
 Project-level acyclicity is necessary but not sufficient: the nine modules mostly
 live inside one project, so the compiler cannot enforce their edges. The
 permitted module-to-module edges are **exactly those listed in
-`02-SYSTEM_ARCHITECTURE.md`** and reproduced in Section 6.6. No other edge may be
+`02-SYSTEM_ARCHITECTURE.md`** and reproduced in Section 6.11. No other edge may be
 created. A need for a new edge is an architecture change and requires a document
 change first (Rule 15).
 
@@ -433,8 +493,12 @@ change first (Rule 15).
 
 ## 5.1 The Layers
 
-Six layers plus one cross-cutting concern. Numbering runs from the outside in;
-dependencies flow from higher numbers toward lower numbers only.
+Six layers plus one cross-cutting concern. Numbering runs from the outside in and
+is a **naming convention only**. It is deliberately *not* the dependency rule:
+L2 and L1 both depend on L3, which is a lower number depending on a higher one.
+The authoritative dependency rules are the per-layer "allowed / forbidden" lists
+in Sections 5.2–5.9, summarized in Section 5.10 and reflected at project level in
+the matrix of Section 4.3. C9 refers to those lists, never to the numbering.
 
 | # | Layer | Owning project |
 |---|---|---|
@@ -508,6 +572,14 @@ concrete types — only their contracts.
 transitions, validation rules, the result and error model, and the contracts that
 every other layer speaks through.
 
+This includes the **interaction contracts a workflow itself requires** — first
+among them the repair-approval contract of `07-DIAGNOSTICS_AND_REPAIR.md`. Such a
+contract is declared here, in L3, because its consumer is an L4 workflow inside
+`DevServer.Core`, and L4 may not depend on L5. An interaction contract declares
+*what decision the workflow needs* and carries no UI type, no dialog, no window
+and no presentation vocabulary; L6 realizes it. See Sections 6.12, 7.2 rule 5 and
+8.2 Category C.
+
 **Allowed dependencies:** the base class library only.
 
 **Forbidden dependencies:** everything else — every other layer, every external
@@ -519,14 +591,45 @@ accidental reference does the most damage and where it is easiest to prevent.
 ## 5.6 L2 — Package Definition
 
 **Responsibility:** the shape of a package declaration, its validation, the
-catalog, and the resolution of a declared operation into generic ordered steps.
+catalog, **the composition of the request a package operation takes**, and the
+resolution of a declared operation into generic ordered steps.
 
-**Allowed dependencies:** L3 and cross-cutting abstractions.
+**Resolution happens in two moments, not one.** An operation whose steps act on a
+retrieved artifact is *planned* before approval and *resolved* after retrieval,
+because Section 12.5 places retrieval after consent and no resolved step can exist
+before the artifact does. The plan the Core holds carries identity, revision and a
+projection of what will happen — never the declaration. This is not a refinement:
+the earlier shape, in which a caller handed the Core already-resolved steps, could
+not be satisfied by any caller, because the artifact path a step needs is produced
+inside the operation that consumes the step.
+
+**Allowed dependencies:** L3 and cross-cutting abstractions. This layer may also
+name the request and report types published by a module's contract where a contract
+declared in L3 requires it — the position `IProjectStore` already occupies. It never
+depends on a workflow.
 
 **Forbidden dependencies:** L1 (no IO), L4, L5, L6. Also forbidden: any branch
 keyed on a specific tool's identity. If such a branch is ever needed, the
 declaration format is insufficient and must be revised — the fix belongs in the
 format, never in the interpreter.
+
+Two clarifications, because this rule is the one most likely to be read too
+loosely or too strictly:
+
+- **A branch on a declared *kind* is not a branch on a tool.** CR-1 resolved to the
+  closed-set outcome of Section 2.2, so this layer **does** select among a finite,
+  enumerated set of generic step kinds — six of them, defined in
+  `17-PACKAGE_DECLARATION.md` §3.5. What remains forbidden is any branch whose
+  condition names a tool: its identifier, its executable, its service name or its
+  vendor. The test is textual and mechanical: no tool name appears in this layer.
+  The scan of Section 3.6 therefore covers **both** `DevServer.Core` and
+  `DevServer.Packages`. Restricting it to the Core would leave it unenforced in
+  the one layer where a per-tool branch is most tempting, which is the layer this
+  rule exists for.
+- **A declaration is interpreted, never executed.** This layer resolves a
+  declaration into ordered *step descriptions* that L1 carries out. It never
+  produces a command string for a shell, and a declaration that carries one is
+  invalid — Section 18.3, C38.
 
 ---
 
@@ -599,7 +702,7 @@ what keeps `10`'s "logging technology is implementation-defined" genuinely true.
 # 6. Module Organization
 
 The modules are those of `02-SYSTEM_ARCHITECTURE.md`, unchanged. Section 6.1–6.9
-restates each one's contract position; Section 6.10 lists the supporting
+restates each one's contract position; Section 6.12 lists the supporting
 architectural components that are not modules.
 
 ## 6.1 Project Manager
@@ -612,6 +715,52 @@ restart; status reporting; removal without deleting user files unless explicitly
 requested.
 **Owner layer:** L4, on L3 concepts. Persistence and project inspection are L1.
 **Dependencies:** Package Manager, Service Manager (per `02`).
+
+**Edges declared in this build: one — the Package Manager.** `02` permits two. The
+Service Manager does not exist (**CR-3**) and is not reached for. The Package
+Manager edge is what required-package verification needs (slice 3.7), and it
+carries **a question, not a command**: of that module's nine operations this one
+uses `StatusAsync` alone, so nothing on any path here can install, update, repair
+or remove a Package. `04` asks for Packages to be *verified* before a Project
+starts, and a module able to install them would eventually be asked to.
+
+**Not implemented, and why:**
+
+| Responsibility | State |
+|---|---|
+| Registration, import without modification, per-project configuration, **required-package verification**, removal | Built |
+| **Project type identification** | **Refused** — **CR-26**. No document names the structure that identifies a type, or fixes the catalog of types. `04`'s manual fallback is built and is the whole of the path today. |
+| Start, stop, restart | Not built — slice 3.8, on **CR-3** |
+| Status reporting | Answers `Registered` and nothing else while CR-3 is open; the other three states describe services |
+
+**Verification is published as its own operation rather than folded into starting.**
+`04` says required Packages are verified *before* the Project starts; slice 3.7 is
+the verification and slice 3.8 is the start. Separating them is what lets the answer
+exist at all with CR-3 open — a user can be told their Project cannot run, and
+exactly which Packages are missing and why, months before anything can run it.
+
+The answer is deliberately **not** a Project status. `04`'s four states are
+Registered, Running, Stopped and Failed, and none of them means "cannot run yet" —
+an Environment has `Incomplete` for that and a Project does not. Reporting `Failed`
+for unmet requirements would say something went wrong when nothing has happened at
+all. It also reuses `PackageRequirement`, `UnmetRequirement` and `UnmetReason`
+rather than describing the same finding a third time: one definition of "a usable
+version" for the installed check, the Environment's compatibility check (CR-15) and
+this one, so a user is never told a version is usable in one screen and not another.
+
+**A Project's requirements are stored, and a Project's Environment is not.** `04`
+says a Project references the development environment required to run it, and
+nothing in this build records that reference — no slice in `13` assigns an
+Environment to a Project, and the direction CR-24 settled (a Project knows its
+Environment) means the field belongs on the Project rather than on the Environment
+that T-304 built. It is recorded here rather than added on assumption; it is a gap
+in `13`, not a decision.
+
+The type is an **opaque validated identifier**, not an enumeration of PHP, Node.js
+and the rest. `04` introduces its four types with "Examples include", and a closed
+enumeration would put tool names in the Core — Rule 3, which the conformance suite
+checks and which rejected the first shape written here. Supporting another kind of
+Project is therefore a data addition (§2.2), as it already is for a Package.
 
 ## 6.2 Package Manager
 
@@ -632,9 +781,23 @@ contracts.
 services a Package exposes; detect unexpected termination; report state
 transitions.
 **Owner layer:** L4 contract and policy; L1 mechanism.
-**Dependencies:** none among the modules — it is a leaf in the module graph.
-**Undetermined:** the control mechanism — **CR-3**. Behavior on application exit
-— **CR-4**.
+**Dependencies:** none among the modules — it is a leaf in the module graph, and it stays
+one: everything it needs about a Package arrives as an argument, and everything it needs
+from the machine is an outward capability.
+**Mechanism — CR-3, answered 2026-08-01:** a controllable service is a **registered Windows
+service**. It may start at boot and it keeps running after this application closes.
+Registration and deregistration go through the elevated helper and nowhere else, and are
+acts of the *operation* that owns them — an installation, a repair, a removal — never of
+this module, which `02` gives no edge from the Package Manager to.
+**Trigger — CR-16, answered 2026-08-01:** nothing starts implicitly. There is a control,
+the user uses it, and this module **records who asked** — the fact CR-4 needs, established
+at the start rather than reconstructed at the end.
+**On exit — CR-4 revision 2:** a registered service is **left alone**. Windows owns its
+lifetime and its start type belongs to the user; §15.4 records what that makes stage 4.
+**Crash detection — CR-34 consequence 4:** the host is watched, not trusted to be alive.
+A service this session started and that the machine now reports stopped is reported as
+having terminated unexpectedly, because a screen saying "running" over a dead service is
+worse than one that never started.
 
 ## 6.4 Version Manager
 
@@ -699,19 +862,54 @@ Composition Root.
 Logging Manager depends on no module. This is what keeps `02`'s "receives events
 from all modules" from becoming a dependency cycle.
 
-## 6.10 Environment — Unassigned
+## 6.10 Environment Manager
 
-`05-ENVIRONMENT_SYSTEM.md` defines a complete subsystem: identity, states,
-components, validation, assignment and operations. `02-SYSTEM_ARCHITECTURE.md`
-lists nine core modules and none of them is an Environment Manager.
+**Purpose:** define, validate and report Development Environments
+(`05-ENVIRONMENT_SYSTEM.md`).
+**Responsibilities:** create and name an Environment; hold the Packages and versions
+it supplies; validate that those are installed and usable; report its status; decide
+whether a Project is compatible with it. Never installs, configures or starts
+anything.
+**Owner layer:** L4 contract; L1 storage.
+**Dependencies:** Package Manager, for the one question it cannot answer itself —
+whether a required Package is installed at a usable version. Used by the Project
+Manager.
 
-Rule 1 requires exactly one owner per responsibility. This architecture therefore
-**does not assign** the Environment responsibilities to any module, and does not
-invent a tenth module, because doing either would modify the approved
-architecture.
+**CR-2 is answered: a tenth module, not a responsibility folded into the Project
+Manager.** The reason is CR-24's answer. An Environment is **shared** — several
+Projects may reference one — and a thing several Projects share cannot be a part of
+any one of them. Folding it into the Project Manager would give that module two
+subjects and make "start this Project" and "activate this Environment" the same code
+path, when deactivating an Environment affects every Project that references it.
 
-The area is marked undetermined — **CR-2**. Every Project references an
-Environment, so this must be resolved before the Project module is implemented.
+`02-SYSTEM_ARCHITECTURE.md` is approved at version 1.0 and lists nine modules. This
+section is the tenth, recorded here rather than by editing a locked document; `02`
+needs a revision to match, and until it has one **this section is the authority for
+the Environment Manager's edges** and the conformance suite checks against it.
+
+**Activation is not implemented.** `05` lists Activate and Deactivate, and both mean
+starting and stopping the services the Environment's Packages expose — which is
+**CR-3**, still open. The status model, validation, assignment and compatibility are
+built; activation is refused rather than guessed, in the same way the operation
+pipeline refused update, repair and remove while CR-23 was open.
+
+
+**Unassigned is not unscheduled.** Not knowing *which* module owns these
+responsibilities does not reduce the amount of work they represent, and leaving
+them out of the plan makes Phase 3 look smaller than it is. The scope is fixed by
+`05-ENVIRONMENT_SYSTEM.md` regardless of the owner:
+
+- **Five operations** — create, assign to a Project, validate, activate,
+  deactivate.
+- **Five states** — the full set that document defines, including the running and
+  stopped states. Section 14.5 of `13-IMPLEMENTATION_PLAN.md` previously listed
+  only the three validation outcomes; that was an omission, now corrected.
+- **Validation before Project start**, which `04` and `08` Workflow 4 both
+  require.
+
+`13-IMPLEMENTATION_PLAN.md` therefore carries these as a **conditional Phase 3
+slice**: sized and sequenced now, assigned to a module the moment CR-2 is
+answered. What CR-2 decides is the owner, not the existence of the work.
 
 ## 6.11 Module Relationship Diagram (reproduced from `02`)
 
@@ -751,7 +949,172 @@ Not modules, and not features — the structural elements the specifications imp
 | Composition Root | Registration, lifetimes, startup, shutdown | CR |
 | Shell & Navigation | Single-window shell and view switching behind a contract | L5/L6 |
 | Design System | Tokens, typography, spacing, component styles, both themes | L6 |
-| Dialog / Confirmation / Notification | User interaction behind contracts, so L5 stays free of UI types | L5 contract, L6 realization |
+| Dialog / Notification | Presentation-initiated interaction behind contracts, so L5 stays free of UI types | L5 contract, L6 realization |
+| **Workflow interaction (approval)** | The decision an L4 workflow must obtain before it may proceed — repair approval above all (`07`) | **L3 contract**, L6 realization |
+| Backup / Restore point | Capture and restore of the state a modifying operation is about to change, so Rule 13's "safe recovery" has a mechanism | L3 contract, L1 realization |
+
+The last two rows are corrections, and each fixes a defect rather than adding a
+feature:
+
+- **Approval is not a dialog service.** Its consumer is the Repair Manager, an L4
+  workflow inside `DevServer.Core`; L4 cannot depend on L5 (Section 5.4), and
+  `DevServer.Core` cannot reference `DevServer.App` (Section 4.3, C2). Declaring
+  approval in L5 left the one contract `07` mandates with nowhere legal to live,
+  and the practical result would be a ViewModel that asks the user *before*
+  calling the workflow — making the destructive path the only unverifiable one,
+  which is exactly what Section 7.2 rule 5 forbids. It is an L3 interaction
+  contract (Section 5.5).
+- **Rule 13 needs a mechanism, not an adjective.** `07` requires the environment
+  to be "preserved as safely as possible" on failure and Rule 13 requires safe
+  recovery. Preservation with no captured prior state is a wish. What must be
+  captured, and for which operations, is **CR-23**.
+
+## 6.13 Published Contract Surface
+
+C7 requires that modules communicate **only through published contracts**, and
+G1 requires that no requirement is left unowned. Neither is checkable while the
+contracts are referred to collectively and never enumerated: "published" has no
+meaning if nothing was ever published.
+
+This section closes that gap. It names each contract, its responsibility and its
+home. It deliberately does **not** give members, signatures or types — that
+remains outside this document's scope (Section 1.3). The purpose is that a
+reviewer can ask "which contract owns this requirement?" and get an answer, and
+that a contract appearing in code without appearing here is visible as an
+undocumented architectural decision (Rule 15, C34).
+
+**One contract per module (L3, `DevServer.Core`), consumed by L4 and L5:**
+
+| Module | Contract responsibility |
+|---|---|
+| Project Manager | Register, import, identify, configure, validate, start, stop, restart, report and remove a Project |
+| Package Manager | Install, update, repair, remove, discover, verify dependencies and report the state of a Package, each through its Rule 6 workflow |
+| Service Manager | Start, stop and report the state of a controllable service exposed by a Package |
+| Version Manager | Enumerate installed versions, select the resolved version, keep versions isolated |
+| Configuration Manager | Load, validate, apply and persist each of the three configuration levels of `05-CONFIGURATION_SYSTEM.md` |
+| Repository Manager | Search, list versions, report availability and retrieve an artifact — never install, configure, start or modify (`06`) |
+| Health Manager | Execute the five diagnostic categories of `07` and produce findings with severity, affected component and recommended repair |
+| Repair Manager | Execute an approved repair restricted to the affected components, then verify with the detection rule that produced the finding |
+| Logging Manager | Record structured events; consumed by every module as an abstraction, with no reverse dependency (Section 6.9) |
+
+**Outward capability contracts (declared L3, implemented L1 — Section 8.2
+Category A):** operational store, configuration store, file system, process
+control, transport, environment inspection, clock, logging sink, **user search
+path** (CR-30 — the user's own `PATH`, written under `HKEY_CURRENT_USER`),
+**machine search path** (CR-13 revision 2 and CR-32 — written through the elevated helper)
+and **service registry** (CR-3 — registering, deregistering, reading, starting and stopping
+a Windows service; the first two go through the elevated helper and nowhere else).
+
+The service registry is a capability rather than the Service Manager's own contract, and the
+distinction is load-bearing rather than tidy. CR-3(a) requires a **removal** to deregister,
+removal is the Package Manager's, and §6.11 draws no edge from the Package Manager to the
+Service Manager. A capability both modules may use is the arrangement the search path already
+has; an edge invented to make the work fit would be the erosion the conformance suite exists
+to catch.
+
+**Cross-cutting contracts (L3, Section 5.9):** operation result and error model,
+progress reporting, cancellation.
+
+**Interaction contracts (L3, Section 5.5):** workflow approval — a decision the
+workflow must obtain from a person before it may proceed.
+
+**Recovery contracts (declared L3, implemented L1):** restore-point capture and
+restore (subject to **CR-23**). These are not interaction contracts: nobody is
+asked anything. They are outward capabilities in the sense of Category A, listed
+separately only because Rule 13 gives them a status the other capabilities do not
+have — an operation that modifies state may not proceed without one.
+
+**Package definition contracts (L2, Section 8.2 Category B):** catalog access,
+declaration validation, resolution of a declared operation into ordered generic
+steps, and the **projections** this layer owes the Core because only it may read a
+declaration — the ports an installation will bind, the requirements it declares, the values
+its operations substitute, and **the controllable service it exposes** (CR-3). A projection
+answers in the Core's own vocabulary and never in the declaration's, which is what keeps
+Rule 3 structural rather than observed.
+
+**Application service contracts (L5, Section 8.2 Category C):** navigation,
+dialog, notification, theming, presentation culture. These serve the user
+interface only; no workflow depends on them.
+
+**Rule.** A contract that does not appear in one of these groups does not exist
+architecturally. Adding one is an architecture change and is documented here
+first (Rule 15).
+
+## 6.14 Module Identity in Code
+
+Section 4.6 records that the nine modules mostly live inside one project, so the
+compiler cannot enforce their edges, and Section 3.6 requires C6, C7 and C9 to be
+enforced by executable checks instead. Those two statements do not compose: a
+check cannot ask "does Repair Manager call Repository Manager" unless something
+tells it which code *is* Repair Manager. Without this section, C6 and C7 are
+constraints with the appearance of a mechanism, which is worse than constraints
+with none — the gate passes and the erosion continues.
+
+This section supplies the missing mapping. It is a **structural convention, not
+code**: it says where a module lives, not what it contains.
+
+**Rule 1 — one namespace per module.** Each of the nine modules of `02` occupies
+exactly one namespace, named for the module, plus namespaces nested beneath it.
+No type belonging to a module lives outside that namespace, and no type belonging
+to another module lives inside it. The nine names are those of `02`, unchanged.
+
+**Rule 2 — contracts are separated from realizations by position.** A module's
+published contract (Section 6.13) lives directly in the module's namespace. Its
+workflow and internal types live in a nested namespace. Anything reached from
+outside the module is therefore in a single, enumerable place.
+
+**Rule 3 — the outward capability contracts live outside the module
+namespaces.** They belong to no module; every module may depend on them
+(Section 8.2 Category A). Their home is one named cross-cutting namespace,
+alongside the result and error model of Section 5.9.
+
+**Rule 3a — the domain vocabulary belongs to no module either.** Package,
+Project, Environment, the states, the diagnostic result, severity — these are L3
+concepts shared by every module (Section 3.2), and they live in one named domain
+namespace outside all nine. Without this the convention contradicts itself: a
+Service Manager contract that speaks of a service "exposed by a Package"
+(Section 6.13) would reference a type inside the Package Manager namespace and
+raise a module-edge violation for code this document requires. Shared vocabulary
+is not a dependency between modules.
+
+**Rule 3b — the presentation layers are named namespaces too.** L5 and L6 share
+one project, so the compiler separates neither. Each gets its own namespace, and
+a reference from the L5 namespace to any user-interface framework type is a C9
+violation — which is what makes rule 7.2/2 ("a ViewModel never owns a UI type")
+detectable rather than aspirational. This is the check that catches a confirmation
+dialog opened from inside a ViewModel, the exact defect Sections 5.5, 6.12 and
+8.2 were corrected to prevent.
+
+**Rule 4 — a dependency is any type reference across a module namespace
+boundary.** This is what makes C6 computable: the edge set of the running code is
+the set of cross-namespace references between module namespaces, and it must be
+exactly the set drawn in Section 6.11 — no more, and no reversed direction.
+
+**Rule 5 — a cross-module reference to anything other than the target's
+published contract is a C7 violation.** Combined with Rule 2 this is decidable —
+but only if the module namespace root is *closed*, which Rule 5a supplies.
+
+**Rule 5a — the root of a module namespace contains its published contract and
+nothing else.** Position alone cannot define "published", because a developer who
+needs to reach an internal type could satisfy the check by promoting that type one
+namespace level and the violation would disappear. The check therefore compares
+the root of each module namespace against **Section 6.13**: one contract per
+module, by name. A type that appears in a root without appearing in that table
+fails the build, and adding it means amending Section 6.13 first (Rule 15). This
+is what makes C7 falsifiable rather than satisfiable-by-refactoring.
+
+**Consequence.** C6, C7 and C9 become checks over assembly metadata that fail the
+build (`13` slice 1.5). Layer rules resolve the same way, because Section 5
+assigns each layer to a project or to a namespace already named here. A module
+whose types are scattered across namespaces has not been implemented as
+specified — that is a defect, not a formatting preference, because it removes the
+only mechanism the solution has for detecting the erosion R11 describes.
+
+**Why this belongs in this document.** Rule 15 requires the decision to precede
+the code, and Section 1.3 excludes interface members and signatures — not the
+question of where a module lives. A naming convention invented in the codebase to
+make the tests writable would be exactly the undocumented architectural decision
+C34 prohibits.
 
 ---
 
@@ -814,10 +1177,20 @@ obligation, no formatting, no culture handling and no awareness that a UI exists
 
 5. **User interaction that a workflow requires is a contract, not a call.**
    `07-DIAGNOSTICS_AND_REPAIR.md` requires explicit user approval before an
-   environment-modifying repair. That approval is expressed as a declared
-   interaction contract satisfied at the presentation boundary — never as a
-   dialog invoked from inside a ViewModel or a workflow. Otherwise the
-   destructive path becomes the one path that cannot be verified.
+   environment-modifying repair. That approval is expressed as an interaction
+   contract **declared in L3** (Section 5.5) and satisfied at the presentation
+   boundary — never as a dialog invoked from inside a ViewModel or a workflow.
+   Otherwise the destructive path becomes the one path that cannot be verified.
+
+   The layer matters, and getting it wrong defeats the rule. The contract cannot
+   live in L5: its consumer is an L4 workflow, L4 may not depend on L5, and
+   `DevServer.Core` may not reference `DevServer.App`. A contract placed in L5
+   forces the ViewModel to obtain approval *before* invoking the workflow, which
+   is the very arrangement this rule exists to prevent — the workflow then has no
+   way to require approval, only a convention that someone asked first.
+
+   Consequence for verification: a test can drive the workflow with an approval
+   contract that refuses, and assert that nothing was modified.
 
 6. **Domain objects are not bound directly to editable UI.** ViewModels expose
    presentation-shaped state. This keeps binding requirements from contaminating
@@ -834,7 +1207,45 @@ obligation, no formatting, no culture handling and no awareness that a UI exists
    instance.
 
 10. **No visual value is hardcoded.** Colors, sizes, spacing and radii come from
-    the design system, so both themes and DPI scaling work by construction.
+    the design system, so **theming** works by construction: switching the theme
+    swaps one resource set and no view is touched.
+
+11. **Display scaling is a separate mechanism, and design tokens do not provide
+    it.** Tokens make a value *replaceable*, not *scalable*; a token holding a
+    fixed size is as wrong at 150% as a literal would be. Correct scaling
+    requires three things the design system cannot supply on its own: the
+    application declares per-monitor DPI awareness in its manifest, iconography
+    is vector rather than raster, and layouts are verified at 100%, 125% and 150%
+    including a monitor change while the window is open. `11` requires the
+    interface to remain usable across supported displays; this rule is how that
+    is met. Verification belongs to Phase 6 (`13`, slice 6.3).
+
+12. **Layout direction and culture are structural, not a translation pass.**
+    CR-7 is answered — Arabic and English with full right-to-left support — and an
+    answered decision must produce a rule, or it changes nothing. Four
+    consequences, each of which is expensive to retrofit and cheap to establish
+    first:
+
+    - **No view encodes a direction.** Layouts are expressed in leading/trailing
+      terms rather than left/right, so mirroring is a property of the shell, not
+      an edit to every screen. A view that positions by absolute side is a defect
+      in right-to-left, and the defect is invisible until someone switches
+      language.
+    - **Direction is applied once, at the shell root**, before any view is
+      constructed — never per view, which produces screens that disagree with each
+      other.
+    - **Culture is applied before the first window exists** (Section 14.2, stage
+      8), so no message, date or number is ever briefly rendered in the wrong
+      culture, and any startup failure after that stage is reported in the user's
+      own language.
+    - **Machine-readable values are not culture-formatted.** Paths, versions,
+      identifiers, port numbers and log content stay invariant and left-to-right
+      regardless of the interface language. A version number reordered by
+      bidirectional text is unreadable, and a path reordered by it is wrong.
+
+    No user-facing string is embedded in a view or a ViewModel; strings resolve
+    from per-culture resources. This is what makes "the presentation layer decides
+    how to say it" (Section 17.3, rule 5) achievable rather than aspirational.
 
 ## 7.3 View–ViewModel Association
 
@@ -877,13 +1288,19 @@ mutable application state.
 
 ### Category C — Application services (declared L5, realized L6)
 
-Services that exist only because there is a user interface: navigation, dialogs
-and confirmations, notifications, theming, and presentation-level culture
-handling.
+Services that exist only because there is a user interface: navigation, dialogs,
+notifications, theming, and presentation-level culture handling.
 
 **Responsibility:** let ViewModels express interaction intent without referencing
 any UI type. This is the mechanism that keeps rule 7.1 ("ViewModel never owns a
 UI type") enforceable rather than aspirational.
+
+**Excluded from this category: any interaction a workflow requires.** Repair
+approval is *not* an application service. Its consumer is an L4 workflow, so
+declaring it here would place it beyond the reach of the only code that needs it
+(Sections 5.5, 6.12, 7.2 rule 5). The dividing test is who cannot proceed without
+the answer: if it is a ViewModel, the contract belongs here; if it is a workflow,
+it belongs in L3.
 
 ### Category D — Operation services (L4, transient)
 
@@ -1061,6 +1478,26 @@ Architectural consequences:
 - **A proposal to store something in both places is a specification conflict**,
   resolved in the documents and not worked around in code.
 
+**One bounded exception — the installation record.** "Reference, never copy" is a
+rule about *configuration*. Applied to the record of what an operation actually
+did, it produces a defect. Declarations are shipped product content: they are
+replaced on every application update and they are human-editable by design. If
+the record of an installed Package holds only an identifier, then removing or
+repairing that Package reads **today's** declaration to undo **yesterday's**
+installation. A changed layout between versions then means the removal deletes
+paths that were never created and leaves behind the ones that were — a direct
+breach of Rule 16 (updates preserve what exists), C26 (removing a Package does
+not affect unrelated Packages) and Rule 12 (same operation, same result).
+
+Therefore: when a state-modifying operation completes, the operational store
+records **what was actually done** — the resolved paths, the resolved version and
+the declaration revision in force at the time. This is not a cached copy of
+configuration; it is operational data of exactly the kind rule 2 assigns to
+SQLite, and it is never read as configuration. Storage rule 4 is not weakened:
+the declaration remains the single authority for *what a Package is*, and the
+installation record is the single authority for *what happened on this machine*.
+Those are different data.
+
 ## 10.5 Synchronization Rules
 
 **There is no synchronization between the two stores, by design.**
@@ -1138,10 +1575,13 @@ Theme, Update Preferences and Download Location.
 
 **Isolation:** one set per installation, per user.
 
-**Undetermined:** the scope of the Language setting — whether Version 1 must ship
-more than one language, and whether right-to-left layout is required — **CR-7**.
-The meaning of Update Preferences, given that no document specifies application
-self-update — **CR-8**.
+**Language — settled.** **CR-7 is answered** (Section 21): Arabic and English,
+with full right-to-left support. The architectural consequences are in Section
+7.2 rule 12; they are structural, not a later addition.
+
+**Undetermined:** the meaning of Update Preferences, given that no document
+specifies application distribution or self-update — **CR-8**, now blocking for
+Phase 6.
 
 ## 11.3 Project Configuration
 
@@ -1153,7 +1593,18 @@ configuration, and require that changes to one Project never affect another.
 as a side effect of loading another Project's. Isolation is a property of the
 storage layout, not of caller discipline.
 
-**Store:** undetermined — **CR-5**.
+**Store: JSON, one file per Project** (**CR-5**, answered in Section 21) — under
+the application's own configuration directory, and **never inside the Project's
+own directory**. CR-5 fixes the format and the one-file-per-subject rule; the
+*location* follows from `04-PROJECT_SYSTEM.md`, which forbids an import from
+modifying the project files and forbids a removal from deleting them. A settings
+file written into the source tree would breach the first guarantee on the user's
+first configuration change, and force a choice between leaving litter behind and
+deleting a user file on the second.
+
+Note that this differs from Package Configuration below, which lives *inside* the
+versioned root. The two are not inconsistent: an installation root is this
+application's to write in, and a source tree is the user's.
 
 ## 11.4 Package Configuration
 
@@ -1165,7 +1616,18 @@ unrelated Packages.
 Package may exist in several versions, configuration isolation must not be
 weaker than version isolation (`03`).
 
-**Store:** undetermined — **CR-5**.
+**Store: JSON, one file inside the versioned installation root** (**CR-5**,
+answered in Section 21). The location is what makes the isolation structural
+rather than disciplined: configuration for one version cannot be reached while
+holding another version's root, because it is not there. The file also carries
+the Package identity and version it belongs to, so a root that was copied rather
+than installed is refused instead of read under the wrong meaning — the location
+implies the identity, and a store that trusted the implication would be trusting
+a path.
+
+`10-TECHNOLOGY_STACK.md` forbids human-editable configuration in SQLite, which is
+why the installation *record* and the configuration *values* are in different
+stores even though both describe one installed Package.
 
 ## 11.5 Configuration Loading Order
 
@@ -1262,11 +1724,66 @@ From `06`:
 - **A partial or failed retrieval never produces a usable artifact.** Integrity is
   verified before an artifact is offered for installation.
 
-## 12.5 Undetermined
+## 12.5 Trust Chain
 
-The Official Repository is named but never defined by any approved document —
-**CR-6**. This also determines what constitutes a trusted source for artifact
-verification.
+C38 requires that untrusted content is not executed and that artifacts are
+verified before use. "Verified" is meaningless until three things are stated:
+against what, using a reference from where, and over what transport. The
+architecture states them, because the answer is derivable from `11` and does not
+require a decision.
+
+1. **Transport is authenticated and encrypted.** Artifacts are retrieved over
+   HTTPS with certificate validation enabled. Disabling validation, accepting an
+   arbitrary certificate, or falling back to an unencrypted transport on failure
+   are all prohibited — a failed retrieval is a reported condition (Section 12.4),
+   never a reason to lower the bar.
+
+2. **The integrity reference does not travel with the artifact.** An expected
+   hash or signature carried by the same declaration that supplies the download
+   location proves only that the file matches what that file said it should be.
+   The reference must come from a source the application already trusts — content
+   shipped with the application, or a source signed by a key shipped with it.
+   What that source is depends on **CR-6**.
+
+3. **Verification precedes use, and "use" includes extraction.** An unverified
+   artifact is never unpacked, never executed and never placed in an installation
+   location. Extraction targets are resolved and confirmed to remain inside their
+   intended root before any entry is written (C37).
+
+4. **Resolution follows verification, and what runs is what was approved.** An
+   operation whose steps resolve against the retrieved artifact is described to the
+   user from its *declared plan*, then resolved once the artifact is verified. The
+   resolved steps are compared against the approved plan before the first of them
+   runs; a mismatch refuses the operation with the environment untouched. This rule
+   exists because rules 1–3 fix an order — approve, retrieve, verify, run — that
+   makes a fully resolved step impossible to produce at the moment the user is
+   asked. The consequence is that an approval names a declared target rather than a
+   resolved absolute path, and the comparison above is what keeps that from becoming
+   consent given under one description and used under another.
+
+Why this is stated at architecture level rather than left to implementation: the
+application may run with elevation (**CR-13**). Retrieving a file over an
+unauthenticated channel and executing it with administrative privilege is not a
+package manager — it is a remote-code-execution path installed on the developer's
+machine by design. See C44, C45, C46.
+
+## 12.6 The Two Origins
+
+**CR-6 is answered (Section 21), and it supplies rule 2's trusted source.** The two
+origins never coincide:
+
+| | Origin | Shipped with the application |
+|---|---|---|
+| The artifact | The vendor's own HTTPS distribution point, named per version in the declaration | No |
+| Its expected hash | The integrity index, addressed by the declaration's `reference` | **Yes** |
+
+A single origin for both would satisfy the letter of "verify before use" and none of its
+purpose. That is why the declaration format carries a *reference into* the index and never
+a hash, and why the parser rejects a version that omits it.
+
+The Local Cache Repository is a location, not an origin: **an artifact taken from it is
+verified against the same index as one taken from the network.** A cache that skipped
+verification would be the cheapest way to get arbitrary content extracted on the machine.
 
 ---
 
@@ -1327,8 +1844,10 @@ Each detected issue carries the four elements `07` requires:
 **Rules:**
 1. **Explicit user approval precedes any environment-modifying repair.**
    `07-DIAGNOSTICS_AND_REPAIR.md` states this directly. Architecturally, approval
-   is a declared interaction contract satisfied at the presentation boundary —
-   never a dialog invoked from inside the workflow (Section 7.2, rule 5).
+   is an interaction contract **declared in L3** (Section 5.5) and satisfied at
+   the presentation boundary — never a dialog invoked from inside the workflow
+   (Section 7.2, rule 5). The Repair Manager depends on that contract, not on any
+   application service, which is what allows a refusal to be exercised in a test.
 2. **Scope is restricted to the components related to the reported issue.** A
    repair that touches anything else is out of contract.
 3. **Repair follows the Rule 6 workflow discipline**, like every other
@@ -1336,6 +1855,15 @@ Each detected issue carries the four elements `07` requires:
 4. **On failure, the environment is preserved as safely as possible and the
    outcome is reported** (`07`, Failure Handling; Rule 13). A repair that fails
    silently is worse than one that never ran.
+
+   "Preserved as safely as possible" is a mechanism, not an intention. Before a
+   repair alters state that it did not create — a configuration file, a service's
+   configured state, an installed layout — the prior state is captured through the
+   restore-point contract (Section 6.12), and a failure mid-operation restores it
+   or reports precisely why it could not. Without a captured prior state there is
+   nothing to preserve, and the failure leaves the developer's environment in a
+   condition worse than the fault that was being repaired. What must be captured,
+   and for which operation classes, is **CR-23**.
 5. Repair Manager depends only on Health Manager, Package Manager and Service
    Manager, exactly as `02` permits.
 
@@ -1380,19 +1908,29 @@ affected capability unavailable and the condition reported.
 
 ## 14.2 Sequence
 
+> **Corrected in Phase 1 implementation.** The original ordering in this section placed
+> the dependency graph at stage 8, after configuration and storage. That cannot be
+> implemented as written: the configuration and storage services are resolved *from* the
+> container, so the container must exist before the stages that use them. Path
+> *resolution* likewise has to precede logging, because the log location comes from it —
+> though path *creation* can follow. The ordering below is corrected and is what the
+> implementation does. The intent is unchanged: every stage's failure is reportable by the
+> stages already completed.
+
 | # | Stage | Purpose | Failure policy |
 |---|---|---|---|
 | 1 | Process start | The application process begins | — |
 | 2 | **Global error handling established** | All failure channels hooked before any other work: user-interface thread, background threads, unobserved asynchronous operations | Fatal — without this, nothing later can be reported |
-| 3 | **Logging established** | Sink configured, retention applied, application start recorded | Degraded — the application continues without file logging, and the condition is surfaced |
-| 4 | **Application paths resolved** | Data, configuration, cache and log locations resolved and created if absent. Nothing is ever written to the installation directory | Fatal — no writable location means no reliable operation |
-| 5 | **Application Configuration loaded and validated** | Section 11.5, stage 2 | Degraded — defaults apply, invalid configuration is preserved and not applied, user notified. Startup never fails because of a settings file |
-| 6 | **Operational storage opened** | Store opened or created; schema version checked and brought current transactionally | Fatal — the application cannot function without operational storage |
-| 7 | **Declarative catalog loaded** | Package Templates and Repository Definitions read and validated | Degraded per declaration — an invalid declaration is excluded and reported; the rest remain usable. See **CR-10** |
-| 8 | **Dependency graph composed** | All registrations applied, lifetimes set, graph built and validated | Fatal — a missing registration is a defect, not a runtime condition |
-| 9 | **Theme and language applied** | From Application Configuration | Degraded — defaults apply |
-| 10 | **Shell presented** | The main window appears in an empty or skeleton state | Fatal if it cannot be presented |
-| 11 | **Deferred load** | Registered Projects, installed Packages and current status load asynchronously, with visible progress | Degraded — failures appear in the interface as reportable conditions, not as startup failures |
+| 3 | **Application paths resolved** | Locations derived from the platform's user folders. Pure resolution; nothing touches the disk, which is what allows logging to be configured from the result | Fatal — nothing later can proceed without locations |
+| 4 | **Logging established** | Sink configured, rolling and retention applied, application start recorded | Degraded — the application continues without file logging, and the condition is surfaced |
+| 5 | **Writable directories created and verified** | Configuration, data, cache and log directories created if absent. Nothing is ever written to the installation directory | Fatal — an application that cannot write cannot record what went wrong |
+| 6 | **Dependency graph composed** | All registrations applied, lifetimes set, graph built and validated | Fatal — a missing registration is a defect, not a runtime condition |
+| 7 | **Application Configuration loaded and validated** | Section 11.5, stage 2 | Degraded — defaults apply, invalid configuration is preserved and not applied, user notified. Startup never fails because of a settings file |
+| 8 | **Language and theme applied** | From Application Configuration, before anything is shown, so no other language or theme is ever briefly visible and any later failure is reported in the user's own language | Degraded — defaults apply |
+| 9 | **Operational storage opened** | Store opened or created; schema version checked and brought current transactionally | Fatal — the application cannot function without operational storage |
+| 10 | **Declarative catalog loaded** | Package Templates and Repository Definitions read and validated. *Phase 2 onwards; Phase 1 has no catalog* | Degraded per declaration — an invalid declaration is excluded and reported; the rest remain usable. See **CR-10** |
+| 11 | **Shell presented** | The main window appears in an empty or skeleton state | Fatal if it cannot be presented |
+| 12 | **Deferred load** | Registered Projects, installed Packages and current status load asynchronously, with visible progress | Degraded — failures appear in the interface as reportable conditions, not as startup failures |
 
 ## 14.3 Startup Rules
 
@@ -1405,7 +1943,21 @@ affected capability unavailable and the condition reported.
 4. **A degraded stage never silently degrades.** The condition is visible to the
    user, not only present in the log.
 5. **Stage order is fixed.** Reordering stages changes what can be reported about
-   a failure and is an architecture change.
+   a failure and is an architecture change — which means it is made **here
+   first**, then implemented (Rule 15, C34). The correction recorded above is the
+   worked example: the ordering as originally written could not be implemented,
+   the implementation diverged, and the divergence was carried in a code comment
+   rather than in this document. That sequence is the wrong one. A stage order
+   that cannot be implemented is a defect in this section, and the remedy is to
+   correct this section.
+
+6. **Every stage is resolved from the composed graph, except those that must
+   precede it.** Stages 1–5 exist to make failure reportable and to establish
+   where things live; they are constructed directly by the composition root and
+   registered into the graph as ready instances at stage 6. Nothing is
+   constructed twice. A second instance of the configuration service or a second
+   connection to the operational store is a Rule 12 defect, not an
+   implementation detail (Section 8.4).
 
 ---
 
@@ -1425,7 +1977,7 @@ undescribed condition (Rule 13, `11` Reliability).
 | 1 | **Shutdown requested** | User closes the application, or a fatal condition triggers deliberate exit |
 | 2 | **In-progress operations resolved** | Running workflows are cancelled cooperatively or allowed to reach a safe point. A state-modifying operation is never abandoned mid-step |
 | 3 | **User consulted if state is at risk** | If an operation cannot be safely interrupted, the user is informed rather than having work terminated silently |
-| 4 | **Running services handled** | Services started by the application are dealt with according to the policy that **CR-4** must establish |
+| 4 | **Running services handled** | Child processes the application owns for the length of a session are stopped (**CR-4**); **registered Windows services are left alone** (**CR-4 revision 2**) |
 | 5 | **Presentation released** | Views and ViewModels disposed; subscriptions removed; timers stopped |
 | 6 | **Application state persisted** | Any pending application state written, atomically |
 | 7 | **Storage released** | Outstanding transactions completed or rolled back; connections closed |
@@ -1450,11 +2002,37 @@ undescribed condition (Rule 13, `11` Reliability).
    correctness under abrupt termination is a storage property, not a shutdown
    property.
 
-## 15.4 Undetermined
+## 15.4 Service Disposition on Exit
 
-What happens to services started by the application when it exits — stop them,
-leave them running, or ask the user — is not specified by any approved document,
-and Rule 12 requires a defined answer. **CR-4**.
+**CR-4 is answered** (Section 21): stage 4 stops the services the application
+started, and only those. Services it did not start are never touched, and the user
+is not prompted — `08` Workflow 5 already requires stopping a Project to halt the
+components that Project started and no others, and exit is that same event for every
+Project at once.
+
+Each stop is bounded. A service that has not exited within the bound is reported and
+the sequence continues (rule 4 above); it is never terminated mid-write to force the
+issue, because an abruptly killed database server is precisely the partially written
+state Rule 13 exists to prevent.
+
+**CR-4 revision 2 narrows what that paragraph applies to, and the narrowing is the whole
+of stage 4 today.** CR-3 made a controllable service a **registered Windows service**. The
+application installed it; Windows owns its lifetime, and its start type is a choice the
+operating system records as the user's. Stopping it because a window closed would be this
+application overruling that choice — a service the user set to start at boot would stop
+every time they close this one. So:
+
+- **Child processes owned for the length of a session are stopped**, exactly as CR-4 says,
+  bounded and reporting any that did not stop. **This build owns none**, which is a fact
+  about the mechanism CR-3 chose rather than an unfinished stage.
+- **Registered services are left alone.** Whether one runs is answered in the Service
+  Manager, deliberately, and not as a side effect of closing the window.
+
+Stage 4 is therefore **empty by decision**, and it is the only stage in this sequence whose
+correct implementation is to do nothing. The stage remains in the sequence with the reason
+in it, so that nothing owned for the length of a session ever has to invent a place to be
+released — and so that its emptiness is not read as the Service Manager having been
+forgotten.
 
 ---
 
@@ -1469,7 +2047,7 @@ technology is implementation-defined remains genuinely true:
 |---|---|
 | **Abstraction** (X / L3) | Every module and service records events through a logging abstraction it receives by injection. No module names a logging product |
 | **Sink** (L1) | The concrete recording mechanism: destination, format, rolling, retention |
-| **Initialization** (Composition Root) | The sink is configured once, at startup stage 3, before any other subsystem |
+| **Initialization** (Composition Root) | The sink is configured once, at startup stage 4 — after path resolution, because the log location is derived from it, and before every other subsystem (Section 14.2) |
 
 Because only the Composition Root and one L1 implementation know the concrete
 mechanism, replacing it affects two places and no module.
@@ -1517,9 +2095,20 @@ troubleshooting):
 ## 16.4 Library Selection
 
 `10-TECHNOLOGY_STACK.md` states that logging technology is implementation-defined
-and requires documented justification for every dependency. **No logging library
-is selected by this document.** The architecture is deliberately
-library-neutral, and any selection requires approval — **CR-11**.
+and requires documented justification for every dependency, so the selection
+required a decision. **CR-11 is answered** (Section 21): an external structured
+logging sink is approved.
+
+The architecture remains library-neutral in the sense that matters. The selected
+product is named in exactly two places — the composition root and the single
+Infrastructure type that configures the sink. Every other type in the solution
+logs through the L3 abstraction (Section 5.9) and cannot name the product even by
+accident, because `DevServer.Core` and `DevServer.Packages` do not reference it.
+Replacing the product is a change to those two places. This is what keeps `10`'s
+"implementation-defined" genuinely true rather than nominally true.
+
+`13-IMPLEMENTATION_PLAN.md` Section 6.1 records the dependency and its
+justification.
 
 ## 16.5 Relationship to Operation History
 
@@ -1592,7 +2181,7 @@ operation. The presence of such entries in a log is itself a finding.
 5. **The presentation boundary is where a failure becomes a message.** Domain and
    application layers never format user-facing text; they describe what happened,
    and the presentation layer decides how to say it (this is also what makes
-   language support a presentation concern — see **CR-7**).
+   language support a presentation concern — Section 7.2 rule 12).
 6. **Cancellation is not failure.** A cancelled operation reports as cancelled,
    with a defined resulting state.
 
@@ -1726,7 +2315,9 @@ document. A violation is a defect, not a style disagreement.
 | C27 | Repository operations never install, configure, start or modify anything | `06` |
 | C28 | Detection never modifies; repair never runs unapproved; validation never trusts the repair's own report | `07` |
 | C29 | The user-interface thread is never blocked; long operations are cancellable and report progress | `11` |
+| C48 | No view encodes a layout direction and no user-facing string is embedded in a view or ViewModel; direction and culture are applied once, at the shell root, before any view is constructed, and machine-readable values stay culture-invariant | `11`, CR-7, Section 7.2 rule 12 |
 | C30 | No silent failure anywhere in the solution | Rule 13, `11` |
+| C43 | An operation that alters state it did not create captures that state first, and a mid-operation failure either restores it or reports precisely why it could not | Rule 13, `07`, CR-23 |
 
 ## 19.4 Scope
 
@@ -1745,18 +2336,35 @@ document. A violation is a defect, not a style disagreement.
 |---|---|---|
 | C37 | External input — files, paths, declarations, retrieved artifacts, project locations — is validated before use | `11` |
 | C38 | Untrusted content is not executed; artifacts are verified before use | `11` |
-| C39 | Application data and configuration are protected against unintended modification | `11` |
+| C39 | Application data and configuration are protected against unintended modification: a configuration file carries a version marker, is validated before it is applied, and a file that fails validation is preserved and reported rather than repaired silently (Sections 10.6, 11.5). Detection, not prevention — `10.3` makes these files human-editable by design | `11` |
 | C40 | Nothing is written to the installation directory; user data lives in the user's application data locations | `11` |
 | C41 | User-facing messages disclose no internals | `11` |
 | C42 | No sensitive value appears in logs or messages | `11` |
+| C44 | Artifacts are retrieved over an authenticated, encrypted transport with certificate validation enabled; no downgrade and no validation bypass, on any code path | `11`, Section 12.5 |
+| C45 | The integrity reference for an artifact originates from a source trusted independently of the artifact's own declaration; a declaration that supplies both the location and its own expected hash verifies nothing | `11`, Section 12.5, CR-6 |
+| C46 | The machine-modification boundary is declared before any code crosses it: what the application may alter outside its own data locations, and whether it runs elevated, is decided (CR-13, CR-16) and recorded here — never inferred from what an operation happens to need | `11`, Rule 10, Sections 2.1, 12.5 |
+| C47 | A declaration never carries a command line, script or executable content for the application to run; declarations are interpreted into generic steps, never executed | `11`, Sections 5.6, 18.3 |
 
 ---
 
 # 20. Architecture Validation
 
-The architecture is validated **before** implementation begins. Validation is a
-review activity against the approved documents — not a test run, since no code
-exists at this stage.
+Validation of this architecture is **mixed, and deliberately so**. Revision 1.0
+described it as review only, "since no code exists at this stage" — that was true
+when it was written and is no longer true: Phase 1 exists on disk, and the gates
+below now depend on checks that run.
+
+- **Reviewed:** ownership, scope, deliverability and traceability — G1, G6, G7,
+  G9, G13. No test can judge whether a responsibility has an owner.
+- **Executed:** structural conformance — project references, layer rules, module
+  edges (Section 6.14) and Core independence. These fail the build or they are
+  not enforced at all (Section 3.6, gate G14).
+- **Decided:** clarification closure — G12 — which is neither reviewed nor
+  executed but answered by the person who owns the decision.
+
+A gate whose evidence does not yet exist is **Pending or Failing, never
+Passing**. Declaring a gate passed on the strength of a mechanism that has not
+been built is how a review closes a finding without fixing it.
 
 ## 20.1 Validation Gates
 
@@ -1773,7 +2381,9 @@ exists at this stage.
 | **G9 — Scope conformance** | Does anything here exist for a capability outside `01`'s Version 1 scope? | No element is present without a Version 1 requirement behind it |
 | **G10 — Verifiability** | Can the capabilities of `12-TEST_ACCEPTANCE_SPECIFICATION.md` be verified against this structure? | Every acceptance area is reachable below the user interface |
 | **G11 — Non-functional support** | Does the structure make `11`'s quality attributes achievable? | Startup ordering, asynchronous operation, isolation, validation and logging are all structurally provided |
-| **G12 — Clarification closure** | Are all blocking clarification requests answered? | Section 21 has no unanswered blocking entry |
+| **G12 — Clarification closure** | Are all blocking clarification requests answered? | Section 21 has no unanswered blocking entry **for the phase about to begin**. The authoritative list is Section 21's Blocking column; Section 20.3 restates it and must never disagree with it |
+| **G13 — Deliverability** | Can the approved architecture be delivered to a user's machine, and does something in the plan produce that artifact? | A named work item produces an installable, signed artifact and a defined disposition for self-update (CR-8). An architecture that only ever runs from a build output has not been shown to satisfy `09`'s release criteria. The work items exist — `13` slices 6.4–6.6 — but **the gate fails until CR-8 answers what the deliverable is, whether it is signed, and whether self-update is in scope** |
+| **G14 — Enforcement** | Is every structural constraint enforced by something other than a reviewer's attention? | C2, C3, C6, C7 and C9 are covered by executable checks in `DevServer.Tests` (Section 3.6). Section 20.4 rule 5 requires re-checking per phase; a gate re-checked only by reading is a gate that erodes silently |
 
 ## 20.2 Traceability Matrix
 
@@ -1781,6 +2391,7 @@ exists at this stage.
 |---|---|
 | `00` Rules 1–18 | Section 2.3, Section 5, Section 19 |
 | `01` Version 1 scope | Section 6 modules; Section 19.4 |
+| `01` Development Profiles | **Unassigned — CR-21.** `01` requires this capability, `10` assigns its storage to JSON, and no module in Section 6 owns it. It is the one Version 1 capability that had neither an owner nor a question until this revision |
 | `02` Modules and relationships | Section 6, Section 6.11 |
 | `03` Package System | Package Manager (6.2), Package Definition layer (5.6), Version Manager (6.4) |
 | `04` Project System | Project Manager (6.1), Section 14 lifecycle ordering |
@@ -1799,14 +2410,51 @@ exists at this stage.
 The architecture is checked against `09-IMPLEMENTATION_ROADMAP.md` to confirm no
 phase requires an element scheduled later:
 
-| Phase | Required elements | Available |
-|---|---|---|
-| 1 Foundation | Composition Root, logging, error handling, configuration, storage, shell | Yes |
-| 2 Package Management | Package Definition layer, Package Manager, Version Manager, retrieval contract | Yes, subject to CR-1 and CR-6 |
-| 3 Project Management | Project Manager, Service Manager, Configuration Manager, Environment | **Blocked by CR-2, CR-3, CR-5** |
-| 4 Repository | Repository Manager, transport, cache | Yes, subject to CR-6 |
-| 5 Diagnostics and Repair | Health Manager, Repair Manager, diagnostics pipeline | Yes |
-| 6 Stabilization | All of the above | Yes |
+**This table restates Section 21's Blocking column. It is not an independent
+list.** Where the two disagree, Section 21 governs and this table is the defect —
+an earlier revision of this table omitted four blocking requests, which made the
+G12 gate pass on an incomplete reading.
+
+| Phase | Required elements | Blocking requests (from Section 21) | Available |
+|---|---|---|---|
+| 1 Foundation | Composition Root, logging, error handling, configuration, storage, shell, localization, shutdown | CR-7, CR-9, CR-11, CR-20 — **answered**. CR-4, CR-13, CR-18 — **open** | Slices naming none of the open three may proceed; the phase cannot close |
+| 2 Package Management | Package Definition layer, Package Manager, Version Manager, retrieval contract, restore-point mechanism, approval contract, Operation History | CR-1, CR-6, CR-12, CR-14, CR-17, CR-22, CR-23 — all open | Slices naming none of these may proceed; the phase cannot close |
+| 3 Project Management | Project Manager, Service Manager, Configuration Manager, Environment, Package Configuration, Development Profiles | CR-2, CR-3, CR-4, CR-5, CR-15, CR-16, CR-21 — all open | Slices naming none of these may proceed; the phase cannot close |
+| 4 Repository | Repository Manager, transport, cache, version listing, package update | none of its own — inherits CR-6 from Phase 2 | Proceeds once CR-6 is answered for Phase 2 |
+| 5 Diagnostics and Repair | Health Manager, Repair Manager, diagnostics pipeline, approval contract, restore points | none of its own — inherits CR-23 from Phase 2 | Proceeds once CR-23 is answered for Phase 2 |
+| 6 Stabilization | All of the above, plus packaging, signing and distribution | CR-8 | Slices other than 6.4–6.6 may proceed; the phase cannot close |
+
+Two entries changed status and the reasons are worth stating, because both were
+previously read as safe:
+
+- **Phase 1 is blocked by CR-13 and CR-18**, both moved forward from later
+  phases. Elevation determines the application manifest and the process model,
+  and both are Phase 1 artifacts: a Phase 1 that ships a manifest chosen by
+  default has answered CR-13 by accident, and reversing that answer later
+  invalidates the composition root, Section 2.1 and Section 14. CR-18 decides
+  whether the operational store is opened under an exclusive lock — stage 9 of
+  Section 14.2 declares a storage failure fatal, so two instances is not a
+  preference but a startup-behavior decision.
+- **Phase 3 gained CR-4, CR-15, CR-16 and CR-21.** The first three were already
+  marked blocking for Phase 3 in Section 21 and were simply missing here. CR-21
+  is new: `01` requires Development Profiles and no module owns them.
+- **Phase 2 gained CR-14 and CR-17**, promoted from non-blocking. Both had been
+  named as gates on individual slices in `13` while this register called them
+  optional — a third list, which is the defect the consolidation existed to
+  remove. Promoting them is the correct resolution rather than deleting the
+  gates: detection method determines the structure of the discovery slice, and
+  removal semantics determine what the removal slice does with files and
+  configuration. Neither slice can be built against an unanswered question.
+- **Phases 4 and 5 have no blocking requests of their own.** Revision 1.1 of this
+  table listed CR-6 under Phase 4 and CR-23 under Phase 5; Section 21 marks both
+  for Phase 2, where they are first needed. A request is listed against the
+  earliest phase that needs it, and later phases inherit the answer.
+
+**Blocking is per slice, not per phase.** A phase with an open request is not
+frozen: the slices that name that request wait, the rest proceed, and the phase
+cannot be *closed* until every request it carries is answered. Reading it as
+whole-phase blocking would have frozen all six phases at once, including work
+already completed. See Section 22.
 
 ## 20.4 Validation Method
 
@@ -1819,9 +2467,23 @@ phase requires an element scheduled later:
    before any module code is written. A structure that permits a forbidden
    reference has not been implemented as specified, regardless of whether the
    reference exists yet.
-5. **Per-phase re-validation**: gates G3, G4, G5, G6, G8 and G9 are re-checked at
-   the end of every phase, because architectural erosion is incremental and is
-   never visible in a single change.
+5. **Per-phase re-validation**: gates G3, G4, G5, G6, G8, G9 and G14 are
+   re-checked at the end of every phase, because architectural erosion is
+   incremental and is never visible in a single change.
+
+   Because erosion is invisible per change, re-checking it by reading does not
+   work — a reviewer comparing one commit against `02` will not see the fifth
+   small edge added over four months. G3, G4, G5 and the module-edge half of G8
+   are therefore carried by the executable conformance checks of Section 3.6, and
+   the per-phase activity is confirming those checks still cover the constraints,
+   not re-deriving them by hand. What genuinely needs human review is G6, G9 and
+   G13 — ownership, scope and deliverability — which no test can judge.
+
+6. **Correction discipline.** When implementation reveals that a section of this
+   document cannot be implemented as written, the document is corrected and
+   re-approved *before* the implementation diverges from it. A divergence
+   recorded only in a code comment is an undocumented architectural decision
+   (C34), regardless of how well it is explained there.
 
 ---
 
@@ -1832,52 +2494,1659 @@ approved specifications are silent. Each item below is a request for a decision,
 not a proposal. Items marked **BLOCKING** must be answered before the named
 phase begins.
 
-These consolidate and supersede the questions raised in
-`13-IMPLEMENTATION_PLAN.md`; the mapping is given for traceability.
+**Answered on 2026-07-31, before Phase 1 implementation began:**
+
+| # | Decision |
+|---|---|
+| **CR-7** | Arabic **and** English, with full right-to-left support. Implemented in Phase 1: string resources per culture, culture applied before any window is created, `FlowDirection` and `Language` set at the shell root, machine-readable values (paths, versions) pinned left-to-right. |
+| **CR-9** | A test project is authorized. `DevServer.Tests` exists; test-only dependencies never ship with the application. |
+| **CR-11** | Serilog is approved as the structured-logging sink. It is named only in the composition root and in one Infrastructure type; every other type logs through `ILogger<T>`. |
+| **CR-20** | .NET SDK 10.0.302 with the Windows Desktop runtime 10.0.10, confirmed present. The repository path contains `#`, which was smoke-tested against a WPF build before the solution was created. |
+
+**Answered on 2026-07-31, closing the Phase 1 gates:**
+
+| # | Decision |
+|---|---|
+| **CR-13** | **The application runs as a standard user and never requests elevation**, and its machine-modification boundary is the current user's own scope. See below. |
+| **CR-18** | **Single instance per user.** A second launch activates the running instance and exits. See below. |
+| **CR-4** | **On exit, the application stops the services it started, and only those.** No prompt. See below. |
+
+**CR-13 — standard user, user-scoped boundary.**
+
+What the application may do:
+
+| Area | Permitted | Not permitted |
+|---|---|---|
+| Install locations | The user's own application data and a user-chosen download location | The installation directory, `Program Files`, anything machine-wide |
+| Ports | Above 1024 only; defaults chosen accordingly | 80, 443 or any port below 1024 |
+| Services | Child processes owned by the session that started them | Registering Windows services |
+| Registry | `HKEY_CURRENT_USER` only, and only if a Package declares it | `HKEY_LOCAL_MACHINE`, machine environment variables |
+| System files | None | The hosts file, firewall rules, certificate stores |
+
+Why this answer and not the alternative:
+
+1. **`11` weighs directly against elevation by default**, and Rule 10 forbids adding
+   a capability on assumption. Nothing in `01`–`12` requires machine-wide
+   installation; the product manages *one developer's* local environment.
+2. **Elevation would compound with the trust chain.** Section 12.5 exists because
+   this application downloads archives and executes installers. Doing that with
+   administrative privilege turns a package manager into a remote-code-execution
+   path on the developer's machine — the risk R7 names, at its maximum severity.
+3. **The alternative reopens the architecture.** Elevation admits only two shapes:
+   the whole application runs elevated, or a separate elevated helper does the
+   privileged work. The first is (2). The second introduces the process boundary
+   Section 2.1 does not have, and would reopen Sections 3, 4, 5, 14 and 15 — Rule 8
+   rejects that complexity when no requirement demands it.
+4. **The cost is real and acceptable.** Port 80 is unavailable, so a local web
+   server defaults to 8080 and a developer who wants port 80 configures it and
+   grants the reservation themselves. That is a smaller price than the security
+   posture in (2), and it is reversible: adding elevation later is an edit, whereas
+   shipping elevated and withdrawing it changes install locations and the process
+   model.
+
+**Consequences elsewhere.** A Package whose vendor installer requires elevation
+cannot be installed automatically in Version 1; the application reports that rather
+than silently prompting. This constrains **CR-3** without answering it — a Windows
+service cannot be registered without elevation, so the service-control mechanism is
+child processes unless CR-3 is answered by revisiting this decision. It also settles
+the Section 2.1 question: the single-process property holds, and C46's
+machine-modification boundary is the table above.
+
+**CR-18 — single instance per user.**
+
+A second launch signals the running instance to activate its window, then exits
+without starting.
+
+This is not a preference. Section 14.2 stage 9 opens the operational store and
+declares failure there fatal; two instances sharing one store and controlling the
+same child processes would break C21 (determinism), C22 (no unreported partial
+state) and Rule 12 directly — two windows could start and stop the same service
+while each believes it owns it. The mutual exclusion is per user, not per machine,
+because the store lives in the user's own application data: two different users on
+one machine have separate stores and may each run an instance.
+
+The check runs at stage 1, before the store is opened and before any window exists,
+so the second process consumes nothing it would have to release. Activation uses a
+named event — a signal, not a channel, which is why it does not reintroduce the
+service boundary Section 2.1 rules out.
+
+**CR-4 — stop what was started; leave the rest.**
+
+On exit the application stops the services it started, waits a bounded time for each,
+and reports any that did not stop. Services it did not start are never touched. The
+user is not asked.
+
+1. **It is the rule the product already has, applied at exit.** `08` Workflow 5
+   requires stopping a Project to halt "all components started for that Project — and
+   only those". Exit is the same event for every Project at once; a different policy
+   at exit would be a second rule for the same question.
+2. **Leaving them running is a defect, not a convenience.** The user closes the
+   window and a database server keeps holding its port with no interface left to
+   stop it. The next launch then reports a port conflict — a diagnostic category in
+   `07` — caused by the application's own previous run.
+3. **Asking is worse than either.** A prompt on every exit is a prompt on a routine
+   action, and Rule 12 requires a defined, predictable answer rather than one the
+   user re-decides each time.
+4. **Bounded, per Section 15.3 rule 4.** A service that does not stop within the
+   bound is reported and shutdown continues. Shutdown never hangs on a process that
+   will not exit, and never terminates one mid-write to force the issue.
+
+Version 1 has no services yet — they arrive with the Service Manager in Phase 3.
+What Phase 1 owes is the shutdown *sequence* with this policy recorded in it, so
+that Phase 3 fills a stage that already exists rather than inventing one.
+
+**Answered on 2026-07-31, opening Phase 2:**
+
+| # | Decision |
+|---|---|
+| **CR-1** | **A dedicated specification was produced and its format demonstrated before approval: `17-PACKAGE_DECLARATION.md`.** The outcome is the closed-set one — six generic step kinds. Declarations are shipped product content; a user may not supply their own in Version 1. |
+| **CR-17** | **Detection is two-stage.** Locate read-only from three declared sources — a standard folder plus relative path, the user's `PATH`, or an `HKEY_CURRENT_USER` key. Then confirm by invoking the located executable with a declared version argument, bounded and captured. |
+
+**CR-1 — what the demonstration changed.**
+
+The format was not approved on argument. `17` §4 expresses install, update, repair,
+remove, discovery and diagnostics for three tools chosen to break a naive format in
+three different ways — an archive, a server that initializes its own data directory
+before it will start, and a vendor installer. All three compose from the same six
+step kinds with no branch on identity.
+
+**The proof corrected the claim it was testing.** Section 2.2 previously read "adding
+a tool must be a data addition, not a code change", unqualified. That is true for a
+tool whose operations compose from existing kinds and false for one that needs a new
+kind. The wording is now explicit about both halves, because the unqualified version
+would have been falsified the first time someone met a novel tool under deadline —
+quietly, by a branch, with nothing to catch it.
+
+One limit is recorded rather than hidden (`17` §4.4): a tool that stores state inside
+its own program directory would need a step kind that relocates it. That kind is not
+being invented now, because no Version 1 tool needs it and Rule 8 rejects complexity
+without measurable value. The point of a closed set is that adding the seventh kind
+is a visible, reviewed change.
+
+**Declarations are not user-supplied in Version 1.** A declaration selects executables
+to run and paths to write; accepting one from an arbitrary location would make
+Section 12.5 decorative, because the file naming what to verify would itself be
+unverified. Nothing in the format prevents a signed third-party catalog later — that
+is a Version 2 question with its own trust decision.
+
+**CR-17 — why the two stages are separated.**
+
+They carry different risk and deserve different rules. Locating is read-only and may
+scan; confirming executes something. Separating them means the executing half touches
+exactly one thing — the candidate the user already installed, already on their own
+`PATH` — invoked with separated arguments, no shell, no window, and a timeout.
+
+`HKEY_LOCAL_MACHINE` is deliberately not a source. CR-13 confines this application to
+the user's scope, and a machine-wide registration describes an installation it must
+not assume it may manage.
+
+A candidate that is found but cannot be confirmed is reported as **found, version
+unknown** — never guessed. Section 13.1 rule 3: a detector that asserts what it
+cannot support does more damage than one that admits uncertainty.
+
+**Answered on 2026-07-31, mid-Phase 2:**
+
+| # | Decision |
+|---|---|
+| **CR-12** | **Distinct records, bounded by count.** Operation History is a structured, queryable record of state transitions; the log is a diagnostic stream. They differ in audience, schema and lifetime. The history keeps at most **1000 entries application-wide**, pruned oldest-first **at startup**. An entry is never pruned while a live restore point references it, nor while it is the most recent entry for a Package that is still installed. |
+| **CR-14** | **Removal deletes the versioned root and nothing else.** Configuration this application rendered inside that root goes with it. Anything outside it — a data directory, the user's own configuration, project files — is **retained and reported as retained**. Removal is recorded, not erased. A Package that something else depends on is not blocked from removal, but the approval names every referrer. |
+| **CR-23** | **Restore points protect update, repair and remove — not install.** Captured: the installation record, the rendered configuration under the versioned root, and the declared service definition. Not captured: the artifact payload, and any data directory outside the versioned root. A point is released on success, retained on failure, bounded at five per Package, and survives restart. A failed restore is **fatal and reported** (Section 17.2 class 3). |
+
+**CR-12 — why two records rather than one.**
+
+The log is written for whoever is diagnosing; the history is written for the user, and
+for the application itself on the next start. That difference decides the rest:
+
+1. **Different consequences of loss.** A missing log line costs a clue. A missing
+   history row costs the answer to "what did this application do to my machine, and
+   did it finish". So a history write that fails is an operation failure; a log write
+   that fails is not, and must never be.
+2. **Different schema guarantees.** The log may change format between builds. The
+   history is queried by the application, so its shape is a contract.
+3. **Different reduction policy.** Logging may be turned down to warnings without
+   losing a capability. History may not be turned down at all — it *is* the capability.
+
+**The schema, one row per operation attempt** — not per step:
+
+`OperationId` · `StartedAt` / `CompletedAt` (UTC) · `PackageId` · `Version` ·
+`Operation` · `Outcome` · `ProblemCode` · `DeclarationRevision` · `RestorePointId` ·
+`StepsCompleted` / `StepsTotal`.
+
+`Outcome` distinguishes **Declined** from **Refused**: declined is the user answering
+no; refused is the application declining to run at all. Conflating them would make an
+application that protected the user indistinguishable from a user who changed their
+mind — and the second needs no investigation while the first does.
+
+`StepsCompleted` / `StepsTotal` are stored because Rule 13's partial-completion report
+has to outlive the process that produced it. A partial state the user only learns about
+in a dialog they already dismissed is not a report.
+
+`ProblemCode` is a stable code and never a sentence (Section 17.3 rule 5), which is what
+lets a history row written in one language be read in the other.
+
+**Retention is by count, not by age.** A machine used twice a year would lose its whole
+history under a ninety-day rule while a machine used daily would keep a week of it. The
+bound has to track the thing that actually grows, and what grows is entries.
+
+Two entries are exempt from pruning, each because pruning it breaks something specific:
+one a **live restore point references** — the point would become unexplainable — and the
+**most recent entry for a Package still installed**, which is the record of how the thing
+on disk got there.
+
+**Pruning runs at startup, not on write.** A write path that also deletes is a write
+path that can fail while deleting — and the operation reported as failed would then be
+the one the user just asked for, for a reason that had nothing to do with it.
+
+**CR-14 — removal stated as a boundary, not as a list.**
+
+Removal deletes exactly one **versioned root** — the path the Version Manager derives
+from identity and version. It is the same derivation installation used, so "removal does
+not affect unrelated Packages" (`03`) holds by construction rather than by care.
+
+1. **Configuration inside the root goes with it.** `renderTemplate` targets
+   `{root}/…`, so it was produced by the install and is reproduced by the next one.
+2. **A data directory is retained, and the retention is reported.** A database server's
+   data directory is user work that the Package merely hosted; deleting it because a
+   Package was removed would destroy the one thing on the machine that cannot be
+   downloaded again. Silence would be nearly as bad — the user would find the disk
+   unchanged and have no idea why, and would delete it by hand without knowing what it
+   was.
+3. **Retention wins over the root boundary when the two disagree.** A declaration may
+   place its data directory *inside* the versioned root, and deleting the root would
+   then take it. So the boundary is not the last word: the data directory is retained
+   whichever side of the root it falls on, the rest of the root is removed around it,
+   and the root itself is left in place when something survives inside it. This is the
+   one place where removal is deliberately incomplete, and it is reported as such rather
+   than reported as success. `17` §4.4 already records the related limit — a tool that
+   keeps state in its own program directory needs a step kind that relocates it — and
+   until that kind exists, retaining is the only behaviour that does not destroy work
+   the user cannot get back.
+4. **Nothing under a Project is touched**, per `04`.
+5. **Dependants are named, not blocked.** Verification runs before approval, and every
+   Package that requires the target is listed in the approval. It is the user's machine;
+   what they may not have is a removal that happens without saying what it breaks.
+6. **Removal is recorded.** `Removed` is a state, not the absence of a record — which is
+   why a Package that was never installed reports `Available` instead.
+
+What a removal's restore point captures follows from this, rather than the reverse:
+the installation record and the rendered configuration, because **restoring a removal
+means installing again from a verified source, not un-deleting the payload.**
+
+**CR-23 — restore points, and why install is excluded.**
+
+1. **Install has nothing prior to preserve.** It creates a root that did not exist, and
+   its undo is deleting that root — derived, bounded, and requiring nothing to be
+   captured first. The other three change state the user already had, which is the
+   entire distinction. This is also why the pipeline already refused exactly update,
+   repair and remove while this request was open.
+2. **What is captured is what cannot be re-derived**: the installation record, the
+   rendered configuration, and the declared service definition. Everything else in the
+   blast radius is reproducible from the declaration plus a verified artifact.
+3. **What is deliberately not captured.** The extracted payload: copying an installation
+   in order to protect an installation doubles the disk cost of every update and
+   protects nothing a re-download would not. The data directory: too large to copy and
+   too important to copy badly — it is excluded from the *operation* instead (CR-14),
+   which is a stronger guarantee than backing it up.
+4. **Released on success, retained on failure.** Bounded at five per Package, oldest
+   released first, and **surviving restart** — recovery that does not survive a crash is
+   absent exactly when it is needed.
+5. **A failed restore is fatal and reported.** The alternative is logging it and
+   carrying on, which leaves a Package the application believes it repaired. The Package
+   becomes `Failed`, the report names what was and was not restored, and the point is
+   retained rather than released so a second attempt is still possible.
+
+**Answered on 2026-07-31, closing Phase 2's remaining gates:**
+
+| # | Decision |
+|---|---|
+| **CR-5** | **The seam is editability, not subject.** Configuration — Project or Package — is **JSON**, and SQLite holds none of it. A Package's configuration is one JSON file **inside its versioned root**, so it is version-isolated by construction, captured by the restore point (see **CR-5 — corrected, 2026-08-02**), and removed with the version. SQLite holds the *installation record* only: what was created, where, from which declaration revision. The rendered technology file (`php.ini`, `server.ini`) is a **derived artifact**, not an authoritative one. |
+| **CR-6** | **The Official Repository is the vendor's own HTTPS distribution point, declared per version. The trust root is a separate integrity index shipped with the application.** Nothing is hosted by this project. The Local Cache Repository is the application's own download directory, consulted first — and a cache hit **never** skips verification. |
+| **CR-22** | **Yes — one Core contract, realized once now and extended later.** Phase 2 builds the whole retrieval-and-verification path behind `IArtifactSource`. Phase 4 adds what `06` also requires and Phase 2 has no consumer for: search, cross-repository version listing, availability reporting, repository definitions as configuration. Phase 4 extends the surface; it does not replace the implementation. |
+
+**CR-5 — why `10` already decided this, and what was being read wrongly.**
+
+`10` assigns *Registered Projects*, *Installed Packages* and *Package Versions* to SQLite,
+and *Package Templates*, *Repository Definitions* and *Default Configurations* to JSON.
+"Package" appears on both lists, which is what made this look undecided. It is not: the
+lists are not split by subject, they are split by the two rules underneath them —
+**operational data never in JSON, human-editable configuration never in SQLite.**
+
+Package Configuration is the thing a developer opens and edits. That settles it, and it
+settles Project Configuration the same way.
+
+| Datum | Authoritative location |
+|---|---|
+| Package Configuration values — port, data directory, declared-default overrides | **JSON**, one file inside the versioned root |
+| The rendered `php.ini` / `server.ini` | **Derived.** Produced by `renderTemplate` from the values above; authoritative nowhere |
+| Installation record — root, created paths, declaration revision, installed at | **SQLite** |
+| Project Configuration | **JSON**, one file per Project |
+| Project registration — identity, path, state | **SQLite** |
+
+**Inside the versioned root, not beside it.** Three properties follow that no other
+location gives all of: two installed versions can carry different ports without
+interfering (`03` isolation, by construction); a failed repair or removal restores the
+file from the restore point that captured it; and removing the version removes its
+settings, which is what CR-14 rule 1 already says happens to configuration inside the
+root. Put the file beside the root instead and each of those three has to be arranged by
+hand, correctly, every time.
+
+**⚠️ CR-5 — corrected, 2026-08-02. The second property was asserted before it was true.**
+The sentence above originally read that "Section 12.5's restore point already captures the
+configuration under that root" — and the live-rollback run on 2026-08-02 proved it false.
+The restore point captures the files a plan *names*, and the authoritative file's name
+(`devserver.config.json`) is a constant private to the Infrastructure configuration store:
+no layer permitted to plan may read it (Rule 3), so it was on no `ConfigurationFiles` list,
+in no restore point on any machine. A removal deleted it and restored nothing, silently
+discarding the user's chosen port. Made true rather than merely re-claimed: the L1
+restore-point realization now captures the file directly, beside the rendered ones — the
+configuration store and the realization are both Infrastructure, so one may know the
+other's file without crossing a layer (§6.13). Left beside the original wording rather than
+overwriting it, so a reader cannot mistake a claim that was corrected for one that always
+held. (The same sentence said "a failed update"; CR-23 was itself corrected — update
+leaves the protected set — so it now reads "a failed repair or removal".)
+
+**The rendered file is derived, and the application says so rather than pretending
+otherwise.** `renderTemplate` is declared to the user as an **Overwrite** effect in the
+approval, so repair and update re-render it and the user is told before it happens. The
+alternative — treating a hand-edited `php.ini` as authoritative — would require this
+application to parse a format it deliberately does not know (Rule 3), and it would make
+repair unable to repair the one file most likely to be broken.
+
+**⚠️ `13` slice 2.9 had already answered this, wrongly, while the request was open.** It
+read "initialize Package Configuration from the declared defaults **into the installation
+record**" — which places human-editable configuration in SQLite and breaks `10`'s third
+storage rule. It is corrected there. This is exactly the defect `13` §5.3 rule 4 names:
+the assumption was not argued, so nobody noticed it was a decision.
+
+**A consequence that is recorded rather than decided: CR-25.** An update installs into a
+*new* versioned root (`17` §4.4), so the new version's configuration initializes from
+declared defaults and a port the user changed does not follow it. Whether an update should
+carry the previous configuration forward is a real question with a real answer either way,
+and answering it here — inside an answer about storage — would be settling it silently.
+
+**CR-6 — the vendor's source, and a trust root that is not the vendor's.**
+
+C45 requires the integrity reference to come from somewhere the artifact's own declaration
+does not control. That single constraint decides the shape: **two independent origins.**
+
+1. **Where the bytes come from:** the vendor's own HTTPS distribution point, named per
+   version in the shipped declaration. `DeclaredVersion.Source`.
+2. **What they must hash to:** an integrity index shipped and versioned with the
+   application binary, addressed by `DeclaredVersion.Reference` — a reference *into* the
+   index, never the hash itself.
+
+A declaration that carried both would prove only that the file matches what that same file
+said it should be. The format already forbids it and the parser already rejects it; this
+decision is what makes that rejection mean something, because it names the other origin.
+
+**Why not a project-hosted index.** It would mean redistributing vendor binaries, with the
+licensing that implies; it would put this project under an uptime obligation that `06`'s
+"repository unavailable" clause then has to absorb; and it would move the trust root from
+*the vendor plus hashes we shipped* to *one server we run* — a single point whose
+compromise silently poisons every installation on every machine. Rule 8 asks for the
+simplest sufficient approach, and hosting nothing is simpler than hosting something.
+
+**The Local Cache is a cache, not a second trust root.** It is consulted before the
+network, and **a cache hit is verified against the same index as a fresh download.**
+Skipping verification on a cache hit would make the cache directory the cheapest way to
+install anything on the machine — a file a user could be talked into placing, that the
+application would then extract and execute without checking.
+
+**CR-22 — one contract, and why Phase 2's half is not a stub.**
+
+`IArtifactSource` is defined in the Core now. Phase 2 realizes retrieval and verification
+completely; Phase 4 adds discovery.
+
+1. **The contract is the same because the capability is the same** — *give me this
+   artifact, verified*. What Phase 4 adds is finding out what exists, and in Phase 2
+   nothing needs to: the catalog is shipped, closed, and known.
+2. **Building the Repository Manager now would build the half nobody uses.** Search,
+   cross-repository listing and availability reporting have no consumer until Phase 4.
+   Rule 8 rejects work with no measurable value at the time it is done.
+3. **Calling an HTTP client from the installation workflow would be worse than either.**
+   It puts transport in L4, against Rule 3, and against `06`'s own requirement that the
+   Repository System stay independent of the transport mechanism.
+
+**Phase 2's realization is complete, not provisional.** The retrieval path built now is
+the one that ships: HTTPS with certificate validation, no downgrade, verification before
+extraction. "We will do it properly in Phase 4" is the sentence that ships an unverified
+download, so it is not available here — **there is no API in this design that returns an
+unverified artifact.** Verification happens inside retrieval, so no caller can forget it,
+and no future caller can be written that forgets it.
+
+**Answered on 2026-07-31, with the update slice:**
+
+| # | Decision |
+|---|---|
+| **CR-25** | **An update carries forward every value the new version still declares, and reports the ones it cannot.** A key the new declaration no longer declares is **dropped and named**, never written. A key that is new takes the new default. The carry is announced in the approval before anything is written, and the **previous version is not removed** — it stays installed, with its own configuration, resolvable by explicit version. |
+| **CR-23 — corrected** | **Update leaves the protected set.** Building it showed the premise was wrong: all three shipped update shapes install into a *new* versioned root and modify nothing prior. Protected operations are now **repair and remove**. |
+
+**CR-25 — three cases, and the middle one is the whole question.**
+
+Configuration is keyed by the declaration's own placeholder names (CR-5), and each version
+declares its own set. So an update meets exactly three cases:
+
+| Case | What happens | Why |
+|---|---|---|
+| The key exists in both | **The user's value wins** | They set it deliberately, and the new version still has somewhere to put it |
+| The key exists only in the old configuration | **Dropped, and named in the approval** | See below |
+| The key is new in the new version | **The new declared default** | There is nothing to carry |
+
+**Why a dropped value is dropped rather than kept.** `renderTemplate` substitutes only the
+values a declaration declares. A carried-over key the new version does not declare would
+sit in the configuration file substituting into nothing — **the setting would appear
+preserved and would not be in force.** That is worse than either alternative: a value that
+is visibly gone gets re-entered, and a value that is silently inert gets debugged, at
+length, against a tool that is behaving exactly as configured.
+
+**Why not carry nothing.** The user set the port to 8080 because 3306 was taken. An update
+that quietly restores the default produces a service that will not start, from a change
+they did not make and cannot see.
+
+**Nothing is carried silently.** Both lists — carried and dropped — are named in the
+approval, before a byte is written. A configuration decision the user is not shown is a
+configuration decision they debug later without knowing it was made.
+
+**The previous version is not removed, and the update does not offer to.** `03` requires
+versions to coexist and `17` §4.4 has all three shapes installing into a new root, so the
+carry is a **copy, never a move**. If a carried value turns out to be wrong for the new
+version, the old installation is still there, still holding its own configuration, still
+resolvable by naming its version. Removing it is a separate operation with a separate
+approval — bundling a deletion into an update would delete something the user approved an
+*installation* for.
+
+**⚠️ CR-23 — a correction to an earlier answer in this section.**
+
+CR-23 placed update in the protected set on the grounds that it "changes state the user
+already had". **That is false for update as `17` §4.4 defines it.** All three shapes —
+including Git's, whose installer is directed at `/DIR={root}` — install into a *new*
+versioned root and touch nothing that was there before.
+
+So the restore point an update captured protected nothing. It captured the *previous*
+installation's record and configuration, which an update never modifies; a rollback would
+have restored data that was never changed while leaving the new root orphaned. Ceremony
+that looks like safety is worse than no ceremony, because it stops anyone asking.
+
+**The protected set is repair and remove.** Repair re-extracts and re-renders inside an
+existing root; remove deletes one. Install and update both create a root that did not
+exist, and the undo for both is removing what they created.
+
+**What actually protects an update is stronger than a restore point: the previous version
+is still installed.** Not a copy of the old state — the old state, in place, still running
+if it was running. That is why this correction makes the design safer rather than looser:
+the mechanism that was doing nothing has been replaced by naming the property that was
+doing the work all along.
+
+**Answered on 2026-07-31, with the Environment slice:**
+
+| # | Decision |
+|---|---|
+| **CR-24** | **Many Projects to one Environment.** The contradiction dissolves once the Environment holds **no reference to a Project at all**: the reference runs Project → Environment and only that way. "Each Project shall reference one Environment" and "Multiple Projects may reference the same Environment" are then both true, and the casualty is the one line that made them impossible together. |
+| **CR-15** | **Compatible means the Environment supplies every Package the Project requires, at a version inside the Project's range.** It is the dependency check of `03` aimed at the Environment's package set instead of at the machine — the same rule, the same code, no new concept. |
+| **CR-2** | **A tenth module: the Environment Manager** (Section 6.10). Not folded into the Project Manager, because an Environment is shared and a thing several Projects share cannot be part of any one of them. |
+
+**CR-24 — the line that had to go, and why it is the right one.**
+
+`05-ENVIRONMENT_SYSTEM.md` says three things, and any two of them can hold:
+
+1. *Environment Components — an Environment may reference:* **One Project**
+2. *Environment Assignment:* **Each Project shall reference one Environment**
+3. *Environment Assignment:* **Multiple Projects may reference the same Environment**
+
+Keep (1) and you cannot have (3): an Environment that names one Project cannot be
+shared. Drop (1) and both survive untouched.
+
+**Dropping it costs nothing, which is what makes it the right one.** A Project knows its
+Environment; the reverse is a query — *which Projects reference this one* — and a query
+is always available while a stored back-reference has to be maintained, and goes wrong
+the first time a Project is removed. The other two are a **shall** and an explicit
+permission in the section that governs assignment; (1) is an entry in a *may reference*
+list describing components.
+
+**Sharing is the point of the feature.** A developer with five projects on PHP 8.3 and
+MariaDB 11.4 wants one Environment, not five copies of the same answer — and one running
+database serving all five, which is what a shared Environment is *for*. Reading it
+one-to-one would make the phrase "when compatible" dead text, and dead text in a
+specification is usually a sign the reading is wrong.
+
+**CR-15 — compatibility is a check that already exists.**
+
+A Project is compatible with an Environment when **every Package the Project requires is
+supplied by that Environment at a version inside the Project's required range.** That is
+`03`'s dependency verification with a different set to look in: `PackageRequirement` with
+its inclusive bounds, `UnmetReason` distinguishing *not supplied* from *supplied at the
+wrong version*, and the same rule that any one supplied version inside the range
+satisfies it.
+
+**Configuration is deliberately not part of the criterion.** An Environment supplies one
+configuration per Package, because CR-5 puts that configuration inside the versioned root
+and the Environment names the version. So two Projects sharing an Environment share its
+port — and a Project that needs a different port does not have an *incompatibility to
+detect*, it has a different Environment. Adding a configuration clause here would invent
+a comparison between a Project requirement that `04` does not define and a value that is
+already unique by construction.
+
+**The two reasons are reported apart, because the user's next move differs**: a Package
+the Environment does not supply is added to the Environment; a Package at the wrong
+version is a version the Project or the Environment has to move.
+
+**CR-2 — why a tenth module rather than a bigger Project Manager.**
+
+Given CR-24, an Environment is shared, has its own identity and status, and has a
+lifecycle — create, assign, validate, activate, deactivate — that does not begin or end
+with any Project. Rule 1 asks for exactly one owner; the question is only which.
+
+1. **Shared state cannot belong to one of its sharers.** Every Project Manager operation
+   would have to be careful not to mutate on behalf of one Project something four others
+   depend on. That care is not enforceable, and it is exactly the kind of care that holds
+   until the week someone is in a hurry.
+2. **The two lifecycles are not the same event.** Starting a Project and activating an
+   Environment look alike from one Project's side and are entirely different from the
+   Environment's: deactivating stops what several Projects were using.
+3. **Its edges are the ones the work needs and no more.** Environment Manager → Package
+   Manager, for the one question it cannot answer itself. Project Manager → Environment
+   Manager. Nothing else, and in particular no edge to the Service Manager: the states
+   that depend on services arrive as input (see below).
+
+**Status is derived, never stored.** `05` lists *Current Status* under Environment
+Identity, which reads like a column. It is not one: a stored status is correct until the
+moment someone removes a Package, and then it is a record asserting *Ready* about an
+Environment that is not. What is stored is identity, name and the Packages it supplies;
+the status is computed from those plus what is installed.
+
+**Running and Stopped are computed from input this module is given, not from anything it
+observes.** The Service Manager owns service state (§6.13) and does not exist yet —
+**CR-3**. Taking the states as an argument, the way resolved steps and resolved
+requirements already arrive, means this module needs no edge to a module that has not
+been designed, and no opinion about whether a service is a child process or a registered
+Windows service. **Activate and Deactivate are refused** until CR-3 is answered, in the
+same way and for the same reason the operation pipeline refused update, repair and remove
+while CR-23 was open.
+
+**Answered on 2026-08-01, with the package operations slice:**
+
+**CR-28 — a repair retrieves, by the same path as an installation, under one approval.**
+
+The three questions have to be answered together because each one changes the other two,
+and all three follow from what is already written rather than from a preference.
+
+**1. Does a repair retrieve? Yes.** `07`'s acceptance criteria require that "supported
+repair operations can be executed", and `17` §4 — the demonstration that closed CR-1 —
+gives **all three** of its shapes a repair that acts on the artifact: `extractArchive` for
+the two archives, `runInstaller` for the vendor installer. A repair that cannot retrieve is
+therefore a repair that cannot run **for anything in the catalog**, which would make a
+capability `07` requires permanently unavailable and would contradict the format's own
+demonstration.
+
+*(The request was raised naming two of the three. That was wrong: `runInstaller` needs the
+artifact exactly as `extractArchive` does, and the miscount was found while implementing
+the answer. It is corrected here rather than left in the raised text, because the register
+is what a later reader trusts.)*
+The verifier says the same thing from the other side: `IInstallationVerifier` reports the
+recorded paths that are **missing**, and putting missing files back is not something that
+can be done without the file they came from.
+
+This does not widen what a repair may touch. `07` restricts a repair to the components
+related to the reported issue; re-extracting an archive into that Package's own versioned
+root is exactly that, and the containment rules of §12.5 rule 3 and C37 apply unchanged.
+
+**2. Cache or network? Neither — the same retrieval as an installation, and that is not a
+new rule.** Rule 6 requires one workflow for every package operation, and installation
+already retrieves through the Repository Manager, which is cache-first (§12.3) and verifies
+both origins identically (§12.6). Answering this question with a *new* policy would be the
+second retrieval path Rule 6 exists to forbid.
+
+The cache-first order matters more here than anywhere else, and it is worth saying why
+rather than inheriting it silently: **a repair is triggered because something is already
+broken**, often on a machine whose network is part of what is wrong. §12.2 makes the
+offline case ordinary, and the cache is what lets a repair work in it.
+
+**3. Does the user approve the download separately? No — one approval, with the retrieval
+named among its effects.** `07` requires approval "before execution", singular, and C23
+requires it to be explicit rather than defaulted. `ApprovalService` already lists **every**
+effect rather than summarizing, because `07`'s restriction to related components is
+something a user can only check against a list they can read. So the retrieval appears
+there, and the user is told a download will happen before it does.
+
+A second prompt in the middle of the operation was rejected on the same grounds: it would
+make repair the only operation with two consent gates, and a user who has already approved
+an operation being asked again mid-flight learns to dismiss prompts — which is the failure
+C23 exists to prevent, arrived at by way of asking too much rather than too little.
+
+**Two consequences worth recording rather than discovering.**
+
+**A repair now refuses on every shipped Package, exactly as an installation does.** The
+integrity index carries placeholders, so retrieval refuses and the repair stops before any
+step runs — with the environment untouched and the restore point unused. That is the
+correct outcome and it is not a regression: before this answer the repair refused earlier,
+for a reason the user could do nothing about. Now it refuses at the point the shipped
+content is actually deficient, which is the reason a user can act on.
+
+**A repair is bounded by the version that is installed, not by the newest declared one.**
+The installation record carries the version and the declaration revision; the artifact
+retrieved is that version's. A catalog that no longer declares the installed version cannot
+supply one, and the repair is refused and reported rather than quietly repaired from a
+different version — which would be an update performed under the name of a repair. This is
+the same rule §10.4 and CR-14 already apply to removal: the record decides, not today's
+declaration.
+
+**CR-29 — both facts are established by the layer that owns them, and neither is
+composed by the layer that wants them.**
+
+The request names two gaps. They look unrelated and they have the same shape: a fact
+about *this machine* was being asked of a layer that may only read *declarations*, or a
+fact stated in a *declaration* was being asked of a layer that may not read one. Each is
+answered by adding the member to the layer that already owns the fact — not by letting
+the caller compose it, which is what both gaps were quietly inviting.
+
+**(a) Dependants — an L2 projection, intersected with installed state by the Version
+Manager.**
+
+"Which installed Packages require this one" is two facts, not one. *Requires* is declared
+(`DependsOn`, `17` §3.3) and only L2 may read a declaration (Rule 3, §5.6). *Installed* is
+the Version Manager's, and it owns nothing else. Neither layer can answer alone, and the
+answer is not to let one of them learn the other's job:
+
+1. A new L2 projection reports, for a target and a set of candidates, which candidates
+   declare a requirement on the target. It performs no IO and reads only the catalog it is
+   given — `IServiceEndpointSource` and `IPackageIndexSource` established this exact
+   arrangement, and this is the third instance of it rather than a new pattern.
+2. `IVersionManager` gains the member the register said it already had. It reads the
+   installed set, hands the candidates to the projection, and returns the dependants.
+
+**Why not on the Package Manager**, which is where a reader might expect it: the Package
+Manager may reach the Version Manager (`02`), and the reverse edge does not exist. Putting
+it there would mean the removal workflow answering a question about installed state that
+the Version Manager owns — and the module graph would have to grow an edge to make it
+legal.
+
+**What the user sees changes, and that is the point.** `removal.dependants_unknown` was
+raised on every removal because nothing could ever populate the list. It now means what it
+says: the catalog no longer declares this Package, so its requirements cannot be read.
+CR-14 rule 5 is unchanged — dependants are **named and never used to block**. The
+difference is that the sentence CR-14 rule 5 was written to guarantee is now true.
+
+**(b) The data directory is a location, and locations belong to `IAppPaths`. The supplied
+values are a declaration's, and only a planner can report them.**
+
+Two halves, answered separately because they fail differently.
+
+**The data directory: a base on `IAppPaths`, derived per Package by the Version Manager.**
+`IAppPaths` gains one base directory and nothing more — it holds bases, and §5.6 forbids
+any other layer from composing a destination out of one. The per-Package derivation goes
+beside `VersionedRoot` on `IVersionManager`, for the reason that member exists: one
+derivation, so two callers cannot compose the same path differently.
+
+**It is keyed by Package and not by version, and that is load-bearing.** CR-23 answered
+that an update installs into a *new* root, and CR-25 answered that configuration is
+carried forward. A data directory under the versioned root would therefore be abandoned by
+every update — the developer's databases left in the old version's folder while the new
+one starts empty, which is the update operation destroying the data it exists to preserve.
+CR-14 rule 2 already required it to sit outside the versioned root so removal cannot take
+it; this states the second reason, which is the one that bites sooner.
+
+**The supplied values: the planner reports what an operation requires, before it is
+approved.** The placeholders an operation needs are stated in its declared steps, and the
+planner is the only thing that reads them. It gains a member reporting which placeholders
+an operation requires and which of them the application supplies itself (`{root}`,
+`{dataDir}`), so what is left is exactly the set a person must decide.
+
+**A missing value is refused before approval, not discovered during execution.** This is
+the whole reason the gap was worth a request. Today an install with an unsatisfied `{port}`
+passes approval, opens a restore point, retrieves an artifact, and fails inside step
+resolution — the user having approved an operation that could not have succeeded. The
+refusal moves to the point where the user can still act, and names the placeholder.
+
+**Not answered here, deliberately:** what a *default* for such a value would be. The
+declaration's configuration defaults already carry one where the Package states one
+(`05`, slice 3.6); where it states none, the operation is refused rather than defaulted,
+and §12.5's reasoning about a guessed port applies unchanged.
+
+**CR-30 — Packages are placed by a declared attribute: `shared` or `managed`.**
+
+Raised and answered together on 2026-08-01, from a product requirement: the tools a
+developer uses from any shell — a runtime, a package manager, a version control client —
+are not the same kind of thing as the servers a local environment is built from, and
+burying the first kind inside this application's data folder makes them useless as what
+they are.
+
+**The distinction is declared, never inferred.** A new field on the declaration, closed to
+two values. The Core reads the field and branches on nothing else; a Core that decided
+placement by looking at a Package's type — or worse, its name — is precisely the Rule 3
+erosion the conformance suite scans for.
+
+| | `managed` | `shared` |
+|---|---|---|
+| Examples | the local server components | the general-purpose command line tools |
+| Location | the versioned root under this application's data (unchanged) | one user-scope program directory per tool, outside this application's data |
+| Versions | many, isolated — `03` unchanged | **one current**, by definition |
+| On update | new root installed beside the old; the old stays | new version installed, **then** the previous one removed |
+| Reachable from a shell | no, and it should not be | yes — the user's own `PATH` |
+
+**Version isolation is not weakened; it is inapplicable.** `03` requires that installing
+one version not disturb another. For a `shared` tool there is no other version — being
+singular is the property the developer is asking for, because two of them on one `PATH` is
+the defect, not the feature. The isolation rule continues to hold, unchanged and checked,
+for every `managed` Package.
+
+**Removal of the previous version happens after the new one is in place and verified, never
+before.** Ordering, not politeness: the reverse leaves a developer with no working tool if
+the second half fails, and Rule 13 requires the environment preserved on failure.
+
+**⛔ One half of this is refused under CR-13, and the refusal is not negotiable here.**
+
+The requirement as stated is that an *already installed* tool be updated **in its own
+folder**. Where that folder is one this application created, that is exactly what the table
+above does. Where it is `C:\Program Files\…` — which is where a vendor installer run by an
+administrator puts these tools, and where CR-17's detection will in fact find them —
+writing to it requires elevation, and CR-13 answered that this application never elevates.
+
+So:
+
+- **Found in a location this application owns** → updated in place, previous version
+  removed. The requirement, met.
+- **Found anywhere else** → **reported, never touched.** Its path and version are shown,
+  and the user is told this application will not modify an installation it did not create.
+  It is not silently duplicated either: installing a second copy onto the same `PATH` is
+  the two-versions defect arriving by the back door.
+
+**This is a real reduction against the requirement as given, and it is stated rather than
+discovered.** Making the other case work means reopening CR-13 — and CR-13's own reasoning
+(argument 2: this application downloads archives and runs installers, and doing that
+elevated is R7 at its maximum) applies with full force to exactly these Packages, because
+these are the ones whose vendors ship installers.
+
+**Confirmed by the owner on 2026-08-01, and built the same day.** The refusal stands: an
+installation this application did not create is reported and left alone. `node`, `composer`
+and `git` declare `Shared`; the destination is derived by `IVersionManager.SharedRoot` with
+no version component, and `IUserPathRegistry` — a new outward capability (Section 6.13,
+Section 8.2 Category A) — writes the user hive and nothing else.
+
+**One consequence found while building it, and left open rather than hidden.** A `Shared`
+update extracts the new version over the directory the old one occupies, because the two
+resolve to the same path by definition. Files the old version had and the new one does not
+therefore survive the update. The correct shape is to install into a temporary root, verify,
+and swap — which is the same install-then-replace ordering this answer already requires, one
+level lower. It is **not built**, and an update of a shared tool is accordingly not yet
+equivalent to a clean install of it.
+
+**⛔ CR-32 — the user's `PATH` cannot win against a machine-wide installation, and CR-30's
+answer said it could.**
+
+Raised 2026-08-01 from a user report, and it contradicts a sentence written into CR-30 four
+hours earlier. The report: `composer -V` in a shell answered **2.10.1** while this
+application had installed **2.10.2** as a `Shared` Package and registered its directory.
+
+**What was wrong.** `IUserPathRegistry` prepends, and CR-30 recorded that "the point of
+registering it is that this version is the one that resolves". Prepending is real — but it
+is prepending *within the user block*, and **Windows composes the search path as the machine
+block first and the user block after it.** A machine-wide installation therefore resolves
+ahead of everything this application can write, always.
+
+Verified on the reporting machine rather than reasoned about: `C:\ProgramData\ComposerSetup\bin`
+and `C:\Program Files\Git\cmd` sit in the machine block; the entry this application wrote is
+first in the *user* block and still loses.
+
+**This is CR-13 arriving from a direction nobody looked.** CR-13 refused elevation and
+CR-30 accepted the consequence for *writing* — an installation under `C:\Program Files` is
+reported and never modified. What neither noticed is that the refusal also costs
+**precedence**: without the machine block, a `Shared` tool cannot be made the one that runs
+while a machine-wide copy of it exists.
+
+**What is still true.** Where no machine-wide copy exists, the user entry resolves normally
+and the feature works as described. The defect is bounded to the overlap case — which is
+also the common one for exactly the tools `Shared` was introduced for.
+
+**Not fixable under CR-13, and the honest options are three:**
+
+1. **Say so.** Detect that a machine-wide installation shadows ours, and tell the user
+   plainly: this version is installed, your shell will keep running the other one, and here
+   is where it is. No elevation, no surprise, and the user removes the other copy if they
+   want to. **Recommended, and it is the only option that is honest today.**
+2. **Reopen CR-13** for this one operation — write the machine block with elevation. It
+   reopens the argument CR-13 settled and buys precedence for a `PATH` edit.
+3. **Withdraw the promise.** Keep `Shared` placement for the layout and stop claiming the
+   installed version is the one that resolves.
+
+**Answered by the owner on 2026-08-01: option 3 — elevate, and manage machine-wide
+installations too.** The widest of the three, chosen after the cost was stated. **This
+reverses CR-13**, and the reversal is recorded below rather than by editing CR-13's text,
+so the original decision and its reasoning stay readable beside what replaced them.
+
+## CR-13 revision 2 — elevation is permitted, through a separate elevated helper
+
+The refusal is withdrawn. What replaces it is **not** "the application runs elevated" — that
+is the shape CR-13 argued against most specifically, and nothing in this answer requires it.
+The application keeps running as a standard user and gains a **second process** that is
+launched elevated, on demand, for the operations that need it:
+
+| | unelevated — the application | elevated — the helper |
+|---|---|---|
+| Retrieval and verification | ✅ everything | never |
+| Extraction into user-scope roots | ✅ | never |
+| Writing the **machine** `PATH` | ✗ | ✅ |
+| Removing or updating an installation the application did not create | ✗ | ✅ |
+| Running a vendor installer that demands elevation | ✗ | ✅ |
+
+**The download stays unelevated, and that is the one line CR-13's reasoning that still binds
+draws.** Argument 2 of CR-13 was not "elevation is bad" — it was that *retrieving an
+artifact from the network and executing it with administrative privilege* is R7 at maximum
+severity. That remains true and remains refused: the helper never downloads. It receives a
+path to a file the unelevated side has already retrieved **and verified against a published
+digest** (§12.6, C45), and the verification is what makes handing it to an elevated process
+defensible at all.
+
+**Consequences, named now rather than discovered:**
+
+1. **§2.1's single-process property is gone.** CR-13 said so and it was right. A process
+   boundary, an interface across it, and a failure mode where the helper cannot be started
+   or is refused at the prompt — all now exist and all need designing.
+2. **Every elevated action needs its own approval**, distinct from C23's operation approval.
+   "Install this package" and "modify software this application did not install" are two
+   different consents, and folding the second into the first is how a user ends up
+   authorising something they did not read.
+3. **CR-30's refusal is withdrawn.** An installation under `C:\Program Files` may now be
+   updated or removed. `Shared` placement stands; what changes is that its `PATH` entry can
+   be written where it actually wins.
+4. **Elevation must remain refusable.** A user who declines the prompt gets the unelevated
+   outcome — installed to user scope, shadowed, and **told so** — never a failure and never
+   a silent partial.
+
+**Not built.** This is a phase of work, not an edit: manifest, helper, the boundary between
+them, the second approval, and the refused-elevation path. Until it exists, the behaviour is
+the one CR-32 describes and the shadowing is reported rather than resolved.
+
+**Two smaller defects found with it, both fixed rather than raised:**
+
+- **A removal left its `PATH` entry behind.** The files were deleted and the entry stayed,
+  leaving the user's search path pointing at a directory that no longer existed.
+  `RemovalWorkflow` now unregisters the install root unconditionally — `Remove` is
+  idempotent and a `Managed` root was never registered, so it is a no-op for everything
+  else.
+- **`composer` is placed as `composer.phar` with no launcher.** Windows resolves `.exe`,
+  `.bat` and `.cmd`; a bare `.phar` on the path is not runnable by name whatever the
+  precedence. The declaration needs a rendered `composer.bat` beside it, and does not have
+  one yet.
+
+**CR-31 — MySQL has no digest this build can use, and it is not installable because of it.**
+
+Raised 2026-08-01 while adding MySQL to the shipped catalog at the owner's request.
+
+Oracle publishes an **MD5** digest for the Windows ZIP on its download page, and no SHA-256
+anywhere this application can read. Three facts then decide the outcome, and none of them is
+a preference:
+
+1. **Retrieval implements SHA-256 and refuses every other algorithm by name**
+   (`repository.unsupported_algorithm`). An entry declaring `md5` fails before it verifies
+   anything.
+2. **MD5 is not adequate as a trust root for an executable download.** Collision resistance
+   is what a digest on a downloaded binary is for.
+3. **Computing a SHA-256 locally is not an option.** The digest would come from the same
+   origin as the download, which Section 12.6 and C45 say verifies nothing — it would
+   confirm only that the file matches itself.
+
+So the declaration ships, MySQL appears in the catalog, and its integrity entry stays a
+placeholder: **the installation refuses, and that refusal is the trust chain working.** The
+reason is recorded in `Content/Integrity/index.json` beside the entry, where whoever next
+tries to publish it will read it.
+
+**Three ways out, and the choice is the owner's:** implement MD5 and accept a weaker root
+for this one vendor; implement signature verification against Oracle's published key, which
+is stronger than either digest and is work nothing else needs yet; or leave MySQL declarable
+and uninstallable and say so on screen.
+
+**`PATH` is written under `HKEY_CURRENT_USER` and nowhere else.** CR-13's boundary names
+that hive as within scope. The machine `PATH` is not, and a `shared` tool is therefore on
+the *user's* `PATH` — which is what a developer's shell reads anyway, and which requires no
+privilege to set or to undo.
+
+## CR-3 — registered Windows services, through the elevated helper
+
+**Answered by the owner on 2026-08-01.** The earlier proposed answer was "child processes",
+and its whole argument was *"a Windows service cannot be registered without elevation, so
+the service-control mechanism is child processes unless CR-3 is answered by revisiting this
+decision"*. CR-13 revision 2 revisited it. **The premise is gone, so the answer is not
+reused — it is retaken**, and the owner chose the mechanism the original constraint had
+excluded.
+
+**A controllable service is registered with the Windows Service Control Manager.** It may
+start at boot if the user wants it to, and it keeps running after this application closes.
+Registration and deregistration go through the elevated helper **and nowhere else** — two
+new closed verbs beside `machine-path-add` and `machine-path-remove`.
+
+**Three consequences, each of which has to be built rather than assumed:**
+
+**(a) Removal must deregister the service.** Otherwise a broken service entry survives,
+pointing at files that were deleted, and Windows attempts to start it at every boot. This is
+the same class of defect as the abandoned `PATH` entry found on 2026-08-01 — an operation
+that cleaned up its files and forgot the registration that referred to them — and it is
+being written down *before* it ships this time rather than after a user reports it.
+
+**(b) A failed registration must be undone inside the operation.** Rule 13: an installation
+that extracts, registers, and fails half way through registration must not leave a service
+the user did not get and cannot see.
+
+**(c) `defineService` cannot express this yet.** The step as `17` §3.1 defines it carries an
+executable, arguments, a working directory and a readiness probe. A registered service needs
+a **service name**, a **display name**, a **start type**, an **account**, and a statement of
+**how it is registered**. That is a gap in the declaration format, not an implementation
+detail, and it is raised as **CR-34** below rather than filled in by whoever writes the code
+first.
+
+## CR-4 revision 2 — a registered service outlives the application, and that is not CR-4's case
+
+Recorded beside CR-4, not over it. **This is a revision of a closed decision and not an
+inference drawn from CR-3** — CR-4 was answered on its own terms and remains readable.
+
+CR-4 answered: *stop what the application started, and only that; no prompt, bounded.* That
+rule **stands unchanged for child processes** the application still owns for the length of a
+session.
+
+A registered service is not one of those. The application **installed** it; Windows owns its
+lifetime, and its start type belongs to the user. Stopping it on exit because this
+application happened to install it would mean a service the user set to start at boot
+stopping every time they close a window — the application overruling a choice the operating
+system records as the user's.
+
+**So: on exit, child processes are stopped as CR-4 requires, and registered services are
+left alone.** Whether a service runs is answered in the Service Manager, deliberately, and
+not as a side effect of closing the window.
+
+## CR-33 — Redis has no official Windows build, and every option is a different product
+
+Raised 2026-08-01. **Verified against the vendor rather than recalled:** the Redis
+documentation states Redis is not officially supported on Windows and directs Windows users
+to WSL2. There is no official native Windows binary to declare.
+
+So any Redis entry in this catalog ships something that is not Redis-on-Windows:
+
+1. **The Microsoft Open Tech port.** A network-facing server abandoned roughly a decade ago.
+   Shipping an unmaintained server that listens on a socket is the one shape where "it still
+   runs" is the least important property. *(The exact version and date of that port are from
+   recollection and were not verified — anyone acting on this should check them.)*
+2. **A compatible alternative such as Memurai.** It works, and **it is not Redis.** If it
+   ships, the screen must name it what it is; listing it under "Redis" would be this
+   application telling the user they installed something they did not.
+3. **Defer until WSL or containers are supported.** An architectural direction no current
+   document mentions.
+
+**Recommended: (3), with a visible line in the catalog saying why.** A developer who looks
+for Redis and finds nothing assumes the application is incomplete; one who finds a sentence
+explaining that no official Windows build exists has learned something true.
+
+## CR-34 — how a service gets registered, and where that knowledge lives
+
+Raised 2026-08-01 with CR-3. **Not every executable can be a Windows service.** Some register
+themselves through their own switches; others have no such switch and need a wrapper that
+hosts them. Two shapes:
+
+1. **Extend `defineService`** with the registration fields plus a kind — "registers itself"
+   against "needs a wrapper".
+2. **Ship one generic service wrapper** that hosts any executable, and register that.
+
+**Answered by the owner on 2026-08-01: the generic wrapper, and from the start.** The
+alternative of extending the declaration was not merely weaker — it does not solve the
+problem. Apache and MySQL can register themselves; nginx and `php-cgi` cannot, and no switch
+will make them. So option 1 ends with *both* mechanisms in the solution and the difference
+between them in a code path, which is the outcome it was chosen to avoid.
+
+**What this means concretely.** One executable this project ships — a real Windows service
+that answers the Service Control Manager's protocol, launches the declared executable as its
+child, watches it, and relays a stop request to it. Every controllable service in this
+catalog is registered as *that* image plus arguments. Apache is registered the same way nginx
+is, and no workflow ever knows they differ.
+
+**Four consequences to build, and one price to keep visible:**
+
+1. **`defineService` gains the fields CR-3(c) named** — service name, display name, start
+   type, account — **and no `kind`.** There is one kind. That absence is the whole benefit,
+   and a conformance test should make adding one deliberate rather than easy.
+2. **The service name is derived by the application, not declared.** Two declarations cannot
+   then collide on one name, and an entry left behind by a failed removal is identifiable as
+   ours by inspection. *(This is a design choice taken while recording the answer, not part
+   of what the owner decided; it is written here so it can be argued with.)*
+3. **Registration and deregistration are closed verbs on the elevated helper** (CR-3), beside
+   `machine-path-add` and `machine-path-remove` — and the helper still never downloads and
+   never executes what it was handed.
+4. **The host is watched, not trusted to be alive.** Crash detection is the Service Manager's
+   and is reported, because a service that died silently while the screen says "running" is
+   worse than one that never started.
+
+**The price, stated plainly and not softened:** this is a binary produced by this project
+rather than retrieved from a vendor, so it has no published digest and never will. It is not
+an artifact — it is never retrieved, never cached, and has no integrity entry; it ships in
+the application's own directory and its provenance *is* the application's provenance. That
+makes it CR-8's problem (signing the deliverable), not §12.6's, and CR-8 is already open.
+
+The rejected option, retained: **the generic wrapper** keeps one shape for every tool. Option 1 makes the
+declaration carry *how this particular tool prefers to be installed*, and the first time a
+workflow branches on that kind, "this one registers itself and that one does not" has
+entered the Core — Rule 3 erosion by exactly the route the conformance scan exists to catch.
+
+**Its price, stated plainly:** a binary this project ships and must therefore account for in
+the trust chain, unlike everything else in the catalog which comes from a vendor with a
+published digest. That cost is real and is the reason this is a request rather than a
+decision already taken.
+
+## CR-16 — answered: a service starts because the user asked it to, and the wiring is a rendered configuration file
+
+**Answered by the owner on 2026-08-01**, in the same sentence that answered CR-35: *the user
+is the one who starts the Apache or Nginx service.*
+
+CR-16 asked two questions. They are answered separately because they are answered
+differently.
+
+**(a) Does starting a Project's components include writing web-server configuration? Yes —
+and it is not a special case.** The binding between a web server and PHP *is* a configuration
+file (CR-35). It is produced by `renderTemplate`, the step that already exists, from values
+Package Configuration already holds. Nothing new is invented for it, and no workflow learns
+what a web server is.
+
+**(b) Does it include modifying system-level host name resolution? Version 1 does not touch
+the `hosts` file.** This half was not put to the owner and does not need to be: the answer
+that requires no permission is the one where the application does not write to a machine-wide
+file outside its own boundary. CR-13's boundary does not name that file, so it is outside it.
+Project host names are a feature someone may ask for later; until then a Project is reached
+at `http://localhost:{port}`, which is true, testable, and undoes itself when the service
+stops.
+
+**And the trigger is explicit, always.** No component starts because a Project was opened,
+selected or registered. There is a control, the user uses it, and the Service Manager records
+who asked — which is the same fact CR-4 needs at shutdown, established once at the start
+rather than reconstructed at the end.
+
+**What this unblocks and what it does not.** The Service Manager's control surface and the
+configuration binding are now decided. **CR-34 remains open**, and it is the only decision
+left between this and a registered service that starts.
+
+## CR-35 — how PHP is bound to a web server: a configuration file, the way XAMPP does it
+
+**Raised and answered together on 2026-08-01.** Task #17 recorded this as an unraised
+coupling — Apache needs a module or FastCGI, nginx needs `php-cgi` running separately plus
+`fastcgi_pass` — and refused to invent it inside a declaration. The owner answered: *there
+must be a configuration file that binds the services to one another, as XAMPP does.*
+
+**So the coupling is data, not code.** It lives where every other tool-specific fact in this
+solution lives: in a template beside the declaration (L2), rendered by `renderTemplate` into
+the web server's own configuration. `php.ini`, `my.ini` and `composer.bat` are already
+produced this way; an `httpd.conf` fragment naming a PHP handler is the same mechanism
+pointed at a different file, and Rule 3 is untouched because no tool's name enters the Core
+to make it work.
+
+**Three things this settles, and one it does not:**
+
+1. **A binding is a rendered file, never a code path.** The moment a workflow branches on
+   "Apache wants a module and nginx wants FastCGI", the conformance scan has something to
+   find — and it will find it.
+2. **The values come from Package Configuration**, which is where a port and a document root
+   already live. The template consumes `{port}` and the document root as placeholders, over
+   the same supplied-value channel CR-29(b) built.
+3. **The web server is what the binding is written into; PHP is what it points at.** So the
+   binding belongs to the web server's declaration and is rendered when *it* is configured.
+   Two packages are involved and exactly one owns the file, which is what keeps this from
+   becoming a dependency the declaration format cannot express.
+
+**Not settled here: whether one package's template may name another package's installed
+path.** A `fastcgi_pass` line has to point at where PHP actually is, and that is a fact about
+an installation, not a constant. It is a supplied value like any other — the Package
+Configuration screen must be able to offer it — and it is called out so that whoever builds
+task #17 supplies it, rather than hard-coding a path and discovering the problem on a machine
+that placed PHP somewhere else.
+
+**Half of that was settled by task #17 on 2026-08-01, and half was not.** Both halves are
+recorded here because the difference between them is what a user meets on screen.
+
+**Settled — it is supplied, and nothing is hard-coded.** `17` §3.5 rule 3's substitution set
+gained `{documentRoot}` and `{runtimeAddress}`, which is a code change reviewed as an
+architecture change on the same terms as the seventh step kind: the validator's list, a
+conformance test that pins the six names, and `17` itself all had to be edited by hand. Both
+names describe *roles* rather than products, because the layer that holds them is scanned for
+tool names. A web server whose address nobody answered is refused **before approval** through
+CR-29(b)'s channel, rather than rendering a literal that is correct on one machine.
+
+**Not settled — it is supplied, but it is not *offered*.** This sentence asked for the
+Configuration screen to be *able to offer* the value, and it cannot: nothing in this solution
+can resolve another Package's installed location and propose it. The screen shows a field with
+whatever the declaration suggests and the developer types the rest. That is honest and it is
+not what was asked for, so the request stands as **CR-39**.
+
+**And a consequence nobody had written down.** The binding points at a gateway process that
+must be *running*, and no declaration in this catalog starts one: `17` §3.5 rule 1 confines
+`defineService` to the declaring Package's own root, so a web server cannot define a service
+for a runtime it does not contain, and the runtime's own declaration defines no service. Static
+files are served; a dynamic request fails until a developer starts the listener themselves.
+That is **CR-40**, and it is the first thing a user of either web server will actually hit.
+
+## CR-36 — a privileged service running an image out of a directory the user can write
+
+**ANSWERED by the owner 2026-08-02 — the third way out: the elevated helper tightens the access
+control on the installed root at registration.** It changes neither CR-5 nor CR-13 and is
+confined to the verb that already runs elevated. **One interaction has to be built, not
+assumed:** the tightening removes the interactive user's write on the install root, and an
+unelevated removal of that Package then cannot delete its own files — so **deregistration must
+restore the access control before the file deletion runs**, and it can, because deregistration
+is already elevated and already precedes deletion in the removal workflow. Register tightens,
+deregister loosens; the removal path is verified end to end rather than trusted to still work.
+
+**An interaction the first build surfaced and did not hide, now part of the answer.** Removal
+loosens through its deregister; **repair does not deregister**, so it re-runs `extractArchive`
+and `renderTemplate` as unelevated writes into a root the previous registration tightened, and a
+repair of a service-bearing Package (PHP) therefore fails. The deeper truth under it is worth
+recording: **an ACL cannot tell a legitimate repair-write from the malicious swap it guards
+against — they are the same write** — so the answer is not a cleverer ACL but a consented window.
+**Repair of a service-bearing Package loosens the root through the elevated helper as its first
+step and its terminal `defineService` re-tightens**, mirroring removal; the window is brief,
+user-initiated and behind an elevation prompt, which is the same window an install already opens.
+Update writes into a *new* versioned root that carries no registration yet, so its file steps
+precede any tightening — verified rather than assumed, not reasoned away. This completion is
+built and the repair of PHP is proven to work with the hardening in place.
+
+**Raised 2026-08-01 while building the Service Manager (T-308). The request as first written
+follows.**
+
+CR-3 registers a controllable service; CR-34 registers it as one generic host image plus
+arguments; CR-5 places a Package's data directory under the user's own profile. Put the three
+together against a real machine and a fact falls out that no approved document states:
+
+**The service image, the tool it launches and the data directory are all under
+`%LOCALAPPDATA%`, which the logged-on user can write. The service runs as `LocalSystem`.**
+A user who replaces the declared executable with something else has arranged for that
+something else to run with full machine privilege — at the next start, or at the next boot if
+the start type is `automatic`. That is a local elevation of privilege, and it does not require
+the start rights the registration grants: an `automatic` service registered out of a writable
+path is enough on its own.
+
+**Three facts make the obvious mitigations not work, and each is a decision already taken:**
+
+1. **`LocalService` and `NetworkService` cannot read the data directory.** It is under the
+   user's profile (CR-5), so a database server registered under either installs cleanly and
+   fails to start. Lowering the account is not free; it breaks the shipped catalog.
+2. **A named user account needs a password**, which this application does not ask for, hold
+   or pass (`11`, Security). It is not an available fourth option.
+3. **The install root is user-scope because CR-13 put it there.** Writing under
+   `C:\Program Files` needs elevation for every operation, not only for registration, which is
+   the shape CR-13 argued against most specifically.
+
+**What is shipped meanwhile, stated plainly rather than softened:** `localSystem` is the
+default, because it is the only value under which the catalog's one declared service works at
+all. The registration additionally grants the installing account start, stop and query rights
+on the service — without them CR-16's "the user starts a service" would be a button that
+always fails — and that grant is *not* what creates the exposure above; it is created by a
+privileged image sitting in a writable directory, and it exists with or without the grant.
+
+**Four ways out, and the choice is the owner's.** Install controllable Packages under a root
+only administrators can write, and pay for it in elevation at every operation · run the
+service under a low-privilege account and relocate the data directory somewhere that account
+can reach, which reopens CR-5 · have the elevated helper tighten the access control on the
+installed root at registration time, so the entry stays where it is and stops being writable ·
+accept it, and say so on screen where a developer will read it.
+
+**Recommended: the third**, because it is the only one that changes neither CR-5 nor CR-13 and
+is confined to the verb that already runs elevated. **Not blocking** — nothing above is a
+regression, and every part of it is true of the design as approved rather than of this
+implementation of it — but it should be answered before anything ships to someone who did not
+write it.
+
+## CR-37 — a killed host orphans its child, and the screen would be right about the wrong thing
+
+**ANSWERED by the owner 2026-08-02 — the Job Object.** The service host creates a Job Object with
+`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and assigns its child to it, so a host that is *killed*
+rather than stopped takes its child down with it instead of orphaning a process that keeps the
+port. The orphan becomes impossible rather than merely reported, which is the outcome the other
+two options could not reach. The two smaller diagnosability gaps are fixed alongside because
+they are cheap and true regardless: a readiness failure caused by a port already in use is
+reported as *that* rather than as a slow start. It is interop in a privileged image, so it is
+added deliberately, behind this recorded decision, not slipped in.
+
+**Raised 2026-08-01 while wiring the service host. The request as first written follows.**
+
+The host has no Job Object with `KILL_ON_JOB_CLOSE`. So if the **host** is terminated rather
+than stopped — Task Manager, a crash, an administrator — the child survives, orphaned, still
+holding its port. The Service Manager then reports the service `Stopped` and, correctly,
+`TerminatedUnexpectedly`. **Both statements are true and together they mislead:** they say
+nothing about the process still bound to the port, and the *next* start succeeds at the
+Service Control Manager level while the child fails to bind, which is a failure with no
+visible cause.
+
+Two smaller gaps make it undiagnosable rather than merely awkward, and they are worth fixing
+whichever way this is answered: readiness failing because a port is already in use is
+currently indistinguishable from a slow start, and nothing relates "this port is held" to "no
+service of ours is running".
+
+**Three ways out.** A Job Object, roughly sixty lines of interop, which makes the orphan
+impossible instead of reportable. Detect and report the orphan, which leaves the user to end
+it. Or accept it and say so on screen. **Recommended: the Job Object**, because the other two
+ask a developer to reason about a process they did not start — but it is interop in a
+privileged image, which is exactly the kind of addition that should be decided rather than
+slipped in.
+
+## CR-38 — a suggested default that no document states
+
+Raised 2026-08-01 while building the placeholder work, and recorded because it was **decided
+by an implementation and should not have been**.
+
+The declaration format gained an optional `defaults` map, which is a correction rather than a
+new capability: `17` §4.2 already says in prose that MariaDB's default port is 3307 and not
+3306, and the format could not express what the document already stated. That part stands.
+
+**What does not stand on its own is `mysql` being given `3308`.** No document names that
+value. It was chosen because two declarations may not suggest the same port and 3307 was
+taken — sound reasoning, and still an invention. It is one line of JSON either way.
+
+**Three more were invented on 2026-08-01 by task #17, and they are listed here rather than
+left for someone to find.** The two web servers suggest **8080** and **8081**, and both
+suggest **127.0.0.1:9000** as the address of the gateway they hand dynamic requests to. The
+first is the ordinary unprivileged HTTP port and the third is the universal default for that
+protocol, so neither is arbitrary — but no document in this project states any of them, which
+is the whole of what this request is about. `8081` in particular exists only because two
+declarations may not suggest the same port and 8080 was taken, which is `3308`'s reasoning
+exactly one round later.
+
+## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
+
+**Answered 2026-08-01 under a standing instruction, not a fresh choice.** Asked who the
+vendor should be, the owner did not pick from the three options. They gave a test: *find where
+XAMPP gets its Apache build, take that source or a newer one — and if there is a problem with
+it, defer.* This records the answer that test produced.
+
+**Where XAMPP gets its Apache: from Apache Lounge, in every branch.** Not inferred from a
+readme and not recalled — read out of Apache Friends' own build system. `ApacheFriends/xampp-build`,
+`src/apache.tcl`: on Windows XAMPP **does not compile Apache**. It downloads a prebuilt zip
+from `apachelounge.com` for the VS17 line and from `home.apache.org/~steffenal/` for the
+others — and that second path is a **302 to apachelounge.com**. So the owner's test converged
+on the source `apache.json` already declares. It also strengthens it: `~steffenal` on
+`home.apache.org` means the builder is an ASF committer, which is more than "some third
+party". §2.1 of the ASF's own documentation still says a committer's binary is not a release
+deliverable.
+
+**And then the test's second half fired.** Four findings, each verified:
+
+1. **XAMPP ships Apache 2.4.58 and has released nothing for Windows since 2023-11-21.** That
+   is ten point releases behind, and the ASF's own vulnerability page lists **52 unique CVEs**
+   fixed in the nine releases after it. Following XAMPP would mean shipping a network-facing
+   server with a two-year backlog.
+2. **Apache Lounge does not retain prior builds, and this is not a prediction.**
+   `httpd-2.4.58-win64-VS16.zip` — the exact artifact XAMPP 8.2.12 was built from — is gone.
+   So is `2.4.65`, the version the build repository currently targets. **XAMPP's own build
+   system, run today, could not rebuild XAMPP.** For a catalog that pins versions, a
+   distributor that keeps only the current build means every entry rots on the vendor's
+   schedule rather than ours.
+3. **Its failures arrive as HTTP 200.** A nonexistent file returns a 2451-byte HTML page, not
+   a 404. Retrieval would then fail on a size or digest mismatch and report something that
+   sounds like tampering, for a file that was merely withdrawn.
+4. **There is no stronger route.** The PGP signature is over **SHA-1**, so signature
+   verification — the escape hatch CR-31 offers — buys less here than the digest already does.
+
+**No standalone Apache exists to take instead.** XAMPP publishes only the whole ~150 MB stack.
+Lifting `apache/` out of a multi-product bundle would mean a digest covering the bundle while
+the installed files are a hand-picked subset of it — C45's failure mode wearing a different
+hat. And XAMPP's own checksums are MD5 and SHA-1 carried in `title=` tooltip attributes: two
+independent disqualifications, unsupported algorithms *and* no document to fetch.
+
+**So: deferred, and nothing needs undoing, because the current state already is the deferred
+state.** Apache appears in the catalog, configures, declares its service, and refuses to
+install with `repository.integrity_entry_placeholder`. What changes is the recorded reason,
+which now says what is known rather than what was suspected.
+
+**Four things would reopen this**, and the first is the likeliest: Apache Lounge archiving its
+prior builds; a distributor with an organisational security process appearing; the ASF
+resuming Windows binaries; or this project accepting a bundle-scoped digest, which it should
+not.
+
+## CR-40 — answered: PHP declares its own service, and every boundary stays where it was
+
+**Answered by the owner on 2026-08-02**, after the three options were laid out with their
+costs. `php.json` gains a `defineService` step of its own: `php-cgi`, listening on a local
+port. Both web servers point at it, and **one PHP process serves all of them**.
+
+**What decided it was not elegance.** The two alternatives each bought exactly one
+convenience — a single start button — and each paid for it by making PHP *invisible*: not on
+the Services screen, not startable, not stoppable, and not diagnosable when a page fails. And
+one of them reproduced a defect this project already knows by name: a service defined by
+nginx **inside PHP's folder** survives PHP's removal, pointing at deleted files, retried by
+Windows at every boot. That is the abandoned `PATH` entry again, in a costlier form, and CR-3(a)
+was written to prevent exactly it.
+
+**Five consequences, and the first is the one a user meets:**
+
+1. **Two services must be started, not one.** The screen has to make that legible. A web
+   server running while no PHP service is has to *say so* — 502 is the tool's answer, not
+   this application's, and a user who sees only 502 has been told nothing.
+2. **The port must agree across two packages**, which is CR-39 and is now load-bearing rather
+   than theoretical. It stays non-blocking — a typed value works — but the cost is now
+   visible: a developer types a fact the application already holds and can mistype.
+3. **One `php-cgi` for every server means one PHP version for every site.** Switching the
+   default version changes all of them at once. That is a real limitation of this shape and
+   is stated so nobody is surprised by it later.
+4. **Removing PHP removes its service**, which CR-3(a) already required and which this shape
+   makes automatic rather than special.
+5. **PHP becomes a package that runs, not a package of files.** It appears in the Service
+   Manager on its own terms, and it is usable without any web server at all.
+
+**One property of the tool, recorded so it is never "fixed" in the wrong place.** Windows has
+no PHP-FPM; `php-cgi` serves **one request at a time per process**, so a slow page blocks the
+next. The usual answer is several instances on different ports. That is a fact about the tool
+and it is identical under all three options — it is written here so that whoever meets it does
+not solve it by teaching the Core what a PHP worker pool is. If it is ever solved, it is
+solved in a declaration.
+
+### What was built for CR-40, and what it cost
+
+**Built 2026-08-02, in the order the consequences bite.**
+
+**The declaration.** `php.json` gains a `defineService` step in `install`, `update` and
+`repair`, with a suggested port in its `defaults`. The bind switch is the tool's own and was
+**read from PHP's documentation rather than recalled** — the manual documents the gateway
+binary started as `php -b <address>` against a `host:port` — and the address written into the
+arguments is loopback, so the listener answers this machine's servers and nothing on the
+network. `17` §4.1 carries the declaration and the reasoning; `17` §4.7 item 4 is rewritten
+from "neither can, and that is CR-40" to the answer.
+
+**Consequence 1, which is the part that is easy to skip.** `ServiceReport` gains
+`RequirementNotRunning`, raised as `service.requirement_not_running` with text in both shipped
+languages. It is answered **only by the batch status member**, and that is a property of the
+question rather than a shortcut: the fact is about two installations at once, so a report
+produced for one subject has no standing to describe the other. The Service Manager asks
+`IDeclaredRequirementSource` — a Package Definition projection, not a module, so its empty
+edge set is unchanged — for which of the Packages it is looking at require which, and marks
+every **running** service whose requirement has a service and has none of its installed
+versions running. Stopped rows say nothing, because there is no false claim to correct.
+
+On screen it is a light and a sentence, never a sentence alone: the overview gains a
+`ServiceIndicator.Impaired` that outranks `Running`, warning-coloured and filled, and both
+screens print a line above the fold. **The services screen now re-reads the whole list after
+a start or a stop** rather than refreshing the row it acted on — without that, starting a web
+server would come back with the notice missing and the screen would withdraw a warning that
+is still true.
+
+**Consequence 4** is asserted rather than assumed: a theory over every shipped declaration
+that declares a service removes it and checks the entry was stopped and deregistered. It
+passes because deregistration is keyed on the derived name and driven by the machine query,
+which is what makes it general — but "it generalises" is the sentence the abandoned `PATH`
+entry shipped under, so it is now a test.
+
+**Consequence 2 is visible and still open.** The two suggestions agreeing is what makes a
+fresh install of the runtime and either server work with no typing, and it is asserted over
+the shipped catalog. It is *suggestions* agreeing rather than a fact being offered, because
+**CR-39 is untouched** — nothing here hard-codes a path and nothing here closes it.
+
+**And one thing the format cannot say, raised as CR-42 below.** The gateway binary decides
+how many requests a process serves before exiting from an **environment variable**, and
+`defineService` cannot carry one. That is a finding, not an obstacle routed around.
+
+## CR-33 — answered: Redis is deferred, and it is deferred *pending a solution*, not dropped
+
+**Answered by the owner on 2026-08-02**, and the wording of the instruction is part of the
+answer: *defer it until we see a solution for it, keep it on the list of deferred things, and
+come back to it after the updates.* So this is **not** a decision to ship without Redis
+forever — it is a decision to stop spending on it now and to keep the question owned.
+
+The three options stand as recorded, and none of them improved while it was open: the
+Microsoft port is an abandoned network-facing server; Memurai works and **is not Redis**, so
+listing it under that name would be this application telling a user they installed something
+they did not; and WSL or containers are an architectural direction no approved document
+mentions.
+
+**What follows from "deferred" as opposed to "rejected":**
+
+1. **The catalog says why, in one visible line.** A developer who looks for Redis and finds
+   nothing concludes the application is unfinished. One who finds a sentence saying no
+   official Windows build exists has learned something true, and learned it from us rather
+   than after an hour of their own searching.
+2. **It goes on a register that is read**, not into a task that quietly ages. Section 4 of
+   `15-TASK_BOARD.md` now carries a Deferred list; an item there has a reason and a condition
+   that would reopen it, and an item with neither is a defect in the entry.
+3. **The condition that reopens this one is specific:** an official native Windows build, or
+   this project adopting WSL/containers as a supported shape. Not "when someone has time" —
+   that is how a deferral becomes a silent cancellation.
+
+## CR-8 — decided in part 2026-08-02: an installer, unsigned now and signing-ready. Signing route still open.
+
+**The owner answered the deliverable and the near-term signing posture on 2026-08-02:** build the
+installer **unsigned now, structured so a signature is a later build step and not a redesign.**
+Self-update is deferred from Version 1, as the research recommended and the owner's instruction
+implied by scoping the work this way. **What stays open is only *which* paid certificate is
+eventually bought** (or whether the app ships unsigned for its first release) — a spend decision
+that does not block the packaging work and can be made when a release is actually cut.
+
+The research below is what that decision rests on, checked against live vendor and Microsoft
+pages rather than on what was true a few years ago.
+
+**Two consequences of "unsigned now" that are written down so they are not discovered by a user:**
+until a certificate is applied, first run draws SmartScreen's "unknown publisher" wall **and the
+UAC prompt for the elevation helper says "Unknown publisher"** — the whole reason signing is not
+merely polish for this app. The build must therefore make signing a single, obvious insertion
+point (all three executables plus the installer, each timestamped), so the day a certificate is
+bought is a `signtool` step and not an investigation.
+
+**MSIX is eliminated for this application specifically**, and that is a finding, not a preference.
+MSIX virtualises environment variables into its container, so the elevated helper's whole job —
+writing the *machine* `PATH` — is defeated; it caps privilege at the installing user, which the
+`LocalSystem` service host exceeds; and its service model bars dependencies outside the package,
+which is exactly what the host does by design (it runs catalog tools). A traditional installer
+(Inno Setup or WiX) has none of these frictions. A bare zip is rejected for Mark-of-the-Web and
+for having nowhere to run the elevated step. **So the deliverable is an installer** — that much
+the research settles.
+
+**Signing is where the cost lives, and the facts moved since this was written into `10`:**
+
+- **No certificate type buys instant SmartScreen reputation any more.** Microsoft removed that
+  EV behaviour in 2024; reputation is now earned per file-hash over time regardless of cert type,
+  so the EV premium buys nothing here.
+- **Unsigned is not viable for *this* app.** An unknown-publisher executable draws "Windows
+  protected your PC" (or an outright block under Smart App Control), and — the part that matters —
+  a **"Unknown publisher" banner on the UAC elevation prompt**. An application whose entire second
+  executable exists to request elevation cannot present that.
+- **The free-and-trusted path has exactly one door, and this fact closes it: the project is
+  closed source (owner, 2026-08-02).** SignPath Foundation is the only free signer Windows trusts,
+  and it signs open-source projects only. So there is no free trusted signature available to this
+  project — verified, not assumed.
+- **What remains, therefore:** a paid OV certificate (cheapest verified route is a Certum
+  open-source/individual certificate on a hardware token, well under the $150–300/yr of the large
+  CAs; Azure Artifact Signing at ~$10/mo is cheaper still **but individual eligibility is
+  US/Canada only**, which the owner's locale likely excludes), or shipping unsigned now and
+  signing later. Either way **all three executables must be signed** — the `LocalSystem` host, the
+  elevation target, and the download target each carry their own reason.
+
+**Self-update should be deferred from Version 1**, and the reason is a coupling the owner must
+see rather than a preference: an updater runs our code under our signature, so self-update cannot
+be designed before signing is decided. Velopack (the current tool) also does not update
+`Program Files` and has no concept of Windows services, so it could not refresh the host's
+registration or the PATH helper without re-triggering elevation each time. Update Preferences
+becomes "check and notify" for Version 1.
+
+**What is buildable now without deciding any of the above:** the installer and the publish layout
+can be built signing-*ready* — self-contained, untrimmed .NET 10, all three executables in the
+layout the running application already expects (`ServiceHost\` beside the app) — so that adding a
+signature later is a build step, not a redesign. That work is **gated by CR-8** and is not being
+done in the "unblocked" sweep; it waits on the owner naming the deliverable and the signing path.
+
+## CR-42 — answered: `defineService` gains an `environment` map, and the listener is told never to self-exit
+
+**ANSWERED by the owner 2026-08-02 — the first way out, not the cheapest.** `defineService` gains
+an `environment` map, PHP declares `PHP_FCGI_MAX_REQUESTS=0`, and the third option — merely
+establishing the built-in value and calling it acceptable — was rejected for a concrete reason:
+it documents the symptom instead of removing it. Whatever the built-in count is, the listener
+still exits after it, the host still follows its child out, and the service is still reported
+`Stopped` on a working day. `0` means *never recycle*, so the process does not exit on its own
+at all — the user-facing failure is gone at its source rather than annotated.
+
+**It is the general fix, and that is the point.** Any service whose tool is configured by an
+environment variable — not only this one — is now expressible, and it stays **data, not code**:
+a map in the declaration, read by L2, carried through the step contract, applied by the generic
+host to the child it launches. Rule 3 is untouched; no tool name enters the Core to make it work.
+
+**The plumbing, stated so it is built and not improvised.** The value has to reach the actual
+service process, and the host is the only party that starts it. So the registration writes the
+declared variables into the service image path as a closed host option (beside `--child` /
+`--working-directory`), and the host sets them on the child's environment before start —
+arguments in, no channel, consistent with everything else the elevated boundary does. The
+variables are the declaration's; nothing an unelevated caller supplies can inject one.
+
+## CR-39 — answered: the screen offers the dependency's installed address instead of asking for it
+
+**ANSWERED by the owner 2026-08-02 — the first option: a member answers an installed Package's
+service address, and the configuration screen proposes it.** The alternative — declaring that a
+cross-package value is typed by hand and saying so — was rejected because the application holds
+the fact, and Rule 12 exists precisely for "the application asking the user for something it
+already knows."
+
+**What makes this answerable now that it was not when CR-39 was raised:** a web server's
+declaration carries `dependsOn: php`, and CR-40 gave PHP a declared service with a port. So the
+chain exists — web server → its declared dependency → that dependency's declared service port —
+and only the Package Definition layer may read any link of it (Rule 3). A projection walks it
+and reports `127.0.0.1:{port}` for the installed dependency; the configuration screen offers
+that as the default for `{runtimeAddress}`, and the developer accepts it instead of retyping a
+fact the catalog already states. It stays a *default*, editable, because a developer may run the
+runtime somewhere this application did not put it — offered, not imposed.
+
+**This is also what makes CR-40's real answer reachable.** CR-40 said its proper fix — PHP
+declaring its own gateway service — "depends on CR-39, because the two Packages must agree on a
+value nothing can offer." That value can now be offered, so the agreement is the application's
+to propose rather than the developer's to reconcile.
+
+**Answered so far:** CR-1, CR-2, **CR-3**, CR-4 (+ revision 2), CR-5, CR-6, CR-7, CR-9,
+CR-11, CR-12, CR-13 (+ revision 2), CR-14, CR-15, **CR-16**, CR-17, CR-18, CR-20, CR-22,
+CR-23, CR-24, CR-25, CR-28, CR-29, CR-30, **CR-34**, **CR-35**, **CR-40**. The
+register below retains each request's
+original wording — the answers
+are recorded above it, and are not restated in the table, so that there is one place a
+decision can be read and one place it can be changed.
+
+The remaining requests are open.
+
+**This section is the single register of open decisions for the whole project.**
+It consolidates and supersedes the questions formerly numbered Q1–Q20 in
+`13-IMPLEMENTATION_PLAN.md`, which no longer maintains its own list; the `13`
+column below is retained for traceability only. Section 20.3 restates the
+Blocking column and never overrides it.
+
+Four requests changed in this revision, and one former question was recovered:
+
+| Change | Reason |
+|---|---|
+| **CR-13** raised to *Phase 1* | Elevation determines the application manifest and process model, which are Phase 1 artifacts (Section 20.3) |
+| **CR-18** raised to *Phase 1* | Single-instance decides whether the operational store is opened exclusively, and Section 14.2 stage 9 makes a storage failure fatal |
+| **CR-8** raised to *Phase 6* | `09`'s release criteria cannot be met without a defined deliverable; gate G13 fails until it is answered |
+| **CR-22** created | `13` Q7 — the Phase 2 package source — was lost when this section absorbed that list. It was marked blocking there and is restored here |
+| **CR-21, CR-23** created | Development Profiles has no owner; Rule 13's "safe recovery" has no mechanism. Both are gaps this document previously did not record |
+| **CR-14, CR-17** raised to *Phase 2* | `13` named them as slice gates while this register called them non-blocking — a third list. Both genuinely gate a slice: removal semantics decide what removal touches, detection method decides what discovery reads |
+| **CR-4** extended to *Phase 1* | Section 15.2's shutdown sequence is a Phase 1 artifact and its stage 4 is exactly this question. `13` slice 1.14 named CR-4 as a gate while this register listed it for Phase 3 only — the same third-list defect, one revision later |
+| **CR-12** raised to *Phase 2* | `13` slice 2.4 (Operation History) named it while this register called it non-blocking. Every state-modifying slice from Phase 2 onward writes to that store, so the schema and retention cannot be settled afterwards |
+| **CR-24** created | `05-ENVIRONMENT_SYSTEM.md` states both "One Project" and "Multiple Projects" for the same relationship. Neither this document nor `13` had noticed; the cardinality would otherwise be decided silently while answering CR-5 |
 
 | # | Subject | Blocking | Maps to `13` |
 |---|---|---|---|
 | **CR-1** | **Package declaration format.** `10` names "Package Templates" and `03` excludes package implementation from its scope. No document defines what a declaration contains. This format is what makes Rule 3 and Rule 4 achievable together (Section 2.2), and it must serve install, update, repair, remove, discovery and diagnostics — not install alone. Should a dedicated specification be produced? May a user supply their own declarations? | Yes — Phase 2 | Q9 |
 | **CR-2** | **Environment System ownership.** `05-ENVIRONMENT_SYSTEM.md` defines a complete subsystem; `02` lists no module that owns it; Rule 1 requires exactly one owner. Options: add an Environment module to `02`; assign the responsibilities to the Project Manager; or another disposition. Note also that two documents both carry the number **05**, which should be resolved so references are unambiguous. | Yes — Phase 3 | Q2 |
 | **CR-3** | **Service control mechanism.** Are local services controlled as child processes owned by the application, or as registered Windows services? The two produce materially different designs for start, stop, status, crash detection and elevation. | Yes — Phase 3 | Q4 |
-| **CR-4** | **Service lifetime on application exit.** If the application closes while a Project is running, are its services stopped, left running, or is the user asked? Rule 12 requires a defined answer; Section 15 cannot be completed without one. | Yes — Phase 3 | Q5 |
+| **CR-4** | **Service lifetime on application exit.** If the application closes while a Project is running, are its services stopped, left running, or is the user asked? Rule 12 requires a defined answer; Section 15 cannot be completed without one. Blocking in **two** phases: the shutdown sequence is a Phase 1 artifact (Section 15.2, stage 4), and the Project-side behavior is Phase 3. | Yes — **Phase 1** and Phase 3 | Q5 |
 | **CR-5** | **Authoritative store for Project and Package configuration.** `10` assigns them to neither SQLite nor JSON, while its own rules require exactly one authoritative location per datum and prohibit duplication. Sections 10 and 11 cannot be completed without this. | Yes — Phase 3 | Q3 |
 | **CR-6** | **Definition of the Official Repository.** `06` names it without defining it. Is it each vendor's own source declared per package, a project-hosted index, or something else? This also determines what "trusted source" means for artifact verification (C38). | Yes — Phase 2 | Q6 |
 | **CR-7** | **Scope of the Language setting.** `05-CONFIGURATION_SYSTEM.md` lists Language as an application setting, but no document specifies localization, supported languages, or right-to-left layout. If more than one language is required — Arabic in particular — RTL support is a structural decision for the presentation layer and must be settled before views are built, not after. | Yes — Phase 1 | Q8 |
-| **CR-8** | **Meaning of Update Preferences.** The same document lists Update Preferences, implying the application updates itself, but no document specifies application distribution, installation or self-update. Is application self-update in Version 1 scope, or does this setting govern package updates only? | No | Q20 |
+| **CR-8** | **Distribution, installation and self-update.** `05-CONFIGURATION_SYSTEM.md` lists Update Preferences, implying the application updates itself, but no document specifies how the application is packaged, installed or updated. Three answers are needed together: what the deliverable is (installer, package, or build output), whether it is code-signed, and whether self-update is in Version 1 scope or the setting governs package updates only. `09`'s release criteria cannot be evaluated without them, and an unsigned deliverable is blocked by the operating system's reputation checks on a user's first run. | Yes — Phase 6 | Q20 |
 | **CR-9** | **Automated test project.** `12` places unit and integration tests outside its scope, calling them implementation decisions. Is a test project authorized, and are test-only dependencies acceptable under `10`'s justification requirement? | Yes — Phase 1 | Q14 |
 | **CR-10** | **Invalid declaration policy at startup.** Sections 11.5 and 14.2 assume an individual invalid Package Template is excluded and reported while the remaining catalog stays usable. Is that the intended behavior, or must an invalid declaration prevent startup? | No | new |
 | **CR-11** | **Logging library approval.** `10` states logging technology is implementation-defined but requires structured logging and documented justification for every dependency. Is an external structured-logging library approved, or must logging be implemented without one? | Yes — Phase 1 | Q11 |
-| **CR-12** | **Operation History versus the log.** `10` assigns Operation History and Diagnostics History to SQLite; `02` defines a Logging Manager; `11` requires recording operational events. Are these distinct by intent (queryable history plus diagnostic log), and what retention applies to the history data so it does not grow without bound? | No | Q10 |
-| **CR-13** | **Administrator privileges.** Does the application require elevation? Installing to shared locations, registering services, binding privileged ports and modifying system files all require it, while running elevated by default carries consequences that `11` would weigh against. | Yes — Phase 2 | Q16 |
-| **CR-14** | **Package removal semantics.** `03` requires that removal not affect unrelated Packages, but does not state whether removal deletes installed files, what happens to that Package's configuration, or what happens to Projects and Environments referencing it. `04` protects user project files explicitly; no equivalent statement exists for package data. | No | Q17 |
+| **CR-12** | **Operation History versus the log.** `10` assigns Operation History and Diagnostics History to SQLite; `02` defines a Logging Manager; `11` requires recording operational events. Are these distinct by intent (queryable history plus diagnostic log), and what retention applies to the history data so it does not grow without bound? Blocking because the answer is the schema: every state-modifying slice from Phase 2 onward records into this store, and retention that is decided afterwards is a migration. | Yes — **Phase 2** | Q10 |
+| **CR-13** | **Administrator privileges and the machine-modification boundary.** Does the application require elevation, and how far may it modify the machine? Installing to shared locations, registering services, binding privileged ports and modifying system files all require elevation; running elevated by default carries consequences `11` would weigh against, and every artifact retrieved from the network would then be handled with administrative privilege (Section 12.5). The answer determines the application manifest, the process model, install locations, and whether Section 2.1's single-process property survives. Answer alongside CR-16, which asks the same question from the Project-start side. | **Yes — Phase 1** | Q16 |
+| **CR-14** | **Package removal semantics.** `03` requires that removal not affect unrelated Packages, but does not state whether removal deletes installed files, what happens to that Package's configuration, or what happens to Projects and Environments referencing it. `04` protects user project files explicitly; no equivalent statement exists for package data. The removal slice cannot be built without this: it decides what the operation touches and therefore what the restore point must capture. | Yes — Phase 2 | Q17 |
 | **CR-15** | **Environment compatibility criterion.** `05-ENVIRONMENT_SYSTEM.md` permits multiple Projects to share an Environment "when compatible" without defining compatibility. | Yes — Phase 3 | Q18 |
 | **CR-16** | **Meaning of "start required components".** `08` Workflow 4 requires starting the components a Project needs. Does this include writing or modifying web server configuration for the project, and does it include modifying system-level host name resolution? Both are common expectations for this product category; neither appears in `00`–`12`; Rule 10 forbids adding them on assumption. | Yes — Phase 3 | Q19 |
-| **CR-17** | **Existing-installation detection method.** `03` requires detecting supported tools already installed on the operating system. How far should detection go — declared well-known locations, the system search path, the Windows registry, or a combination? `11`'s security requirements constrain what may be executed to probe a candidate. | No | Q15 |
-| **CR-18** | **Single instance.** May multiple instances run simultaneously? Two instances sharing one operational store and controlling the same services has direct consequences for Rule 12 and for data integrity, but no document addresses it. | No | Q13 |
+| **CR-17** | **Existing-installation detection method.** `03` requires detecting supported tools already installed on the operating system. How far should detection go — declared well-known locations, the system search path, the Windows registry, or a combination? Each has different false-positive characteristics, and `11`'s security requirements constrain what may be executed to probe a candidate. The answer also shapes the declaration format (CR-1), because whatever detection reads must be declarable. | Yes — Phase 2 | Q15 |
+| **CR-18** | **Single instance.** May multiple instances run simultaneously? Two instances sharing one operational store and controlling the same services has direct consequences for Rule 12, C21, C22 and C30. This is a startup-behavior decision, not a preference: Section 14.2 stage 9 opens the operational store and declares failure there fatal, so whether that open is exclusive must be settled before the startup sequence is built. | **Yes — Phase 1** | Q13 |
 | **CR-19** | **Data-access approach.** Is a lightweight mapping library over the storage provider acceptable if the query surface grows, or must Version 1 use the provider alone? (`10` permits NuGet with justification; Rule 8 prefers the simplest sufficient approach.) | No | Q12 |
 | **CR-20** | **Platform toolchain confirmation.** `10` mandates .NET 10 LTS and mentions "Visual Studio 2022/2026". Which is the target development environment, and is the required SDK available? | Yes — Phase 1 | Q1 |
+| **CR-21** | **Development Profiles — owner and definition.** `01-PRODUCT_VISION.md` lists Development Profiles in the Version 1 capability set and `10` assigns their storage to JSON, but no document defines what a profile *is*, no module in Section 6 owns it, and no phase in `09` schedules it. It is the only Version 1 capability with neither an owner nor a question. Either define it and assign an owner, or remove it from `01` by a recorded decision (Rule 15). Leaving it as it stands guarantees that `09`'s release criterion "all specification documents are implemented" fails at Phase 6. | Yes — Phase 3 | new |
+| **CR-22** | **Package source during Phase 2.** `09` places Package Management (Phase 2) before Repository (Phase 4), but installation needs a source. Is it correct to implement a minimal retrieval path in Phase 2 behind the same Core contract that Phase 4 completes, and if not, what source does Phase 2 use? Without an answer, Phase 2 either cannot demonstrate an installation or grows half a Repository Manager. | Yes — Phase 2 | Q7 (restored) |
+| **CR-24** | **Environment-to-Project cardinality.** `05-ENVIRONMENT_SYSTEM.md` contradicts itself: under Environment Components an Environment may reference "One Project", while under Environment Assignment "Multiple Projects may reference the same Environment when compatible". This document and `13` both reproduce only the second sentence. The two readings produce different storage shapes — one-to-one or many-to-one — and choosing one while answering CR-5 would settle a specification conflict by implementation, which C36 and C34 prohibit. CR-15 asks for the compatibility *criterion*, not the cardinality; this is the separate question. | Yes — Phase 3 | new |
+| **CR-23** | **Restore-point policy.** Rule 13 requires safe recovery and `07` requires the environment to be "preserved as safely as possible" on failure, but no document states what is captured before a modifying operation, or for which operations. Which classes require a restore point — repair only, or also installation, update and removal? What is captured — configuration files, service configured state, installed layout? How long is it retained, and does a failed restore escalate to a reported fatal condition? Until this is answered, C43 has a requirement and no mechanism. | Yes — Phase 2 | new |
+| **CR-25** | **Whether an update carries the previous configuration forward.** An update installs into a *new* versioned root (`17` §4.4), and CR-5 places a Package's configuration inside its root. So a user who changed a port and then updates gets a new installation initialized from declared defaults, and their change does not follow. Both answers are defensible — carrying it forward preserves the user's work but may carry a setting the new version rejects; not carrying it forward is predictable but silently discards a deliberate change. Raised while answering CR-5 rather than settled inside it, because deciding an update's semantics inside a storage answer is how a decision gets made without anyone reviewing it. | Yes — Phase 2 (update slice) | new |
+| **CR-26** | **Project type identification — the identifying structure, and the catalog of types.** `04-PROJECT_SYSTEM.md` requires the application to identify a Project's type "using their standard project structure", and introduces its four types with "Examples include". Two things are therefore missing, and neither can be supplied by inference. First, **the markers**: which file, directory or manifest identifies each type, and which wins when a repository carries several — a repository holding both a `composer.json` and a `package.json` is ordinary, not exotic, and every possible tie-break is a different product. Second, **the catalog**: whether the four are the whole set or examples of an open one, since without it the application cannot tell a supported type from a typo. Guessing produces the worst available failure — a confident wrong answer that the user has no reason to question. Architecturally the home is not in doubt: beside the declarations in L2 (§2.2, §5.6), because markers are tool knowledge and Rule 3 keeps that out of the Core. What is missing is the data and the decision. Blocking for slice 3.3; `04`'s **manual fallback is built and unblocked**, so a Project can be registered today with its type stated by the user. | Yes — Phase 3 (slice 3.3) | new |
+| **CR-29** | **Two facts an operation plan asks for that no layer can establish.** Found while building the operations screen, and raised rather than filled with an empty value in silence. **(a) Dependants.** `RemovalPlanRequest.Dependants` — the installed Packages that require the one being removed — is documented as a fact "the Version Manager answers", and `IVersionManager` has no member that answers it: `VerifyDependenciesAsync` only verifies requirements a caller already holds, and only L2 may read the declarations that state them. **Nothing in this solution has ever populated it.** CR-14 rule 5 says dependants are named and never used to block, so the screen does not block; it states the gap *before* consent, under `removal.dependants_unknown`. The gap is that a user is being asked to approve a removal while this application is unable to say what it breaks — which is precisely the sentence CR-14 rule 5 exists to guarantee. **(b) Supplied values and the data directory.** A Package may declare `{port}` or `{dataDir}`; the screen has nowhere for a developer to state either, no contract it may reach reports that a Package needs one, and `IAppPaths` has no package-data location while no layer may compose a path. So installs pass neither, and a Package needing either fails closed inside the operation rather than being refused with an explanation. Needed: a member answering which installed Packages require a given one; and either a planner that reports which placeholders an operation requires, or a package-data location on `IAppPaths` — or both. | Yes — before an installation can succeed | new |
+| **CR-28** | **Does repairing a Package retrieve its artifact?** `php.json` and `mariadb.json` both declare `extractArchive` under `repair`, and `RepairWorkflow` retrieves nothing — so resolution reports `StepArtifactMissing` and **the repair is refused before approval and before a restore point**. `17` §3.5 and `13` slice 2.13 do not settle it. Three answers are needed together, and each produces a different operation: does a repair retrieve at all; may it use the local cache rather than the network; and is the download something the user approves *inside* the repair, given that `07` requires a repair to be approved and CR-23 requires it to be protected by a restore point? A repair that silently downloaded would be an operation the user consented to under a different description. **Refused rather than invented**, with a stable code and a test. Blocking for the repair path of any Package whose declared repair acts on its artifact — which is two of the three shipped ones. | Yes — repair path | new |
+| **CR-36** | **A privileged service running an image out of a directory the user can write.** Raised 2026-08-01 while building T-308, and raised rather than settled inside it. CR-3 registers a Windows service, CR-34 registers one generic host image, CR-5 puts the data directory under the user's profile and CR-13 puts the install root there too — so the image a `LocalSystem` service runs is in a directory its own user can replace, which is a local elevation of privilege at the next start or the next boot. None of the obvious mitigations is free: the two low-privilege built-in accounts cannot read the data directory, a named account needs a password this application will not handle, and moving the root under `C:\Program Files` reopens CR-13. Shipped meanwhile with `localSystem` and the exposure recorded. Recommended: have the elevated helper tighten the access control on the installed root at registration, which changes neither CR-5 nor CR-13. | No — but before anything ships to someone who did not write it | new |
+| **CR-39** | **A supplied value nothing can offer.** CR-35 said the binding between a web server and a runtime is a rendered configuration file, and that the address it points at "is a supplied value like any other — the Package Configuration screen must be able to offer it". Task #17 built the first half and could not build the second. `17` §3.5 rule 3 now carries `{documentRoot}` and `{runtimeAddress}`, so nothing is hard-coded and an unanswered value is refused before approval (CR-29b) — but **no contract in this solution can answer "where is package X installed"** for a *different* package than the one being operated on. `IVersionManager` reports installations, and only the Package Definition layer may read the declaration that would say which one is meant; the screen has no way to turn either into a proposed default. So the developer types a path or an address that this application already knows, which is the shape of defect Rule 12 exists for: the application holding a fact and asking the user for it anyway. Needed: either a member that answers an installed Package's root for a stated identifier, or a decision that a cross-package value is typed by hand and the screen says so. Not blocking — the field works and the refusal is honest. | No | new |
+| **CR-40** | **The binding points at a process no declaration starts.** Both web servers hand dynamic requests to a gateway listener over FastCGI, and nothing in this catalog can define a service for it: `17` §3.5 rule 1 confines `defineService` to an executable inside the **declaring** Package's own installed root, so a web server cannot register a service for a runtime it does not contain, and the runtime's own declaration defines no service at all. The result is a web server that installs, configures, registers and starts — and answers 502 on the first dynamic page, with nothing on screen connecting that to a process the developer was never told to run. Three ways out, and none is free: have the runtime's declaration define its own gateway service, which means it needs its own port and the two Packages must then agree on one value that no contract relates; relax rule 1 to permit naming another Package's root, which is the rule that keeps a declaration from being an arbitrary launcher; or say so on screen and let the developer start it. **Recommended: the third for now, the first as the real answer** — but the first depends on CR-39, because "the two must agree on a value" is exactly the cross-package fact nothing can offer. Raised rather than settled inside the work that found it. | Yes — before either web server is usable for PHP | new |
+| **CR-41** | **A catalog entry whose only available trust root is one person.** The Apache Software Foundation ships **no Windows binaries** — verified 2026-08-01, `downloads.apache.org/httpd/binaries/` holds none and the project points at third-party distributors instead. So unlike every other entry in this catalog there is no vendor location to declare, and `apache.json` declares Apache Lounge, which is where Windows builds of this server actually come from. Apache Lounge **does** publish SHA-256 and SHA-512 beside each archive in exactly the form §12.6 already accepts, so the entry is one line from being publishable — and it was deliberately left a placeholder, because publishing it makes the trust root for a network-facing server one named individual with no stated support policy. That is a product decision in CR-31's and CR-33's class, not one for whoever writes the file. Three ways out: accept Apache Lounge and record why; find or require a distributor with an organisational security process; or leave Apache declarable and uninstallable and say so on screen. **Shipped meanwhile as the third**: it appears in the catalog, configures correctly, declares its service and refuses to install with `repository.integrity_entry_placeholder`. | No — but Apache cannot be installed until it is answered | new |
+| **CR-42** | **A service whose tool is configured by an environment variable, which `defineService` cannot carry.** Raised 2026-08-02 while building CR-40's answer, and raised rather than settled inside it. The gateway process PHP now declares decides **how many requests one process serves before it exits** from an environment variable — PHP's own IIS instructions set it explicitly rather than relying on whatever the built-in value is, and no `.ini` directive substitutes for it (verified against `ini.core`, which documents two `fastcgi.*` directives and no request count). `defineService` carries an executable, arguments, a readiness probe and CR-34's four registration fields, and **nothing in `17` can express an environment variable for a service**; the generic host passes on its own environment and no declaration reaches it. What a user would meet is a listener that stops on its own after some number of requests, the host following its child out, and a service reported `Stopped` with `service.terminated_unexpectedly` beside it — correct, and pointing at nothing they can act on. Three ways out: add an `environment` map to `defineService`, which is a `17` change reviewed as an architecture change on the seventh-step-kind terms; teach the generic host to accept declared variables as arguments, which puts the same field in a different file and buys nothing; or establish what the built-in value is on the builds this catalog actually ships and decide it is acceptable — the only one that costs nothing and the one nobody has done, because it needs a machine with the tool installed rather than a document. **Not blocking**: before CR-40 there was no service at all, so nothing here is a regression. | No — but before a developer is asked to rely on it for a working day | new |
+| **CR-27** | **Whether the Local Cache Repository's directory is relocatable by the user.** CR-6 defines the Local Cache Repository as "the application's own download directory" — singular, and the application's — while the Repository Definitions format carries a per-repository `directory` that a user edits by hand, and `06` puts repository storage implementation out of scope. The two cannot both be taken at face value. If the directory is configurable then "the cache" is not one place: several `LocalCache` definitions may each name a different one, and nothing in the approved documents says which of them a *download* is written into — which the single `IArtifactCache` registration and §12.6's "one type decides the layout" both assume has an answer. If it is not configurable, the field exists only to state where artifacts are kept, and any other value is a configuration error. **Version 1 takes the second reading and reports the first**: a `LocalCache` definition naming any other folder is refused with `repository_definitions.cache_directory_unsupported`, because the previous behaviour — accepting the value and never reading it — was a setting the application honoured silently in the negative (§17.4 rule 1, Rule 12). What is needed is the product decision: may a user relocate the cache, and if so, which of several named directories receives a download. Not blocking: the reporting behaviour is complete and the default configuration is unaffected. | No | new |
 
 ---
 
 # 22. Approval
 
-This document is a **draft**.
+**Status: revision 1.2 — corrected, awaiting re-approval.**
 
-Implementation must not begin until:
+Phase 1 was implemented against revision 1.0 on 2026-07-31. Revision 1.1
+corrected the defects that implementation and review exposed. Revision 1.2
+corrects the defects revision 1.1 introduced. Sections 1–20 stand as approved
+**as corrected here**; the corrections are listed below so that re-approval is a
+decision about specific changes rather than about a document of unstated
+difference.
 
-1. This Solution Architecture is approved.
-2. `13-IMPLEMENTATION_PLAN.md` is approved.
-3. All **BLOCKING** clarification requests for Phase 1 are answered — **CR-7,
-   CR-9, CR-11, CR-20**.
+**What changed in revision 1.2**
 
-Blocking requests for later phases may be answered before the phase they gate,
-but no work inside a gated phase may begin beforehand.
+| Section | Correction |
+|---|---|
+| 22 | **Blocking is per slice, not per phase.** Rev 1.1's wording froze all six phases at once — including Phase 1, already built — because every phase carried an open request after CR-13, CR-18 and CR-8 were raised |
+| 22 | **G1 and G14 corrected from Pass to Fails.** G1 was declared passing while Section 20.2 listed two unowned responsibilities; G14 was declared passing while its checks did not exist in the test project |
+| 6.14 | **New.** Module identity in code — one namespace per module, contracts by position. Without it, C6 and C7 were not computable, so "enforced by executable tests" was an enforcement claim with no mechanism |
+| 20 preamble | Validation is mixed — reviewed, executed and decided — not "review only, since no code exists" |
+| 20.3 | Phases 4 and 5 have no blocking requests of their own; rev 1.1 listed CR-6 and CR-23 there while Section 21 assigns both to Phase 2 |
+| 21 | CR-14 and CR-17 raised to blocking for Phase 2, resolving a third register that `13`'s slice gates had created |
+| 7.2 rule 12, C48 | **New.** CR-7 was answered and produced no architectural rule; layout direction and culture now have one |
+| 11.2, 3.1, 17.3 | Remnants of CR-7 and CR-9 that still read as open although Section 21 records both answered |
+| 4.6, 6 preamble, 16.1 | Broken cross-references: 6.6→6.11, 6.10→6.12, startup stage 3→4 |
+| 6.13 | Restore points moved out of interaction contracts — nobody is asked anything |
+| C39 | Given a mechanism, like C43–C45 |
 
-Gates G6 and G7 in Section 20.1 currently **fail** — the Environment
-responsibilities have no owner (CR-2) and two configuration levels have no
-authoritative store (CR-5). The architecture is not complete until both are
-resolved.
+**Editorial pass closing revision 1.2** (applied before approval, after the third
+review):
 
-If approval requires changes, this document is corrected first and implementation
-follows the corrected document (Rule 15 — Documentation First).
+| Section | Correction |
+|---|---|
+| 6.14 | Rules 3a, 3b and 5a added. Without them the convention was **not sufficient to write the checks it promised**: the domain vocabulary had no home, so a Service Manager contract mentioning a Package would have raised a false module-edge violation; L5 and L6 had no namespaces, so a ViewModel opening a dialog passed every check; and "published by position" was satisfiable by promoting a type one level |
+| 3.6, 5.6 | The tool-name scan covers `DevServer.Packages` as well as the Core. Section 5.6 claimed the check existed there; it did not |
+| 21, 20.3 | CR-4 extended to Phase 1, CR-12 raised to Phase 2 — closing two slice gates that sat outside the register, the same defect this revision had corrected elsewhere. **CR-24** created |
+| 22 | Phase closure now also requires every slice complete and G14 passing. Without it Phase 1 could close on its exit condition alone, with the conformance checks unbuilt, carrying every later phase under the review-only exception |
+| 22 | The Phase 1 statement now names all three open gates and the three slices they hold, and says plainly that 1.5 and 1.9 are unblocked |
+
+**What changed in revision 1.1**
+
+| Section | Correction |
+|---|---|
+| 2.1 | The single-process property is stated as a consequence of the requirements, not a constraint that pre-decides CR-13 |
+| 2.2 | The "data addition, not a code change" claim is marked unproven, with the two admissible outcomes and a demonstration required before CR-1 is closed |
+| 5.1 | Layer numbering is a naming convention; the per-layer allowed/forbidden lists are the dependency rule. C9 refers to those, never to the numbering |
+| 5.5, 6.12, 7.2, 8.2, 13.3 | The repair-approval contract moves from L5 to L3. In L5 it was unreachable by its only consumer and forced the destructive path to be the unverifiable one |
+| 3.6, 20.1, 20.4 | Structural constraints are enforced by executable checks, not by review. New gate G14 |
+| 6.10 | Environment work is scheduled even though its owner is undetermined; the five operations and five states are stated |
+| 6.13 | **New.** The published contract surface is enumerated, so C7 and G1 are checkable |
+| 7.2 | Display scaling is separated from theming; design tokens do not produce DPI correctness |
+| 10.4 | Bounded exception to "reference, never copy": an operation records what it actually did |
+| 12.5 | **New.** The artifact trust chain — transport, provenance of the integrity reference, verification before extraction |
+| 14.3 | Stage order is corrected in this document first; nothing is corrected only in a code comment |
+| 19.3, 19.5 | New constraints C43–C47: restore points, transport, integrity provenance, machine-modification boundary, no executable content in declarations |
+| 20.1 | New gates G13 (deliverability) and G14 (enforcement) |
+| 20.3 | Restated as derived from Section 21 rather than maintained independently; four omitted blocking requests restored |
+| 21 | CR-13 and CR-18 raised to Phase 1; CR-8 raised to Phase 6; CR-21, CR-22 and CR-23 added; CR-22 restores a blocking question lost in consolidation |
+
+**Gate status**
+
+| Gate | Status | Why |
+|---|---|---|
+| G1 — Specification traceability | **Fails** | G1 passes only when no requirement is unowned, and Section 20.2 records two: the Environment responsibilities (CR-2) and Development Profiles (CR-21). Revision 1.1 marked this gate passing while its own matrix contradicted it |
+| G6 — Single ownership | **Fails** | Same two responsibilities. G1 and G6 fail together and are answered together |
+| G7 — Storage policy | **Fails** | Project and Package configuration have no authoritative store (CR-5) |
+| G12 — Clarification closure | **Fails for Phase 1** | CR-13 and CR-18 are blocking for Phase 1 and open. Evaluated per phase, and within a phase per slice |
+| G13 — Deliverability | **Fails** | The work item exists (`13` slices 6.4–6.6), but what it produces — deliverable form, signing, self-update — is CR-8 and open |
+| G14 — Enforcement | **Fails** | The mechanism now exists on paper (Section 6.14 makes module edges computable) but not in the build. `DevServer.Tests` currently checks project references and Core tool names only — nothing for module edges or layer rules. The gate passes when `13` slice 1.5 is complete and its checks run |
+| G2–G5, G8–G11 | Pass as corrected | |
+
+Revision 1.1 declared G1 and G14 passing. Both were wrong in the same way: a
+gate was marked closed on the strength of a mechanism that had been *described*
+rather than built. G1's own matrix listed the unowned responsibilities two pages
+earlier, and G14's checks did not exist in the test project. A gate status table
+is what an approver reads; recording a pass there closes a finding without
+fixing it, which is the most expensive kind of documentation error.
+
+**Approval gate**
+
+1. This Solution Architecture is approved at this revision.
+2. `13-IMPLEMENTATION_PLAN.md` is approved at the matching revision.
+3. **Blocking is evaluated per slice, not per phase.** A slice may not begin
+   until every clarification request it names is answered. The authoritative
+   list of requests and their phases is Section 21; `13` names, per slice, which
+   of them that slice depends on.
+4. **A phase may not be closed** until every request Section 21 marks blocking
+   for it is answered, its exit condition in `13` is demonstrated, **every slice
+   listed for it is complete, and gate G14 passes.**
+
+   The last two conditions are not redundant. A phase exit condition describes
+   user-visible behavior, so a phase can satisfy it while foundation slices
+   remain unbuilt — Phase 1 satisfies its exit condition on disk today with the
+   conformance checks incomplete. Closing it in that state would carry every
+   later phase under the review-only exception of `13` §5.3 rule 2, which is
+   precisely the unenforced condition R11 describes as erosion.
+
+Revision 1.1 stated rule 3 as "no work inside a gated phase may begin". After
+CR-13, CR-18 and CR-8 were raised, every one of the six phases carried an open
+request — so the literal reading froze the entire project, including work already
+completed on disk. That is not what gating is for. A request gates the slices
+that depend on it and the closure of the phase that carries it; it does not
+suspend unrelated work.
+
+**Phase 1 is not closed.** Its originally blocking requests — CR-7, CR-9, CR-11,
+CR-20 — are answered. Three remain open and gate three slices: **CR-4** (slice
+1.14, the shutdown sequence), **CR-13 and CR-18** (slice 1.15, the manifest,
+process model and store-opening behavior). Those three slices wait; **every other
+Phase 1 slice may proceed**, including 1.5 and 1.9, which are unblocked and
+outstanding. The phase closes when the three requests are answered, all fifteen
+slices are complete, and G14 passes.
+
+**Standing rule.** If approval requires changes, this document is corrected first
+and implementation follows the corrected document (Rule 15 — Documentation
+First). Where implementation and this document disagree, this document is the
+one that is wrong until it is corrected — and correcting it is the remedy, not
+annotating the code.

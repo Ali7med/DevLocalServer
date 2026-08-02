@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    DevServer.Tests — automated verification (authorized by CR-9).
+
+    12-TEST_ACCEPTANCE_SPECIFICATION.md places unit and integration tests outside its
+    scope and calls them implementation decisions. Test-only dependencies never ship
+    with the application.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>DevServer.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DevServer.Core\DevServer.Core.csproj" />
+    <ProjectReference Include="..\..\src\DevServer.Packages\DevServer.Packages.csproj" />
+    <ProjectReference Include="..\..\src\DevServer.Infrastructure\DevServer.Infrastructure.csproj" />
+
+    <!--
+      The presentation project is referenced for one reason: the L5/L6 separation of
+      14-SOLUTION_ARCHITECTURE.md §6.14 rule 3b cannot be verified from outside the
+      assembly that contains both layers. Without it, "a ViewModel never owns a UI type"
+      stays a review convention.
+
+      This does not weaken C2. Nothing in the *solution* may reference DevServer.App;
+      §3.6 states this project depends on all production projects, and
+      Nothing_references_the_application_project asserts the three production assemblies
+      still do not.
+    -->
+    <ProjectReference Include="..\..\src\DevServer.App\DevServer.App.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>

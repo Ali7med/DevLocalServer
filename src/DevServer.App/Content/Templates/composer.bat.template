@@ -1,0 +1,16 @@
+@ECHO OFF
+REM Composer launcher written by DevServer.
+REM
+REM Windows resolves .exe, .bat and .cmd from the search path and nothing else, so a bare
+REM composer.phar on the path is not runnable by name however the path is ordered. This is
+REM what makes `composer` work in a shell (17-PACKAGE_DECLARATION.md, CR-32).
+REM
+REM %~dp0 is this file's own directory, so the launcher finds its phar wherever the
+REM installation root ends up — user scope today, somewhere else if placement changes.
+REM Hard-coding the rendered root here would break the moment the directory moved.
+
+REM php is resolved from the search path rather than pinned to a version. Composer runs on
+REM whichever PHP the developer has made current, which is the same one their project runs
+REM on — pinning it here would silently run their tooling on a different runtime than their
+REM code.
+php "%~dp0composer.phar" %*

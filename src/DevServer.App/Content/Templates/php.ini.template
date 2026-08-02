@@ -1,0 +1,35 @@
+; PHP configuration written by DevServer.
+;
+; Rendered from a template at install and repair. Every value the application substitutes
+; appears as a name in braces that the interpreter resolves — the set is closed
+; (17-PACKAGE_DECLARATION.md §3.5, rule 3), so this file cannot introduce one.
+;
+; THAT SENTENCE USED TO DEMONSTRATE ITSELF, AND IT BROKE THIS FILE. It wrote the word
+; "placeholder" in braces as an example, which is a perfectly valid placeholder name that
+; nothing supplies — so rendering refused, and PHP could not be installed or repaired at
+; all. The renderer was right to refuse; the comment was wrong. A template is configuration
+; text and the renderer cannot tell a comment from a directive, so an example of a
+; placeholder can only ever be written without its braces.
+;
+; Repair rewrites this file. Anything added here by hand is replaced.
+
+extension_dir = "{extensionDir}"
+
+extension=curl
+extension=mbstring
+extension=openssl
+extension=pdo_mysql
+extension=zip
+
+; Development defaults: report everything, and show it. A local development
+; environment that hides errors is the opposite of useful.
+error_reporting = E_ALL
+display_errors = On
+display_startup_errors = On
+
+memory_limit = 512M
+max_execution_time = 120
+upload_max_filesize = 64M
+post_max_size = 64M
+
+date.timezone = UTC

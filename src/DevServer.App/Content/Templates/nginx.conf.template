@@ -1,0 +1,93 @@
+# nginx configuration written by DevServer.
+#
+# THIS FILE IS THE BINDING (14-SOLUTION_ARCHITECTURE.md CR-35), and it is the same
+# mechanism as apache.conf.template pointed at a different file. That is the whole claim:
+# two web servers that need genuinely different configuration differ ONLY in these two
+# templates and the values their declarations substitute. No workflow knows that one of
+# them ever wanted something the other did not, so there is nothing for the Rule 3
+# conformance scan to find.
+#
+# THE SERVER OWNS THE FILE; PHP IS WHAT IT POINTS AT (CR-35 consequence 3).
+#
+# WHAT THIS FILE CANNOT DO. nginx has no way to run PHP in-process — it speaks to a FastCGI
+# listener or it serves nothing dynamic. That listener is a separate process, and nothing in
+# this catalog starts it: `17` §3.5 rule 1 confines a defineService step to an executable
+# inside its OWN package's root, so nginx cannot declare a service for a runtime it does not
+# contain, and the runtime's own declaration defines no service. Static files are served
+# regardless; a .php request answers 502 until a FastCGI listener is running at the address
+# below. Recorded here and raised, rather than worked around with something that looks like
+# it works.
+#
+# Every value below is supplied, never literal. Where the runtime listens is a fact about an
+# installation, not a constant — a literal here would be right on the machine it was written
+# on and wrong on every other one.
+
+worker_processes  1;
+
+error_log  "{root}/logs/error.log"  warn;
+pid        "{root}/logs/nginx.pid";
+
+events {
+    worker_connections  1024;
+}
+
+http {
+    include       "{root}/conf/mime.types";
+    default_type  application/octet-stream;
+
+    sendfile        on;
+    keepalive_timeout  65;
+
+    # The server's own identity, kept out of responses. A development server announcing its
+    # exact build to anything that connects is information nobody asked it to publish.
+    server_tokens off;
+
+    access_log  "{root}/logs/access.log";
+
+    server {
+        # The port the developer chose, on the loopback interface only.
+        #
+        # Not 80, because CR-13 runs this application as a standard user and nothing
+        # declared here may need privilege to start. Not every interface, because this is a
+        # local development environment (Rule 7): a server reachable from the network is a
+        # capability nothing in `01` asks for and a risk the developer did not choose.
+        listen       127.0.0.1:{port};
+        server_name  localhost;
+
+        # The directory the developer publishes. Supplied, because it is their work and this
+        # application has no business inventing where it lives.
+        #
+        # It arrives with forward slashes however it was typed, and that is a correction
+        # rather than a preference (2026-08-02). This file's language reads a backslash
+        # inside a quoted string as the start of an escape, so a Windows path written here
+        # verbatim is read back as a different path — the \n in a directory named "node" or
+        # "nginx" becomes a line break, and the server refuses to start. Every substituted
+        # value therefore reaches this file in the one spelling no configuration language
+        # escapes; nothing about the directory itself is changed.
+        root  "{documentRoot}";
+
+        index  index.php index.html;
+
+        charset  utf-8;
+
+        location / {
+            try_files $uri $uri/ /index.php?$query_string;
+        }
+
+        # Never serve what a version control system or an editor left behind.
+        location ~ /\. {
+            deny  all;
+        }
+
+        # Hand every .php request to the runtime over FastCGI. This is the line CR-35 was
+        # raised about: it has to point at where the runtime actually is, which is a fact
+        # about an installation and therefore a supplied value rather than a path baked into
+        # shipped content.
+        location ~ \.php$ {
+            fastcgi_pass    {runtimeAddress};
+            fastcgi_index   index.php;
+            fastcgi_param   SCRIPT_FILENAME  $document_root$fastcgi_script_name;
+            include         "{root}/conf/fastcgi_params";
+        }
+    }
+}

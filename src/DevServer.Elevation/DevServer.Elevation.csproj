@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    DevServer.Elevation — the elevated helper (14-SOLUTION_ARCHITECTURE.md §21, CR-13
+    revision 2).
+
+    ARCHITECTURAL CONSTRAINT: this project references nothing and nothing references it.
+    It is reached by being launched, not by being linked, and that isolation is the point —
+    every line here runs with administrative privilege, so the surface that can run
+    elevated is exactly the surface a reviewer can read in one sitting.
+
+    It never retrieves anything. The unelevated application downloads and verifies against
+    a published digest first (§12.6, C45) and hands this process a local path; that
+    ordering is what makes elevation defensible at all, and it is why there is no HTTP
+    client here and must never be one.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>DevServer.Elevation</RootNamespace>
+    <AssemblyName>DevServer.Elevation</AssemblyName>
+
+    <!-- The manifest is the whole reason this project exists as a separate executable:
+         Windows decides elevation per process image, so the privileged work has to live
+         in an image of its own. -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <!-- No console window. The helper is launched by the application, does one thing and
+         exits; a flashing black window on every PATH change is noise the user cannot act
+         on. Errors travel as the exit code and are reported by the caller in its own
+         language. -->
+    <OutputType>WinExe</OutputType>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,1517 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!--
+    Arabic string resources (ar). Loaded when CurrentUICulture is Arabic.
+    Keys must match Strings.resx exactly; a missing key silently falls back to English.
+  -->
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <data name="App_Title" xml:space="preserve">
+    <value>DevServer</value>
+  </data>
+  <data name="App_Subtitle" xml:space="preserve">
+    <value>مدير بيئة التطوير المحلية</value>
+  </data>
+
+  <data name="Nav_Home" xml:space="preserve">
+    <value>الرئيسية</value>
+  </data>
+  <data name="Nav_Packages" xml:space="preserve">
+    <value>الحزم</value>
+  </data>
+  <data name="Nav_Settings" xml:space="preserve">
+    <value>الإعدادات</value>
+  </data>
+
+  <data name="Home_Title" xml:space="preserve">
+    <value>نظرة عامة</value>
+  </data>
+  <data name="Home_Description" xml:space="preserve">
+    <value>ما المثبَّت على هذا الجهاز، وما الذي يعمل الآن، وأيّ إصدار تشغّله طرفيتك فعلياً.</value>
+  </data>
+  <data name="Home_Refresh" xml:space="preserve">
+    <value>تحديث</value>
+  </data>
+  <data name="Home_CancelLoad" xml:space="preserve">
+    <value>إيقاف</value>
+  </data>
+  <data name="Home_Loading" xml:space="preserve">
+    <value>تُقرأ الحزم المثبَّتة، ويُسأل الجهاز عمّا تفعله كل خدمة…</value>
+  </data>
+  <data name="Home_LoadFailed" xml:space="preserve">
+    <value>تعذّرت قراءة النظرة العامة. سُجِّلت التفاصيل في السجلّ.</value>
+  </data>
+  <data name="Home_Notices_Heading" xml:space="preserve">
+    <value>ما أُبلغ عنه أثناء القراءة</value>
+  </data>
+  <data name="Home_Services_Heading" xml:space="preserve">
+    <value>الخدمات النشطة</value>
+  </data>
+  <data name="Home_Services_StopAll" xml:space="preserve">
+    <value>أوقف كل الخدمات</value>
+  </data>
+  <data name="Home_Services_Empty" xml:space="preserve">
+    <value>لا شيء ممّا هو مثبَّت هنا يُعلن خدمة يمكن التحكّم بها.</value>
+  </data>
+  <data name="Home_Services_StopFailed" xml:space="preserve">
+    <value>تعذّر إيقاف بعض الخدمات. وما تفعله كل واحدة الآن معروض أعلاه.</value>
+  </data>
+  <data name="Home_Services_Info" xml:space="preserve">
+    <value>إظهار التفاصيل</value>
+  </data>
+  <data name="Home_Services_Terminated" xml:space="preserve">
+    <value>بُدئت من هنا، ولم تعد تعمل.</value>
+  </data>
+  <data name="Home_Services_RequirementNotRunning" xml:space="preserve">
+    <value>تعمل، لكن خدمةً تحتاجها ليست مُشغَّلة. ستفشل الصفحات التي تُحيلها إليها حتى تُشغَّل تلك الخدمة أيضاً.</value>
+  </data>
+  <data name="Home_Tools_Heading" xml:space="preserve">
+    <value>الأدوات المثبَّتة</value>
+  </data>
+  <data name="Home_Tools_Empty" xml:space="preserve">
+    <value>لا شيء مثبَّت بعد. الكتالوج هو المكان الذي تختار منه.</value>
+  </data>
+  <data name="Home_Tools_Installed" xml:space="preserve">
+    <value>المثبَّت</value>
+  </data>
+  <data name="Home_Tools_Resolved" xml:space="preserve">
+    <value>طرفيتك تشغّل</value>
+  </data>
+  <data name="Home_Tools_ResolvedNone" xml:space="preserve">
+    <value>لا يوجد إصدار مثبَّت على مسار البحث لديك، فكتابة اسم هذه الأداة لا تشغّل شيئاً ممّا ثبّته DevServer.</value>
+  </data>
+  <data name="Home_Tools_Switch" xml:space="preserve">
+    <value>اجعل أحد هذه الإصدارات هو الذي تشغّله طرفيتك</value>
+  </data>
+  <data name="Home_Tools_DefaultRefused" xml:space="preserve">
+    <value>تعذّر جعل ذلك الإصدار هو الذي تشغّله طرفيتك. سُجِّلت التفاصيل في السجلّ.</value>
+  </data>
+  <data name="Home_Tools_Manage" xml:space="preserve">
+    <value>افتح إعدادات الحزم</value>
+  </data>
+  <data name="Home_Actions_Heading" xml:space="preserve">
+    <value>إجراءات سريعة</value>
+  </data>
+  <data name="Home_Action_Packages" xml:space="preserve">
+    <value>إدارة الحزم</value>
+  </data>
+  <data name="Home_Action_Catalog" xml:space="preserve">
+    <value>تصفّح الكتالوج</value>
+  </data>
+  <data name="Home_Action_Services" xml:space="preserve">
+    <value>إدارة الخدمات</value>
+  </data>
+  <data name="Home_Action_Settings" xml:space="preserve">
+    <value>إعدادات التطبيق</value>
+  </data>
+  <data name="Home_Storage_Heading" xml:space="preserve">
+    <value>أين تُحفظ الأشياء</value>
+  </data>
+  <data name="Home_Location_Packages" xml:space="preserve">
+    <value>الحزم المثبَّتة</value>
+  </data>
+  <data name="Home_Location_Cache" xml:space="preserve">
+    <value>الملفات المنزَّلة</value>
+  </data>
+  <data name="Home_Storage_Used" xml:space="preserve">
+    <value>المساحة المستخدمة</value>
+  </data>
+  <data name="Home_Storage_NotMeasured" xml:space="preserve">
+    <value>لم تُقَس بعد</value>
+  </data>
+  <data name="Home_Storage_Measuring" xml:space="preserve">
+    <value>جارٍ القياس…</value>
+  </data>
+  <data name="Home_Storage_Unavailable" xml:space="preserve">
+    <value>غير متاحة</value>
+  </data>
+  <data name="Home_Storage_Bytes" xml:space="preserve">
+    <value>{0} بايت</value>
+  </data>
+  <data name="Home_Storage_Kilobytes" xml:space="preserve">
+    <value>{0} كيلوبايت</value>
+  </data>
+  <data name="Home_Storage_Megabytes" xml:space="preserve">
+    <value>{0} ميجابايت</value>
+  </data>
+  <data name="Home_Storage_Gigabytes" xml:space="preserve">
+    <value>{0} جيجابايت</value>
+  </data>
+  <data name="Home_Status_Heading" xml:space="preserve">
+    <value>البنية التحتية الأساسية</value>
+  </data>
+  <data name="Home_Status_Configuration" xml:space="preserve">
+    <value>الإعدادات</value>
+  </data>
+  <data name="Home_Status_Storage" xml:space="preserve">
+    <value>مخزن البيانات التشغيلية</value>
+  </data>
+  <data name="Home_Status_Logging" xml:space="preserve">
+    <value>السجلّ</value>
+  </data>
+  <data name="Home_Status_Ready" xml:space="preserve">
+    <value>جاهز</value>
+  </data>
+  <data name="Home_Status_Degraded" xml:space="preserve">
+    <value>يعمل جزئياً</value>
+  </data>
+  <data name="Home_Locations_Heading" xml:space="preserve">
+    <value>المواقع</value>
+  </data>
+  <data name="Home_Location_Configuration" xml:space="preserve">
+    <value>مجلد الإعدادات</value>
+  </data>
+  <data name="Home_Location_Data" xml:space="preserve">
+    <value>مجلد البيانات</value>
+  </data>
+  <data name="Home_Location_Logs" xml:space="preserve">
+    <value>مجلد السجلات</value>
+  </data>
+  <data name="Home_SchemaVersion" xml:space="preserve">
+    <value>إصدار المخطط: {0}</value>
+  </data>
+  <data name="Home_StartupNotices_Heading" xml:space="preserve">
+    <value>ملاحظات بدء التشغيل</value>
+  </data>
+  <data name="Home_StartupNotices_None" xml:space="preserve">
+    <value>اكتمل بدء التشغيل دون أي حالة تستدعي الإبلاغ.</value>
+  </data>
+
+  <data name="Settings_Title" xml:space="preserve">
+    <value>الإعدادات</value>
+  </data>
+  <data name="Settings_Description" xml:space="preserve">
+    <value>تُحفظ هذه الإعدادات في ملف JSON يمكنك قراءته وتحريره.</value>
+  </data>
+  <data name="Settings_Appearance_Heading" xml:space="preserve">
+    <value>المظهر</value>
+  </data>
+  <data name="Settings_Language" xml:space="preserve">
+    <value>اللغة</value>
+  </data>
+  <data name="Settings_Language_English" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Settings_Language_Arabic" xml:space="preserve">
+    <value>العربية</value>
+  </data>
+  <data name="Settings_Theme" xml:space="preserve">
+    <value>السمة</value>
+  </data>
+  <data name="Settings_Theme_Light" xml:space="preserve">
+    <value>فاتحة</value>
+  </data>
+  <data name="Settings_Theme_Dark" xml:space="preserve">
+    <value>داكنة</value>
+  </data>
+  <data name="Settings_Saved" xml:space="preserve">
+    <value>تم حفظ الإعدادات.</value>
+  </data>
+  <data name="Settings_SaveFailed" xml:space="preserve">
+    <value>تعذّر حفظ الإعدادات، وقد بقيت كما كانت.</value>
+  </data>
+
+  <data name="Common_Close" xml:space="preserve">
+    <value>إغلاق</value>
+  </data>
+  <data name="Common_Ok" xml:space="preserve">
+    <value>موافق</value>
+  </data>
+  <data name="Common_Dismiss" xml:space="preserve">
+    <value>إخفاء</value>
+  </data>
+
+  <data name="Error_Unexpected_Title" xml:space="preserve">
+    <value>حدث خطأ غير متوقع</value>
+  </data>
+  <data name="Error_Unexpected_Message" xml:space="preserve">
+    <value>وقعت مشكلة غير متوقعة. كُتبت التفاصيل في ملف السجل.</value>
+  </data>
+  <data name="Error_Fatal_Title" xml:space="preserve">
+    <value>تعذّر بدء تشغيل DevServer</value>
+  </data>
+  <data name="Error_Fatal_Storage" xml:space="preserve">
+    <value>تعذّر فتح مخزن البيانات التشغيلية، لذا لا يمكن للتطبيق المتابعة. كُتبت التفاصيل في ملف السجل.</value>
+  </data>
+  <data name="Error_Fatal_Paths" xml:space="preserve">
+    <value>تعذّر إنشاء مجلدات بيانات التطبيق، لذا لا يمكن للتطبيق المتابعة.</value>
+  </data>
+
+  <data name="Problem_Unknown" xml:space="preserve">
+    <value>أُبلغ عن حالة غير معروفة.</value>
+  </data>
+  <data name="Problem_ConfigurationFileUnreadable" xml:space="preserve">
+    <value>تعذّرت قراءة أحد ملفات الإعدادات، وطُبّقت الإعدادات الافتراضية.</value>
+  </data>
+  <data name="Problem_ConfigurationFileCorrupt" xml:space="preserve">
+    <value>أحد ملفات الإعدادات تالف. احتُفظ به للفحص وطُبّقت الإعدادات الافتراضية.</value>
+  </data>
+  <data name="Problem_ConfigurationWriteFailed" xml:space="preserve">
+    <value>تعذّر حفظ أحد ملفات الإعدادات، وبقيت إعداداتك السابقة كما هي.</value>
+  </data>
+  <data name="Problem_SettingsUnsupportedVersion" xml:space="preserve">
+    <value>كُتب ملف الإعدادات بإصدار مختلف من DevServer.</value>
+  </data>
+  <data name="Problem_SettingsInvalidLanguage" xml:space="preserve">
+    <value>اللغة المخزّنة غير مدعومة ولم تُطبَّق.</value>
+  </data>
+  <data name="Problem_SettingsInvalidTheme" xml:space="preserve">
+    <value>السمة المخزّنة غير مدعومة ولم تُطبَّق.</value>
+  </data>
+  <data name="Problem_SettingsInvalidDownloadLocation" xml:space="preserve">
+    <value>موقع التنزيل ليس مساراً مطلقاً صالحاً ولم يُطبَّق.</value>
+  </data>
+  <data name="Problem_StorageOpenFailed" xml:space="preserve">
+    <value>تعذّر فتح مخزن البيانات التشغيلية.</value>
+  </data>
+  <data name="Problem_StorageMigrationFailed" xml:space="preserve">
+    <value>تعذّر تحديث مخطط مخزن البيانات التشغيلية.</value>
+  </data>
+  <data name="Problem_PathsNotWritable" xml:space="preserve">
+    <value>تعذّر إنشاء أحد مجلدات التطبيق أو الكتابة فيه.</value>
+  </data>
+  <data name="Problem_LoggingInitializationFailed" xml:space="preserve">
+    <value>تعذّر بدء التسجيل، لذا لن تُسجَّل هذه الجلسة في ملف.</value>
+  </data>
+  <data name="Problem_DiskUsageUnreadable" xml:space="preserve">
+    <value>تعذّرت قراءة أحد مجلدات التخزين، لذا فإنّ المساحة التي يشغلها غير متاحة وليست صفرًا.</value>
+  </data>
+  <data name="Problem_DiskUsagePartiallyMeasured" xml:space="preserve">
+    <value>تعذّرت قراءة جزءٍ من أحد مجلدات التخزين، لذا الحجم المعروض له أقلّ من الحقيقي.</value>
+  </data>
+  <data name="Problem_DiskUsageAreaMissing" xml:space="preserve">
+    <value>أحد مجلدات التخزين غير موجود، لذا لا يُحفظ فيه شيء بعد.</value>
+  </data>
+
+  <data name="Problem_HistoryUnavailable" xml:space="preserve">
+    <value>سجلّ العمليات غير متاح، لذا تعذّر تسجيل هذه العملية.</value>
+  </data>
+  <data name="Problem_HistoryWriteFailed" xml:space="preserve">
+    <value>تعذّر إضافة هذه العملية إلى سجلّ العمليات، لذا لم تُنفَّذ.</value>
+  </data>
+  <data name="Problem_HistoryReadFailed" xml:space="preserve">
+    <value>تعذّرت قراءة سجلّ العمليات.</value>
+  </data>
+  <data name="Problem_HistoryPruneFailed" xml:space="preserve">
+    <value>تعذّر حذف المدخلات القديمة من سجلّ العمليات. السجلّ أطول ممّا ينبغي، ولا أثر لذلك على شيء آخر.</value>
+  </data>
+
+  <data name="Problem_RestorepointCaptureFailed" xml:space="preserve">
+    <value>تعذّر حفظ الحالة الحالية أولاً، لذا لم تبدأ العملية. لم يتغيّر شيء.</value>
+  </data>
+  <data name="Problem_RestorepointPathOutsideRoot" xml:space="preserve">
+    <value>ورد ملف خارج مجلد هذه الحزمة، ولم يُمَسّ.</value>
+  </data>
+  <data name="Problem_RestorepointNotFound" xml:space="preserve">
+    <value>الحالة المحفوظة التي تشير إليها هذه العملية لم تعد موجودة.</value>
+  </data>
+  <data name="Problem_RestorepointManifestCorrupt" xml:space="preserve">
+    <value>إحدى الحالات المحفوظة تالفة ولا يمكن الاستعادة منها.</value>
+  </data>
+  <data name="Problem_RestorepointPointIncomplete" xml:space="preserve">
+    <value>إحدى الحالات المحفوظة ينقصها جزء ممّا سجّلته، لذا لا يمكن الاستعادة منها.</value>
+  </data>
+  <data name="Problem_RestorepointRestoreFailed" xml:space="preserve">
+    <value>تعذّرت إعادة الحالة السابقة بالكامل. تحتاج هذه الحزمة إلى مراجعة قبل استخدامها مرة أخرى.</value>
+  </data>
+  <data name="Problem_RestorepointReleaseFailed" xml:space="preserve">
+    <value>تعذّر التخلّص من حالة محفوظة لم تعد لازمة. تشغل مساحة على القرص، ولا أثر لذلك على شيء آخر.</value>
+  </data>
+
+  <data name="Problem_InstalledPackagesUnavailable" xml:space="preserve">
+    <value>سجلّ الحزم المثبَّتة غير متاح.</value>
+  </data>
+  <data name="Problem_InstalledPackagesWriteFailed" xml:space="preserve">
+    <value>تعذّر تحديث سجلّ الحزم المثبَّتة.</value>
+  </data>
+  <data name="Problem_InstalledPackagesAlreadyRecorded" xml:space="preserve">
+    <value>هذا الإصدار مثبَّت بالفعل، وقد تُرك كما هو.</value>
+  </data>
+
+  <data name="Problem_OperationHasNoSteps" xml:space="preserve">
+    <value>لا شيء تفعله هذه العملية لهذه الحزمة، لذا لم تبدأ.</value>
+  </data>
+  <data name="Problem_OperationRecordMissing" xml:space="preserve">
+    <value>لا يوجد سجلّ تثبيت لهذا الإصدار، لذا لم تبدأ العملية.</value>
+  </data>
+  <data name="Problem_OperationStoppedPartway" xml:space="preserve">
+    <value>توقّفت العملية في منتصفها. ما اكتمل منها مذكور أعلاه.</value>
+  </data>
+  <data name="Problem_RemovalPathNotDeleted" xml:space="preserve">
+    <value>تعذّر حذف بعض الملفات وبقيت في مكانها. يمكن تنفيذ الإزالة مرة أخرى.</value>
+  </data>
+  <data name="Problem_InstallVersionAlreadyInstalled" xml:space="preserve">
+    <value>هذا الإصدار مثبَّت بالفعل. لاستبداله، أزِله أولاً أو نفِّذ تحديثاً.</value>
+  </data>
+
+  <data name="Problem_RepositoryLocationInvalid" xml:space="preserve">
+    <value>عنوان تنزيل هذا الإصدار ليس عنوان ويب صالحاً، فلم يُنزَّل شيء.</value>
+  </data>
+  <data name="Problem_RepositoryLocationNotHttps" xml:space="preserve">
+    <value>عنوان تنزيل هذا الإصدار ليس عنواناً آمناً (HTTPS)، فرُفض بدل تنزيله عبر اتصال غير محمي.</value>
+  </data>
+  <data name="Problem_RepositoryTransportInsecure" xml:space="preserve">
+    <value>أُعيد توجيه التنزيل إلى اتصال غير محمي، فأُوقف. لم يُحفظ شيء.</value>
+  </data>
+  <data name="Problem_RepositoryUnavailable" xml:space="preserve">
+    <value>تعذّر الوصول إلى أحد مصادر الحزم المُعرَّفة، لذلك لا تظهر نتائجه. أمّا البقية فقد استُخدمت كالمعتاد.</value>
+  </data>
+  <data name="Problem_RepositoryRetrievalFailed" xml:space="preserve">
+    <value>تعذّر إتمام التنزيل. تحقّق من اتصالك بالإنترنت وأعد المحاولة.</value>
+  </data>
+  <data name="Problem_RepositorySizeMismatch" xml:space="preserve">
+    <value>حجم الملف المُنزَّل ليس الحجم المتوقَّع، فأُهمل الملف. غالباً ما يعني ذلك أن التنزيل انقطع؛ أعد المحاولة.</value>
+  </data>
+  <data name="Problem_RepositoryHashMismatch" xml:space="preserve">
+    <value>الملف المُنزَّل لا يطابق الملف الذي يُفترض أن يكون عليه هذا الإصدار، فأُهمل ولم يُثبَّت شيء. لا تكتفِ بإعادة المحاولة: تأكّد أولاً من سلامة شبكتك ومن مصدر التنزيل.</value>
+  </data>
+  <data name="Problem_RepositoryUnsupportedAlgorithm" xml:space="preserve">
+    <value>بصمة هذا الإصدار المنشورة تستخدم طريقة لا يستطيع هذا الإصدار من DevServer التحقّق منها، فلم يُقبل الملف. يلزم تحديث التطبيق.</value>
+  </data>
+  <data name="Problem_RepositoryCachePathRejected" xml:space="preserve">
+    <value>تعذّر تحديد موضع آمن لهذا الملف داخل مجلد التنزيلات، فلم يُحفظ.</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsFileUnreadable" xml:space="preserve">
+    <value>تعذّر فتح قائمة مصادر الحزم. قد يكون برنامج آخر يستعملها، أو قد لا تملك صلاحية قراءتها.</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsFileCorrupt" xml:space="preserve">
+    <value>تعذّر فهم قائمة مصادر الحزم، فتُركت كما هي ولم تُستبدل. صحّحها أو احذفها للعودة إلى الإعدادات الافتراضية.</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsWriteFailed" xml:space="preserve">
+    <value>تعذّر حفظ قائمة مصادر الحزم، ولم يتغيّر شيء.</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsUnsupportedVersion" xml:space="preserve">
+    <value>كُتبت قائمة مصادر الحزم بإصدار أحدث من هذا التطبيق، وقُرئت بالقدر الذي يفهمه هذا الإصدار.</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsIdMissing" xml:space="preserve">
+    <value>أحد مصادر الحزم في القائمة بلا اسم، فلا يمكن استعماله: {0}</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsDuplicateId" xml:space="preserve">
+    <value>مصدرا حزم يحملان الاسم نفسه، فلا يتّضح أيّهما يُستشار أولاً: {0}</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsUnknownKind" xml:space="preserve">
+    <value>أحد مصادر الحزم من نوع لا وجود له في هذا الإصدار: {0}</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsOfficialHasDirectory" xml:space="preserve">
+    <value>لا يمكن توجيه المصدر الرسمي إلى مجلد. كل إصدار حزمة يحمل موقعه بنفسه، فليس هنا ما يُعاد توجيهه: {0}</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsCacheDirectoryMissing" xml:space="preserve">
+    <value>مصدر الملفات المنزَّلة بلا مجلد محدَّد، فلا يمكن حفظ شيء فيه: {0}</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsCacheDirectoryUnsupported" xml:space="preserve">
+    <value>يحفظ هذا الإصدار الملفات المنزَّلة في مجلد واحد خاص به ولا يمكن توجيهه إلى غيره، فلم تُطبَّق قائمة مصادر الحزم. أعِد ضبط هذا المصدر على مجلد تنزيلات DevServer نفسه.</value>
+  </data>
+  <data name="Problem_RepositoryCacheWriteFailed" xml:space="preserve">
+    <value>تعذّر حفظ الملف المُنزَّل في مجلد التنزيلات. تحقّق من المساحة الحرة وصلاحيات ذلك المجلد.</value>
+  </data>
+  <data name="Problem_RepositoryIntegrityIndexMissing" xml:space="preserve">
+    <value>قائمة البصمات المنشورة غير موجودة في هذه النسخة من DevServer، فتعذّر التحقّق من أي ملف ولم يُثبَّت شيء. أعد تثبيت DevServer.</value>
+  </data>
+  <data name="Problem_RepositoryIntegrityIndexUnreadable" xml:space="preserve">
+    <value>تعذّرت قراءة قائمة البصمات المنشورة، فتعذّر التحقّق من أي ملف. أعد تثبيت DevServer.</value>
+  </data>
+  <data name="Problem_RepositoryIntegrityIndexCorrupt" xml:space="preserve">
+    <value>قائمة البصمات المنشورة تالفة، فتعذّر التحقّق من أي ملف. أعد تثبيت DevServer.</value>
+  </data>
+  <data name="Problem_RepositoryIntegrityEntryMissing" xml:space="preserve">
+    <value>لا توجد بصمة منشورة لهذا الإصدار، فتعذّر التحقّق من ملفه ولم يُثبَّت.</value>
+  </data>
+  <data name="Problem_RepositoryIntegrityEntryPlaceholder" xml:space="preserve">
+    <value>صدر DevServer بلا بصمة منشورة فعلية لهذا الإصدار، لذا يرفض تثبيته. لا شيء يمكنك فعله من جهتك؛ انتظر تحديثاً للتطبيق يضيفها، واختر إصداراً آخر في هذه الأثناء.</value>
+  </data>
+  <data name="Problem_RepositoryIntegrityEntryInvalid" xml:space="preserve">
+    <value>البصمة المنشورة لهذا الإصدار غير صالحة للاستعمال، فتعذّر التحقّق من الملف ولم يُثبَّت شيء. يلزم تحديث التطبيق.</value>
+  </data>
+
+  <data name="Problem_StepUnknownKind" xml:space="preserve">
+    <value>تطلب هذه الحزمة خطوة تثبيت لا يعرف DevServer كيف ينفّذها، فلم يتغيّر شيء. قد يلزم إصدار أحدث من DevServer.</value>
+  </data>
+  <data name="Problem_StepParameterMissing" xml:space="preserve">
+    <value>تنقص إحدى خطوات التثبيت معلومةٌ تحتاجها، فلم تُنفَّذ.</value>
+  </data>
+  <data name="Problem_StepParameterInvalid" xml:space="preserve">
+    <value>أُعطيت إحدى خطوات التثبيت معلومةً لا تصلح لها، فلم تُنفَّذ.</value>
+  </data>
+  <data name="Problem_StepPathOutsideRoot" xml:space="preserve">
+    <value>سمّت إحدى خطوات التثبيت موضعاً خارج مجلد هذه الحزمة، فرُفضت. لم يُمَس شيء خارج ذلك المجلد.</value>
+  </data>
+  <data name="Problem_StepArchiveUnreadable" xml:space="preserve">
+    <value>تعذّر فتح الأرشيف المُنزَّل. الأرجح أنه ناقص؛ وإعادة تنزيله تكفي عادةً.</value>
+  </data>
+  <data name="Problem_StepArchiveEntryEscapesRoot" xml:space="preserve">
+    <value>حاول الأرشيف كتابة ملفات خارج مجلد هذه الحزمة، فأُوقف التثبيت ولم يُكتب شيء خارج ذلك المجلد. لا تُعِد تثبيت هذه الحزمة قبل أن تثق بمصدرها.</value>
+  </data>
+  <data name="Problem_StepExtractFailed" xml:space="preserve">
+    <value>تعذّر فكّ الأرشيف بالكامل. تحقّق من المساحة الحرة وصلاحيات مجلد التثبيت.</value>
+  </data>
+  <data name="Problem_StepDirectoryCreateFailed" xml:space="preserve">
+    <value>تعذّر إنشاء مجلد تحتاجه هذه الحزمة. تحقّق من صلاحيات مجلد التثبيت.</value>
+  </data>
+  <data name="Problem_StepArtifactPlaceFailed" xml:space="preserve">
+    <value>تعذّر نسخ الملف المُنزَّل إلى مجلد هذه الحزمة. تحقّق من المساحة الحرة وصلاحيات المجلد، وأغلق الأداة إن كانت تعمل.</value>
+  </data>
+  <data name="Problem_StepTemplateMissing" xml:space="preserve">
+    <value>ملف الإعدادات الذي تحتاجه هذه الحزمة غير موجود في DevServer نفسه، فتعذّرت تهيئتها. يلزم تحديث التطبيق.</value>
+  </data>
+  <data name="Problem_StepTemplatePlaceholderUnresolved" xml:space="preserve">
+    <value>بقي في ملف إعدادات هذه الحزمة موضعٌ بلا قيمة تملؤه، فلم يُكتب الملف. لو كُتب كما هو لما عملت الحزمة كما ينبغي.</value>
+  </data>
+  <data name="Problem_StepTemplateWriteFailed" xml:space="preserve">
+    <value>تعذّرت كتابة ملف إعدادات هذه الحزمة. تحقّق من المساحة الحرة وصلاحيات مجلد التثبيت.</value>
+  </data>
+  <data name="Problem_StepExecutableMissing" xml:space="preserve">
+    <value>البرنامج الذي يُفترض أن تشغّله خطوة التثبيت هذه ليس في موضعه المتوقَّع، فلم تُنفَّذ الخطوة.</value>
+  </data>
+  <data name="Problem_StepProcessStartFailed" xml:space="preserve">
+    <value>تعذّر تشغيل برنامج يحتاجه هذا التثبيت.</value>
+  </data>
+  <data name="Problem_StepProcessTimedOut" xml:space="preserve">
+    <value>استغرقت إحدى خطوات التثبيت وقتاً أطول من المسموح به، فأُوقفت.</value>
+  </data>
+  <data name="Problem_StepProcessExitCode" xml:space="preserve">
+    <value>انتهت إحدى خطوات التثبيت وأبلغت أنها لم تنجح.</value>
+  </data>
+  <data name="Problem_StepServiceDefinitionInvalid" xml:space="preserve">
+    <value>وصف خدمة Windows في هذه الحزمة غير صالح كما كُتب، فلم تُهيَّأ الخدمة.</value>
+  </data>
+
+  <data name="Problem_PackageConfigurationMissing" xml:space="preserve">
+    <value>لا يوجد ملف إعدادات لهذا الإصدار المثبَّت. التثبيت ناقص ويحتاج إلى إصلاح.</value>
+  </data>
+  <data name="Problem_PackageConfigurationCorrupt" xml:space="preserve">
+    <value>ملف إعدادات هذا الإصدار المثبَّت تالف وتعذّرت قراءته.</value>
+  </data>
+  <data name="Problem_PackageConfigurationUnsupportedVersion" xml:space="preserve">
+    <value>كُتب ملف إعدادات هذا الإصدار المثبَّت بنسخة أحدث من DevServer، ولا تستطيع هذه النسخة قراءته.</value>
+  </data>
+  <data name="Problem_PackageConfigurationUnreadable" xml:space="preserve">
+    <value>تعذّرت قراءة ملف إعدادات هذا الإصدار المثبَّت. قد يكون مفتوحاً في برنامج آخر؛ أعد المحاولة.</value>
+  </data>
+  <data name="Problem_PackageConfigurationWriteFailed" xml:space="preserve">
+    <value>تعذّر حفظ إعدادات هذا الإصدار المثبَّت. أُبقيت القيم السابقة كما هي.</value>
+  </data>
+  <data name="Problem_PackageConfigurationIdentityMismatch" xml:space="preserve">
+    <value>ملف الإعدادات الموجود في هذا المجلد يخصّ حزمة أو إصداراً آخر، فلم يُستعمل. الأرجح أن هذا المجلد نُسخ بدل أن يُثبَّت.</value>
+  </data>
+  <data name="Problem_PackageConfigurationPathOutsideRoot" xml:space="preserve">
+    <value>المجلد المذكور لإعدادات هذا الإصدار ليس مما يجوز لـ DevServer القراءة منه أو الكتابة فيه، فلم يُقرأ شيء ولم يُكتب شيء.</value>
+  </data>
+  <data name="Problem_DiscoveryProbeFailed" xml:space="preserve">
+    <value>تعذّر البحث عن هذه الحزمة في حاسوبك، فقد لا تظهر في القائمة نسخةٌ مثبَّتة منها خارج DevServer.</value>
+  </data>
+  <data name="Problem_DiscoveryVersionNotDeclared" xml:space="preserve">
+    <value>عُثر على نسخة من هذه الحزمة في حاسوبك، لكنّ DevServer لا يعرف كيف يسألها عن إصدارها، فالإصدار مذكور بوصفه مجهولاً.</value>
+  </data>
+  <data name="Problem_DiscoveryVersionUnknown" xml:space="preserve">
+    <value>عُثر على نسخة من هذه الحزمة في حاسوبك، لكنّها لم تُبلغ عن إصدارها، فالإصدار مذكور بوصفه مجهولاً.</value>
+  </data>
+
+  <data name="Problem_PackageNotInstalled" xml:space="preserve">
+    <value>هذه الحزمة غير مثبَّتة، فلا إصدار منها يمكن استعماله. ثبِّتها أولاً.</value>
+  </data>
+  <data name="Problem_RequestedVersionNotInstalled" xml:space="preserve">
+    <value>الإصدار المطلوب غير مثبَّت، ولم يُستعمل إصدار آخر بدلاً منه؛ فالمشروع المربوط بإصدار بعينه لا يصحّ أن يُعطى غيره في صمت.</value>
+  </data>
+
+  <data name="Problem_PackageNotInCatalog" xml:space="preserve">
+    <value>هذه الحزمة غير متاحة في هذه النسخة من DevServer.</value>
+  </data>
+  <data name="Problem_DeclarationDuplicateId" xml:space="preserve">
+    <value>حزمتان مما يصدر مع DevServer تحملان الاسم نفسه. أُبقيت الأولى وأُهملت الثانية، ولا يمسّ ذلك بقية الحزم.</value>
+  </data>
+  <data name="Problem_DeclarationEmpty" xml:space="preserve">
+    <value>تعريف إحدى الحزم التي تصدر مع DevServer فارغ، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationMalformed" xml:space="preserve">
+    <value>تعريف إحدى الحزم التي تصدر مع DevServer تالف وتعذّرت قراءته، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationIdInvalid" xml:space="preserve">
+    <value>تعريف إحدى الحزم التي تصدر مع DevServer لا يحمل اسماً صالحاً للاستعمال، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationTypeInvalid" xml:space="preserve">
+    <value>يصف أحد تعريفات الحزم نوعاً من الحزم لا تدعمه هذه النسخة من DevServer، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationDependencyIdInvalid" xml:space="preserve">
+    <value>يذكر أحد تعريفات الحزم حزمةً يحتاجها بصيغة لا يستطيع DevServer قراءتها، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationConflictIdInvalid" xml:space="preserve">
+    <value>يذكر أحد تعريفات الحزم حزمةً تتعارض معه بصيغة لا يستطيع DevServer قراءتها، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationOperationNotArray" xml:space="preserve">
+    <value>يصف أحد تعريفات الحزم عمليةً بصيغة لا يستطيع DevServer قراءتها، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationUnknownStepKind" xml:space="preserve">
+    <value>يطلب أحد تعريفات الحزم خطوة تثبيت لا تدعمها هذه النسخة من DevServer، فتعذّر استعمال تلك الحزمة. قد يضيفها إصدار أحدث من DevServer. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationNameMissing" xml:space="preserve">
+    <value>لا يحمل أحد تعريفات الحزم اسماً يُعرض للمستخدم، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationRevisionMissing" xml:space="preserve">
+    <value>لا يذكر أحد تعريفات الحزم رقم مراجعته، فلا يستطيع DevServer أن يعرف لاحقاً إن كان قد تغيّر بعد التثبيت. تعذّر استعمال تلك الحزمة، ولا يمسّ ذلك بقية الحزم.</value>
+  </data>
+  <data name="Problem_DeclarationNoVersions" xml:space="preserve">
+    <value>لا يعرض أحد تعريفات الحزم أيّ إصدار للتثبيت، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationNoInstallOperation" xml:space="preserve">
+    <value>لا يصف أحد تعريفات الحزم كيفية تثبيتها، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationUnknownOperation" xml:space="preserve">
+    <value>يصف أحد تعريفات الحزم عمليةً لا ينفّذها DevServer، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationEmptyOperation" xml:space="preserve">
+    <value>يُعلن أحد تعريفات الحزم عمليةً خاليةً من أيّ خطوة، وهي عمليةٌ تُبلغ بالنجاح دون أن تفعل شيئاً. تعذّر استعمال تلك الحزمة، ولا يمسّ ذلك بقية الحزم.</value>
+  </data>
+  <data name="Problem_DeclarationVersionMissing" xml:space="preserve">
+    <value>أحد الإصدارات المذكورة في تعريف إحدى الحزم بلا رقم إصدار، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationSourceMissing" xml:space="preserve">
+    <value>أحد الإصدارات المذكورة في تعريف إحدى الحزم بلا عنوان تنزيل، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationIntegrityReferenceMissing" xml:space="preserve">
+    <value>أحد الإصدارات المذكورة في تعريف إحدى الحزم ليس له ما يُقابَل به ملفه المُنزَّل، فما كان ليُتحقَّق منه أصلاً. تعذّر استعمال تلك الحزمة، ولا يمسّ ذلك بقية الحزم.</value>
+  </data>
+  <data name="Problem_DeclarationReadinessPortMissing" xml:space="preserve">
+    <value>يقول أحد تعريفات الحزم إنّ خدمته تصير جاهزة عند فتح منفذ، دون أن يذكر أيّ منفذ. تعذّر استعمال تلك الحزمة، ولا يمسّ ذلك بقية الحزم.</value>
+  </data>
+  <data name="Problem_DeclarationInstallerTargetMissing" xml:space="preserve">
+    <value>لا يوجّه أحد تعريفات الحزم مثبِّتها إلى المجلد الذي يديره DevServer، فكان بإمكانه أن يثبّت في أيّ موضع من حاسوبك. تعذّر استعمال تلك الحزمة، ولا يمسّ ذلك بقية الحزم.</value>
+  </data>
+  <data name="Problem_DeclarationStripNegative" xml:space="preserve">
+    <value>يطلب أحد تعريفات الحزم إسقاط عدد سالب من مستويات المجلدات من أرشيفه، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationProbePatternMissing" xml:space="preserve">
+    <value>لا يذكر أحد تعريفات الحزم كيف يُقرأ الإصدار الذي يُبلغ عنه برنامجها، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationPathMissing" xml:space="preserve">
+    <value>يُغفل أحد تعريفات الحزم ذكر ملف أو مجلد يحتاجه، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationPathNotRelative" xml:space="preserve">
+    <value>يسمّي أحد تعريفات الحزم موضعاً ثابتاً في حاسوبك بدل موضع داخل مجلدها هي، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationPathEscapesRoot" xml:space="preserve">
+    <value>يسمّي أحد تعريفات الحزم موضعاً خارج مجلدها هي، فتعذّر استعمال تلك الحزمة. لم يُثبَّت شيء ولم يُمَس شيء خارج ذلك المجلد، ولا يمسّ ذلك بقية الحزم.</value>
+  </data>
+  <data name="Problem_DeclarationUnknownPlaceholder" xml:space="preserve">
+    <value>يستعمل أحد تعريفات الحزم استبدالاً لا يعرفه DevServer، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationTimeoutNotPositive" xml:space="preserve">
+    <value>يضبط أحد تعريفات الحزم مهلةً قدرها صفر أو أقلّ، وهي مهلةٌ تترك الخطوة تعمل بلا حدّ. تعذّر استعمال تلك الحزمة، ولا يمسّ ذلك بقية الحزم.</value>
+  </data>
+
+  <data name="Problem_StepValueUnresolved" xml:space="preserve">
+    <value>تعذّر ملء قيمة تحتاجها إحدى خطوات التثبيت، فلم تبدأ العملية ولم يتغيّر شيء.</value>
+  </data>
+  <data name="Problem_StepArtifactMissing" xml:space="preserve">
+    <value>تحتاج إحدى خطوات التثبيت إلى الملف المُنزَّل ولم يكن متاحاً، فلم تبدأ العملية ولم يتغيّر شيء.</value>
+  </data>
+  <data name="Problem_StepKindNotResolvable" xml:space="preserve">
+    <value>تطلب إحدى خطوات التثبيت أمراً لا تستطيع هذه النسخة من DevServer تهيئته، فلم تبدأ العملية ولم يتغيّر شيء.</value>
+  </data>
+
+  <!--
+    تخطيط العملية: تُبلَّغ أثناء تحديد ما ستفعله العملية، قبل أي موافقة أو تنزيل أو تغيير.
+  -->
+  <data name="Problem_PlanVersionNotDeclared" xml:space="preserve">
+    <value>هذا الإصدار ليس من الإصدارات التي تقدّمها هذه الحزمة، فلم يُثبَّت شيء. اختر إصداراً من القائمة بدل كتابته.</value>
+  </data>
+  <data name="Problem_PlanOperationNotDeclared" xml:space="preserve">
+    <value>لا تدعم هذه الحزمة تلك العملية، فلم تُجرَ أي محاولة.</value>
+  </data>
+  <data name="Problem_PlanDeclarationChanged" xml:space="preserve">
+    <value>تغيّرت بيانات الحزمة أثناء اتخاذك القرار، فأُوقفت العملية قبل أن تبدأ. لم يتغيّر شيء؛ أعد المحاولة.</value>
+  </data>
+  <data name="Problem_PlanStepsNotAsApproved" xml:space="preserve">
+    <value>لم يعد العمل المطلوب مطابقاً لما وافقت عليه، فأُوقف قبل تنفيذ أي جزء منه. لم يتغيّر شيء.</value>
+  </data>
+
+  <!--
+    تُلزم القاعدة 5 من CR-14 الإزالةَ بتسمية ما تكسره، وتنص القاعدة نفسها على ألا تُستخدم
+    التبعيات للمنع. لذلك تُقال هذه العبارة صراحةً بدل أن تُقرأ موافقةٌ لا تسمّي شيئاً على أنها
+    «لا شيء يعتمد على هذه الحزمة». مرفوعة بوصفها CR-29.
+  -->
+  <data name="Problem_DeclarationPlacementInvalid" xml:space="preserve">
+    <value>إعلان حزمة يطلب طريقة تثبيت لا تعرفها هذه النسخة. الطريقتان الوحيدتان: حزمة مُدارة تبقى داخل مجلد DevServer، أو أداة مشتركة تُوضع حيث تجدها الطرفية. لم تُحمَّل الحزمة.</value>
+  </data>
+  <data name="Problem_InstallSharedProgramsRootMissing" xml:space="preserve">
+    <value>هذه الحزمة يُفترض أن تُثبَّت حيث تجدها الطرفية، ولم يُعطَ هذا الموقع، فرُفض التثبيت. تثبيتها داخل مجلد DevServer بدلاً من ذلك كان سيترك لك أداة تعمل ولا يجدها شيء.</value>
+  </data>
+  <data name="Problem_PathUserNotWritable" xml:space="preserve">
+    <value>الحزمة مثبَّتة وتعمل، لكن تعذّر تحديث مسار البحث لديك، فقد يظل كتابة اسمها في الطرفية يشغّل نسخة أقدم أو لا شيء. تستطيع إضافة المجلد المعروض أعلاه إلى PATH بنفسك.</value>
+  </data>
+  <data name="Problem_RemovalDependantsUnknown" xml:space="preserve">
+    <value>لا تستطيع هذه النسخة من DevServer تحديد الحزم الأخرى التي لا تزال تحتاج هذه الحزمة، فلا تقدر الإزالة على سرد ما قد تكسره. وتمضي الإزالة رغم ذلك — فهذا جهازك — لكن تحقّق بنفسك مما تعرف أنه يعتمد عليها.</value>
+  </data>
+  <!--
+    CR-28: يُعيد الإصلاح بناء الإصدار المثبَّت من ملف ذلك الإصدار نفسه. فإن لم تعد الحزمة
+    تقدّمه، فلا يوجد ما يُصلَح منه — والإصلاح من إصدار آخر يغيّر الإصدار المثبَّت بصمت.
+  -->
+  <data name="Problem_PlanInstalledVersionNotDeclared" xml:space="preserve">
+    <value>لم تعد هذه الحزمة تقدّم الإصدار المثبَّت لديك، فلا يوجد ما يُصلَح منه ولم يتغيّر شيء. ثبّت إصداراً لا تزال الحزمة تقدّمه بدلاً من ذلك.</value>
+  </data>
+  <!--
+    CR-29b: تُرفض العملية التي تحتاج إعداداً يختاره المطوّر — منفذاً مثلاً — قبل أن تطلب أي
+    شيء، بدل أن تبدأ ثم تتوقّف في منتصفها. الصياغة عن أمر ناقص لا عن خطأ، لأن هذا ما هو
+    فعلاً: الإعدادات معروضة فوق الأزرار ولم يُمَسّ شيء.
+  -->
+  <data name="Problem_PlanValueNotSupplied" xml:space="preserve">
+    <value>تحتاج هذه الحزمة إلى إعداد لم يُملأ بعد، فلم يبدأ شيء ولم يتغيّر شيء على جهازك. املأ الإعدادات المعروضة مع الحزمة ثم أعد المحاولة.</value>
+  </data>
+  <data name="Problem_PlanDataDirectoryNotSupplied" xml:space="preserve">
+    <value>تحفظ هذه الحزمة بياناتها في مجلد خارج مجلدها الخاص، ولم يُبلَّغ DevServer بموقع ذلك المجلد، فرُفضت العملية قبل أن تبدأ. هذا خلل في DevServer وليس أمراً يمكنك ملؤه.</value>
+  </data>
+  <!--
+    إعلان يقترح قيمة لأمر تقرّره العملية بنفسها — أي إصدار يُثبَّت، وإلى أين يذهب. هذا محتوى
+    مُرفق بالتطبيق، فلا يستطيع المستخدم إصلاحه؛ يُقال له إن الحزمة لم تُحمَّل بدل أن يبقى
+    يتساءل عن سبب غيابها.
+  -->
+  <data name="Problem_DeclarationDefaultNotConfigurable" xml:space="preserve">
+    <value>يقترح إعلان إحدى الحزم قيمة لأمر ليس له أن يختاره، مثل الإصدار الجاري تثبيته. لم تُحمَّل الحزمة.</value>
+  </data>
+
+
+  <data name="Approval_Title" xml:space="preserve">
+    <value>تأكيد التغييرات</value>
+  </data>
+  <data name="Approval_Component" xml:space="preserve">
+    <value>المكوّن: {0}</value>
+  </data>
+  <data name="Approval_Effects_Heading" xml:space="preserve">
+    <value>ستُجرى التغييرات التالية:</value>
+  </data>
+  <data name="Approval_Question" xml:space="preserve">
+    <value>هل تريد المتابعة؟</value>
+  </data>
+  <data name="Approval_Effect_Create" xml:space="preserve">
+    <value>• إنشاء: {0}</value>
+  </data>
+  <data name="Approval_Effect_Retrieve" xml:space="preserve">
+    <value>• تنزيل من الإنترنت: {0}</value>
+  </data>
+  <data name="Approval_Effect_Overwrite" xml:space="preserve">
+    <value>• استبدال: {0}</value>
+  </data>
+  <data name="Approval_Effect_Delete" xml:space="preserve">
+    <value>• حذف: {0}</value>
+  </data>
+  <data name="Approval_Effect_StopService" xml:space="preserve">
+    <value>• إيقاف: {0}</value>
+  </data>
+  <data name="Approval_Effect_StartService" xml:space="preserve">
+    <value>• تشغيل: {0}</value>
+  </data>
+  <data name="Approval_Effect_ChangeConfiguration" xml:space="preserve">
+    <value>• تغيير إعداد: {0}</value>
+  </data>
+  <data name="Approval_Effect_BreakDependency" xml:space="preserve">
+    <value>• تعطيل — هذه الحزمة لا تزال تحتاج إلى ما ستتم إزالته: {0}</value>
+  </data>
+  <data name="Approval_Effect_DiscardConfiguration" xml:space="preserve">
+    <value>• لن يُحتفظ به — الإصدار الجديد لم يعد لديه هذا الإعداد، لذا ستُفقد القيمة التي ضبطتها له: {0}</value>
+  </data>
+  <data name="Approval_Operation_PackageRemove" xml:space="preserve">
+    <value>سيؤدي هذا إلى إزالة حزمة مثبَّتة.</value>
+  </data>
+  <data name="Approval_Operation_PackageInstall" xml:space="preserve">
+    <value>سيؤدي هذا إلى تثبيت حزمة على جهازك.</value>
+  </data>
+  <data name="Approval_Operation_PackageUpdate" xml:space="preserve">
+    <value>سيؤدي هذا إلى تثبيت إصدار أحدث. أما الإصدار الموجود لديك الآن فيبقى كما هو.</value>
+  </data>
+  <data name="Approval_Operation_PackageRepair" xml:space="preserve">
+    <value>سيؤدي هذا إلى إصلاح حزمة مثبَّتة.</value>
+  </data>
+  <data name="Approval_Operation_EnvironmentRepair" xml:space="preserve">
+    <value>سيؤدي هذا إلى إصلاح بيئة التطوير.</value>
+  </data>
+  <data name="Approval_Operation_ProjectRemove" xml:space="preserve">
+    <value>سيؤدي هذا إلى إزالة مشروع مسجَّل.</value>
+  </data>
+  <!--
+    موافقات الإصلاح. إصلاح الحزمة له نصّه من الموجة 2 — والإصلاح الذي يوصي به التشخيص هو
+    العملية نفسها، فيعيد استخدام المفتاح ذاته بدل اسم ثانٍ للشيء الواحد.
+  -->
+  <data name="Approval_Operation_ConfigurationReset" xml:space="preserve">
+    <value>إعادة ضبط إعدادات هذه الحزمة</value>
+  </data>
+
+  <!-- التشخيص والإصلاح — `07`، الموجة 5. -->
+  <data name="Problem_DiagnosticInstallationFilesMissing" xml:space="preserve">
+    <value>ملفات ثبّتتها هذه الحزمة مفقودة، فلن تعمل حتى تُصلَح.</value>
+  </data>
+  <data name="Problem_DiagnosticConfigurationUnreadable" xml:space="preserve">
+    <value>تعذّرت قراءة إعدادات هذه الحزمة، لذا لن تبدأ.</value>
+  </data>
+  <data name="Problem_DiagnosticConfigurationRevisionChanged" xml:space="preserve">
+    <value>أُنشئت هذه الإعدادات لتعريف أقدم لهذه الحزمة. ما تزال تعمل؛ راجعها حين يناسبك.</value>
+  </data>
+  <data name="Problem_DiagnosticPortInUse" xml:space="preserve">
+    <value>المنفذ الذي تحتاجه هذه الخدمة يستخدمه شيء آخر على هذا الحاسوب.</value>
+  </data>
+  <data name="Problem_DiagnosticRuleFailed" xml:space="preserve">
+    <value>تعذّر إكمال أحد الفحوص، وقد نُفّذت بقية الفحوص.</value>
+  </data>
+  <data name="Problem_DiagnosticProjectSystemUnavailable" xml:space="preserve">
+    <value>فحوص المشاريع غير متوفرة في هذا الإصدار، فلم يُفحص شيء بخصوصها.</value>
+  </data>
+  <data name="Problem_DiagnosticServiceManagerUnavailable" xml:space="preserve">
+    <value>فحوص الخدمات غير متوفرة في هذا الإصدار، فلم يُفحص شيء بخصوصها.</value>
+  </data>
+  <data name="Problem_DiagnosticHistoryWriteFailed" xml:space="preserve">
+    <value>النتائج معروضة أعلاه لكن تعذّر حفظها في السجل.</value>
+  </data>
+  <data name="Problem_RepairNotSupported" xml:space="preserve">
+    <value>لا يتوفر إصلاح لهذه المشكلة.</value>
+  </data>
+  <data name="Problem_RepairNotApproved" xml:space="preserve">
+    <value>لم تتم الموافقة على الإصلاح، فلم يتغيّر شيء.</value>
+  </data>
+  <data name="Problem_RepairDidNotResolve" xml:space="preserve">
+    <value>انتهى الإصلاح، لكن المشكلة ما تزال قائمة.</value>
+  </data>
+  <data name="Problem_RepairRolledBack" xml:space="preserve">
+    <value>أخفق الإصلاح وأُعيد كل شيء إلى ما كان عليه.</value>
+  </data>
+  <data name="Problem_RepairRollbackFailed" xml:space="preserve">
+    <value>أخفق الإصلاح وتعذّر التراجع عنه. راجع ملف السجل قبل المتابعة.</value>
+  </data>
+
+  <!--
+    بيئات التطوير — `14` §6.10، CR-2، CR-3، CR-24. صياغتها عن موقف المستخدم، لا عن المخزن
+    ولا عن الطبقة التي رصدت الحالة: `11` يمنع ظهور أسماء الأصناف ونصوص SQL على الشاشة،
+    وProblem.Detail هو ما يحملها إلى السجل.
+  -->
+  <data name="Problem_EnvironmentNameMissing" xml:space="preserve">
+    <value>تحتاج هذه البيئة إلى اسم قبل حفظها.</value>
+  </data>
+  <data name="Problem_EnvironmentDuplicateSuppliedPackage" xml:space="preserve">
+    <value>تُدرج هذه البيئة الحزمة نفسها مرّتين. أبقِ الإصدار الذي تريدها أن تستعمله واحذف الآخر.</value>
+  </data>
+  <data name="Problem_EnvironmentPackageNotInstalled" xml:space="preserve">
+    <value>تحتاج هذه البيئة إلى حزمة غير مثبَّتة على هذا الحاسوب. ثبّتها لتصبح البيئة جاهزة للاستخدام.</value>
+  </data>
+  <data name="Problem_EnvironmentPackageVersionUnavailable" xml:space="preserve">
+    <value>هذه الحزمة مثبَّتة، لكن ليس بالإصدار الذي تطلبه هذه البيئة. أضِف ذلك الإصدار، أو وجّه البيئة إلى إصدار موجود لديك.</value>
+  </data>
+  <data name="Problem_EnvironmentActivationUnavailable" xml:space="preserve">
+    <value>تشغيل خدمات البيئة وإيقافها ليسا جزءاً من هذا الإصدار بعد. لم يقع خطأ، ولا شيء يستدعي إعادة المحاولة — وبقية ما يخصّ هذه البيئة يعمل كما هو.</value>
+  </data>
+  <data name="Problem_EnvironmentUnavailable" xml:space="preserve">
+    <value>تعذّر الوصول إلى البيئات الآن. أعد تشغيل التطبيق ثم حاول مجدداً.</value>
+  </data>
+  <data name="Problem_EnvironmentReadFailed" xml:space="preserve">
+    <value>تعذّر فتح هذه البيئة. لا يُعرف ما إذا كانت ما تزال موجودة، لذلك لم يتغيّر شيء بخصوصها.</value>
+  </data>
+  <data name="Problem_EnvironmentNotFound" xml:space="preserve">
+    <value>لم تعد هذه البيئة موجودة. ربما حُذفت منذ آخر مرة فُتحت فيها.</value>
+  </data>
+  <data name="Problem_EnvironmentWriteFailed" xml:space="preserve">
+    <value>تعذّر حفظ التغيير على هذه البيئة، فبقيت كما كانت قبله.</value>
+  </data>
+  <data name="Problem_EnvironmentAlreadyDefined" xml:space="preserve">
+    <value>توجد بيئة بهذه الهوية بالفعل. تُركت كما هي بدلاً من استبدالها.</value>
+  </data>
+  <data name="Problem_ProjectNameMissing" xml:space="preserve">
+    <value>يحتاج هذا المشروع إلى اسم. الاسم هو ما يميّزه على الشاشة، فلا يصحّ تركه فارغاً.</value>
+  </data>
+  <data name="Problem_ProjectLocationMissing" xml:space="preserve">
+    <value>لم يُحدَّد مجلد لهذا المشروع. اختر المجلد الذي يحوي ملفاته.</value>
+  </data>
+  <data name="Problem_ProjectLocationNotFound" xml:space="preserve">
+    <value>هذا المجلد غير موجود. تحقّق مما إذا كان قد نُقل أو أُعيدت تسميته، ثم اختره من جديد.</value>
+  </data>
+  <data name="Problem_ProjectLocationNotADirectory" xml:space="preserve">
+    <value>هذا ملف وليس مجلداً. اختر المجلد الذي يحوي ملفات المشروع.</value>
+  </data>
+  <data name="Problem_ProjectLocationUnreadable" xml:space="preserve">
+    <value>تعذّر فتح هذا الموقع. تأكّد من صحة المسار ومن أن لديك صلاحية الوصول إليه.</value>
+  </data>
+  <data name="Problem_ProjectTypeUnsupported" xml:space="preserve">
+    <value>يحتاج هذا المشروع إلى تحديد نوعه قبل تسجيله. اختر النوع ثم أعد المحاولة.</value>
+  </data>
+  <data name="Problem_ProjectTypeIdentificationUnavailable" xml:space="preserve">
+    <value>تعذّر استنتاج نوع المشروع من محتويات المجلد. اختر النوع بنفسك للمتابعة.</value>
+  </data>
+  <data name="Problem_ProjectNotFound" xml:space="preserve">
+    <value>لم يعد هذا المشروع مسجّلاً. ربما أُزيل منذ آخر مرة فُتحت فيها القائمة.</value>
+  </data>
+  <data name="Problem_ProjectReadFailed" xml:space="preserve">
+    <value>تعذّر فتح هذا المشروع. لا يُعرف ما إذا كان ما يزال مسجّلاً، لذلك لم يتغيّر شيء بخصوصه.</value>
+  </data>
+  <data name="Problem_ProjectWriteFailed" xml:space="preserve">
+    <value>تعذّر حفظ التغيير على هذا المشروع، فبقي كما كان قبله.</value>
+  </data>
+  <data name="Problem_ProjectAlreadyRegistered" xml:space="preserve">
+    <value>يوجد مشروع بهذه الهوية مسجّل بالفعل. تُرك كما هو بدلاً من استبداله.</value>
+  </data>
+  <data name="Problem_ProjectUnavailable" xml:space="preserve">
+    <value>المشاريع المسجّلة غير متاحة الآن. غالباً ما تعيدها إعادة تشغيل التطبيق.</value>
+  </data>
+  <data name="Problem_ProjectConfigurationKeyBlank" xml:space="preserve">
+    <value>أُدخلت قيمة بلا اسم إعداد. سمِّها أو احذفها ثم احفظ من جديد؛ لم يتغيّر شيء.</value>
+  </data>
+  <data name="Problem_ProjectConfigurationUnreadable" xml:space="preserve">
+    <value>تعذّرت قراءة إعدادات هذا المشروع. تُركت كما هي بدلاً من استبدالها بإعدادات فارغة.</value>
+  </data>
+  <data name="Problem_ProjectConfigurationWriteFailed" xml:space="preserve">
+    <value>تعذّر حفظ هذه الإعدادات، فما تزال إعدادات المشروع السابقة سارية.</value>
+  </data>
+  <data name="Problem_ProjectFilesDeletionNotApproved" xml:space="preserve">
+    <value>أُزيل المشروع من التطبيق وبقيت ملفاته كما هي، لأن الحذف لم يُؤكَّد.</value>
+  </data>
+  <data name="Problem_ProjectFilesNotDeleted" xml:space="preserve">
+    <value>تعذّر حذف جزء من مجلد المشروع. أغلق ما يستخدم تلك الملفات، ثم احذف ما تبقّى.</value>
+  </data>
+  <data name="Problem_ProjectLocationRefusedForDeletion" xml:space="preserve">
+    <value>هذا المجلد هو جذر قرص، ولن يُحذف. لا يُحذف بهذه الطريقة إلا مجلد المشروع نفسه.</value>
+  </data>
+  <data name="Problem_ProjectDuplicateRequirement" xml:space="preserve">
+    <value>هذا المشروع يذكر الحزمة نفسها أكثر من مرة. أبقِ مدخلاً واحداً لكل حزمة، مع مدى الإصدارات الذي تحتاجه.</value>
+  </data>
+  <data name="Problem_ProjectRequirementNotInstalled" xml:space="preserve">
+    <value>حزمة يحتاجها هذا المشروع غير مثبَّتة. ثبّتها ثم افحص المشروع مرة أخرى.</value>
+  </data>
+  <data name="Problem_ProjectRequirementVersionUnavailable" xml:space="preserve">
+    <value>حزمة يحتاجها هذا المشروع مثبَّتة، لكن ليس بإصدار يقبله المشروع. ثبّت إصداراً ضمن المدى الذي يطلبه.</value>
+  </data>
+
+  <!--
+    شاشة الحزم. تعرض ما هو معروف عن كل حزمة وتنفّذ العمليات الأربع على واحدة منها. ولا تَعِد
+    أي عبارة هنا بنتيجة: كل جملة إما تقرّر أمراً ثبت فعلاً، أو تشرح أمراً لم يحدث.
+  -->
+  <data name="Packages_Title" xml:space="preserve">
+    <value>الحزم</value>
+  </data>
+  <data name="Packages_Description" xml:space="preserve">
+    <value>كل حزمة يعرفها هذا التطبيق، وما هو مثبَّت منها، وأي إصداراتها يمكن الحصول عليه فعلاً — ومن هنا يمكنك تثبيت حزمة أو تحديثها أو إزالتها أو إصلاحها.</value>
+  </data>
+  <data name="Packages_List_Heading" xml:space="preserve">
+    <value>الفهرس</value>
+  </data>
+  <data name="Packages_Loading" xml:space="preserve">
+    <value>جارٍ قراءة قائمة الحزم…</value>
+  </data>
+  <data name="Packages_Empty" xml:space="preserve">
+    <value>لا يحتوي الفهرس على أي حزمة.</value>
+  </data>
+  <data name="Packages_LoadFailed" xml:space="preserve">
+    <value>تعذّرت قراءة قائمة الحزم. كُتب ما حدث في السجل.</value>
+  </data>
+  <data name="Packages_Notices_Heading" xml:space="preserve">
+    <value>ما أُبلغ عنه أثناء قراءة القائمة</value>
+  </data>
+  <data name="Packages_Refresh" xml:space="preserve">
+    <value>أعد القراءة</value>
+  </data>
+  <data name="Packages_CancelLoad" xml:space="preserve">
+    <value>إيقاف</value>
+  </data>
+  <data name="Packages_NoSelection" xml:space="preserve">
+    <value>اختر حزمة لترى ما هو معروف عنها.</value>
+  </data>
+  <data name="Packages_Field_InstalledVersion" xml:space="preserve">
+    <value>المثبَّت</value>
+  </data>
+  <data name="Packages_Field_LatestVersion" xml:space="preserve">
+    <value>أحدث إصدار متاح</value>
+  </data>
+  <data name="Packages_Install_State_NotInstalled" xml:space="preserve">
+    <value>غير مثبَّت</value>
+  </data>
+  <data name="Packages_Install_State_Installed" xml:space="preserve">
+    <value>مثبَّت</value>
+  </data>
+  <data name="Packages_Install_State_UpdateAvailable" xml:space="preserve">
+    <value>يتوفّر تحديث</value>
+  </data>
+  <data name="Packages_LatestNote" xml:space="preserve">
+    <value>«أحدث إصدار متاح» هو أحدث ما يُدرجه فهرس DevServer نفسه، وليس سؤالاً للمُصنِّع: الفهرس يُقرأ من هذا التثبيت ولا يكلّف اتصالاً بالشبكة.</value>
+  </data>
+  <data name="Packages_Field_Type" xml:space="preserve">
+    <value>النوع</value>
+  </data>
+  <data name="Packages_Field_State" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="Packages_Field_InstalledVersions" xml:space="preserve">
+    <value>الإصدارات المثبَّتة</value>
+  </data>
+  <data name="Packages_Field_InstallPath" xml:space="preserve">
+    <value>مسار التثبيت</value>
+  </data>
+  <data name="Packages_MakeDefault" xml:space="preserve">
+    <value>اعتمد هذا الإصدار افتراضياً</value>
+  </data>
+  <data name="Packages_TakePrecedence" xml:space="preserve">
+    <value>اجعل ويندوز يستعمل هذا الإصدار</value>
+  </data>
+  <data name="Packages_Outcome_Precedence_Refused" xml:space="preserve">
+    <value>لم يتغيّر ويندوز. الإصدار ما زال مثبَّتاً — وطرفيتك ستستمر بتشغيل النسخة الأخرى.</value>
+  </data>
+  <data name="Problem_ElevationDeclined" xml:space="preserve">
+    <value>رفضتَ طلب صلاحيات المدير، فلم يتغيّر شيء على الجهاز. الحزمة مثبَّتة وتعمل؛ ما لم يتغيّر هو أيّ نسخة تشغّلها طرفيتك.</value>
+  </data>
+  <data name="Problem_ElevationHelperMissing" xml:space="preserve">
+    <value>المكوّن الذي ينفّذ تغييرات صلاحيات المدير غير موجود بجانب DevServer، فتعذّر هذا التغيير. كل ما لا يحتاج صلاحيات مدير ما زال يعمل.</value>
+  </data>
+  <data name="Problem_PathMachineNotWritable" xml:space="preserve">
+    <value>تعذّرت كتابة مسار البحث على مستوى الآلة حتى مع صلاحيات المدير. لم يتغيّر شيء.</value>
+  </data>
+  <data name="Packages_Shadowed_Machine" xml:space="preserve">
+    <value>طرفيتك لن تشغّل هذا الإصدار. كتابة "{0}" تشغّل النسخة في {1}، وهي مثبَّتة على مستوى الآلة فتسبق على مسار البحث. لا يستطيع DevServer تغيير ذلك بلا صلاحيات مدير — أزل تلك النسخة، أو استمر باستعمالها.</value>
+  </data>
+  <data name="Packages_Shadowed_User" xml:space="preserve">
+    <value>طرفيتك لن تشغّل هذا الإصدار. كتابة "{0}" تشغّل النسخة في {1}، وهي أسبق على مسار البحث لديك. تستطيع إعادة ترتيب تلك المدخلة أو حذفها بنفسك.</value>
+  </data>
+  <data name="Packages_IsDefault" xml:space="preserve">
+    <value>هذا الإصدار على مسار البحث — وهو الذي تشغّله الطرفية.</value>
+  </data>
+  <data name="Packages_Outcome_Default_Refused" xml:space="preserve">
+    <value>لم يتغيّر الإصدار الافتراضي.</value>
+  </data>
+  <data name="Packages_Outcome_Choices_Refused" xml:space="preserve">
+    <value>لم تُحفَظ قائمة الحزم المعروضة.</value>
+  </data>
+  <data name="Packages_Choose_Heading" xml:space="preserve">
+    <value>أظهِر في القائمة</value>
+  </data>
+  <data name="Packages_Choose_Apply" xml:space="preserve">
+    <value>تطبيق</value>
+  </data>
+  <data name="Packages_Choose_Installed" xml:space="preserve">
+    <value>الحزم المثبَّتة تظهر دائماً، حتى يبقى تحديثها أو إزالتها ممكناً.</value>
+  </data>
+  <data name="Packages_Field_ResolvedVersion" xml:space="preserve">
+    <value>الإصدار المعتمَد</value>
+  </data>
+  <data name="Packages_Field_Update" xml:space="preserve">
+    <value>التحديث</value>
+  </data>
+  <data name="Packages_Field_UpdateTo" xml:space="preserve">
+    <value>سينتقل إلى</value>
+  </data>
+  <data name="Packages_Versions_Heading" xml:space="preserve">
+    <value>الإصدارات المعلنة</value>
+  </data>
+  <data name="Packages_Versions_None" xml:space="preserve">
+    <value>لا تعلن هذه الحزمة أي إصدار.</value>
+  </data>
+  <data name="Packages_NotInstalled" xml:space="preserve">
+    <value>غير مثبَّتة</value>
+  </data>
+  <data name="Packages_None" xml:space="preserve">
+    <value>لا شيء</value>
+  </data>
+  <data name="Packages_Cached" xml:space="preserve">
+    <value>موجود على هذا الجهاز</value>
+  </data>
+  <data name="Packages_Obtainable" xml:space="preserve">
+    <value>يمكن الحصول على {0} من {1} من الإصدارات المعلنة.</value>
+  </data>
+
+  <!--
+    العمليات الأربع. كل تسمية فعل على وشك أن يُحدثه المستخدم، ولا تَعِد أي تسمية بنتيجة —
+    فما حدث فعلاً تقوله «ما الذي حدث» أدناه.
+  -->
+  <data name="Packages_Actions_Heading" xml:space="preserve">
+    <value>الإجراءات</value>
+  </data>
+
+  <!--
+    CR-29b: الإعدادات التي يستبدلها إعلان الحزمة نفسه. تُعرض فوق الأزرار الأربعة لأنه لا بدّ
+    من تقريرها قبل تشغيل أيٍّ منها — فالقيمة الناقصة تُرفض قبل أن يُطلب من الحزمة أي شيء،
+    فالحقول والأزرار التي تحكمها مكانها جنباً إلى جنب.
+
+    عنوان واحد لكل اسم قيمة. الاسم الذي لا نصّ له هنا يُعرض كما يكتبه الإعلان، فيُقرأ كأنه
+    غير مترجَم لأنه كذلك؛ والعلاج مفتاح نصّي، لا جملة بديلة.
+  -->
+  <data name="Packages_Values_Heading" xml:space="preserve">
+    <value>إعدادات تحتاجها هذه الحزمة</value>
+  </data>
+  <data name="Packages_Values_Note" xml:space="preserve">
+    <value>تُكتب هذه القيم في إعدادات الحزمة نفسها عند تثبيتها. وحيث تُقترح قيمة يمكنك تغييرها؛ ولا يُقرَّر شيء قبل أن تبدأ عملية.</value>
+  </data>
+  <data name="Packages_Values_Incomplete" xml:space="preserve">
+    <value>املأ كل إعداد أعلاه قبل تثبيت هذه الحزمة أو تحديثها أو إصلاحها أو إزالتها.</value>
+  </data>
+  <data name="Packages_Value_Port" xml:space="preserve">
+    <value>المنفذ</value>
+  </data>
+  <data name="Packages_Value_DocumentRoot" xml:space="preserve">
+    <value>المجلد المراد نشره</value>
+  </data>
+  <data name="Packages_Value_RuntimeAddress" xml:space="preserve">
+    <value>عنوان بيئة التشغيل التي تعالج الصفحات الديناميكية (مضيف:منفذ)</value>
+  </data>
+  <data name="Packages_Install_Choose" xml:space="preserve">
+    <value>الإصدار المراد تثبيته</value>
+  </data>
+  <data name="Packages_Install" xml:space="preserve">
+    <value>تثبيت</value>
+  </data>
+  <data name="Packages_Installed_Choose" xml:space="preserve">
+    <value>الإصدار المثبَّت المراد التعامل معه</value>
+  </data>
+  <data name="Packages_Update" xml:space="preserve">
+    <value>تحديث</value>
+  </data>
+  <data name="Packages_Remove" xml:space="preserve">
+    <value>إزالة</value>
+  </data>
+  <data name="Packages_Repair" xml:space="preserve">
+    <value>إصلاح</value>
+  </data>
+  <data name="Packages_CancelOperation" xml:space="preserve">
+    <value>إيقاف</value>
+  </data>
+
+  <!--
+    تقدّم التنزيل. التنزيل الذي لم يذكر مصدره حجمه لا نسبة له، والتصريح بذلك هو المقصود:
+    شريط ثابت عند الصفر يُقرأ على أنه تعليق، والجواب الصادق هو «هذا يعمل، ولم يقل أحد كم يطول».
+  -->
+  <data name="Packages_Progress_Retrieving" xml:space="preserve">
+    <value>جارٍ التنزيل. لم يذكر المصدر حجم الملف، فلا نسبة مئوية تُعرض.</value>
+  </data>
+  <data name="Packages_Progress_Retrieving_Known" xml:space="preserve">
+    <value>جارٍ التنزيل — {0}%</value>
+  </data>
+  <data name="Packages_Progress_Verifying" xml:space="preserve">
+    <value>جارٍ التحقق من الملف المُنزَّل مقابل بصمته المنشورة…</value>
+  </data>
+
+  <!--
+    ما آلت إليه العملية. ثلاث درجات، والوسطى هي سبب وجود الثلاث: إزالةٌ أبقت بياناتك،
+    وإصلاحٌ جرى دون أن يصلح شيئاً، كلاهما نجح فيما سُمح له به وترك أمراً معلّقاً. وعرض أيٍّ
+    منهما على أنه نجاح صريح هو ما يجعل المستخدم يكفّ عن البحث.
+
+    وصياغة «الرفض» ليست صياغة خطأ عن قصد. فالرفض الذي يلقاه كل مستخدم لهذه النسخة هو فحص
+    البصمة يؤدي عمله، ورسالة تُقرأ كعطل تعلّم المستخدم أن التطبيق معطوب بدل أن البصمة غير منشورة.
+  -->
+  <data name="Packages_Outcome_Heading" xml:space="preserve">
+    <value>ما الذي حدث</value>
+  </data>
+  <data name="Packages_Outcome_Installed" xml:space="preserve">
+    <value>ثُبِّت الإصدار {0}.</value>
+  </data>
+  <data name="Packages_Outcome_Install_Refused" xml:space="preserve">
+    <value>لم يُثبَّت شيء، ولم يتغيّر شيء على جهازك.</value>
+  </data>
+  <data name="Packages_Outcome_Updated" xml:space="preserve">
+    <value>ثُبِّت الإصدار {1} إلى جانب {0}.</value>
+  </data>
+  <data name="Packages_Outcome_Update_Refused" xml:space="preserve">
+    <value>لم يُحدَّث شيء، ولم يتغيّر شيء على جهازك.</value>
+  </data>
+  <data name="Packages_Outcome_PreviousVersionRetained" xml:space="preserve">
+    <value>لا يزال الإصدار {0} مثبَّتاً بإعداداته الخاصة. لا يستبدل التحديث أبداً الإصدار الذي لديك.</value>
+  </data>
+  <data name="Packages_Outcome_CarriedForward" xml:space="preserve">
+    <value>إعدادات نُقلت إلى الإصدار الجديد: {0}</value>
+  </data>
+  <!--
+    CR-25: قيمة لم يعد الإصدار الجديد يعلنها لا يمكن نقلها، وتُسمّى بدل أن تُسقط بصمت — إذ
+    كتابتها تتركها في الملف بلا أثر بينما يبدو الإعداد وكأنه حُفظ.
+  -->
+  <data name="Packages_Outcome_Dropped" xml:space="preserve">
+    <value>إعدادات لم تعد موجودة في الإصدار الجديد، فلم تُنقل قيمك لها: {0}</value>
+  </data>
+  <data name="Packages_Outcome_PreviousConfigurationUnreadable" xml:space="preserve">
+    <value>تعذّرت قراءة إعدادات الإصدار السابق، فلم يُنقل أي منها. ومضى التحديث نفسه رغم ذلك.</value>
+  </data>
+  <data name="Packages_Outcome_FromCache" xml:space="preserve">
+    <value>كان الملف موجوداً على هذا الجهاز، فلم يُنزَّل شيء. ومع ذلك تحقّقنا منه مقابل بصمته المنشورة.</value>
+  </data>
+  <data name="Packages_Outcome_Removed" xml:space="preserve">
+    <value>أُزيل الإصدار {0}، ولم يتبقَّ شيء.</value>
+  </data>
+  <!--
+    القاعدة 3 من CR-14: الإزالة التي أبقت شيئاً تُبلَّغ على أنها غير مكتملة لا على أنها نجاح.
+    والإبقاء قرار لا إخفاق — ولذلك صيغت العبارة بما أُبقي لا بما أخفق.
+  -->
+  <data name="Packages_Outcome_Removed_Retained" xml:space="preserve">
+    <value>أُزيل الإصدار {0}، وأُبقيت بعض الأشياء عن قصد.</value>
+  </data>
+  <data name="Packages_Outcome_Remove_Refused" xml:space="preserve">
+    <value>لم يُزَل شيء، ولم يتغيّر شيء على جهازك.</value>
+  </data>
+  <data name="Packages_Outcome_Dependant" xml:space="preserve">
+    <value>لا يزال يحتاج ما أُزيل للتو: {0}</value>
+  </data>
+  <data name="Packages_Retained_DataDirectory" xml:space="preserve">
+    <value>أُبقي: {0} موضع يحتوي بيانات هذه الحزمة. إنه عملك، ولا تأخذه الإزالة أبداً.</value>
+  </data>
+  <data name="Packages_Retained_OutsideInstallRoot" xml:space="preserve">
+    <value>أُبقي: {0} موضع مسجَّل خارج مجلد هذا الإصدار. تحذف الإزالة مجلداً واحداً ولا شيء سواه.</value>
+  </data>
+  <data name="Packages_Retained_NotEmpty" xml:space="preserve">
+    <value>أُبقي: {0} مجلد بقي فيه شيء بعد حذف كل ما يشمله النطاق.</value>
+  </data>
+  <data name="Packages_Outcome_Repaired" xml:space="preserve">
+    <value>أُصلح الإصدار {0}، وعادت كل الملفات التي سجّلها موجودة.</value>
+  </data>
+  <!--
+    الشريحة 2.13 من `13`: يُتحقَّق من الإصلاح بعده، ولا يجوز الإبلاغ عن إصلاح جرى دون أن يصلح
+    شيئاً على أنه نجاح — فذلك بالضبط ما يجعل المستخدم يكفّ عن ملاحقة مشكلة لا تزال قائمة.
+  -->
+  <data name="Packages_Outcome_Repaired_Unverified" xml:space="preserve">
+    <value>جرى إصلاح الإصدار {0}، والمشكلة لا تزال قائمة. عامله على أنه غير مُصلَح.</value>
+  </data>
+  <data name="Packages_Outcome_StillMissing" xml:space="preserve">
+    <value>لا يزال مفقوداً من مجلد هذا الإصدار: {0}</value>
+  </data>
+  <data name="Packages_Outcome_Repair_Refused" xml:space="preserve">
+    <value>لم يُصلَح شيء، ولم يتغيّر شيء على جهازك.</value>
+  </data>
+  <data name="Packages_Outcome_Partial" xml:space="preserve">
+    <value>توقفت العملية في منتصفها، فهذه الحزمة الآن في حالة متغيّرة جزئياً.</value>
+  </data>
+  <data name="Packages_Outcome_StepsCompleted" xml:space="preserve">
+    <value>اكتمل: {0}</value>
+  </data>
+  <data name="Packages_Outcome_StepsIncomplete" xml:space="preserve">
+    <value>لم يُنفَّذ: {0}</value>
+  </data>
+  <data name="Packages_Outcome_Failed" xml:space="preserve">
+    <value>تعذّر تنفيذ العملية.</value>
+  </data>
+
+  <!-- حالات الحزمة — المجموعة نفسها التي يحددها 03-PACKAGE_SYSTEM.md. -->
+  <data name="Packages_State_Available" xml:space="preserve">
+    <value>متاحة وغير مثبَّتة</value>
+  </data>
+  <data name="Packages_State_Downloading" xml:space="preserve">
+    <value>قيد التنزيل</value>
+  </data>
+  <data name="Packages_State_Installed" xml:space="preserve">
+    <value>مثبَّتة ولم تُهيَّأ بعد</value>
+  </data>
+  <data name="Packages_State_Ready" xml:space="preserve">
+    <value>جاهزة</value>
+  </data>
+  <data name="Packages_State_Running" xml:space="preserve">
+    <value>قيد التشغيل</value>
+  </data>
+  <data name="Packages_State_Updating" xml:space="preserve">
+    <value>قيد التحديث</value>
+  </data>
+  <data name="Packages_State_Repairing" xml:space="preserve">
+    <value>قيد الإصلاح</value>
+  </data>
+  <data name="Packages_State_Failed" xml:space="preserve">
+    <value>أخفقت وغير صالحة للاستعمال</value>
+  </data>
+  <data name="Packages_State_Removed" xml:space="preserve">
+    <value>مُزالة</value>
+  </data>
+
+  <!-- أنواع الحزم. دور، لا اسم منتج. -->
+  <data name="Packages_Type_Runtime" xml:space="preserve">
+    <value>بيئة تشغيل</value>
+  </data>
+  <data name="Packages_Type_WebServer" xml:space="preserve">
+    <value>خادم ويب</value>
+  </data>
+  <data name="Packages_Type_DatabaseServer" xml:space="preserve">
+    <value>خادم قواعد بيانات</value>
+  </data>
+  <data name="Packages_Type_DevelopmentTool" xml:space="preserve">
+    <value>أداة تطوير</value>
+  </data>
+  <data name="Packages_Type_CommandLineTool" xml:space="preserve">
+    <value>أداة سطر أوامر</value>
+  </data>
+
+  <!--
+    لماذا يمكن — أو لا يمكن — الحصول على إصدار معلن. كل سبب يقود إلى خطوة تالية مختلفة،
+    ولذلك لا يُصاغ أي منها بعبارة «غير متاح» المجردة.
+  -->
+  <data name="Packages_Availability_Obtainable" xml:space="preserve">
+    <value>يمكن الحصول عليه والتحقق منه.</value>
+  </data>
+  <data name="Packages_Availability_Cached" xml:space="preserve">
+    <value>موجود على هذا الجهاز. ويُتحقَّق منه قبل استعماله في كل الأحوال.</value>
+  </data>
+  <data name="Packages_Availability_NoPublishedIntegrity" xml:space="preserve">
+    <value>لا توجد بصمة تحقق منشورة له، فلن يُثبَّت. لا شيء تغيّره هنا يؤثر في ذلك؛ إصدار أحدث من هذا التطبيق وحده هو ما يوفّرها.</value>
+  </data>
+  <data name="Packages_Availability_UnusableLocation" xml:space="preserve">
+    <value>معلن في موضع لن يجلب منه هذا التطبيق شيئاً.</value>
+  </data>
+  <data name="Packages_Availability_NoEnabledRepository" xml:space="preserve">
+    <value>كل مستودع قادر على توفيره مُطفأ.</value>
+  </data>
+  <data name="Packages_Availability_RepositoryUnavailable" xml:space="preserve">
+    <value>المستودعات القادرة على توفيره مُشغَّلة ولم تستطع الإجابة اليوم.</value>
+  </data>
+
+  <!--
+    لماذا يتوفر التحديث أو لا يتوفر. يجب ألا يُقرأ NewerVersionNotObtainable أبداً على أنه
+    AlreadyNewest: الأول يقول إن إصداراً أحدث موجود ويرفض التطبيق تثبيته دون تحقق، والثاني
+    يقول إن المستخدم على أحدث إصدار — والصحيح اليوم هو الأول وحده.
+  -->
+  <data name="Packages_Update_UpdateAvailable" xml:space="preserve">
+    <value>يتوفر إصدار أحدث.</value>
+  </data>
+  <data name="Packages_Update_AlreadyNewest" xml:space="preserve">
+    <value>محدَّثة — لا شيء معلن أحدث مما هو مثبَّت.</value>
+  </data>
+  <data name="Packages_Update_NotInstalled" xml:space="preserve">
+    <value>لا شيء مثبَّت، فلا شيء يُحدَّث.</value>
+  </data>
+  <data name="Packages_Update_NewerVersionNotObtainable" xml:space="preserve">
+    <value>يوجد إصدار أحدث، ولا يمكن التحقق من أي من الإصدارات الأحدث — فلن يُثبَّت أي منها. وهذا ليس كأن تكون محدَّثاً.</value>
+  </data>
+  <data name="Packages_Update_VersionsUnavailable" xml:space="preserve">
+    <value>تعذّر تحديد الإصدارات المعلنة، فلم تكن هناك مقارنة ممكنة.</value>
+  </data>
+
+  <!--
+    تصفّح الفهرس كاملاً حسب الفئة.
+
+    العناوين ليست هنا: الفئة هي PackageType، فتُصاغ في مدخلات Packages_Type_* أعلاه ولا شيء
+    غيرها. إضافة عنوان هنا تعني اسمين لنوع واحد، ولن يُترجَم منهما في المرة القادمة إلا واحد.
+  -->
+  <data name="Packages_Browse" xml:space="preserve">
+    <value>تصفّح كل الحزم حسب الفئة</value>
+  </data>
+  <data name="Browse_Title" xml:space="preserve">
+    <value>كل الحزم</value>
+  </data>
+  <data name="Browse_Description" xml:space="preserve">
+    <value>كل ما يستطيع هذا التطبيق تثبيته، مجموعاً حسب نوعه. تعرض هذه الصفحة الفهرس كاملاً، بما فيه الحزم التي أخفيتها من القائمة.</value>
+  </data>
+  <data name="Browse_Back" xml:space="preserve">
+    <value>العودة إلى الحزم</value>
+  </data>
+  <data name="Browse_Loading" xml:space="preserve">
+    <value>جارٍ قراءة الفهرس…</value>
+  </data>
+  <data name="Browse_CancelLoad" xml:space="preserve">
+    <value>إيقاف القراءة</value>
+  </data>
+  <data name="Browse_Empty" xml:space="preserve">
+    <value>لا يعلن هذا التطبيق أي حزمة.</value>
+  </data>
+  <data name="Browse_LoadFailed" xml:space="preserve">
+    <value>تعذّرت قراءة الفهرس.</value>
+  </data>
+  <data name="Browse_Notices_Heading" xml:space="preserve">
+    <value>ما أُبلغ عنه أثناء القراءة</value>
+  </data>
+  <data name="Browse_Category_Count" xml:space="preserve">
+    <value>{0} حزمة</value>
+  </data>
+  <data name="Browse_Show" xml:space="preserve">
+    <value>إظهارها في قائمة الحزم</value>
+  </data>
+  <data name="Browse_Choose_Heading" xml:space="preserve">
+    <value>ما تعرضه قائمة الحزم</value>
+  </data>
+  <data name="Browse_Choose_Explanation" xml:space="preserve">
+    <value>تظهر الحزم المؤشَّرة في القائمة على شاشة الحزم. وإبقاء الجميع مؤشَّراً يُبقي عرضها كلها، بما في ذلك ما يضيفه إصدار لاحق من هذا التطبيق.</value>
+  </data>
+  <data name="Browse_Choose_Installed" xml:space="preserve">
+    <value>الحزم المثبَّتة تُعرض دائماً، حتى يبقى تحديثها أو إزالتها ممكناً.</value>
+  </data>
+  <data name="Browse_Apply" xml:space="preserve">
+    <value>حفظ</value>
+  </data>
+  <data name="Browse_Saved" xml:space="preserve">
+    <value>تم الحفظ. ستعرض قائمة الحزم اختيارك.</value>
+  </data>
+  <data name="Browse_SaveFailed" xml:space="preserve">
+    <value>لم تُحفظ قائمة الحزم المعروضة.</value>
+  </data>
+
+  <!--
+    لماذا لا يوجد ما سيبحث عنه المطوّر هنا (CR-33). غياب بلا تفسير يُقرأ كتطبيق غير مكتمل،
+    والغياب المُعلَن حقيقة يتعلّمها المستخدم منّا. نصّ على صفحة لا أكثر: لا إعلان حزمة، ولا
+    مدخل نزاهة، ولا صفّ يُنقر.
+  -->
+  <data name="Browse_Absent_Heading" xml:space="preserve">
+    <value>غير موجود في هذا الفهرس</value>
+  </data>
+  <data name="Browse_Absent_Redis" xml:space="preserve">
+    <value>لا يُقدَّم Redis لأنه لا يوجد له إصدار رسمي أصلي لويندوز — وتوجّه وثائق Redis مستخدمي ويندوز إلى WSL2. وكل بديل متاح هو منتج مختلف، وإدراج أحدها باسم Redis يعني إخبارك بأنك ثبّتّ شيئاً لم تثبّته.</value>
+  </data>
+
+  <!--
+    أوصاف الحزم. يحمل الفهرس رمزاً ثابتاً وتُختار الصياغة هنا، فلا يُجمِّد أي إعلان
+    التطبيق على لغة واحدة.
+  -->
+  <data name="PackageDescription_Node" xml:space="preserve">
+    <value>بيئة تشغيل جافاسكربت، ومعها مدير الحزم الذي تُبنى به معظم مشاريع الواجهة وأدوات التطوير.</value>
+  </data>
+  <data name="PackageDescription_Composer" xml:space="preserve">
+    <value>مدير الاعتماديات لمشاريع PHP. هو ملف واحد يشغّله PHP، فلا يعمل ما لم يكن PHP مثبّتاً.</value>
+  </data>
+  <data name="PackageDescription_Php" xml:space="preserve">
+    <value>بيئة تشغيل لتطبيقات PHP وأدوات سطر الأوامر التي تأتي معها.</value>
+  </data>
+  <data name="PackageDescription_MariaDb" xml:space="preserve">
+    <value>خادم قواعد بيانات علائقية للتطوير المحلي.</value>
+  </data>
+  <data name="PackageDescription_MySql" xml:space="preserve">
+    <value>خادم قواعد بيانات MySQL العلائقية، للتطوير المحلي.</value>
+  </data>
+  <data name="PackageDescription_Git" xml:space="preserve">
+    <value>نظام تحكم بالإصدارات لتتبّع التغييرات في المشروع.</value>
+  </data>
+  <data name="PackageDescription_Apache" xml:space="preserve">
+    <value>خادم ويب للتطوير المحلي. ينشر مجلد مشروعك ويُحيل الصفحات التي تحتاج PHP إلى بيئة تشغيل PHP.</value>
+  </data>
+  <data name="PackageDescription_Nginx" xml:space="preserve">
+    <value>خادم ويب خفيف للتطوير المحلي. ينشر مجلد مشروعك ويُحيل الصفحات التي تحتاج PHP إلى بيئة تشغيل PHP.</value>
+  </data>
+  <data name="Approval_Effect_RegisterService" xml:space="preserve">
+    <value>• ستُسجَّل خدمة ويندوز وستستمر في العمل بعد إغلاق هذا التطبيق: {0}</value>
+  </data>
+  <data name="Approval_Effect_DeregisterService" xml:space="preserve">
+    <value>• سيُزال تسجيل خدمة ويندوز الخاص بهذا الإصدار: {0}</value>
+  </data>
+  <data name="Problem_DeclarationServiceStartTypeInvalid" xml:space="preserve">
+    <value>تطلب هذه الحزمة وضع تشغيل ليس من بين «يدوي» أو «تلقائي» أو «معطَّل»، لذا لن تبدأ إلا عند الطلب.</value>
+  </data>
+  <data name="Problem_DeclarationServiceAccountInvalid" xml:space="preserve">
+    <value>تطلب هذه الحزمة تشغيل خدمتها بحساب لا يستطيع هذا التطبيق استخدامه، فاستُخدم حساب النظام المدمج بدلاً منه.</value>
+  </data>
+  <data name="Problem_ServiceHostMissing" xml:space="preserve">
+    <value>المكوِّن الذي يستضيف الخدمات غير موجود في هذا التثبيت، لذا لا يمكن تسجيل أي خدمة.</value>
+  </data>
+  <data name="Problem_ServiceNotDeclared" xml:space="preserve">
+    <value>لا تحتوي هذه الحزمة على شيء يمكن تشغيله أو إيقافه.</value>
+  </data>
+  <data name="Problem_ServiceNotRegistered" xml:space="preserve">
+    <value>لا توجد خدمة مسجَّلة لهذا الإصدار بعد. إصلاح الحزمة يقوم بتسجيلها.</value>
+  </data>
+  <data name="Problem_ServiceAlreadyRegistered" xml:space="preserve">
+    <value>هناك خدمة مسجَّلة بالفعل بالاسم الذي يستخدمه هذا الإصدار، وعلى الأرجح خلَّفتها عملية إزالة لم تكتمل.</value>
+  </data>
+  <data name="Problem_ServiceRegistrationFailed" xml:space="preserve">
+    <value>تعذَّر تسجيل الخدمة. أما بقية التثبيت فهي في مكانها وتعمل.</value>
+  </data>
+  <data name="Problem_ServiceRegistrationRolledBack" xml:space="preserve">
+    <value>لم يكتمل تسجيل الخدمة، وتعذَّر التراجع عن المُدخل الناقص. ابحث عنه في قائمة خدمات ويندوز.</value>
+  </data>
+  <data name="Problem_ServiceDeregistrationFailed" xml:space="preserve">
+    <value>تعذَّرت إزالة تسجيل الخدمة، فلم يُحذف شيء. لولا ذلك لظل ويندوز يحاول تشغيلها عند كل إقلاع.</value>
+  </data>
+  <data name="Problem_ServiceStartFailed" xml:space="preserve">
+    <value>لم يقم ويندوز بتشغيل الخدمة.</value>
+  </data>
+  <data name="Problem_ServiceStopFailed" xml:space="preserve">
+    <value>لم يوقف ويندوز الخدمة خلال المدة المسموح بها، وقد تُركت وشأنها بدل إجبارها على التوقف.</value>
+  </data>
+  <data name="Problem_ServiceNotReady" xml:space="preserve">
+    <value>الخدمة تعمل ولم يُجب شيء على المنفذ الذي يُفترض أن تخدم عليه.</value>
+  </data>
+  <data name="Problem_ServiceTerminatedUnexpectedly" xml:space="preserve">
+    <value>توقفت هذه الخدمة من تلقاء نفسها بعد تشغيلها، ولم يطلب منها أحد التوقف.</value>
+  </data>
+  <data name="Problem_ServiceDisabled" xml:space="preserve">
+    <value>هذه الخدمة مضبوطة على «معطَّلة» في ويندوز، ولن تبدأ حتى يُغيَّر ذلك.</value>
+  </data>
+  <data name="Problem_ServiceStateUnreadable" xml:space="preserve">
+    <value>تعذَّر سؤال ويندوز عن هذه الخدمة، لذا حالتها غير معروفة.</value>
+  </data>
+  <data name="Problem_ServiceRequirementNotRunning" xml:space="preserve">
+    <value>هذه الخدمة تعمل، وخدمةٌ تحتاجها ليست مُشغَّلة. ستُجيب عمّا تملكه بنفسها وتفشل في كل ما تُحيله إلى غيرها، فشغِّل الخدمة الأخرى أيضاً.</value>
+  </data>
+  <data name="Nav_Services" xml:space="preserve">
+    <value>الخدمات</value>
+  </data>
+  <data name="Services_Title" xml:space="preserve">
+    <value>الخدمات</value>
+  </data>
+  <data name="Services_Description" xml:space="preserve">
+    <value>شغِّل وأوقف الخوادم التي توفرها الحزم المثبَّتة لديك. لا شيء يبدأ من تلقاء نفسه.</value>
+  </data>
+  <data name="Services_List_Heading" xml:space="preserve">
+    <value>المثبَّتة</value>
+  </data>
+  <data name="Services_Loading" xml:space="preserve">
+    <value>جارٍ قراءة ما هو مثبَّت…</value>
+  </data>
+  <data name="Services_Empty" xml:space="preserve">
+    <value>لا توفِّر أي من الحزم المثبَّتة لديك خدمة.</value>
+  </data>
+  <data name="Services_LoadFailed" xml:space="preserve">
+    <value>تعذَّرت قراءة قائمة الخدمات.</value>
+  </data>
+  <data name="Services_Refresh" xml:space="preserve">
+    <value>تحديث</value>
+  </data>
+  <data name="Services_Start" xml:space="preserve">
+    <value>تشغيل</value>
+  </data>
+  <data name="Services_Stop" xml:space="preserve">
+    <value>إيقاف</value>
+  </data>
+  <data name="Services_Restart" xml:space="preserve">
+    <value>إعادة تشغيل</value>
+  </data>
+  <data name="Services_Notices_Heading" xml:space="preserve">
+    <value>مما يجدر الانتباه إليه</value>
+  </data>
+  <data name="Services_RequirementNotRunning" xml:space="preserve">
+    <value>خدمةٌ تحتاجها هذه الخدمة ليست مُشغَّلة. شغِّل تلك الخدمة أيضاً.</value>
+  </data>
+  <data name="Services_Field_State" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="Services_Field_StartType" xml:space="preserve">
+    <value>متى يشغِّلها ويندوز</value>
+  </data>
+  <data name="Services_Field_Name" xml:space="preserve">
+    <value>مسجَّلة باسم</value>
+  </data>
+  <data name="Services_NoSelection" xml:space="preserve">
+    <value>اختر حزمة لترى ما تفعله خدمتها.</value>
+  </data>
+  <data name="Services_StartedBy_Person" xml:space="preserve">
+    <value>شُغِّلت من هنا، {0}.</value>
+  </data>
+  <data name="Services_StartedBy_Project" xml:space="preserve">
+    <value>شُغِّلت من أجل المشروع {0}.</value>
+  </data>
+  <data name="Services_OutlivesApplication" xml:space="preserve">
+    <value>تستمر الخدمة العاملة بعد إغلاق هذا التطبيق، وويندوز هو من يقرر متى تبدأ.</value>
+  </data>
+  <data name="ServiceState_Unknown" xml:space="preserve">
+    <value>غير معروفة</value>
+  </data>
+  <data name="ServiceState_NotRegistered" xml:space="preserve">
+    <value>غير مسجَّلة</value>
+  </data>
+  <data name="ServiceState_Stopped" xml:space="preserve">
+    <value>متوقفة</value>
+  </data>
+  <data name="ServiceState_Starting" xml:space="preserve">
+    <value>قيد التشغيل</value>
+  </data>
+  <data name="ServiceState_Running" xml:space="preserve">
+    <value>تعمل</value>
+  </data>
+  <data name="ServiceState_Stopping" xml:space="preserve">
+    <value>قيد الإيقاف</value>
+  </data>
+  <data name="ServiceStartType_Manual" xml:space="preserve">
+    <value>عند الطلب فقط</value>
+  </data>
+  <data name="ServiceStartType_Automatic" xml:space="preserve">
+    <value>عند كل إقلاع</value>
+  </data>
+  <data name="ServiceStartType_Disabled" xml:space="preserve">
+    <value>أبداً — فهي معطَّلة</value>
+  </data>
+</root>

@@ -1,0 +1,363 @@
+using DevServer.Core.Abstractions;
+using DevServer.Core.Domain;
+using DevServer.Core.Modules.PackageManager;
+using DevServer.Core.Results;
+using Microsoft.Extensions.Logging;
+
+namespace DevServer.Core.Modules.ProjectManager.Workflow;
+
+/// <summary>
+/// The Project Manager: the one type that realizes <see cref="IProjectOperations"/>.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Composed of the workflows rather than containing them, so each stays independently
+/// testable and none of them is reachable from outside the module. That is `14` §6.14 rule
+/// 5a in practice: the contract is the module's whole public surface, and the conformance
+/// suite fails the build if another module reaches past it.
+/// </para>
+/// <para>
+/// <b>One edge out of this module.</b> §6.11 permits two — Package Manager and Service
+/// Manager — and this build declares the first. It is required-package verification that
+/// needs it (slice 3.7): whether a Package is installed at a version this Project can use is
+/// the one question this module cannot answer from anything it owns. The Service Manager
+/// does not exist (CR-3) and is not reached for. Everything else injected here is an outward
+/// capability contract belonging to no module (§8.2 Category A).
+/// </para>
+/// <para>
+/// <b>The edge carries a question, not a command.</b> Of the Package Manager's nine
+/// operations this module uses exactly one, <see cref="IPackageOperations.StatusAsync"/>,
+/// and it is handed to a static workflow rather than held as a field — so nothing on any
+/// path here can install, update, repair or remove a Package. `04` asks for Packages to be
+/// <em>verified</em> before a Project starts, and a module that could also install them
+/// would eventually be asked to.
+/// </para>
+/// <para>
+/// <b>The user's source tree is read and never written.</b> Of the contracts injected
+/// here, exactly one can change anything under the Project's own directory
+/// (<see cref="IProjectFileRemover"/>), it is held only by <see cref="ProjectRemover"/>, and
+/// it runs only when the caller explicitly asked and the user approved. `04` states that
+/// guarantee twice — importing must not modify the project files, removing must not delete
+/// them — and this is what makes it a property of the object graph rather than of everyone's
+/// care.
+/// </para>
+/// </remarks>
+public sealed class ProjectManagerModule : IProjectOperations
+{
+    /// <summary>Names this module in a <see cref="Problem"/>, per `07`.</summary>
+    private const string Component = "ProjectManager";
+
+    private readonly IProjectStore _store;
+    private readonly IProjectConfigurationStore _configuration;
+    private readonly IPackageOperations _packages;
+    private readonly ProjectRegistrar _registrar;
+    private readonly ProjectRemover _remover;
+    private readonly ILogger<ProjectManagerModule> _log;
+
+    /// <summary>Creates the module over the stores it reads and the capabilities it uses.</summary>
+    /// <remarks>
+    /// <paramref name="packages"/> is the module edge §6.11 permits, and it arrives as the
+    /// published contract rather than as a workflow of the Package Manager — §6.14 rule 5a,
+    /// checked by the conformance suite. It is used for one question and never for an
+    /// operation; see the remarks on this type.
+    /// </remarks>
+    public ProjectManagerModule(
+        IProjectStore store,
+        IProjectConfigurationStore configuration,
+        IProjectInspector inspector,
+        IProjectFileRemover files,
+        IPackageOperations packages,
+        IApprovalService approval,
+        IClock clock,
+        ILogger<ProjectManagerModule> log)
+    {
+        _store = store;
+        _configuration = configuration;
+        _packages = packages;
+        _log = log;
+        _registrar = new ProjectRegistrar(store, inspector, clock, log);
+        _remover = new ProjectRemover(store, configuration, files, approval, log);
+    }
+
+    /// <inheritdoc />
+    public Task<OperationResult<Project>> RegisterAsync(
+        ProjectRegistrationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return _registrar.RegisterAsync(request, ProjectOrigin.Registered, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The same workflow as <see cref="RegisterAsync"/>, with a different recorded origin.
+    /// `04` gives the two operations the same inputs and no different behaviour, so this
+    /// build gives them none either — and the one thing an import must not do, touching the
+    /// project's files, it cannot do, because nothing on this path holds a contract that
+    /// could.
+    /// </remarks>
+    public Task<OperationResult<Project>> ImportAsync(
+        ProjectRegistrationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return _registrar.RegisterAsync(request, ProjectOrigin.Imported, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<ProjectTypeIdentification> IdentifyTypeAsync(
+        string location,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(location))
+        {
+            return ProjectTypeIdentifier.Unexaminable(
+                location ?? string.Empty,
+                Problem.Error(ProblemCodes.ProjectLocationMissing, component: Component));
+        }
+
+        // The location is examined even though the answer is already known to be "no type",
+        // and that is not wasted work: a folder that is not there and a folder this
+        // application cannot classify are two different answers, and only one of them is
+        // fixed by the user choosing a type by hand.
+        var located = await _registrar.ResolveAsync(location, cancellationToken).ConfigureAwait(false);
+
+        return located.Problem is { } problem
+            ? ProjectTypeIdentifier.Unexaminable(location, problem)
+            : ProjectTypeIdentifier.Unavailable(located.FullPath!);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Project>> ListAsync(CancellationToken cancellationToken = default)
+    {
+        var projects = await _store.GetAllAsync(cancellationToken).ConfigureAwait(false);
+
+        // Ordered ordinally rather than by the user's culture. Names need not be unique, so
+        // the identifier is what settles a tie and makes two reads agree; and a
+        // culture-sensitive order would put the same rows in different places depending on
+        // which language the shell happens to be showing, which is a difference nothing in
+        // `04` asks for and one no caller could reproduce (Rule 12).
+        return
+        [
+            .. projects
+                .OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(project => project.Id.Value, StringComparer.Ordinal),
+        ];
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The store's answer, unaltered. It is the store that knows whether the identifier holds
+    /// nothing or could not be read at all, and those lead somewhere different — a caller
+    /// that treats a locked file as an absence drops a registration over it. Replacing both
+    /// with one code here would destroy that distinction at the only boundary that still has
+    /// it.
+    /// </remarks>
+    public Task<OperationResult<Project>> GetAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default) =>
+        _store.GetAsync(projectId, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<OperationResult<ProjectReport>> StatusAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default)
+    {
+        var found = await _store.GetAsync(projectId, cancellationToken).ConfigureAwait(false);
+
+        if (found is not { IsSuccess: true, Value: not null })
+        {
+            // A reported absence rather than one of `04`'s four states. Those describe a
+            // Project; none of them describes the absence of one, and pressing
+            // <c>Failed</c> into that role would tell the user something went wrong with a
+            // Project they do not have.
+            return OperationResult<ProjectReport>.Failure(Carried(found.Problems));
+        }
+
+        // Registered, always, and this is the honest answer rather than a placeholder. The
+        // other three states describe what a Project's components are doing; nothing in this
+        // build starts, stops or observes one (CR-3, slice 3.8). Reporting Stopped for a
+        // Project nobody has ever started would assert something nothing had looked at.
+        return OperationResult<ProjectReport>.Success(new ProjectReport
+        {
+            ProjectId = projectId,
+            Status = ProjectStatus.Registered,
+        });
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<ProjectConfiguration>> GetConfigurationAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default)
+    {
+        // The Project is looked up first, so an identifier nothing answers to reports itself
+        // rather than an empty configuration. The two are indistinguishable on the way back
+        // — both are "no values" — and only one of them means the caller is holding a stale
+        // identifier.
+        var found = await _store.GetAsync(projectId, cancellationToken).ConfigureAwait(false);
+
+        return found is { IsSuccess: true, Value: not null }
+            ? await _configuration.ReadAsync(projectId, cancellationToken).ConfigureAwait(false)
+            : OperationResult<ProjectConfiguration>.Failure(Carried(found.Problems));
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<ProjectConfiguration>> ConfigureAsync(
+        ConfigureProjectRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var found = await _store.GetAsync(request.ProjectId, cancellationToken).ConfigureAwait(false);
+
+        if (found is not { IsSuccess: true, Value: not null })
+        {
+            // Refused before validation, so a configuration is never written for a Project
+            // that is not registered. A file named after an unknown identifier would be
+            // inherited by nothing and cleaned up by nothing.
+            return OperationResult<ProjectConfiguration>.Failure(Carried(found.Problems));
+        }
+
+        var problems = ProjectConfigurationValidator.Validate(request.Values);
+
+        if (problems.Count > 0)
+        {
+            // Nothing is written. `05` requires invalid configuration to be rejected and
+            // `14` §11.5 rule 3 requires a set to be accepted whole or rejected whole — the
+            // previous configuration is still exactly what it was, which is the state the
+            // user can go back to.
+            _log.LogInformation(
+                "Configuration for project {Project} was rejected with {Count} problem(s)",
+                request.ProjectId.Value,
+                problems.Count);
+
+            return OperationResult<ProjectConfiguration>.Failure([.. problems]);
+        }
+
+        var configuration = new ProjectConfiguration
+        {
+            ProjectId = request.ProjectId,
+            Values = request.Values,
+        };
+
+        var written = await _configuration
+            .WriteAsync(configuration, cancellationToken)
+            .ConfigureAwait(false);
+
+        // The written configuration is returned rather than a bare success, so the caller
+        // holds what is now stored instead of what it asked to store. The two differ the
+        // moment anything normalizes a value, and a screen showing the request rather than
+        // the result is a screen that disagrees with the file.
+        return written.IsSuccess
+            ? OperationResult<ProjectConfiguration>.Success(configuration)
+            : OperationResult<ProjectConfiguration>.Failure(Carried(written.Problems));
+    }
+
+    /// <inheritdoc />
+    public Task<ProjectRemovalReport> RemoveAsync(
+        RemoveProjectRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return _remover.RemoveAsync(request, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<OperationResult<IReadOnlyList<PackageRequirement>>> RequirementsAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default) =>
+        _store.GetRequirementsAsync(projectId, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<OperationResult<IReadOnlyList<PackageRequirement>>> SetRequirementsAsync(
+        SetProjectRequirementsRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var found = await _store.GetAsync(request.ProjectId, cancellationToken).ConfigureAwait(false);
+
+        if (found is not { IsSuccess: true, Value: not null })
+        {
+            // Refused before validation, so requirements are never written for a Project
+            // that is not registered. Rows named after an unknown identifier would be
+            // inherited by nothing and removed by nothing — the store's cascade only fires
+            // for a registration that exists.
+            return OperationResult<IReadOnlyList<PackageRequirement>>.Failure(Carried(found.Problems));
+        }
+
+        var problems = ProjectRequirementVerifier.Validate(request.Requires);
+
+        if (problems.Count > 0)
+        {
+            // Nothing is written. The previous set is still exactly what it was, which is
+            // the state the user can go back to — and the alternative, a half-written set,
+            // would leave the Project verified against requirements nobody stated.
+            _log.LogInformation(
+                "Requirements for project {Project} were rejected with {Count} problem(s)",
+                request.ProjectId.Value,
+                problems.Count);
+
+            return OperationResult<IReadOnlyList<PackageRequirement>>.Failure([.. problems]);
+        }
+
+        var written = await _store
+            .SetRequirementsAsync(request.ProjectId, request.Requires, cancellationToken)
+            .ConfigureAwait(false);
+
+        return written.IsSuccess
+            ? OperationResult<IReadOnlyList<PackageRequirement>>.Success(request.Requires)
+            : OperationResult<IReadOnlyList<PackageRequirement>>.Failure(Carried(written.Problems));
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<ProjectRequirementReport>> VerifyRequirementsAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default)
+    {
+        // The requirements are read through the store's own reported absence, so an
+        // identifier nothing answers to is a failure rather than a report saying nothing is
+        // missing. "This Project needs nothing" and "there is no such Project" are the same
+        // empty list, and only one of them means the caller may start something.
+        var requirements = await _store
+            .GetRequirementsAsync(projectId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (requirements is not { IsSuccess: true, Value: not null })
+        {
+            return OperationResult<ProjectRequirementReport>.Failure(Carried(requirements.Problems));
+        }
+
+        var report = await ProjectRequirementVerifier
+            .VerifyAsync(projectId, requirements.Value, _packages, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Success even when requirements are unmet, and that is the distinction this return
+        // type is drawing: the verification ran and produced an answer, which is what
+        // succeeded. An unmet requirement is a fact about the machine, not a failure of the
+        // check — reporting it as one would leave a caller unable to tell "the Project is
+        // missing PHP" from "this Project could not be examined", and `14` §17.2 keeps
+        // those apart everywhere else.
+        _log.LogInformation(
+            "Project {Project} requires {Checked} package(s); {Unmet} unmet",
+            projectId.Value,
+            report.Checked,
+            report.Unmet.Count);
+
+        return OperationResult<ProjectRequirementReport>.Success(report);
+    }
+
+    /// <summary>What the store reported, or a stand-in when it reported nothing.</summary>
+    /// <remarks>
+    /// A refusal carrying no problem would reach the caller as a failure with nothing in it
+    /// to show the user or write to the log — the one outcome a reported condition exists to
+    /// prevent.
+    /// </remarks>
+    private static Problem[] Carried(IReadOnlyList<Problem> reported) =>
+        reported.Count > 0
+            ? [.. reported]
+            : [Problem.Error(ProblemCodes.ProjectUnavailable, component: Component)];
+}

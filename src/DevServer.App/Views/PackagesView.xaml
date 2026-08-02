@@ -1,0 +1,1285 @@
+<UserControl x:Class="DevServer.App.Views.PackagesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pres="clr-namespace:DevServer.App.Presentation"
+             xmlns:res="clr-namespace:DevServer.App.Resources"
+             xmlns:vm="clr-namespace:DevServer.App.ViewModels">
+
+    <!--
+        The package list, what is known about whichever Package is chosen in it, and the
+        four operations that can be run on it.
+
+        LAID OUT AS A WORKSPACE, NOT AS A PAGE. The screen fills the shell's content column
+        and gives each pane its own height: the catalog scrolls on the left, the detail
+        scrolls on the right, and neither pushes the other off the window. The previous
+        arrangement was one long column inside the shell's scroll viewer, which made the
+        two version lists and the detail grow the page until the list the user was choosing
+        from had scrolled out of sight — the one thing a master-detail screen must not do.
+
+        Four situations are drawn apart from one another, because collapsing any two of
+        them would say something untrue: reading, read and empty, read with something
+        reported, and could not be read at all.
+
+        WHAT A ROW ANSWERS AT A GLANCE. Every row carries the three facts a user scanning a
+        catalog is actually asking for — is it installed, is there an update, and what is
+        the newest version available — so none of them needs the row to be opened. The
+        chip states it in words and the colour only reinforces it (`11` forbids meaning
+        carried by colour alone), and the two version numbers are rendered with PathText,
+        which pins them left-to-right so they stay readable when the shell is mirrored for
+        Arabic (§7.2 rule 12).
+
+        Every action goes through a command, so its enabled state is the ViewModel's answer
+        rather than a rule repeated here, and none of them is testable only through a
+        window. Nothing in this file confirms anything with the user: the approval belongs
+        to the pipeline, which asks before it changes anything (Rule 6,
+        14-SOLUTION_ARCHITECTURE.md §5.5).
+
+        Every colour, radius, font size and gap comes from the design system.
+    -->
+
+    <UserControl.Resources>
+
+        <!--
+            The status chip's two coloured states.
+
+            A style of its own rather than triggers written at each use, because the chip
+            appears in the list and again in the detail and the two must be the same object
+            to the eye. Neutral is the default and stays neutral: "not installed" is an
+            ordinary state of a Package (`03`), not a fault, and colouring it would make a
+            fresh catalog look like a screen full of errors.
+        -->
+        <Style x:Key="PackageChip" TargetType="Border" BasedOn="{StaticResource StatusChip}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding InstallState, Mode=OneTime}"
+                             Value="{x:Static pres:PackageInstallState.Installed}">
+                    <Setter Property="Background" Value="{DynamicResource SuccessMutedBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding InstallState, Mode=OneTime}"
+                             Value="{x:Static pres:PackageInstallState.UpdateAvailable}">
+                    <Setter Property="Background" Value="{DynamicResource WarningMutedBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="PackageChipText" TargetType="TextBlock" BasedOn="{StaticResource StatusChipText}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding InstallState, Mode=OneTime}"
+                             Value="{x:Static pres:PackageInstallState.Installed}">
+                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding InstallState, Mode=OneTime}"
+                             Value="{x:Static pres:PackageInstallState.UpdateAvailable}">
+                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- The installed-version pair, hidden entirely when nothing is installed. -->
+        <Style x:Key="WhenInstalled" TargetType="StackPanel">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasInstalledVersions, Mode=OneTime}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!--
+            One row of the catalog.
+
+            Three lines: what it is, what state it is in, and the two version numbers that
+            answer "do I have it" and "is there something newer". Flat on purpose — a row
+            template is measured once per visible row on every scroll, and every extra
+            Border-in-a-Grid costs that measure again.
+        -->
+        <DataTemplate x:Key="PackageRow" DataType="{x:Type vm:PackageListItem}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <!-- The mark. Fixed width, so it cannot push the name column around. -->
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+
+                    <!-- Progress, present only while this row is the one being operated on. -->
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!--
+                    A column of its own spanning every line, not a fourth line of its own.
+                    An icon that sat beside the name alone would leave the type and the two
+                    version numbers indented under nothing, and the row would read as two
+                    unrelated blocks instead of one entry.
+
+                    Held at the top rather than centred: the row grows a progress bar while
+                    an operation runs on it, and a centred mark would drift down the moment
+                    that happened — motion the user has no reason to read anything into.
+
+                    Not an ImageSource and not a glyph from a font: the mark is geometry
+                    (Resources/PackageIcons.xaml), so it survives display scaling and never
+                    depends on a font being installed on the machine.
+
+                    Bare, with no tile behind it. The row's own container is already drawn in
+                    SurfaceAltBrush, so a tile in that same brush would be invisible on an
+                    unselected row and would appear out of nowhere on a selected one.
+                -->
+                <Path Grid.Row="0" Grid.RowSpan="4" Grid.Column="0"
+                      Style="{StaticResource PackageIcon}"
+                      VerticalAlignment="Top"
+                      Margin="0,0,12,0"/>
+
+                <TextBlock Grid.Row="0" Grid.Column="1"
+                           Text="{Binding Name, Mode=OneTime}"
+                           Style="{StaticResource BodyText}"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"/>
+
+                <Border Grid.Row="0" Grid.Column="2"
+                        Style="{StaticResource PackageChip}"
+                        Margin="8,0,0,0">
+                    <TextBlock Text="{Binding InstallStateText, Mode=OneTime}"
+                               Style="{StaticResource PackageChipText}"/>
+                </Border>
+
+                <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                           Text="{Binding TypeText, Mode=OneTime}"
+                           Style="{StaticResource CaptionText}"
+                           Margin="0,2,0,0"/>
+
+                <!--
+                    Progress, on the row itself. An operation runs against the selected
+                    Package, so the row shows it exactly when this row is the selected one and
+                    the screen is busy — no per-row state, and no row can show a bar for work
+                    happening to a different Package.
+
+                    Indeterminate whenever the source stated no length: a determinate bar
+                    would sit at zero for the whole download, which is how a working transfer
+                    reads as a hang.
+                -->
+                <!--
+                    A StackPanel, not a Grid. The first version put both children in one Grid
+                    cell with no rows defined, so the bar was drawn through the middle of its
+                    own caption — the text appeared struck out. Stacking them is the fix and
+                    the shape: a bar with a line under it is one thing read top to bottom.
+                -->
+                <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,10,0,2">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/>
+                                        <Condition Binding="{Binding DataContext.HasProgress, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+
+                    <ProgressBar Height="4"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 Foreground="{DynamicResource AccentBrush}"
+                                 Background="{DynamicResource SurfaceAltBrush}"
+                                 BorderThickness="0"
+                                 Value="{Binding DataContext.OperationProgress.Percent, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"
+                                 IsIndeterminate="{Binding DataContext.OperationProgress.IsIndeterminate, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"/>
+
+                    <TextBlock Text="{Binding DataContext.OperationProgress.Text, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"
+                               Style="{StaticResource CaptionText}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               Margin="0,6,0,0"/>
+                </StackPanel>
+
+                <!--
+                    The two numbers. Label and value are separate runs rather than one
+                    formatted sentence, so the version stays inside a left-to-right element
+                    of its own instead of inside an Arabic paragraph that would reorder it.
+                -->
+                <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
+                            Orientation="Horizontal"
+                            Margin="0,8,0,0">
+
+                    <StackPanel Orientation="Horizontal"
+                                Style="{StaticResource WhenInstalled}"
+                                Margin="0,0,16,0">
+                        <TextBlock Text="{x:Static res:Strings.Packages_Field_InstalledVersion}"
+                                   Style="{StaticResource CaptionText}"/>
+                        <TextBlock Text="{Binding InstalledVersion, Mode=OneTime}"
+                                   Style="{StaticResource PathText}"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   Margin="6,0,0,0"/>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasLatestVersion, Mode=OneTime}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="{x:Static res:Strings.Packages_Field_LatestVersion}"
+                                   Style="{StaticResource CaptionText}"/>
+                        <TextBlock Text="{Binding LatestVersion, Mode=OneTime}"
+                                   Style="{StaticResource PathText}"
+                                   Margin="6,0,0,0"/>
+                    </StackPanel>
+
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!--
+            The facts about one Package. A template rather than a panel bound to
+            SelectedPackage, so "nothing is selected" is the absence of content rather than
+            a binding against null — which is the arrangement that silently shows stale
+            fields the day the template grows a value that has no null of its own.
+
+            The two version lists are deliberately *not* here: they are selections the
+            operations act on, so they belong to the ViewModel's state rather than to the
+            row, and binding them inside a template would leave the chosen version out of
+            reach of the commands.
+        -->
+        <DataTemplate x:Key="PackageDetail" DataType="{x:Type vm:PackageListItem}">
+            <StackPanel>
+
+                <DockPanel>
+                    <Border DockPanel.Dock="Right"
+                            Style="{StaticResource PackageChip}"
+                            VerticalAlignment="Top"
+                            Margin="16,4,0,0">
+                        <TextBlock Text="{Binding InstallStateText, Mode=OneTime}"
+                                   Style="{StaticResource PackageChipText}"/>
+                    </Border>
+                    <TextBlock Text="{Binding Name, Mode=OneTime}" Style="{StaticResource TitleText}"/>
+                </DockPanel>
+
+                <TextBlock Text="{Binding Description, Mode=OneTime}" Margin="0,8,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasDescription, Mode=OneTime}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <!--
+                    The two numbers again, side by side and given room this time. The list
+                    shows them so a Package can be judged without being opened; here they
+                    are the first thing under the name because they are what the four
+                    operations below act on.
+                -->
+                <Grid Margin="0,20,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="{x:Static res:Strings.Packages_Field_InstalledVersion}"
+                                   Style="{StaticResource CaptionText}"/>
+                        <TextBlock Text="{x:Static res:Strings.Packages_NotInstalled}"
+                                   Margin="0,4,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasInstalledVersions, Mode=OneTime}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding InstalledVersion, Mode=OneTime}" Margin="0,4,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource PathText}">
+                                    <Setter Property="FontSize" Value="{StaticResource Font.Subtitle}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasInstalledVersions, Mode=OneTime}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{x:Static res:Strings.Packages_Field_LatestVersion}"
+                                   Style="{StaticResource CaptionText}"
+                                   ToolTip="{x:Static res:Strings.Packages_LatestNote}"/>
+                        <TextBlock Text="{x:Static res:Strings.Packages_None}"
+                                   Margin="0,4,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasLatestVersion, Mode=OneTime}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding LatestVersion, Mode=OneTime}" Margin="0,4,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource PathText}">
+                                    <Setter Property="FontSize" Value="{StaticResource Font.Subtitle}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasLatestVersion, Mode=OneTime}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </Grid>
+
+                <!--
+                    Update. The reason is always shown, never only the answer: "a newer
+                    version exists and cannot be verified" must never read as "up to date".
+                -->
+                <TextBlock Text="{x:Static res:Strings.Packages_Field_Update}"
+                           Style="{StaticResource FieldLabel}"/>
+                <TextBlock Text="{Binding UpdateText, Mode=OneTime}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource FieldValue}">
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsUpdateAvailable, Mode=OneTime}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <StackPanel Margin="0,8,0,0">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasUpdateVersion, Mode=OneTime}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <TextBlock Text="{x:Static res:Strings.Packages_Field_UpdateTo}"
+                               Style="{StaticResource CaptionText}"/>
+                    <TextBlock Text="{Binding UpdateVersion, Mode=OneTime}"
+                               Style="{StaticResource PathText}"
+                               Margin="0,4,0,0"/>
+                </StackPanel>
+
+                <!-- Kind and lifecycle state. Below the versions: they describe the
+                     Package, while the versions describe this machine. -->
+                <Grid Margin="0,16,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="{x:Static res:Strings.Packages_Field_Type}"
+                                   Style="{StaticResource CaptionText}"/>
+                        <TextBlock Text="{Binding TypeText, Mode=OneTime}"
+                                   Style="{StaticResource FieldValue}"
+                                   Margin="0,4,0,0"/>
+                    </StackPanel>
+
+                    <!-- State — `13` slice 2.12, observable in the application. -->
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{x:Static res:Strings.Packages_Field_State}"
+                                   Style="{StaticResource CaptionText}"/>
+                        <TextBlock Text="{Binding StateText, Mode=OneTime}"
+                                   Style="{StaticResource FieldValue}"
+                                   Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- The version that resolves, stated rather than left to be inferred. -->
+                <TextBlock Text="{x:Static res:Strings.Packages_Field_ResolvedVersion}"
+                           Style="{StaticResource FieldLabel}"/>
+                <TextBlock Text="{x:Static res:Strings.Packages_None}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource FieldValue}">
+                            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasResolvedVersion, Mode=OneTime}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="{Binding ResolvedVersion, Mode=OneTime}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource PathText}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasResolvedVersion, Mode=OneTime}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- One declared version, in the list an installation is pointed at. -->
+        <DataTemplate x:Key="DeclaredVersionRow" DataType="{x:Type vm:PackageVersionItem}">
+            <StackPanel>
+                <TextBlock Text="{Binding Version, Mode=OneTime}"
+                           Style="{StaticResource PathText}"
+                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                <TextBlock Text="{Binding AvailabilityText, Mode=OneTime}" Margin="0,2,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                            <!-- Warning, not danger: a version that cannot be had is a
+                                 reported condition, not a failure. -->
+                            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsObtainable, Mode=OneTime}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="{x:Static res:Strings.Packages_Cached}" Margin="0,2,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding InLocalCache, Mode=OneTime}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </DataTemplate>
+
+    </UserControl.Resources>
+
+    <Grid Margin="{StaticResource Space.Page}">
+        <Grid.RowDefinitions>
+            <!-- Heading -->
+            <RowDefinition Height="Auto"/>
+            <!-- Whatever the read reported -->
+            <RowDefinition Height="Auto"/>
+            <!-- The workspace, which takes whatever is left -->
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Heading, with the actions that belong to the screen rather than to a row. -->
+        <DockPanel Grid.Row="0">
+            <Button DockPanel.Dock="Right"
+                    Style="{StaticResource SecondaryButton}"
+                    Content="{x:Static res:Strings.Packages_Refresh}"
+                    Command="{Binding LoadCommand}"
+                    VerticalAlignment="Top"
+                    Margin="16,0,0,0"
+                    AutomationProperties.Name="{x:Static res:Strings.Packages_Refresh}"/>
+
+            <!--
+                The whole catalog, by category. An icon because it sits beside a labelled
+                button and two words competing for the same corner is how a toolbar starts
+                being read as a sentence — and named for assistive technology and for the
+                tooltip, because a glyph with no name is a control only the sighted can find.
+
+                Docked after Refresh so it sits inboard of it — DockPanel gives the first
+                child docked to a side the outer edge. Neither button names a side: "Right"
+                is resolved against the flow direction, so the pair keeps its order and its
+                relationship to the heading in the mirrored Arabic shell without a second
+                layout written by hand.
+            -->
+            <Button DockPanel.Dock="Right"
+                    Style="{StaticResource IconButton}"
+                    Command="{Binding BrowseCatalogCommand}"
+                    VerticalAlignment="Top"
+                    Margin="16,0,0,0"
+                    ToolTip="{x:Static res:Strings.Packages_Browse}"
+                    AutomationProperties.Name="{x:Static res:Strings.Packages_Browse}">
+                <Path Data="{StaticResource Icon.Categories}"
+                      Fill="{DynamicResource TextPrimaryBrush}"
+                      Width="16"
+                      Height="16"
+                      Stretch="Uniform"/>
+            </Button>
+            <StackPanel>
+                <TextBlock Text="{Binding Title}" Style="{StaticResource DisplayText}"/>
+                <TextBlock Text="{Binding Description}"
+                           Style="{StaticResource BodyText}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           Margin="0,8,0,0"
+                           MaxWidth="620"
+                           HorizontalAlignment="Left"/>
+            </StackPanel>
+        </DockPanel>
+
+        <StackPanel Grid.Row="1">
+
+            <!-- Reading. It offers the way out of itself, which is the only wait on this screen. -->
+            <Border Margin="0,24,0,0">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsLoading}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right"
+                            Style="{StaticResource SecondaryButton}"
+                            Content="{x:Static res:Strings.Packages_CancelLoad}"
+                            Command="{Binding LoadCancelCommand}"
+                            AutomationProperties.Name="{x:Static res:Strings.Packages_CancelLoad}"/>
+                    <TextBlock Text="{x:Static res:Strings.Packages_Loading}"
+                               Style="{StaticResource BodyText}"
+                               VerticalAlignment="Center"
+                               AutomationProperties.LiveSetting="Polite"/>
+                </DockPanel>
+            </Border>
+
+            <!--
+                The list could not be read at all. A fixed sentence: what actually happened
+                went to the log, because a path or an exception must never reach a screen
+                (`11`).
+            -->
+            <Border Margin="0,16,0,0">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding StatusMessage}" Value="">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding StatusMessage}"
+                           Style="{StaticResource BodyText}"
+                           Foreground="{DynamicResource DangerBrush}"
+                           AutomationProperties.LiveSetting="Polite"/>
+            </Border>
+
+            <!--
+                Conditions reported while reading. Shown beside the list rather than instead
+                of it: a repository that could not answer is the reason a Package the user
+                knows exists may be missing, and the rest of the catalog is still worth
+                showing (`06`).
+            -->
+            <Border Margin="0,16,0,0">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasNotices}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <TextBlock Text="{x:Static res:Strings.Packages_Notices_Heading}"
+                               Style="{StaticResource SubtitleText}"/>
+                    <ItemsControl ItemsSource="{Binding Notices}" Margin="0,12,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Mode=OneTime}"
+                                           Style="{StaticResource BodyText}"
+                                           Foreground="{DynamicResource WarningBrush}"
+                                           Margin="0,0,0,8"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!--
+                Read, and the catalog holds nothing. A state of its own: an empty list and a
+                list that has not loaded look identical and mean opposite things.
+            -->
+            <Border Margin="0,16,0,0">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="{x:Static res:Strings.Packages_Empty}"
+                           Style="{StaticResource BodyText}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </Border>
+
+        </StackPanel>
+
+        <!--
+            The workspace: the catalog on one side, the detail of whatever is chosen in it
+            on the other. Each pane owns its height and its own scrolling, so a long
+            catalog does not push the operations off the window and a long detail does not
+            scroll the list out of reach.
+        -->
+        <Grid Grid.Row="2" Margin="0,16,0,0">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Visibility" Value="Visible"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Packages.Count}" Value="0">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+
+            <Grid.ColumnDefinitions>
+                <!--
+                    The catalog takes a smaller share than the detail and never less than a
+                    row needs: at 320 the widest chip still fits beside the longest package
+                    name at 150% scaling, and below that the two would overlap.
+                -->
+                <ColumnDefinition Width="4*" MinWidth="320"/>
+                <ColumnDefinition Width="5*" MinWidth="360"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Catalog -->
+            <DockPanel Grid.Column="0">
+                <TextBlock DockPanel.Dock="Top"
+                           Text="{x:Static res:Strings.Packages_List_Heading}"
+                           Style="{StaticResource SubtitleText}"
+                           Margin="0,0,0,12"/>
+
+                <!--
+                    Which Packages the list shows. Docked under the list rather than behind a
+                    dialog: the catalog grows, and a preference the user has to go looking for
+                    is one they will not find when the list first gets long.
+                -->
+                <Expander DockPanel.Dock="Bottom"
+                          Header="{x:Static res:Strings.Packages_Choose_Heading}"
+                          Margin="0,12,0,0">
+                    <StackPanel Margin="0,8,0,0">
+                        <ItemsControl ItemsSource="{Binding CatalogChoices}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <!--
+                                        Disabled rather than hidden when the Package is
+                                        installed: the user can see that the decision was
+                                        already made for it, instead of wondering where the
+                                        row went.
+                                    -->
+                                    <CheckBox Content="{Binding Name, Mode=OneTime}"
+                                              IsChecked="{Binding IsChosen, Mode=TwoWay}"
+                                              Margin="0,0,0,6">
+                                        <CheckBox.Style>
+                                            <Style TargetType="CheckBox">
+                                                <Setter Property="IsEnabled" Value="True"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsLocked, Mode=OneTime}" Value="True">
+                                                        <Setter Property="IsEnabled" Value="False"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </CheckBox.Style>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="{x:Static res:Strings.Packages_Choose_Installed}"
+                                   Style="{StaticResource CaptionText}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,8"/>
+
+                        <Button Style="{StaticResource SecondaryButton}"
+                                Content="{x:Static res:Strings.Packages_Choose_Apply}"
+                                Command="{Binding ApplyChoicesCommand}"
+                                HorizontalAlignment="Left"
+                                AutomationProperties.Name="{x:Static res:Strings.Packages_Choose_Apply}"/>
+                    </StackPanel>
+                </Expander>
+
+                <ListBox ItemsSource="{Binding Packages}"
+                         SelectedItem="{Binding SelectedPackage, Mode=TwoWay}"
+                         ItemTemplate="{StaticResource PackageRow}"
+                         Style="{StaticResource SelectionList}"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         AutomationProperties.Name="{x:Static res:Strings.Packages_List_Heading}"/>
+            </DockPanel>
+
+            <!-- Detail. Empty content when nothing is chosen, so no field can show a stale value. -->
+            <ScrollViewer Grid.Column="1"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False"
+                          Margin="16,0,0,0"
+                          pres:PanelScrolling.OwnsWheel="True">
+                <Border Style="{StaticResource Card}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="{x:Static res:Strings.Packages_NoSelection}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasSelection}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <ContentControl Content="{Binding SelectedPackage}"
+                                        ContentTemplate="{StaticResource PackageDetail}"/>
+
+                        <!--
+                            The operations. Bound to the ViewModel rather than to the row,
+                            because the chosen version and the running state belong to the
+                            screen: a template bound to one row would have to walk back up
+                            to reach a command, and the choice would be lost every time the
+                            row was rebuilt.
+                        -->
+                        <StackPanel Margin="0,24,0,0">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasSelection}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+
+                            <Border Background="{DynamicResource DividerBrush}"
+                                    Height="1"
+                                    Margin="0,0,0,20"/>
+
+                            <TextBlock Text="{x:Static res:Strings.Packages_Actions_Heading}"
+                                       Style="{StaticResource SubtitleText}"/>
+
+                            <!--
+                                The settings this Package's own declaration substitutes
+                                (CR-29b), above every button that needs them.
+
+                                Placed here rather than in a dialog on the way to an
+                                operation, because that dialog would arrive after the user
+                                had already chosen to install — and the values decide
+                                whether the operation can run at all. Where they are is
+                                where the answer to "why is Install disabled" is.
+
+                                The whole block collapses for a Package that substitutes
+                                nothing, which is most of them. An empty "Settings" heading
+                                would invite the user to look for a control that is not
+                                there.
+                            -->
+                            <StackPanel Margin="0,20,0,0">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasRequiredValues}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+
+                                <TextBlock Text="{x:Static res:Strings.Packages_Values_Heading}"
+                                           Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="{x:Static res:Strings.Packages_Values_Note}"
+                                           Style="{StaticResource CaptionText}"
+                                           Margin="0,0,0,8"/>
+
+                                <ItemsControl ItemsSource="{Binding RequiredValues}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:PackageValue}">
+                                            <StackPanel Margin="0,0,0,12">
+                                                <!--
+                                                    The label is prose and follows the
+                                                    shell's direction; the field is a
+                                                    machine value and does not (§7.2 rule
+                                                    12), which the style pins.
+                                                -->
+                                                <TextBlock Text="{Binding Label}"
+                                                           Style="{StaticResource FieldValue}"
+                                                           Margin="0,0,0,4"/>
+                                                <!--
+                                                    Updated on every keystroke rather than
+                                                    on losing focus, because the buttons
+                                                    below are enabled by what is in here: a
+                                                    field the user has just filled in must
+                                                    not leave Install disabled until they
+                                                    click somewhere else to prove it.
+                                                -->
+                                                <TextBox Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         Style="{StaticResource ValueInput}"
+                                                         AutomationProperties.Name="{Binding Label}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!--
+                                    Why the buttons below are disabled, in words. A disabled
+                                    control explains nothing on its own, and this is the one
+                                    cause the user can act on without leaving the screen.
+                                -->
+                                <TextBlock Text="{x:Static res:Strings.Packages_Values_Incomplete}"
+                                           Margin="0,0,0,4">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                                            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding AreValuesSupplied}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+
+                            <!--
+                                Install. `13` slice 4.3's version list is the selection
+                                itself, so each version is shown with why it can or cannot
+                                be had — and none is filtered out. A version with no
+                                published checksum is left reachable on purpose: refusing it
+                                here would say only that this application will not install
+                                it, while letting the operation reach retrieval says why
+                                (§12.5).
+
+                                Labelled by what the list *is* and named, for a screen
+                                reader, by what choosing in it does. Slice 4.3's declared
+                                versions and the installation's selector are one control, so
+                                it carries both.
+                            -->
+                            <TextBlock Text="{x:Static res:Strings.Packages_Versions_Heading}"
+                                       Style="{StaticResource FieldLabel}"/>
+                            <TextBlock Text="{Binding SelectedPackage.ObtainabilitySummary}"
+                                       Style="{StaticResource CaptionText}"
+                                       Margin="0,0,0,8"/>
+                            <TextBlock Text="{x:Static res:Strings.Packages_Versions_None}" Margin="0,0,0,8">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedPackage.HasVersions}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ListBox ItemsSource="{Binding SelectedPackage.Versions}"
+                                     SelectedItem="{Binding SelectedVersion, Mode=TwoWay}"
+                                     ItemTemplate="{StaticResource DeclaredVersionRow}"
+                                     Style="{StaticResource SelectionList}"
+                                     MaxHeight="180"
+                                     AutomationProperties.Name="{x:Static res:Strings.Packages_Install_Choose}"/>
+                            <!--
+                                Install. Hidden when the chosen version is the one already
+                                installed — the only case where the action has no meaning.
+                                Not hidden merely because something is installed: a Package
+                                may declare several versions and a developer may want a
+                                second one.
+                            -->
+                            <Button Content="{x:Static res:Strings.Packages_Install}"
+                                    Command="{Binding InstallCommand}"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,12,0,0"
+                                    AutomationProperties.Name="{x:Static res:Strings.Packages_Install}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ShowInstall}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+
+                            <!--
+                                Update. Shown only when there is a newer version this
+                                application can verify. When there is not, the reason stays
+                                on screen in words above — the four causes of "no update" are
+                                four different things to tell the user, and none of them is
+                                communicated by a button that refuses.
+                            -->
+                            <Button Content="{x:Static res:Strings.Packages_Update}"
+                                    Command="{Binding UpdateCommand}"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,8,0,0"
+                                    AutomationProperties.Name="{x:Static res:Strings.Packages_Update}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ShowUpdate}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+
+                            <!--
+                                Remove and repair, which act on one installed version. Both
+                                are shown whether or not anything is installed; the commands
+                                are what decide, so the screen never has to repeat the rule.
+                            -->
+                            <TextBlock Text="{x:Static res:Strings.Packages_Field_InstalledVersions}"
+                                       Style="{StaticResource FieldLabel}"
+                                       Margin="0,24,0,4"/>
+                            <TextBlock Text="{x:Static res:Strings.Packages_NotInstalled}" Margin="0,0,0,8">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedPackage.HasInstalledVersions}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ListBox ItemsSource="{Binding SelectedPackage.InstalledVersions}"
+                                     SelectedItem="{Binding SelectedInstalledVersion, Mode=TwoWay}"
+                                     Style="{StaticResource SelectionList}"
+                                     MaxHeight="140"
+                                     AutomationProperties.Name="{x:Static res:Strings.Packages_Installed_Choose}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Mode=OneTime}"
+                                                   Style="{StaticResource PathText}"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <!--
+                                Where that version actually is. Read afresh per selection
+                                rather than carried on the row, and rendered with PathText so
+                                the directory stays left-to-right when the shell is mirrored
+                                for Arabic — a path reordered by bidirectional text is not a
+                                path any more. The whole block hides when there is nothing to
+                                report, rather than showing an empty value beside a label.
+                            -->
+                            <StackPanel Margin="0,12,0,0">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasInstallPath}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+
+                                <TextBlock Text="{x:Static res:Strings.Packages_Field_InstallPath}"
+                                           Style="{StaticResource FieldLabel}"
+                                           Margin="0,0,0,4"/>
+                                <TextBlock Text="{Binding InstallPath}"
+                                           Style="{StaticResource PathText}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           TextWrapping="Wrap"
+                                           ToolTip="{Binding InstallPath}"/>
+                            </StackPanel>
+
+                            <!--
+                                CR-32. The sentence that connects "installed successfully" to
+                                a shell that keeps answering with the old version. Warning
+                                colour rather than danger: nothing is broken and nothing
+                                failed — the installation is fine and something else wins.
+                            -->
+                            <!--
+                                Offered only for a machine-wide winner, which is the case a
+                                user's own path cannot fix. It raises a consent prompt, so it
+                                is worded as what it does rather than as "fix".
+                            -->
+                            <Button Content="{x:Static res:Strings.Packages_TakePrecedence}"
+                                    Command="{Binding TakePrecedenceCommand}"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,10,0,0"
+                                    AutomationProperties.Name="{x:Static res:Strings.Packages_TakePrecedence}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CanTakePrecedence}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+
+                            <TextBlock Foreground="{DynamicResource WarningBrush}"
+                                       Text="{Binding ShadowNotice}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,12,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsShadowed}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <!--
+                                CR-14 rule 5 makes a removal name what it breaks, and this
+                                build cannot draw that list (CR-29). Said before the user
+                                commits rather than after, because the point of naming
+                                dependants is to inform consent. Warning, not danger: the
+                                removal still goes ahead.
+                            -->
+                            <TextBlock Text="{Binding RemovalNotice}" Margin="0,12,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                                        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasInstalledSelection}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+            <!--
+                                Repair, remove, and making this version the one the shell
+                                resolves. All three act on one installed version, so the
+                                whole row appears exactly when one is selected — showing them
+                                against nothing installed offered operations whose only
+                                possible outcome was a refusal.
+                            -->
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ShowInstalledActions}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+
+                                <Button Style="{StaticResource SecondaryButton}"
+                                        Content="{x:Static res:Strings.Packages_Repair}"
+                                        Command="{Binding RepairCommand}"
+                                        AutomationProperties.Name="{x:Static res:Strings.Packages_Repair}"/>
+                                <Button Style="{StaticResource DangerButton}"
+                                        Content="{x:Static res:Strings.Packages_Remove}"
+                                        Command="{Binding RemoveCommand}"
+                                        Margin="8,0,0,0"
+                                        AutomationProperties.Name="{x:Static res:Strings.Packages_Remove}"/>
+
+                                <!--
+                                    Hidden once this version already is the default, rather
+                                    than shown and refusing: a control that does nothing and
+                                    reports success teaches the user it does nothing.
+                                -->
+                                <Button Content="{x:Static res:Strings.Packages_MakeDefault}"
+                                        Command="{Binding MakeDefaultCommand}"
+                                        Margin="8,0,0,0"
+                                        AutomationProperties.Name="{x:Static res:Strings.Packages_MakeDefault}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedIsDefault}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
+
+                            <!--
+                                Said rather than implied. A developer whose shell keeps
+                                running the old version needs to know which one the path
+                                points at, and that is not derivable from the list above.
+                            -->
+                            <TextBlock Text="{x:Static res:Strings.Packages_IsDefault}"
+                                       Foreground="{DynamicResource SuccessBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,8,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedIsDefault}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <!--
+                                Progress. Indeterminate whenever the source did not state a
+                                length or the file is being checked, because a determinate
+                                bar would then sit at zero for the whole download and read
+                                as a hang. One stop button, because only one operation runs
+                                at a time.
+                            -->
+                            <Border Margin="0,20,0,0">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Content="{x:Static res:Strings.Packages_CancelOperation}"
+                                                Command="{Binding CancelOperationCommand}"
+                                                AutomationProperties.Name="{x:Static res:Strings.Packages_CancelOperation}"/>
+                                        <TextBlock Text="{Binding OperationProgress.Text}"
+                                                   Style="{StaticResource BodyText}"
+                                                   VerticalAlignment="Center"
+                                                   AutomationProperties.LiveSetting="Polite"/>
+                                    </DockPanel>
+                                    <ProgressBar Margin="0,12,0,0"
+                                                 Value="{Binding OperationProgress.Percent, Mode=OneWay}"
+                                                 AutomationProperties.Name="{Binding OperationProgress.Text}">
+                                        <ProgressBar.Style>
+                                            <Style TargetType="ProgressBar" BasedOn="{StaticResource OperationProgress}">
+                                                <!-- No report yet: the operation is being
+                                                     approved, or planning, and there is
+                                                     nothing to show but that it is working. -->
+                                                <Setter Property="IsIndeterminate" Value="True"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasProgress}" Value="True">
+                                                        <Setter Property="IsIndeterminate"
+                                                                Value="{Binding OperationProgress.IsIndeterminate, Mode=OneWay}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ProgressBar.Style>
+                                    </ProgressBar>
+                                </StackPanel>
+                            </Border>
+
+                            <!--
+                                What happened. Three grades, drawn apart because they mean
+                                three different things: done, done with something
+                                outstanding, and not done at all. The last one is neutral
+                                rather than red — the refusal a user meets when nothing has
+                                published a checksum is the trust chain working, and styling
+                                it as a fault would teach them the application is broken.
+                            -->
+                            <Border Margin="0,20,0,0">
+                                <Border.Style>
+                                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                                        <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasOutcome}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <StackPanel>
+                                    <TextBlock Text="{x:Static res:Strings.Packages_Outcome_Heading}"
+                                               Style="{StaticResource CaptionText}"/>
+                                    <TextBlock Text="{Binding Outcome.Headline}"
+                                               Margin="0,8,0,0"
+                                               AutomationProperties.LiveSetting="Assertive">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Outcome.IsCompleted}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Outcome.IsIncomplete}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <ItemsControl ItemsSource="{Binding Outcome.Details}" Margin="0,12,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Mode=OneTime}"
+                                                           Style="{StaticResource BodyText}"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           Margin="0,0,0,8"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
+
+        </Grid>
+
+    </Grid>
+</UserControl>

@@ -1,0 +1,98 @@
+using System.IO;
+using DevServer.Core.Abstractions;
+using DevServer.Core.Results;
+using Microsoft.Extensions.Logging;
+
+namespace DevServer.Infrastructure.Projects;
+
+/// <summary>
+/// Looks at a Project's directory, and does nothing else to it.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The realization of `14` §6.1's "project inspection is L1". Every member of this type is a
+/// question: does this path resolve, is anything there, is what is there a directory. There
+/// is no member that creates, writes, moves or deletes, and that absence is the whole point
+/// — `04` requires that importing a Project not modify the project files, and the Project
+/// Manager holds this contract and no other over that path.
+/// </para>
+/// <para>
+/// <b>It resolves; it does not create.</b> <see cref="Path.GetFullPath(string)"/> normalizes
+/// text without touching the disk, which is exactly what is needed: the store must hold an
+/// absolute path — a relative one would resolve against the process's current directory the
+/// next time anybody used it — and resolving it must not bring the directory into existence
+/// as a side effect of asking about it.
+/// </para>
+/// <para>
+/// Every failure is translated at this boundary (`14` §17.3 rule 2). The framework throws
+/// for a path the operating system will not accept, and above this line failure is data.
+/// </para>
+/// </remarks>
+internal sealed class FileSystemProjectInspector : IProjectInspector
+{
+    /// <summary>Names this component in a <see cref="Problem"/>.</summary>
+    private const string Component = "ProjectInspector";
+
+    private readonly ILogger<FileSystemProjectInspector> _log;
+
+    public FileSystemProjectInspector(ILogger<FileSystemProjectInspector> log)
+    {
+        _log = log;
+    }
+
+    /// <inheritdoc />
+    public Task<OperationResult<ProjectLocation>> InspectAsync(
+        string location,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+
+        return Task.Run(() => Inspect(location), cancellationToken);
+    }
+
+    /// <summary>Resolves the path and reports what is at it.</summary>
+    /// <remarks>
+    /// A path that is not there is a <em>success</em> carrying <c>Exists = false</c>, not a
+    /// failure. The caller decides what an absence means: registration refuses it, and
+    /// identification reports it as the thing manual selection cannot fix. Only a path the
+    /// operating system will not resolve at all is a failure here, because that is the one
+    /// case where there is no answer to give.
+    /// </remarks>
+    private OperationResult<ProjectLocation> Inspect(string location)
+    {
+        try
+        {
+            var fullPath = Path.GetFullPath(location);
+
+            // Asked separately rather than inferred from one another. A path may exist as a
+            // file, and telling the user "that folder is missing" when they picked their
+            // application's entry point sends them looking for a folder that is right there.
+            var isDirectory = Directory.Exists(fullPath);
+            var exists = isDirectory || File.Exists(fullPath);
+
+            return OperationResult<ProjectLocation>.Success(new ProjectLocation
+            {
+                FullPath = fullPath,
+                Exists = exists,
+                IsDirectory = isDirectory,
+            });
+        }
+        catch (Exception ex) when (ex is ArgumentException
+                                       or NotSupportedException
+                                       or PathTooLongException
+                                       or IOException
+                                       or UnauthorizedAccessException
+                                       or System.Security.SecurityException)
+        {
+            // Translated rather than propagated. Above this line failure is data (§17.3 rule
+            // 2), and a caller that has to tell the user which folder to choose cannot catch
+            // six exception types to find out.
+            _log.LogWarning(ex, "Project location {Location} could not be examined", location);
+
+            return OperationResult<ProjectLocation>.Failure(Problem.Error(
+                ProblemCodes.ProjectLocationUnreadable,
+                component: Component,
+                detail: ex.Message));
+        }
+    }
+}

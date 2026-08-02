@@ -1,0 +1,233 @@
+<UserControl x:Class="DevServer.App.Views.ServicesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="clr-namespace:DevServer.App.Resources"
+             xmlns:vm="clr-namespace:DevServer.App.ViewModels">
+
+    <!--
+        The control CR-16 answered for: the user is the one who starts a service, and what
+        the screen shows is what the machine says rather than what this application last
+        asked for.
+
+        Service names and version numbers are rendered with PathText, which pins them
+        left-to-right so they stay readable when the shell is mirrored for Arabic (§7.2
+        rule 12). Every word comes already resolved from the view model; nothing here
+        decides anything, and every colour, gap and font size comes from the design system.
+
+        A stopped service is drawn as an ordinary state and not as a fault, because that is
+        what it is (`03`'s reasoning about "not installed", applied to the same question one
+        layer up). Only an unexpected termination is marked, and it is marked in words as
+        well as in colour — `11` forbids meaning carried by colour alone.
+    -->
+
+    <UserControl.Resources>
+
+        <Style x:Key="WhileLoading" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsLoading}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!--
+            "Nothing here provides a service" is only shown once that has actually been
+            established — never while loading, and never after a read that failed.
+        -->
+        <Style x:Key="WhenEmpty" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="WhenNotices" TargetType="TextBlock" BasedOn="{StaticResource FieldLabel}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasNotices}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!--
+            The state line. Running reads as success, an unexpected termination as a
+            warning, and everything else stays neutral — including Stopped, which is what
+            most of these will be most of the time.
+
+            A running service missing something it requires is NOT drawn as success, and the
+            trigger sits last so it wins over the one above it (CR-40 consequence 1). The
+            word is still "running", because that is what the machine said and it is true;
+            what is withdrawn is the colour that invites a user to stop reading there.
+        -->
+        <Style x:Key="ServiceState" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding TerminatedUnexpectedly}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding RequirementNotRunning}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!--
+            The correction CR-40 consequence 1 requires, in words and in the list rather
+            than in the detail pane. Two services have to be started, not one; a row that
+            said only "running" would be true about the process and would have the user
+            meet the web server's own 502 with nothing on screen connecting the two.
+        -->
+        <Style x:Key="WhenRequirementNotRunning" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding RequirementNotRunning}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate x:Key="ServiceRow" DataType="{x:Type vm:ServiceListItem}">
+            <StackPanel Margin="0,6,0,6">
+                <TextBlock Text="{Binding PackageName}" Style="{StaticResource BodyText}"/>
+                <TextBlock Text="{Binding Version}" Style="{StaticResource PathText}"/>
+                <TextBlock Text="{Binding State}"
+                           Style="{StaticResource ServiceState}"
+                           Margin="0,4,0,0"/>
+                <TextBlock Text="{x:Static res:Strings.Services_RequirementNotRunning}"
+                           Style="{StaticResource WhenRequirementNotRunning}"
+                           MaxWidth="420"
+                           HorizontalAlignment="Left"
+                           Margin="0,4,0,0"/>
+            </StackPanel>
+        </DataTemplate>
+
+    </UserControl.Resources>
+
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel MaxWidth="{StaticResource Size.ContentMaxWidth}" HorizontalAlignment="Left">
+
+            <TextBlock Text="{Binding Title}" Style="{StaticResource DisplayText}"/>
+            <TextBlock Text="{Binding Description}"
+                       Style="{StaticResource BodyText}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       Margin="0,8,0,0"
+                       MaxWidth="620"
+                       TextWrapping="Wrap"
+                       HorizontalAlignment="Left"/>
+
+            <!--
+                Said once, above the list. That a registered service outlives the
+                application is the one thing about this screen a user will not expect
+                (CR-4 revision 2), and repeating it per row would turn it into decoration.
+            -->
+            <TextBlock Text="{Binding Standing}"
+                       Style="{StaticResource CaptionText}"
+                       Margin="0,12,0,0"
+                       MaxWidth="620"
+                       TextWrapping="Wrap"
+                       HorizontalAlignment="Left"/>
+
+            <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                <Button Content="{x:Static res:Strings.Services_Refresh}"
+                        Command="{Binding LoadCommand}"
+                        Style="{StaticResource SecondaryButton}"/>
+                <Button Content="{x:Static res:Strings.Services_Start}"
+                        Command="{Binding StartCommand}"
+                        Style="{StaticResource PrimaryButton}"
+                        Margin="8,0,0,0"/>
+                <Button Content="{x:Static res:Strings.Services_Stop}"
+                        Command="{Binding StopCommand}"
+                        Style="{StaticResource SecondaryButton}"
+                        Margin="8,0,0,0"/>
+                <Button Content="{x:Static res:Strings.Services_Restart}"
+                        Command="{Binding RestartCommand}"
+                        Style="{StaticResource SecondaryButton}"
+                        Margin="8,0,0,0"/>
+            </StackPanel>
+
+            <TextBlock Text="{x:Static res:Strings.Services_Loading}"
+                       Style="{StaticResource WhileLoading}"
+                       Margin="0,20,0,0"/>
+
+            <TextBlock Text="{x:Static res:Strings.Services_Empty}"
+                       Style="{StaticResource WhenEmpty}"
+                       Margin="0,20,0,0"/>
+
+            <TextBlock Text="{Binding StatusMessage}"
+                       Style="{StaticResource BodyText}"
+                       Foreground="{DynamicResource WarningBrush}"
+                       Margin="0,20,0,0"
+                       TextWrapping="Wrap"/>
+
+            <Border Style="{StaticResource Card}" Margin="0,20,0,0">
+                <StackPanel>
+                    <TextBlock Text="{x:Static res:Strings.Services_List_Heading}"
+                               Style="{StaticResource SubtitleText}"/>
+
+                    <ListBox ItemsSource="{Binding Services}"
+                             SelectedItem="{Binding Selected, Mode=TwoWay}"
+                             ItemTemplate="{StaticResource ServiceRow}"
+                             Style="{StaticResource SelectionList}"
+                             Margin="0,12,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Whichever service is chosen, in full. -->
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0" DataContext="{Binding Selected}">
+                <StackPanel>
+
+                    <TextBlock Text="{x:Static res:Strings.Services_Field_State}"
+                               Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Text="{Binding State}" Style="{StaticResource FieldValue}"/>
+
+                    <TextBlock Text="{x:Static res:Strings.Services_Field_StartType}"
+                               Style="{StaticResource FieldLabel}"
+                               Margin="0,12,0,0"/>
+                    <TextBlock Text="{Binding StartType}" Style="{StaticResource FieldValue}"/>
+
+                    <!--
+                        The derived name, shown rather than hidden: it is the string a
+                        developer types into the Services applet to see the entry for
+                        themselves, which is the property CR-34 derives the name to give
+                        them.
+                    -->
+                    <TextBlock Text="{x:Static res:Strings.Services_Field_Name}"
+                               Style="{StaticResource FieldLabel}"
+                               Margin="0,12,0,0"/>
+                    <TextBlock Text="{Binding ServiceName}" Style="{StaticResource PathText}"/>
+
+                    <TextBlock Text="{Binding StartedBy}"
+                               Style="{StaticResource CaptionText}"
+                               Margin="0,12,0,0"
+                               TextWrapping="Wrap"/>
+
+                    <TextBlock Text="{x:Static res:Strings.Services_Notices_Heading}"
+                               Style="{StaticResource WhenNotices}"
+                               Margin="0,16,0,0"/>
+
+                    <ItemsControl ItemsSource="{Binding Notices}" Margin="0,4,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}"
+                                           Style="{StaticResource BodyText}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,0,0,6"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

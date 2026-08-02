@@ -1,0 +1,897 @@
+<UserControl x:Class="DevServer.App.Views.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pres="clr-namespace:DevServer.App.Presentation"
+             xmlns:res="clr-namespace:DevServer.App.Resources"
+             xmlns:vm="clr-namespace:DevServer.App.ViewModels">
+
+    <!--
+        The overview.
+
+        WHAT IT ANSWERS, IN THE ORDER A DEVELOPER ASKS IT. What is running (and one control
+        to stop all of it); what is installed, whether there is an update, and — the
+        question this screen exists for — which version the shell actually resolves, with
+        the CR-32 warning where something answers first. Beside them, a narrow column of
+        places to go, where things are kept, and whether the application's own foundation
+        came up.
+
+        NO LIGHT ON THIS SCREEN IS DECORATIVE. Every dot is bound to a ServiceIndicator that
+        came from an applied report; the base StatusDot is a hollow ring meaning "not
+        established", and the coloured states are triggers over it. So a row that reached
+        the screen without an answer from the machine is drawn as unknown rather than as
+        whichever colour happened to be the default — and every dot has the machine's own
+        word printed beside it, because `11` forbids meaning carried by colour alone.
+
+        LAID OUT IN LEADING/TRAILING TERMS. The two columns are Grid columns and the section
+        actions sit in a trailing column of their own, so the whole screen mirrors from the
+        shell's FlowDirection without a view knowing which side it is on (§7.2 rule 12).
+        Versions and paths are rendered with PathText, which pins them left-to-right so they
+        stay readable when the shell is mirrored for Arabic.
+
+        Every action goes through a command, so its enabled state is the ViewModel's answer
+        rather than a rule repeated here. Every colour, radius, font size and gap comes from
+        the design system.
+    -->
+
+    <UserControl.Resources>
+
+        <!--
+            The service light.
+
+            Base: hollow and neutral — this application has not established what the service
+            is doing. Each trigger below is a state it did establish. Nothing here invents a
+            state: the values are the closed set ServiceIndicator declares, and a member
+            added to it and forgotten here keeps the base ring rather than borrowing a
+            neighbour's colour.
+        -->
+        <Style x:Key="ServiceDot" TargetType="Border" BasedOn="{StaticResource StatusDot}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Indicator}"
+                             Value="{x:Static pres:ServiceIndicator.Running}">
+                    <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Indicator}"
+                             Value="{x:Static pres:ServiceIndicator.Settling}">
+                    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Indicator}"
+                             Value="{x:Static pres:ServiceIndicator.Stopped}">
+                    <Setter Property="Background" Value="{DynamicResource TextSecondaryBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource TextSecondaryBrush}"/>
+                </DataTrigger>
+                <!--
+                    Not registered stays hollow, like the unknown state, and takes the
+                    warning colour: nothing is there to be running, and a filled dot would
+                    say the opposite of what is true.
+                -->
+                <DataTrigger Binding="{Binding Indicator}"
+                             Value="{x:Static pres:ServiceIndicator.NotRegistered}">
+                    <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Indicator}"
+                             Value="{x:Static pres:ServiceIndicator.Terminated}">
+                    <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+                </DataTrigger>
+                <!--
+                    Running, and something it requires is not (CR-40 consequence 1). Filled,
+                    because the service really is up, and warning-coloured rather than green,
+                    because a green dot here is this screen telling the user a site works
+                    while every dynamic request on it fails.
+                -->
+                <DataTrigger Binding="{Binding Indicator}"
+                             Value="{x:Static pres:ServiceIndicator.Impaired}">
+                    <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- The word the light stands beside, which is what actually carries the meaning. -->
+        <Style x:Key="ServiceStateText" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Indicator}"
+                             Value="{x:Static pres:ServiceIndicator.Running}">
+                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Indicator}"
+                             Value="{x:Static pres:ServiceIndicator.NotRegistered}">
+                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Indicator}"
+                             Value="{x:Static pres:ServiceIndicator.Terminated}">
+                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Indicator}"
+                             Value="{x:Static pres:ServiceIndicator.Impaired}">
+                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!--
+            The correction CR-34 consequence 4 requires, in words and not only in colour.
+            The machine says "stopped" about a service that died on its own, and the machine
+            is not wrong — it simply does not know anybody expected otherwise. So this line
+            appears above the fold rather than inside the row's detail.
+        -->
+        <Style x:Key="WhenTerminated" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Indicator}"
+                             Value="{x:Static pres:ServiceIndicator.Terminated}">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!--
+            The correction CR-40 consequence 1 requires, and the same argument as the one
+            above it. The machine says "running" and is right; what it does not know is that
+            the request this server hands on goes to a listener nobody started. Above the
+            fold, because a user who has to open the row's detail to learn it will meet the
+            web server's 502 first.
+        -->
+        <Style x:Key="WhenImpaired" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Indicator}"
+                             Value="{x:Static pres:ServiceIndicator.Impaired}">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- The row's own detail, shown only when the user asked for it. -->
+        <Style x:Key="WhenInfoOpen" TargetType="StackPanel">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsInfoOpen}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="WhenRowNotices" TargetType="TextBlock" BasedOn="{StaticResource FieldLabel}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasNotices}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!--
+            One service.
+
+            Three columns: the light, everything there is to read, and the disclosure. The
+            light is fixed width so it cannot push the text around as states change.
+        -->
+        <DataTemplate x:Key="ServiceRow" DataType="{x:Type vm:HomeServiceItem}">
+            <Border Style="{StaticResource StatusChip}"
+                    Background="{DynamicResource SurfaceAltBrush}"
+                    Padding="12"
+                    Margin="0,0,0,8"
+                    HorizontalAlignment="Stretch">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Grid.Column="0"
+                            Style="{StaticResource ServiceDot}"
+                            Margin="0,0,10,0"/>
+
+                    <TextBlock Grid.Row="0" Grid.Column="1"
+                               Text="{Binding PackageName, Mode=OneTime}"
+                               Style="{StaticResource BodyText}"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap"/>
+
+                    <!--
+                        A word, not a picture. There is no glyph to explain and no automation
+                        name to forget: the label is the affordance, and it reads the same in
+                        both shipped languages.
+                    -->
+                    <Button Grid.Row="0" Grid.Column="2"
+                            Content="{x:Static res:Strings.Home_Services_Info}"
+                            Command="{Binding ToggleInfoCommand}"
+                            Style="{StaticResource LinkButton}"
+                            Margin="12,0,0,0"/>
+
+                    <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                                Orientation="Horizontal"
+                                Margin="0,4,0,0">
+                        <TextBlock Text="{Binding Version, Mode=OneTime}"
+                                   Style="{StaticResource PathText}"/>
+                        <TextBlock Text="{Binding State}"
+                                   Style="{StaticResource ServiceStateText}"
+                                   Margin="12,0,0,0"/>
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
+                               Text="{x:Static res:Strings.Home_Services_Terminated}"
+                               Style="{StaticResource WhenTerminated}"
+                               Margin="0,4,0,0"/>
+
+                    <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2"
+                               Text="{x:Static res:Strings.Home_Services_RequirementNotRunning}"
+                               Style="{StaticResource WhenImpaired}"
+                               Margin="0,4,0,0"/>
+
+                    <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2"
+                                Style="{StaticResource WhenInfoOpen}">
+
+                        <TextBlock Text="{x:Static res:Strings.Services_Field_StartType}"
+                                   Style="{StaticResource FieldLabel}"/>
+                        <TextBlock Text="{Binding StartType}" Style="{StaticResource FieldValue}"/>
+
+                        <TextBlock Text="{x:Static res:Strings.Services_Field_Name}"
+                                   Style="{StaticResource FieldLabel}"/>
+                        <TextBlock Text="{Binding ServiceName, Mode=OneTime}"
+                                   Style="{StaticResource PathText}"/>
+
+                        <TextBlock Text="{Binding StartedBy}"
+                                   Style="{StaticResource CaptionText}"
+                                   Margin="0,12,0,0"
+                                   TextWrapping="Wrap"/>
+
+                        <TextBlock Text="{x:Static res:Strings.Services_Notices_Heading}"
+                                   Style="{StaticResource WhenRowNotices}"/>
+
+                        <ItemsControl ItemsSource="{Binding Notices}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}"
+                                               Style="{StaticResource BodyText}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,0,6"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                    </StackPanel>
+
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!--
+            The installed-state chip. Neutral is not offered: every row in this list has
+            something installed, so the two states are "installed" and "an update can be
+            taken".
+        -->
+        <Style x:Key="ToolChip" TargetType="Border" BasedOn="{StaticResource StatusChip}">
+            <Setter Property="Background" Value="{DynamicResource SuccessMutedBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding InstallState, Mode=OneTime}"
+                             Value="{x:Static pres:PackageInstallState.UpdateAvailable}">
+                    <Setter Property="Background" Value="{DynamicResource WarningMutedBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ToolChipText" TargetType="TextBlock" BasedOn="{StaticResource StatusChipText}">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding InstallState, Mode=OneTime}"
+                             Value="{x:Static pres:PackageInstallState.UpdateAvailable}">
+                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- "Your shell runs X", shown only when something actually resolves. -->
+        <Style x:Key="WhenResolved" TargetType="StackPanel">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasResolvedVersion}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- The other half of the same answer: nothing resolves, said in a full sentence. -->
+        <Style x:Key="WhenNothingResolves" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Setter Property="Visibility" Value="Visible"/>
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasResolvedVersion}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- CR-32. Present only when the search path actually answers with something else. -->
+        <Style x:Key="WhenShadowed" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsShadowed}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="WhenUpdateVersion" TargetType="TextBlock" BasedOn="{StaticResource PathText}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasUpdateVersion, Mode=OneTime}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!--
+            One installed tool.
+
+            Two version answers, kept apart: what is installed, and what the shell actually
+            runs. They agree on a healthy machine and the gap between them is the whole
+            reason this section exists.
+
+            The version switcher is segmented options rather than a drop-down. The design
+            system's own note on SegmentedOption is that a small choice set reads better
+            with every option visible, and the set here is the versions of one Package that
+            are installed — which is one, two or three of them, not a catalog.
+        -->
+        <DataTemplate x:Key="ToolRow" DataType="{x:Type vm:HomeToolItem}">
+            <Border Style="{StaticResource StatusChip}"
+                    Background="{DynamicResource SurfaceAltBrush}"
+                    Padding="12"
+                    Margin="0,0,0,8"
+                    HorizontalAlignment="Stretch">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Path Grid.Row="0" Grid.RowSpan="6" Grid.Column="0"
+                          Style="{StaticResource PackageIcon}"
+                          VerticalAlignment="Top"
+                          Margin="0,0,12,0"/>
+
+                    <TextBlock Grid.Row="0" Grid.Column="1"
+                               Text="{Binding Name, Mode=OneTime}"
+                               Style="{StaticResource BodyText}"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               TextWrapping="Wrap"/>
+
+                    <Border Grid.Row="0" Grid.Column="2"
+                            Style="{StaticResource ToolChip}"
+                            Margin="8,0,0,0">
+                        <TextBlock Text="{Binding InstallStateText, Mode=OneTime}"
+                                   Style="{StaticResource ToolChipText}"/>
+                    </Border>
+
+                    <!-- What is on the machine. -->
+                    <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                                Orientation="Horizontal"
+                                Margin="0,6,0,0">
+                        <TextBlock Text="{x:Static res:Strings.Home_Tools_Installed}"
+                                   Style="{StaticResource CaptionText}"/>
+                        <TextBlock Text="{Binding InstalledVersion, Mode=OneTime}"
+                                   Style="{StaticResource PathText}"
+                                   Margin="8,0,0,0"/>
+                    </StackPanel>
+
+                    <!-- What the shell runs. The same question, and often a different answer. -->
+                    <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
+                                Orientation="Horizontal"
+                                Style="{StaticResource WhenResolved}"
+                                Margin="0,4,0,0">
+                        <TextBlock Text="{x:Static res:Strings.Home_Tools_Resolved}"
+                                   Style="{StaticResource CaptionText}"/>
+                        <TextBlock Text="{Binding ResolvedVersion}"
+                                   Style="{StaticResource PathText}"
+                                   Margin="8,0,0,0"/>
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2"
+                               Text="{x:Static res:Strings.Home_Tools_ResolvedNone}"
+                               Style="{StaticResource WhenNothingResolves}"
+                               Margin="0,4,0,0"/>
+
+                    <!-- CR-32: the sentence the owner's own environment needed. -->
+                    <TextBlock Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2"
+                               Text="{Binding ShadowNotice}"
+                               Style="{StaticResource WhenShadowed}"
+                               Margin="0,8,0,0"/>
+
+                    <StackPanel Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2"
+                                Margin="0,10,0,0">
+
+                        <!-- Why an update is, or is not, available — always in words. -->
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding UpdateText, Mode=OneTime}"
+                                       Style="{StaticResource CaptionText}"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding UpdateVersion, Mode=OneTime}"
+                                       Style="{StaticResource WhenUpdateVersion}"
+                                       Margin="8,0,0,0"/>
+                        </StackPanel>
+
+                        <TextBlock Text="{x:Static res:Strings.Home_Tools_Switch}"
+                                   Style="{StaticResource FieldLabel}"/>
+
+                        <ItemsControl ItemsSource="{Binding Versions}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:HomeVersionChoice}">
+                                    <!--
+                                        IsChecked is one-way: what is ticked is the version
+                                        the search path actually resolves, re-read after the
+                                        change, never what was clicked.
+                                    -->
+                                    <RadioButton Style="{StaticResource SegmentedOption}"
+                                                 Content="{Binding Version, Mode=OneTime}"
+                                                 IsChecked="{Binding IsResolved, Mode=OneWay}"
+                                                 Command="{Binding DataContext.MakeDefaultCommand,
+                                                                   RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                 CommandParameter="{Binding}"
+                                                 AutomationProperties.Name="{Binding Version, Mode=OneTime}"
+                                                 Margin="0,0,8,8"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                    </StackPanel>
+
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <Style x:Key="WhileLoading" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsLoading}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!--
+            "Nothing here" is only ever said once this application established it — never
+            while loading, and never after a read that failed.
+        -->
+        <Style x:Key="WhenNoServices" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding NothingControllable}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="WhenNoTools" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding NothingInstalled}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="WhenNotices" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasNotices}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="WhenStartupNotices" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+            <Setter Property="Visibility" Value="Visible"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasStartupNotices}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Shown only when a measurement was short or could not be taken at all. -->
+        <Style x:Key="WhenStorageNotices" TargetType="ItemsControl">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasStorageNotices}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Ready reads as success; anything else reads as a warning, and says which in words. -->
+        <Style x:Key="FoundationState" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+        </Style>
+
+    </UserControl.Resources>
+
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel>
+
+            <TextBlock Text="{Binding Title}" Style="{StaticResource DisplayText}"/>
+            <TextBlock Text="{Binding Description}"
+                       Style="{StaticResource BodyText}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       Margin="0,8,0,0"
+                       MaxWidth="620"
+                       TextWrapping="Wrap"
+                       HorizontalAlignment="Left"/>
+
+            <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                <Button Content="{x:Static res:Strings.Home_Refresh}"
+                        Command="{Binding LoadCommand}"
+                        Style="{StaticResource SecondaryButton}"/>
+                <Button Content="{x:Static res:Strings.Home_CancelLoad}"
+                        Command="{Binding LoadCancelCommand}"
+                        Style="{StaticResource SecondaryButton}"
+                        Margin="8,0,0,0"/>
+            </StackPanel>
+
+            <TextBlock Text="{x:Static res:Strings.Home_Loading}"
+                       Style="{StaticResource WhileLoading}"
+                       Margin="0,16,0,0"/>
+
+            <!-- Announced politely, so a screen-reader user hears an outcome they did not ask for. -->
+            <TextBlock Text="{Binding StatusMessage}"
+                       Style="{StaticResource BodyText}"
+                       Foreground="{DynamicResource WarningBrush}"
+                       Margin="0,16,0,0"
+                       TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite"/>
+
+            <Grid Margin="0,20,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Leading column: what the machine is doing, and what is on it. -->
+                <StackPanel Grid.Column="0">
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock Grid.Column="0"
+                                           Text="{x:Static res:Strings.Home_Services_Heading}"
+                                           Style="{StaticResource SubtitleText}"
+                                           VerticalAlignment="Center"/>
+
+                                <!--
+                                    The trailing column of the section header, which is the
+                                    top right in English and the top left in Arabic without
+                                    this file knowing which.
+
+                                    Stopping is a thing the user pressed. Nothing on this
+                                    screen starts anything (CR-16), and the control is
+                                    offered only while the machine says something is
+                                    running.
+                                -->
+                                <Button Grid.Column="1"
+                                        Content="{x:Static res:Strings.Home_Services_StopAll}"
+                                        Command="{Binding StopAllCommand}"
+                                        Style="{StaticResource DangerButton}"
+                                        Margin="12,0,0,0"/>
+                            </Grid>
+
+                            <TextBlock Text="{x:Static res:Strings.Home_Services_Empty}"
+                                       Style="{StaticResource WhenNoServices}"
+                                       Margin="0,16,0,0"/>
+
+                            <ItemsControl ItemsSource="{Binding Services}"
+                                          ItemTemplate="{StaticResource ServiceRow}"
+                                          Margin="0,16,0,-8"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock Grid.Column="0"
+                                           Text="{x:Static res:Strings.Home_Tools_Heading}"
+                                           Style="{StaticResource SubtitleText}"
+                                           VerticalAlignment="Center"/>
+
+                                <Button Grid.Column="1"
+                                        Content="{x:Static res:Strings.Home_Tools_Manage}"
+                                        Command="{Binding OpenPackagesCommand}"
+                                        Style="{StaticResource LinkButton}"
+                                        Margin="12,0,0,0"/>
+                            </Grid>
+
+                            <TextBlock Text="{x:Static res:Strings.Home_Tools_Empty}"
+                                       Style="{StaticResource WhenNoTools}"
+                                       Margin="0,16,0,0"/>
+
+                            <ItemsControl ItemsSource="{Binding Tools}"
+                                          ItemTemplate="{StaticResource ToolRow}"
+                                          Margin="0,16,0,-8"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource WhenNotices}" Margin="0,16,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{x:Static res:Strings.Home_Notices_Heading}"
+                                       Style="{StaticResource SubtitleText}"/>
+
+                            <ItemsControl ItemsSource="{Binding Notices}" Margin="0,12,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}"
+                                                   Style="{StaticResource BodyText}"
+                                                   Foreground="{DynamicResource WarningBrush}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,8"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                </StackPanel>
+
+                <!-- Trailing column: where to go, where things are, and how the application came up. -->
+                <StackPanel Grid.Column="1"
+                            Width="{StaticResource Size.SidePanel}"
+                            Margin="16,0,0,0">
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="{x:Static res:Strings.Home_Actions_Heading}"
+                                       Style="{StaticResource SubtitleText}"/>
+
+                            <Button Content="{x:Static res:Strings.Home_Action_Packages}"
+                                    Command="{Binding OpenPackagesCommand}"
+                                    Style="{StaticResource ActionButton}"
+                                    Margin="0,16,0,0"/>
+                            <Button Content="{x:Static res:Strings.Home_Action_Catalog}"
+                                    Command="{Binding OpenCatalogCommand}"
+                                    Style="{StaticResource ActionButton}"
+                                    Margin="0,8,0,0"/>
+                            <Button Content="{x:Static res:Strings.Home_Action_Services}"
+                                    Command="{Binding OpenServicesCommand}"
+                                    Style="{StaticResource ActionButton}"
+                                    Margin="0,8,0,0"/>
+                            <Button Content="{x:Static res:Strings.Home_Action_Settings}"
+                                    Command="{Binding OpenSettingsCommand}"
+                                    Style="{StaticResource ActionButton}"
+                                    Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{x:Static res:Strings.Home_Storage_Heading}"
+                                       Style="{StaticResource SubtitleText}"/>
+
+                            <TextBlock Text="{x:Static res:Strings.Home_Location_Packages}"
+                                       Style="{StaticResource FieldLabel}"/>
+                            <TextBlock Text="{Binding PackagesDirectory, Mode=OneTime}"
+                                       Style="{StaticResource PathText}"
+                                       ToolTip="{Binding PackagesDirectory, Mode=OneTime}"/>
+
+                            <!--
+                                The figure the ViewModel established, never one composed
+                                here. It reads as words rather than as a number whenever
+                                the measurement has not been taken or could not be — a
+                                folder this application cannot read must not appear on
+                                screen as zero bytes used.
+
+                                Direction is not encoded: the label leads and the value
+                                trails, and the shell's FlowDirection decides which side
+                                that is (§7.2 rule 12).
+                            -->
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                <TextBlock Text="{x:Static res:Strings.Home_Storage_Used}"
+                                           Style="{StaticResource CaptionText}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock Text="{Binding PackagesUsage}"
+                                           Style="{StaticResource CaptionText}"
+                                           Margin="8,0,0,0"/>
+                            </StackPanel>
+
+                            <TextBlock Text="{x:Static res:Strings.Home_Location_Cache}"
+                                       Style="{StaticResource FieldLabel}"/>
+                            <TextBlock Text="{Binding CacheDirectory, Mode=OneTime}"
+                                       Style="{StaticResource PathText}"
+                                       ToolTip="{Binding CacheDirectory, Mode=OneTime}"/>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                <TextBlock Text="{x:Static res:Strings.Home_Storage_Used}"
+                                           Style="{StaticResource CaptionText}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock Text="{Binding CacheUsage}"
+                                           Style="{StaticResource CaptionText}"
+                                           Margin="8,0,0,0"/>
+                            </StackPanel>
+
+                            <!--
+                                Why a figure is missing or short, next to the figure it
+                                qualifies. A reason shown somewhere else is a reason the
+                                user does not connect to the number it is about.
+                            -->
+                            <ItemsControl ItemsSource="{Binding StorageNotices}"
+                                          Margin="0,12,0,0"
+                                          Style="{StaticResource WhenStorageNotices}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}"
+                                                   Style="{StaticResource CaptionText}"
+                                                   Foreground="{DynamicResource WarningBrush}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,4"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="{x:Static res:Strings.Home_Location_Configuration}"
+                                       Style="{StaticResource FieldLabel}"/>
+                            <TextBlock Text="{Binding ConfigurationDirectory, Mode=OneTime}"
+                                       Style="{StaticResource PathText}"
+                                       ToolTip="{Binding ConfigurationDirectory, Mode=OneTime}"/>
+
+                            <TextBlock Text="{x:Static res:Strings.Home_Location_Data}"
+                                       Style="{StaticResource FieldLabel}"/>
+                            <TextBlock Text="{Binding DataDirectory, Mode=OneTime}"
+                                       Style="{StaticResource PathText}"
+                                       ToolTip="{Binding DataDirectory, Mode=OneTime}"/>
+
+                            <TextBlock Text="{x:Static res:Strings.Home_Location_Logs}"
+                                       Style="{StaticResource FieldLabel}"/>
+                            <TextBlock Text="{Binding LogDirectory, Mode=OneTime}"
+                                       Style="{StaticResource PathText}"
+                                       ToolTip="{Binding LogDirectory, Mode=OneTime}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{x:Static res:Strings.Home_Status_Heading}"
+                                       Style="{StaticResource SubtitleText}"/>
+
+                            <Grid Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Grid.Row="0" Grid.Column="0"
+                                           Text="{x:Static res:Strings.Home_Status_Configuration}"
+                                           Style="{StaticResource BodyText}"
+                                           Margin="0,0,0,8"/>
+                                <TextBlock Grid.Row="0" Grid.Column="1"
+                                           Text="{Binding ConfigurationStatus, Mode=OneTime}"
+                                           Margin="8,0,0,8">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource FoundationState}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ConfigurationIsReady, Mode=OneTime}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <TextBlock Grid.Row="1" Grid.Column="0"
+                                           Text="{x:Static res:Strings.Home_Status_Storage}"
+                                           Style="{StaticResource BodyText}"
+                                           Margin="0,0,0,8"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1"
+                                           Text="{Binding StorageStatus, Mode=OneTime}"
+                                           Margin="8,0,0,8">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource FoundationState}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding StorageIsReady, Mode=OneTime}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <TextBlock Grid.Row="2" Grid.Column="0"
+                                           Text="{x:Static res:Strings.Home_Status_Logging}"
+                                           Style="{StaticResource BodyText}"/>
+                                <TextBlock Grid.Row="2" Grid.Column="1"
+                                           Text="{Binding LoggingStatus, Mode=OneTime}"
+                                           Margin="8,0,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource FoundationState}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding LoggingIsReady, Mode=OneTime}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+
+                            <TextBlock Text="{Binding SchemaVersion, Mode=OneTime}"
+                                       Style="{StaticResource CaptionText}"
+                                       Margin="0,16,0,0"/>
+
+                            <TextBlock Text="{x:Static res:Strings.Home_StartupNotices_Heading}"
+                                       Style="{StaticResource FieldLabel}"/>
+
+                            <TextBlock Text="{x:Static res:Strings.Home_StartupNotices_None}"
+                                       Style="{StaticResource WhenStartupNotices}"/>
+
+                            <ItemsControl ItemsSource="{Binding StartupNotices}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Mode=OneTime}"
+                                                   Style="{StaticResource BodyText}"
+                                                   Foreground="{DynamicResource WarningBrush}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,8"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                </StackPanel>
+            </Grid>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

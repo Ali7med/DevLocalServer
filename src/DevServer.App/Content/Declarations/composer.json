@@ -1,0 +1,61 @@
+{
+  "id": "composer",
+  "name": "Composer",
+  "type": "CommandLineTool",
+  "placement": "Shared",
+  "descriptionCode": "PackageDescription_Composer",
+  "revision": "1",
+
+  "versions": [
+    {
+      "version": "2.10.2",
+      "source": "https://getcomposer.org/download/2.10.2/composer.phar",
+      "reference": "composer/2.10.2"
+    },
+    {
+      "version": "2.2.29",
+      "source": "https://getcomposer.org/download/2.2.29/composer.phar",
+      "reference": "composer/2.2.29"
+    }
+  ],
+
+  "dependsOn": [
+    { "id": "php", "minimum": "7.2.5" }
+  ],
+
+  "discovery": {
+    "path": ["composer.bat"]
+  },
+
+  "operations": {
+    "install": [
+      { "kind": "placeArtifact", "target": "composer.phar" },
+      {
+        "kind": "renderTemplate",
+        "template": "composer.bat.template",
+        "target": "{root}/composer.bat",
+        "values": {}
+      }
+    ],
+
+    "update": [
+      { "kind": "placeArtifact", "target": "composer.phar" },
+      {
+        "kind": "renderTemplate",
+        "template": "composer.bat.template",
+        "target": "{root}/composer.bat",
+        "values": {}
+      }
+    ],
+
+    "repair": [
+      { "kind": "placeArtifact", "target": "composer.phar" },
+      {
+        "kind": "renderTemplate",
+        "template": "composer.bat.template",
+        "target": "{root}/composer.bat",
+        "values": {}
+      }
+    ]
+  }
+}

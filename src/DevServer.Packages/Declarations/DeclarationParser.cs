@@ -1,0 +1,577 @@
+using System.Text.Json;
+using DevServer.Core.Domain;
+using DevServer.Core.Results;
+
+namespace DevServer.Packages.Declarations;
+
+/// <summary>
+/// Turns declaration text into a validated <see cref="PackageDeclaration"/>.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Takes <em>content</em>, never a path. This layer performs no IO
+/// (14-SOLUTION_ARCHITECTURE.md §5.6): reading the file is Infrastructure's job, and
+/// interpreting what it says is this one's. The split is also what lets the whole
+/// format be tested without a file system.
+/// </para>
+/// <para>
+/// Parsing is written by hand against <see cref="JsonDocument"/> rather than bound by
+/// the serializer. The reason is the step list: it is polymorphic on a discriminator,
+/// and a declaration is external input that decides which executables run. Reading it
+/// explicitly means an unknown kind is a reported problem rather than a silently
+/// defaulted object.
+/// </para>
+/// </remarks>
+public static class DeclarationParser
+{
+    private static readonly JsonDocumentOptions Options = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+
+    /// <summary>
+    /// Parses and validates one declaration.
+    /// </summary>
+    /// <param name="content">The declaration document.</param>
+    /// <param name="origin">Where it came from, for the problem report only.</param>
+    public static OperationResult<PackageDeclaration> Parse(string content, string origin)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return OperationResult<PackageDeclaration>.Failure(
+                Problem.Error(ProblemCodes.DeclarationEmpty, origin));
+        }
+
+        JsonDocument document;
+
+        try
+        {
+            document = JsonDocument.Parse(content, Options);
+        }
+        catch (JsonException ex)
+        {
+            // Malformed input is an expected outcome for a file a human edits, not a
+            // defect. It travels as a result (§17.2, class 1).
+            return OperationResult<PackageDeclaration>.Failure(
+                Problem.Error(ProblemCodes.DeclarationMalformed, origin, ex.Message));
+        }
+
+        using (document)
+        {
+            return Read(document.RootElement, origin);
+        }
+    }
+
+    private static OperationResult<PackageDeclaration> Read(JsonElement root, string origin)
+    {
+        if (!PackageId.TryCreate(GetString(root, "id"), out var id))
+        {
+            return OperationResult<PackageDeclaration>.Failure(
+                Problem.Error(ProblemCodes.DeclarationIdInvalid, origin));
+        }
+
+        if (!Enum.TryParse<PackageType>(GetString(root, "type"), ignoreCase: false, out var type))
+        {
+            // Case-sensitive and unmapped: the set is the one 03-PACKAGE_SYSTEM.md
+            // defines, and a near-miss should be corrected rather than guessed at.
+            return OperationResult<PackageDeclaration>.Failure(
+                Problem.Error(ProblemCodes.DeclarationTypeInvalid, id.Value.Value, GetString(root, "type")));
+        }
+
+        // Absent is Managed; present must name one of the two exactly. A misspelling is
+        // rejected rather than defaulted, because defaulting it would silently give a tool
+        // the developer meant to put on their PATH the treatment of a server component, and
+        // the declaration would look correct while doing the other thing.
+        var declaredPlacement = GetString(root, "placement");
+        var placement = PackagePlacement.Managed;
+
+        if (declaredPlacement is not null &&
+            !Enum.TryParse(declaredPlacement, ignoreCase: false, out placement))
+        {
+            return OperationResult<PackageDeclaration>.Failure(
+                Problem.Error(ProblemCodes.DeclarationPlacementInvalid, id.Value.Value, declaredPlacement));
+        }
+
+        var steps = ReadOperations(root, id.Value.Value, out var stepProblems);
+
+        if (stepProblems.Count > 0)
+        {
+            return OperationResult<PackageDeclaration>.Failure([.. stepProblems]);
+        }
+
+        var declaration = new PackageDeclaration
+        {
+            Id = id.Value,
+            Name = GetString(root, "name") ?? string.Empty,
+            Type = type,
+            Placement = placement,
+            DescriptionCode = GetString(root, "descriptionCode"),
+            Revision = GetString(root, "revision") ?? string.Empty,
+            Versions = ReadVersions(root),
+            DependsOn = ReadDependencies(root),
+            IncompatibleWith = ReadConflicts(root),
+            Discovery = ReadDiscovery(root),
+            Operations = steps,
+            Defaults = ReadDefaults(root),
+        };
+
+        // An identifier that could not be read was dropped by ReadDependencies. Comparing
+        // the counts turns that into a reported error: a typo in a dependency identifier
+        // must not silently become a requirement nobody checks.
+        var dropped = new List<Problem>();
+
+        if (declaration.DependsOn.Count != CountOf(root, "dependsOn"))
+        {
+            dropped.Add(Problem.Error(ProblemCodes.DeclarationDependencyIdInvalid, id.Value.Value));
+        }
+
+        if (declaration.IncompatibleWith.Count != CountOf(root, "incompatibleWith"))
+        {
+            dropped.Add(Problem.Error(ProblemCodes.DeclarationConflictIdInvalid, id.Value.Value));
+        }
+
+        var validation = DeclarationValidator.Validate(declaration);
+
+        return validation.IsSuccess && dropped.Count == 0
+            ? OperationResult<PackageDeclaration>.Success(declaration)
+            : OperationResult<PackageDeclaration>.Failure([.. validation.Problems, .. dropped]);
+    }
+
+    private static IReadOnlyList<DeclaredVersion> ReadVersions(JsonElement root)
+    {
+        if (!root.TryGetProperty("versions", out var versions) ||
+            versions.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        return [.. versions.EnumerateArray().Select(element => new DeclaredVersion
+        {
+            Version = GetString(element, "version") ?? string.Empty,
+            Source = GetString(element, "source") ?? string.Empty,
+            Reference = GetString(element, "reference") ?? string.Empty,
+        })];
+    }
+
+    /// <summary>
+    /// Reads declared dependencies, dropping any whose identifier is not a valid one.
+    /// </summary>
+    /// <remarks>
+    /// A dropped entry does not pass silently: the validator compares the count it reads
+    /// here against the count in the document and reports the difference, so a typo in a
+    /// dependency identifier is a validation error rather than a requirement that quietly
+    /// stops being checked.
+    /// </remarks>
+    private static IReadOnlyList<DeclaredDependency> ReadDependencies(JsonElement root) =>
+        ReadArray(root, "dependsOn", element =>
+            PackageId.TryCreate(GetString(element, "id"), out var id)
+                ? new DeclaredDependency
+                {
+                    PackageId = id.Value,
+                    Minimum = GetString(element, "minimum"),
+                    Maximum = GetString(element, "maximum"),
+                }
+                : null)
+        .OfType<DeclaredDependency>()
+        .ToArray();
+
+    private static IReadOnlyList<DeclaredConflict> ReadConflicts(JsonElement root) =>
+        ReadArray(root, "incompatibleWith", element =>
+            PackageId.TryCreate(GetString(element, "id"), out var id)
+                ? new DeclaredConflict
+                {
+                    PackageId = id.Value,
+                    ReasonCode = GetString(element, "reason") ?? string.Empty,
+                }
+                : null)
+        .OfType<DeclaredConflict>()
+        .ToArray();
+
+    /// <summary>How many entries an array property declares, valid or not.</summary>
+    private static int CountOf(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var array) && array.ValueKind == JsonValueKind.Array
+            ? array.GetArrayLength()
+            : 0;
+
+    private static DiscoveryDeclaration ReadDiscovery(JsonElement root)
+    {
+        if (!root.TryGetProperty("discovery", out var discovery) ||
+            discovery.ValueKind != JsonValueKind.Object)
+        {
+            return new DiscoveryDeclaration();
+        }
+
+        return new DiscoveryDeclaration
+        {
+            WellKnown = ReadArray(discovery, "wellKnown", element => new WellKnownLocation
+            {
+                Folder = GetString(element, "folder") ?? string.Empty,
+                Relative = GetString(element, "relative") ?? string.Empty,
+            }),
+            SearchPath = ReadStrings(discovery, "path"),
+            Registry = ReadArray(discovery, "registry", element => new CurrentUserRegistryLocation
+            {
+                Key = GetString(element, "key") ?? string.Empty,
+                Value = GetString(element, "value") ?? string.Empty,
+                Relative = GetString(element, "relative") ?? string.Empty,
+            }),
+            VersionProbe = discovery.TryGetProperty("versionProbe", out var probe) &&
+                           probe.ValueKind == JsonValueKind.Object
+                ? new VersionProbeDeclaration
+                {
+                    Executable = GetString(probe, "executable") ?? string.Empty,
+                    Argument = GetString(probe, "argument") ?? string.Empty,
+                    Pattern = GetString(probe, "pattern") ?? string.Empty,
+                }
+                : null,
+        };
+    }
+
+    private static IReadOnlyDictionary<string, IReadOnlyList<DeclaredStep>> ReadOperations(
+        JsonElement root,
+        string component,
+        out List<Problem> problems)
+    {
+        problems = [];
+
+        var operations = new Dictionary<string, IReadOnlyList<DeclaredStep>>(StringComparer.Ordinal);
+
+        if (!root.TryGetProperty("operations", out var element) ||
+            element.ValueKind != JsonValueKind.Object)
+        {
+            return operations;
+        }
+
+        foreach (var operation in element.EnumerateObject())
+        {
+            var steps = new List<DeclaredStep>();
+
+            if (operation.Value.ValueKind != JsonValueKind.Array)
+            {
+                problems.Add(Problem.Error(ProblemCodes.DeclarationOperationNotArray, component, operation.Name));
+                continue;
+            }
+
+            foreach (var stepElement in operation.Value.EnumerateArray())
+            {
+                var step = ReadStep(stepElement, component, problems);
+
+                if (step is not null)
+                {
+                    steps.Add(step);
+                }
+            }
+
+            operations[operation.Name] = steps;
+        }
+
+        return operations;
+    }
+
+    private static DeclaredStep? ReadStep(JsonElement element, string component, List<Problem> problems)
+    {
+        var kind = GetString(element, "kind");
+
+        switch (kind)
+        {
+            case "extractArchive":
+                return new ExtractArchiveStep { Strip = GetInt(element, "strip") ?? 0 };
+
+            case "placeArtifact":
+                return new PlaceArtifactStep { Target = GetString(element, "target") ?? string.Empty };
+
+            case "runInstaller":
+                return new RunInstallerStep
+                {
+                    Arguments = ReadStrings(element, "arguments"),
+                    TargetArgument = GetString(element, "targetArgument") ?? string.Empty,
+
+                    // Twenty minutes when the declaration is silent, not the five that
+                    // suits every other kind. A bound that is too short does not fail
+                    // safely here: it kills a vendor installer part-way through writing to
+                    // the machine, and what it half-did is in no record this application
+                    // holds (`17` §3.5).
+                    Timeout = GetTimeSpan(element, "timeout") ?? TimeSpan.FromMinutes(20),
+                };
+
+            case "ensureDirectory":
+                return new EnsureDirectoryStep { Path = GetString(element, "path") ?? string.Empty };
+
+            case "renderTemplate":
+                return new RenderTemplateStep
+                {
+                    Template = GetString(element, "template") ?? string.Empty,
+                    Target = GetString(element, "target") ?? string.Empty,
+                    Values = ReadValues(element),
+                };
+
+            case "invoke":
+                return new InvokeStep
+                {
+                    Executable = GetString(element, "executable") ?? string.Empty,
+                    Arguments = ReadStrings(element, "arguments"),
+                    Timeout = GetTimeSpan(element, "timeout") ?? TimeSpan.FromMinutes(5),
+                };
+
+            case "defineService":
+                return new DefineServiceStep
+                {
+                    Executable = GetString(element, "executable") ?? string.Empty,
+                    Arguments = ReadStrings(element, "arguments"),
+                    Environment = ReadEnvironment(element),
+                    DisplayName = GetString(element, "displayName") ?? string.Empty,
+                    StartType = ReadStartType(element, component, problems),
+                    Account = ReadAccount(element, component, problems),
+                    Readiness = ReadReadiness(element),
+                };
+
+            default:
+                // The set is closed. An unrecognized kind is the case that would let a
+                // declaration reach for behavior the interpreter does not offer, so it is
+                // reported rather than skipped quietly.
+                problems.Add(Problem.Error(ProblemCodes.DeclarationUnknownStepKind, component, kind));
+                return null;
+        }
+    }
+
+    /// <summary>Reads when Windows should start the service, or reports an unknown word.</summary>
+    /// <remarks>
+    /// <para>
+    /// Reported rather than defaulted, and that asymmetry with <c>readiness.kind</c> above is
+    /// deliberate. An unrecognized readiness kind falls back to the weakest observation and
+    /// costs a little certainty; an unrecognized start type would silently register a service
+    /// under a policy the declaration did not ask for, and the author would find out at the
+    /// next boot of a machine that is not theirs.
+    /// </para>
+    /// <para>
+    /// The spellings are the declaration's, lowercase-initial like every other enumerated
+    /// value in this format, and they are matched exactly — a format that accepted
+    /// <c>Automatic</c> and <c>automatic</c> would have two spellings of one value and a
+    /// reviewer with no way to tell which one is the format.
+    /// </para>
+    /// </remarks>
+    private static ServiceStartType ReadStartType(JsonElement element, string component, List<Problem> problems)
+    {
+        var declared = GetString(element, "startType");
+
+        if (declared is null)
+        {
+            return ServiceStartType.Manual;
+        }
+
+        switch (declared)
+        {
+            case "manual":
+                return ServiceStartType.Manual;
+
+            case "automatic":
+                return ServiceStartType.Automatic;
+
+            case "disabled":
+                return ServiceStartType.Disabled;
+
+            default:
+                problems.Add(Problem.Error(ProblemCodes.DeclarationServiceStartTypeInvalid, component, declared));
+                return ServiceStartType.Manual;
+        }
+    }
+
+    /// <summary>Reads which built-in account the service runs as.</summary>
+    /// <remarks>
+    /// The three built-in service accounts and nothing else. A named user account is not
+    /// expressible because registering under one requires that user's password, and nothing
+    /// in this application asks for, holds or passes one.
+    /// </remarks>
+    private static ServiceAccount ReadAccount(JsonElement element, string component, List<Problem> problems)
+    {
+        var declared = GetString(element, "account");
+
+        if (declared is null)
+        {
+            return ServiceAccount.LocalSystem;
+        }
+
+        switch (declared)
+        {
+            case "localSystem":
+                return ServiceAccount.LocalSystem;
+
+            case "localService":
+                return ServiceAccount.LocalService;
+
+            case "networkService":
+                return ServiceAccount.NetworkService;
+
+            default:
+                problems.Add(Problem.Error(ProblemCodes.DeclarationServiceAccountInvalid, component, declared));
+                return ServiceAccount.LocalSystem;
+        }
+    }
+
+    private static ReadinessDeclaration ReadReadiness(JsonElement element)
+    {
+        if (!element.TryGetProperty("readiness", out var readiness) ||
+            readiness.ValueKind != JsonValueKind.Object)
+        {
+            return new ReadinessDeclaration { Kind = ReadinessKind.ProcessAlive };
+        }
+
+        var kind = GetString(readiness, "kind") switch
+        {
+            "port" => ReadinessKind.Port,
+            _ => ReadinessKind.ProcessAlive,
+        };
+
+        return new ReadinessDeclaration
+        {
+            Kind = kind,
+            Port = GetString(readiness, "port"),
+            Timeout = GetTimeSpan(readiness, "timeout") ?? TimeSpan.FromSeconds(30),
+        };
+    }
+
+    /// <summary>
+    /// Reads what the Package suggests for the values a developer decides.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A number is accepted as well as a string, because a port written as <c>3307</c> is
+    /// what an author will type and rejecting it would be a format rule with no reason
+    /// behind it. Taken as its raw text so it is carried through exactly as written —
+    /// parsing it into a number here and rendering it back would put this parser's idea of
+    /// how a value looks between the declaration and the file it is substituted into.
+    /// </para>
+    /// <para>
+    /// Anything else — a boolean, an object, an array — is skipped rather than coerced.
+    /// None of them is a value a step can substitute, and the consequence of skipping is
+    /// the safe one: the value simply has no suggestion, so a caller must supply it and is
+    /// refused if it does not (`14` CR-29b).
+    /// </para>
+    /// </remarks>
+    private static IReadOnlyDictionary<string, string> ReadDefaults(JsonElement root)
+    {
+        var defaults = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        if (!root.TryGetProperty("defaults", out var declared) ||
+            declared.ValueKind != JsonValueKind.Object)
+        {
+            return defaults;
+        }
+
+        foreach (var value in declared.EnumerateObject())
+        {
+            var text = value.Value.ValueKind switch
+            {
+                JsonValueKind.String => value.Value.GetString(),
+                JsonValueKind.Number => value.Value.GetRawText(),
+                _ => null,
+            };
+
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                defaults[value.Name] = text;
+            }
+        }
+
+        return defaults;
+    }
+
+    /// <summary>
+    /// Reads the environment variables a service is started with (CR-42).
+    /// </summary>
+    /// <remarks>
+    /// Modelled on <see cref="ReadDefaults"/> rather than on <see cref="ReadValues"/>: a
+    /// number is accepted as well as a string, because a request-recycle count written as
+    /// <c>0</c> is what an author will type, and coercing it to a number here and rendering it
+    /// back would put this parser's idea of how a value looks between the declaration and the
+    /// process environment it lands in. Anything else — a boolean, an object, an array — is
+    /// skipped rather than coerced: none of them is an environment-variable value, and the
+    /// safe consequence of skipping is that the variable is simply not set.
+    /// </remarks>
+    private static IReadOnlyDictionary<string, string> ReadEnvironment(JsonElement element)
+    {
+        var environment = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        if (!element.TryGetProperty("environment", out var declared) ||
+            declared.ValueKind != JsonValueKind.Object)
+        {
+            return environment;
+        }
+
+        foreach (var variable in declared.EnumerateObject())
+        {
+            var text = variable.Value.ValueKind switch
+            {
+                JsonValueKind.String => variable.Value.GetString(),
+                JsonValueKind.Number => variable.Value.GetRawText(),
+                _ => null,
+            };
+
+            // A blank name is not an environment variable; dropped here rather than carried
+            // to the host, which would reject it. An empty value is legitimate — a variable
+            // can be set to the empty string — so only the name is guarded.
+            if (!string.IsNullOrWhiteSpace(variable.Name) && text is not null)
+            {
+                environment[variable.Name] = text;
+            }
+        }
+
+        return environment;
+    }
+
+    private static IReadOnlyDictionary<string, string> ReadValues(JsonElement element)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        if (element.TryGetProperty("values", out var declared) &&
+            declared.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var value in declared.EnumerateObject())
+            {
+                values[value.Name] = value.Value.GetString() ?? string.Empty;
+            }
+        }
+
+        return values;
+    }
+
+    private static IReadOnlyList<T> ReadArray<T>(
+        JsonElement parent,
+        string name,
+        Func<JsonElement, T> read)
+    {
+        if (!parent.TryGetProperty(name, out var array) || array.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        return [.. array.EnumerateArray().Select(read)];
+    }
+
+    private static IReadOnlyList<string> ReadStrings(JsonElement parent, string name)
+    {
+        if (!parent.TryGetProperty(name, out var array) || array.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        return [.. array.EnumerateArray()
+            .Select(element => element.GetString())
+            .Where(value => value is not null)
+            .Select(value => value!)];
+    }
+
+    private static string? GetString(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    private static int? GetInt(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number
+            ? value.GetInt32()
+            : null;
+
+    private static TimeSpan? GetTimeSpan(JsonElement element, string name) =>
+        TimeSpan.TryParse(GetString(element, name), out var parsed) ? parsed : null;
+}

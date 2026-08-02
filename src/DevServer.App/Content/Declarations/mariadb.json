@@ -1,0 +1,102 @@
+{
+  "id": "mariadb",
+  "name": "MariaDB",
+  "type": "DatabaseServer",
+  "descriptionCode": "PackageDescription_MariaDb",
+  "revision": "1",
+
+  "versions": [
+    {
+      "version": "11.8.8",
+      "source": "https://archive.mariadb.org/mariadb-11.8.8/winx64-packages/mariadb-11.8.8-winx64.zip",
+      "reference": "mariadb/11.8.8"
+    },
+    {
+      "version": "11.4.4",
+      "source": "https://archive.mariadb.org/mariadb-11.4.4/winx64-packages/mariadb-11.4.4-winx64.zip",
+      "reference": "mariadb/11.4.4"
+    }
+  ],
+
+  "discovery": {
+    "wellKnown": [
+      { "folder": "LocalApplicationData", "relative": "Programs/mariadb/bin/mariadbd.exe" }
+    ],
+    "path": ["mariadbd.exe"],
+    "versionProbe": {
+      "executable": "bin/mariadbd.exe",
+      "argument": "--version",
+      "pattern": "Ver (\\d+\\.\\d+\\.\\d+)"
+    }
+  },
+
+  "defaults": {
+    "port": "3307"
+  },
+
+  "operations": {
+    "install": [
+      { "kind": "extractArchive", "strip": 1 },
+      { "kind": "ensureDirectory", "path": "{dataDir}" },
+      {
+        "kind": "renderTemplate",
+        "template": "mariadb.ini.template",
+        "target": "{root}/my.ini",
+        "values": { "dataDir": "{dataDir}", "port": "{port}" }
+      },
+      {
+        "kind": "invoke",
+        "executable": "bin/mariadb-install-db.exe",
+        "arguments": ["--datadir={dataDir}", "--port={port}"],
+        "timeout": "00:05:00"
+      },
+      {
+        "kind": "defineService",
+        "executable": "bin/mariadbd.exe",
+        "arguments": ["--defaults-file={root}/my.ini"],
+        "displayName": "MariaDB (DevServer)",
+        "startType": "manual",
+        "account": "localSystem",
+        "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
+      }
+    ],
+
+    "update": [
+      { "kind": "extractArchive", "strip": 1 },
+      {
+        "kind": "renderTemplate",
+        "template": "mariadb.ini.template",
+        "target": "{root}/my.ini",
+        "values": { "dataDir": "{dataDir}", "port": "{port}" }
+      },
+      {
+        "kind": "defineService",
+        "executable": "bin/mariadbd.exe",
+        "arguments": ["--defaults-file={root}/my.ini"],
+        "displayName": "MariaDB (DevServer)",
+        "startType": "manual",
+        "account": "localSystem",
+        "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
+      }
+    ],
+
+    "repair": [
+      { "kind": "extractArchive", "strip": 1 },
+      {
+        "kind": "renderTemplate",
+        "template": "mariadb.ini.template",
+        "target": "{root}/my.ini",
+        "values": { "dataDir": "{dataDir}", "port": "{port}" }
+      },
+      {
+        "kind": "defineService",
+        "executable": "bin/mariadbd.exe",
+        "arguments": ["--defaults-file={root}/my.ini"],
+        "displayName": "MariaDB (DevServer)",
+        "startType": "manual",
+        "account": "localSystem",
+        "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
+      }
+    ]
+  }
+}

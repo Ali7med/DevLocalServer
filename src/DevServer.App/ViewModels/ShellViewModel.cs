@@ -1,0 +1,125 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using DevServer.App.Resources;
+using DevServer.App.Services;
+
+namespace DevServer.App.ViewModels;
+
+/// <summary>
+/// The shell: which destinations exist, and which one is showing.
+/// </summary>
+/// <remarks>
+/// Holds no application state of its own. It converts a selection in the rail into a
+/// navigation request, and reflects whatever the navigation service reports as current.
+/// </remarks>
+public sealed partial class ShellViewModel : ObservableObject, IDisposable
+{
+    private readonly INavigationService _navigation;
+    private bool _disposed;
+
+    [ObservableProperty]
+    private ObservableObject? currentViewModel;
+
+    [ObservableProperty]
+    private NavigationItem? selectedItem;
+
+    public ShellViewModel(INavigationService navigation)
+    {
+        _navigation = navigation;
+        _navigation.Navigated += OnNavigated;
+
+        NavigationItems =
+        [
+            new NavigationItem(Strings.Nav_Home, typeof(HomeViewModel)),
+            new NavigationItem(Strings.Nav_Packages, typeof(PackagesViewModel)),
+
+            // After Packages, because a service belongs to something installed and reading
+            // the rail in order is how a user finds out. Navigating here starts nothing —
+            // CR-16 — so its position costs no more than the read it performs.
+            new NavigationItem(Strings.Nav_Services, typeof(ServicesViewModel)),
+            new NavigationItem(Strings.Nav_Settings, typeof(SettingsViewModel)),
+        ];
+
+        Title = Strings.App_Title;
+        Subtitle = Strings.App_Subtitle;
+
+        // Selecting the first item performs the initial navigation through the same path
+        // every later navigation takes — there is no separate "startup" route.
+        SelectedItem = NavigationItems[0];
+    }
+
+    public ObservableCollection<NavigationItem> NavigationItems { get; }
+
+    public string Title { get; }
+
+    public string Subtitle { get; }
+
+    /// <summary>Guards the rail against navigating in answer to its own selection moving.</summary>
+    /// <remarks>
+    /// True only while <see cref="OnNavigated"/> is bringing the rail into agreement with a
+    /// navigation that came from somewhere else — the overview's quick actions. Without it,
+    /// reflecting the destination would raise a second navigation to the destination
+    /// already reached, and the container would build a second view model for the screen
+    /// the user is already looking at.
+    /// </remarks>
+    private bool _reflecting;
+
+    partial void OnSelectedItemChanged(NavigationItem? value)
+    {
+        if (value is not null && !_reflecting)
+        {
+            _navigation.NavigateTo(value.ViewModelType);
+        }
+    }
+
+    /// <summary>Shows what was navigated to, and points the rail at it when it has an entry.</summary>
+    /// <remarks>
+    /// A destination the rail does not carry — the catalog, reached from the Packages
+    /// screen — leaves the selection where it was, which is true: it is the same
+    /// destination looked at whole. A destination the rail does carry moves the highlight,
+    /// because a rail pointing at Home over the Packages screen is the shell disagreeing
+    /// with itself about where the user is.
+    /// </remarks>
+    private void OnNavigated(object? sender, ObservableObject viewModel)
+    {
+        CurrentViewModel = viewModel;
+
+        var destination = NavigationItems
+            .FirstOrDefault(item => item.ViewModelType == viewModel?.GetType());
+
+        if (destination is null || destination == SelectedItem)
+        {
+            return;
+        }
+
+        _reflecting = true;
+
+        try
+        {
+            SelectedItem = destination;
+        }
+        finally
+        {
+            _reflecting = false;
+        }
+    }
+
+    /// <summary>
+    /// Unsubscribes from the navigation service.
+    /// </summary>
+    /// <remarks>
+    /// The navigation service outlives the shell — the shell is rebuilt whenever the
+    /// language changes. Without this, every rebuild would leave a dead shell subscribed
+    /// and still reacting to navigation.
+    /// </remarks>
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _navigation.Navigated -= OnNavigated;
+        _disposed = true;
+    }
+}

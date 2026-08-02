@@ -1,0 +1,114 @@
+# Apache HTTP Server configuration written by DevServer.
+#
+# THIS FILE IS THE BINDING (14-SOLUTION_ARCHITECTURE.md CR-35). PHP is bound to a web
+# server by a configuration file, the way XAMPP does it — so the coupling is data, and it
+# lives here rather than in a code path. The moment a workflow branched on "this server
+# wants a module and that one wants FastCGI", the conformance scan would have something to
+# find. It has nothing, because the difference between the two web servers in this catalog
+# is entirely the difference between this file and nginx.conf.template.
+#
+# THE SERVER OWNS THE FILE; PHP IS WHAT IT POINTS AT (CR-35 consequence 3). Two Packages
+# are involved and exactly one declares this template, which is what keeps the binding from
+# becoming a dependency the declaration format cannot express.
+#
+# WHY FASTCGI AND NOT THE APACHE MODULE. XAMPP loads php8apache2_4.dll, and that DLL exists
+# only in a THREAD-SAFE PHP build. This catalog's php.json declares the non-thread-safe
+# (-nts-) archives and nothing else, so the module does not exist in anything a user of this
+# application can install — a LoadModule line here would name a file that is never on the
+# machine. FastCGI is what an NTS build is for, and it is also what nginx must use, so both
+# servers bind the same way and neither binding is a special case.
+#
+# WHAT THIS FILE CANNOT DO, AND WHERE THAT IS RECORDED. Something has to be listening at
+# the address below, and nothing in this catalog starts it: `17` §3.5 rule 1 confines a
+# defineService step to an executable inside its OWN package's root, so a web server cannot
+# declare a service for a runtime it does not contain. Static files are served regardless;
+# a .php request answers 503 until a FastCGI listener is running. Raised, not worked around.
+#
+# Every value below is supplied, never literal. A port a standard user cannot bind and a
+# document root on somebody else's machine are the two ways shipped content is wrong about
+# a developer's own computer.
+
+ServerRoot "{root}"
+
+# The port the developer chose, on the loopback interface only.
+#
+# Not 80, because CR-13 runs this application as a standard user and nothing declared here
+# may need privilege to start. Not every interface, because this is a local development
+# environment (Rule 7): a server reachable from the network is a capability nothing in `01`
+# asks for and a risk the developer did not choose.
+Listen 127.0.0.1:{port}
+
+LoadModule authz_core_module modules/mod_authz_core.so
+LoadModule authz_host_module modules/mod_authz_host.so
+LoadModule alias_module modules/mod_alias.so
+LoadModule dir_module modules/mod_dir.so
+LoadModule mime_module modules/mod_mime.so
+LoadModule log_config_module modules/mod_log_config.so
+LoadModule headers_module modules/mod_headers.so
+
+# The two that make the binding above work. mod_proxy is the transport; mod_proxy_fcgi
+# speaks the protocol the runtime answers.
+LoadModule proxy_module modules/mod_proxy.so
+LoadModule proxy_fcgi_module modules/mod_proxy_fcgi.so
+
+ServerName localhost:{port}
+
+# The directory the developer publishes. Supplied, because it is their work and this
+# application has no business inventing where it lives.
+#
+# It arrives with forward slashes however it was typed, and that is a correction rather
+# than a preference (2026-08-02). Apache documents the forward slash as the spelling it
+# accepts, and its sibling server proved why in the strongest way available: a Windows
+# path written verbatim into a quoted configuration string is read back as a different
+# path, because the backslash begins an escape. Every substituted value therefore reaches
+# this file in the one spelling no configuration language escapes; nothing about the
+# directory itself is changed.
+DocumentRoot "{documentRoot}"
+
+# Deny by default, then permit exactly the directory the developer named. The order matters:
+# an Apache whose root <Directory> is permissive serves the whole drive to anyone who can
+# reach the port, and the mistake is invisible until it is not.
+<Directory />
+    AllowOverride none
+    Require all denied
+</Directory>
+
+<Directory "{documentRoot}">
+    Options Indexes FollowSymLinks
+    AllowOverride All
+    Require all granted
+</Directory>
+
+<IfModule dir_module>
+    DirectoryIndex index.php index.html
+</IfModule>
+
+# Hand every .php request to the runtime over FastCGI. The address is a supplied value
+# because where the runtime listens is a fact about an installation, not a constant — a
+# literal here would be right on the machine it was written on and wrong on every other.
+<FilesMatch "\.php$">
+    SetHandler "proxy:fcgi://{runtimeAddress}"
+</FilesMatch>
+
+# Never serve what a version control system or an editor left behind.
+<FilesMatch "^\.|~$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mime_module>
+    TypesConfig conf/mime.types
+</IfModule>
+
+ErrorLog "{root}/logs/error.log"
+LogLevel warn
+
+<IfModule log_config_module>
+    LogFormat "%h %l %u %t \"%r\" %>s %b" common
+    CustomLog "{root}/logs/access.log" common
+</IfModule>
+
+# The server's own identity, kept out of responses. A development server announcing its
+# exact build to anything that connects is information nobody asked it to publish.
+ServerTokens Prod
+ServerSignature Off
+TraceEnable Off

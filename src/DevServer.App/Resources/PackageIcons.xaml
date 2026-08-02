@@ -1,0 +1,158 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        The mark drawn beside each Package in the catalog.
+
+        DRAWN, NOT SHIPPED AS FILES. Every mark here is geometry, so it stays sharp at any
+        display scale, weighs nothing beside the executable, and costs no retrieval: an
+        image per Package would be six more pieces of content to copy, verify and keep in
+        step with the declarations, and a vendor's own artwork is not ours to redistribute.
+        Nothing here is a logo — each is a plain mark for what the Package *does*, which is
+        also what keeps two databases from arriving as the same silhouette.
+
+        NAMING A TOOL IS PERMITTED HERE AND ONLY HERE. Rule 3 keeps tool names out of the
+        Core and out of the catalog, so the choice of mark cannot live where a Package is
+        declared or planned. It lives at the presentation boundary instead, keyed by the
+        identifier the row carries up (PackageListItem.IconKey), exactly as PackageText
+        keys its wording.
+
+        AN UNRECOGNIZED IDENTIFIER IS NOT A DEFECT. The default is the generic mark, so a
+        Package added to the catalog tomorrow arrives with something drawn beside it rather
+        than with a hole in the row where the other six have a picture. It is drawn in the
+        secondary colour on purpose: a generic mark in the accent colour would claim a
+        recognition that did not happen.
+
+        Every mark is stroked rather than filled, and all of them are drawn in the same 24
+        by 24 box with the same line weight, so no one of them reads as heavier than its
+        neighbours in a list that is scanned rather than studied. The colour is a
+        DynamicResource because the theme is switched while the window is open; a
+        StaticResource would freeze the marks in the theme that happened to be loaded first.
+    -->
+
+    <!-- A carton: what any Package is, before it is anything in particular. -->
+    <PathGeometry x:Key="PackageIcon.Generic"
+                  Figures="M4,7 L20,7 L20,19 L4,19 Z M4,11 L20,11 M12,7 L12,11"/>
+
+    <!-- Brackets around a slash: source that is executed rather than run. -->
+    <PathGeometry x:Key="PackageIcon.Php"
+                  Figures="M9.5,8 L5.5,12 L9.5,16 M14.5,8 L18.5,12 L14.5,16 M13,6.5 L11,17.5"/>
+
+    <!-- A runtime: one closed shape, nothing entering or leaving it. -->
+    <PathGeometry x:Key="PackageIcon.Node"
+                  Figures="M12,3 L20,7.5 L20,16.5 L12,21 L4,16.5 L4,7.5 Z"/>
+
+    <!-- Something fetched into a tray: what a dependency manager is for. -->
+    <PathGeometry x:Key="PackageIcon.Composer"
+                  Figures="M12,3.5 L12,13.5 M8,9.5 L12,13.5 L16,9.5 M4.5,16 L4.5,20 L19.5,20 L19.5,16"/>
+
+    <!-- History that splits and is still one history. -->
+    <GeometryGroup x:Key="PackageIcon.Git">
+        <EllipseGeometry Center="7,6" RadiusX="2.5" RadiusY="2.5"/>
+        <EllipseGeometry Center="7,18" RadiusX="2.5" RadiusY="2.5"/>
+        <EllipseGeometry Center="17,10" RadiusX="2.5" RadiusY="2.5"/>
+        <PathGeometry Figures="M7,8.5 L7,15.5"/>
+        <PathGeometry Figures="M7,13.5 C7,10.5 10,10 14.5,10"/>
+    </GeometryGroup>
+
+    <!--
+        A store of rows. The two databases share the cylinder because they are the same kind
+        of thing, and differ inside it because a user picking between them in a list has to
+        be able to tell which row is which without reading it twice: banded here, waved
+        below. Colour cannot carry that distinction — `11` forbids it, and both are drawn in
+        the one accent colour anyway.
+    -->
+    <GeometryGroup x:Key="PackageIcon.MySql">
+        <EllipseGeometry Center="12,6.5" RadiusX="7.5" RadiusY="3"/>
+        <PathGeometry Figures="M4.5,6.5 L4.5,17.5 A7.5,3 0 0 0 19.5,17.5 L19.5,6.5"/>
+        <PathGeometry Figures="M4.5,10.5 A7.5,3 0 0 0 19.5,10.5"/>
+        <PathGeometry Figures="M4.5,14 A7.5,3 0 0 0 19.5,14"/>
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="PackageIcon.MariaDb">
+        <EllipseGeometry Center="12,6.5" RadiusX="7.5" RadiusY="3"/>
+        <PathGeometry Figures="M4.5,6.5 L4.5,17.5 A7.5,3 0 0 0 19.5,17.5 L19.5,6.5"/>
+        <PathGeometry Figures="M7,12.5 C8.7,10.8 10.3,14.2 12,12.5 C13.7,10.8 15.3,14.2 17,12.5"/>
+    </GeometryGroup>
+
+    <!--
+        A document handed out on request. The two web servers share the page for the reason
+        the two databases share the cylinder — they are the same kind of thing — and differ
+        in what happens inside it, because a user choosing between them in a list has to tell
+        the rows apart without reading them twice.
+
+        Straight through for one, forked for the other: what a request meets on the way out.
+        Neither is a logo and neither borrows a vendor's artwork — a feather is what one of
+        these is known by, and this is deliberately not that feather.
+    -->
+    <GeometryGroup x:Key="PackageIcon.Apache">
+        <PathGeometry Figures="M6,3.5 L14,3.5 L18,7.5 L18,20.5 L6,20.5 Z"/>
+        <PathGeometry Figures="M14,3.5 L14,7.5 L18,7.5"/>
+        <PathGeometry Figures="M8.5,14 L14.5,14 M12.5,12 L14.5,14 L12.5,16"/>
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="PackageIcon.Nginx">
+        <PathGeometry Figures="M6,3.5 L14,3.5 L18,7.5 L18,20.5 L6,20.5 Z"/>
+        <PathGeometry Figures="M14,3.5 L14,7.5 L18,7.5"/>
+        <PathGeometry Figures="M8.5,14 L11.5,14 M11.5,14 L14.5,11 M11.5,14 L14.5,17"/>
+    </GeometryGroup>
+
+    <!--
+        Which mark a row gets.
+
+        A style with triggers rather than a converter that looks a key up in this dictionary:
+        a converter would resolve resources at runtime and answer null for a key nobody had
+        added, which reaches the user as an empty square. Here the fallback is the setter
+        every row starts from, so the failure mode of an unknown identifier is the generic
+        mark and nothing else.
+
+        The bindings are OneTime because a row is rebuilt rather than mutated: a Package
+        cannot become a different Package while it is on screen, and a live binding per
+        visible row would be work done on every scroll for an answer that cannot change.
+    -->
+    <Style x:Key="PackageIcon" TargetType="Path">
+        <Setter Property="Width" Value="24"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="StrokeThickness" Value="1.5"/>
+        <Setter Property="StrokeLineJoin" Value="Round"/>
+        <Setter Property="StrokeStartLineCap" Value="Round"/>
+        <Setter Property="StrokeEndLineCap" Value="Round"/>
+        <Setter Property="Stroke" Value="{DynamicResource TextSecondaryBrush}"/>
+        <Setter Property="Data" Value="{StaticResource PackageIcon.Generic}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="php">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.Php}"/>
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="node">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.Node}"/>
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="composer">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.Composer}"/>
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="git">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.Git}"/>
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="mysql">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.MySql}"/>
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="mariadb">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.MariaDb}"/>
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="apache">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.Apache}"/>
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="nginx">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.Nginx}"/>
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+</ResourceDictionary>

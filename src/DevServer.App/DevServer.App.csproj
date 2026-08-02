@@ -1,0 +1,157 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    DevServer.App — Presentation (L5/L6) + Composition Root.
+
+    ARCHITECTURAL CONSTRAINT (14-SOLUTION_ARCHITECTURE.md §3.5, §5.8):
+    The only project that references all others and the only place that names
+    concrete implementation types. Nothing in the solution may reference this project.
+  -->
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>DevServer.App</RootNamespace>
+    <AssemblyName>DevServer</AssemblyName>
+    <UseWPF>true</UseWPF>
+
+    <!-- Display scaling is declared in app.manifest, not here. ApplicationHighDpiMode
+         is a Windows Forms property: it previously sat in this file and had no effect
+         whatsoever on a WPF application, which made the declaration look present when
+         nothing was declared. See 14-SOLUTION_ARCHITECTURE.md §7.2 rule 11. -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <!-- 11-NON_FUNCTIONAL_REQUIREMENTS.md: satisfied both cultures must be available. -->
+    <SatelliteResourceLanguages>en;ar</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      Shipped product content: the package declarations and the templates they render.
+      Copied beside the executable and read from there, never written to — `13` §7.3
+      places declarations in the installation directory, which is read-only for a
+      standard user and is exactly why they cannot be user-supplied in Version 1 (CR-1).
+    -->
+    <Content Include="Content\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DevServer.Core\DevServer.Core.csproj" />
+    <ProjectReference Include="..\DevServer.Packages\DevServer.Packages.csproj" />
+    <ProjectReference Include="..\DevServer.Infrastructure\DevServer.Infrastructure.csproj" />
+
+    <!--
+      The elevated helper, built and copied beside this application but NOT referenced:
+      ReferenceOutputAssembly is false, so no type here can bind to anything in it and the
+      dependency graph the conformance suite checks is unchanged. It is reached by being
+      launched, never by being linked (CR-13 revision 2).
+    -->
+    <ProjectReference Include="..\DevServer.Elevation\DevServer.Elevation.csproj"
+                      ReferenceOutputAssembly="false"
+                      OutputItemType="Content"
+                      CopyToOutputDirectory="PreserveNewest" />
+
+    <!--
+      The generic service host (CR-34). Not referenced, for the same reason the helper is
+      not: it is reached by being registered and launched, never by being linked, and the
+      dependency graph the conformance suite checks stays unchanged.
+
+      WHY IT IS NOT COPIED THE SAME WAY. `OutputItemType="Content"` copies the referenced
+      project's own output and nothing else. That sufficed for the helper, whose entire
+      dependency set is the base library. This project carries the hosting package's
+      assemblies plus its own `.runtimeconfig.json` and `.deps.json`, none of which that
+      trick brings along — the image would ship and fail to start, and it would fail at
+      boot on a user's machine rather than here. So the whole output directory is copied,
+      by the target below.
+
+      This reference therefore buys build order and nothing else: it guarantees the host is
+      built before the copy looks for it.
+    -->
+    <ProjectReference Include="..\DevServer.ServiceHost\DevServer.ServiceHost.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false" />
+  </ItemGroup>
+
+  <!--
+    Copies the service host, with its dependencies, into a subdirectory beside this
+    application. `DevServer.Elevation` resolves it from exactly that relative path, and the
+    two must be changed together — the helper's constant says so on its own side.
+
+    Into a subdirectory rather than flat: the host's assemblies and this application's
+    would otherwise interleave in one folder, and "what is in the application directory"
+    would stop having a short answer.
+  -->
+  <Target Name="CopyServiceHost" AfterTargets="Build">
+    <ItemGroup>
+      <ServiceHostOutput Include="$(MSBuildThisFileDirectory)..\DevServer.ServiceHost\bin\$(Configuration)\$(TargetFramework)\**\*" />
+    </ItemGroup>
+
+    <!-- Failing loudly rather than shipping without it: an application whose registration
+         verb reports "the host image is missing" on a user's machine is a defect that
+         should have been a build error here. -->
+    <Error Condition="'@(ServiceHostOutput)' == ''"
+           Text="The service host output was not found. Build DevServer.ServiceHost first; the ProjectReference above exists to guarantee that order." />
+
+    <Copy SourceFiles="@(ServiceHostOutput)"
+          DestinationFolder="$(OutDir)ServiceHost\%(RecursiveDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <!--
+    The publish half of the same guarantee, and the reason it is a SECOND target rather
+    than a tweak to the first (CR-8).
+
+    `dotnet publish` does not carry files a custom AfterTargets="Build" target dropped into
+    the build OutDir into the publish directory: publish assembles its own file list from
+    the SDK's publish pipeline, not from whatever the build left behind. Proven, not
+    reasoned about — publishing this project with the target above as the only mechanism
+    produces Content\ and DevServer.Elevation.exe (both are proper publish items) but NO
+    ServiceHost\. An application whose elevated registration verb then reports "host image
+    missing" is broken on the user's machine and fine on the developer's, which is the one
+    failure this whole arrangement exists to prevent.
+
+    So the host is PUBLISHED into the subdirectory, not copied. Publishing it — rather than
+    copying its build bin — is what brings its full dependency set: its managed DLLs, its
+    .runtimeconfig.json and .deps.json, and, because SelfContained flows in from the profile,
+    its own coreclr. That last point is not optional: the Service Control Manager launches
+    the host as its own process and sets no DOTNET_ROOT, so a framework-dependent host in a
+    subfolder could not find the parent's bundled runtime and would fail to start on a clean
+    machine. The self-contained host finds coreclr beside its own image.
+
+    The <MSBuild> task builds the host in a separate context (it is referenced with
+    ReferenceOutputAssembly="false", so its publish output is not otherwise on this project's
+    publish list) and writes straight into $(PublishDir)ServiceHost\. RuntimeIdentifier and
+    SelfContained are passed through from whatever published this project, so a self-contained
+    win-x64 publish yields a self-contained win-x64 host and a framework-dependent publish
+    yields a framework-dependent host — the two never disagree.
+  -->
+  <Target Name="PublishServiceHost" AfterTargets="Publish">
+    <PropertyGroup>
+      <_ServiceHostPublishDir>$(PublishDir)ServiceHost\</_ServiceHostPublishDir>
+    </PropertyGroup>
+
+    <MSBuild Projects="$(MSBuildThisFileDirectory)..\DevServer.ServiceHost\DevServer.ServiceHost.csproj"
+             Targets="Publish"
+             RemoveProperties="PublishProfile"
+             Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained);PublishReadyToRun=$(PublishReadyToRun);PublishSingleFile=false;PublishTrimmed=false;PublishDir=$(_ServiceHostPublishDir)" />
+
+    <!-- The build-time Error above, made to hold for publish too: the host image must be
+         beside its resolver's expectation (DevServer.Elevation resolves
+         ServiceHost\DevServer.ServiceHost.exe from AppContext.BaseDirectory). Failing the
+         publish here is the difference between a build error the developer sees now and a
+         "host image missing" a user reports later. -->
+    <Error Condition="!Exists('$(_ServiceHostPublishDir)DevServer.ServiceHost.exe')"
+           Text="The service host was not published to '$(_ServiceHostPublishDir)'. The PublishServiceHost target should have produced DevServer.ServiceHost.exe there; publish must not ship without it, because DevServer.Elevation resolves the host from ServiceHost\ beside the application." />
+  </Target>
+
+  <ItemGroup>
+    <!-- MVVM is mandated by 10-TECHNOLOGY_STACK.md. Source-generated observable
+         properties and commands; no runtime reflection, no magic strings. -->
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+
+    <!-- DI container. Rule 2 requires modules to communicate through interfaces;
+         constructor injection with a container is how that is realized. -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>

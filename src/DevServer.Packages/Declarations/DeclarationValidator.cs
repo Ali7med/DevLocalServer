@@ -1,0 +1,385 @@
+using DevServer.Core.Results;
+
+namespace DevServer.Packages.Declarations;
+
+/// <summary>
+/// Checks a declaration against the rules of 17-PACKAGE_DECLARATION.md §3.5.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Validation happens once, when the catalog loads, and not at the point of use. A
+/// declaration that would escape its root or demand elevation must be rejected before
+/// the user has chosen to install it — discovering it mid-operation means reporting a
+/// failure after the environment has already been touched.
+/// </para>
+/// <para>
+/// Every rule here exists because breaking it has a consequence, not because it makes
+/// the format tidy. The comments say which consequence.
+/// </para>
+/// </remarks>
+public static class DeclarationValidator
+{
+    /// <summary>Substitutions the interpreter resolves. A declaration may use no others.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Closed, and closed the way the step kinds are.</b> `17` §3.5 rule 3 fixes the set
+    /// because a declaration that could introduce its own names would be a language, and §1
+    /// says a tool needing something the set does not hold requires <em>adding</em> it — a
+    /// code change reviewed as an architecture change, never a field a declaration author
+    /// reaches for. The names are pinned in the conformance suite, so a seventh arrives by
+    /// someone editing a test that says why there are six.
+    /// </para>
+    /// <para>
+    /// <b>The last two were added on 2026-08-01, for CR-35.</b> Binding one Package to
+    /// another is a rendered configuration file, and the two facts such a file needs could
+    /// not be said: <c>documentRoot</c>, the directory a server publishes, and
+    /// <c>runtimeAddress</c>, where the runtime it hands dynamic requests to is listening.
+    /// Both are facts about an installation rather than constants, so both are supplied
+    /// values — which is the fail-closed direction: an operation nobody answered is refused
+    /// before it is approved, instead of running against a literal somebody guessed.
+    /// </para>
+    /// <para>
+    /// Neither name says which tool, and that is not politeness. This assembly is scanned
+    /// for tool names and fails the build on one occurrence (`14` §5.6), so a shared
+    /// vocabulary can only describe <em>roles</em> — what publishes files, what answers a
+    /// dynamic request — and never the products that happen to fill them.
+    /// </para>
+    /// </remarks>
+    private static readonly string[] KnownPlaceholders =
+    [
+        "{root}", "{dataDir}", "{version}", "{port}", "{documentRoot}", "{runtimeAddress}",
+    ];
+
+    /// <summary>
+    /// Validates a declaration, returning every problem found rather than the first.
+    /// </summary>
+    /// <remarks>
+    /// All problems, because an author fixing a declaration should see the whole list —
+    /// reporting one at a time turns a five-minute correction into five rounds.
+    /// </remarks>
+    public static OperationResult Validate(PackageDeclaration declaration)
+    {
+        ArgumentNullException.ThrowIfNull(declaration);
+
+        var problems = new List<Problem>();
+        var component = declaration.Id.Value;
+
+        if (string.IsNullOrWhiteSpace(declaration.Name))
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationNameMissing, component));
+        }
+
+        if (string.IsNullOrWhiteSpace(declaration.Revision))
+        {
+            // Without a revision the installation record cannot tell that the declaration
+            // changed since the install, so removal cannot know it is reading a different
+            // layout than the one it is undoing (§10.4).
+            problems.Add(Problem.Error(ProblemCodes.DeclarationRevisionMissing, component));
+        }
+
+        if (declaration.Versions.Count == 0)
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationNoVersions, component));
+        }
+
+        foreach (var version in declaration.Versions)
+        {
+            ValidateVersion(version, component, problems);
+        }
+
+        if (!declaration.Operations.ContainsKey(OperationName.Install))
+        {
+            // A package that cannot be installed is not a package.
+            problems.Add(Problem.Error(ProblemCodes.DeclarationNoInstallOperation, component));
+        }
+
+        foreach (var (name, steps) in declaration.Operations)
+        {
+            if (!OperationName.All.Contains(name, StringComparer.Ordinal))
+            {
+                problems.Add(Problem.Error(ProblemCodes.DeclarationUnknownOperation, component, name));
+                continue;
+            }
+
+            if (steps.Count == 0)
+            {
+                // An empty operation would report success without doing anything, which
+                // is worse than declaring the operation unsupported.
+                problems.Add(Problem.Error(ProblemCodes.DeclarationEmptyOperation, component, name));
+            }
+
+            foreach (var step in steps)
+            {
+                ValidateStep(step, component, problems);
+            }
+        }
+
+        ValidateDiscovery(declaration.Discovery, component, problems);
+        ValidateDefaults(declaration, component, problems);
+
+        return problems.Count == 0
+            ? OperationResult.Success()
+            : OperationResult.Failure([.. problems]);
+    }
+
+    /// <summary>
+    /// A default may only suggest a value the caller is the one to decide.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Two ways a key is wrong and one consequence. A name outside `17` §3.5 rule 3's set
+    /// is a suggestion for a substitution the interpreter never makes, so nothing would
+    /// read it and the author would go on believing it was in effect. A name the
+    /// <em>operation</em> supplies — the versioned root, the version, the hosted data
+    /// directory — is worse: it is shipped content offering to overrule the operation about
+    /// what it is doing, and the value it would win against is the version actually being
+    /// installed.
+    /// </para>
+    /// <para>
+    /// Refused at load rather than dropped at use, like every other rule here. A dropped
+    /// default is invisible, and the author looks everywhere except at the file that states
+    /// it.
+    /// </para>
+    /// </remarks>
+    private static void ValidateDefaults(
+        PackageDeclaration declaration,
+        string component,
+        List<Problem> problems)
+    {
+        foreach (var name in declaration.Defaults.Keys)
+        {
+            var known = KnownPlaceholders.Contains($"{{{name}}}", StringComparer.Ordinal);
+            var supplied = DeclaredValueSource.OperationSupplied.Contains(name, StringComparer.Ordinal);
+
+            if (!known || supplied)
+            {
+                problems.Add(Problem.Error(ProblemCodes.DeclarationDefaultNotConfigurable, component, name));
+            }
+        }
+    }
+
+    private static void ValidateVersion(DeclaredVersion version, string component, List<Problem> problems)
+    {
+        if (string.IsNullOrWhiteSpace(version.Version))
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationVersionMissing, component));
+        }
+
+        if (string.IsNullOrWhiteSpace(version.Source))
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationSourceMissing, component, version.Version));
+        }
+
+        if (string.IsNullOrWhiteSpace(version.Reference))
+        {
+            // No reference means no integrity check, and an artifact that is retrieved
+            // but never verified is the remote-code-execution path C45 exists to close.
+            problems.Add(Problem.Error(ProblemCodes.DeclarationIntegrityReferenceMissing, component, version.Version));
+        }
+    }
+
+    private static void ValidateStep(DeclaredStep step, string component, List<Problem> problems)
+    {
+        switch (step)
+        {
+            case EnsureDirectoryStep directory:
+                RequireContainedPath(directory.Path, component, problems);
+                break;
+
+            case RenderTemplateStep template:
+                RequireContainedPath(template.Target, component, problems);
+                RequireRelative(template.Template, component, problems);
+                RequireKnownPlaceholders(template.Values.Values, component, problems);
+                break;
+
+            case InvokeStep invoke:
+                RequireContainedExecutable(invoke.Executable, component, problems);
+                RequireKnownPlaceholders(invoke.Arguments, component, problems);
+                RequirePositiveTimeout(invoke.Timeout, component, problems);
+                break;
+
+            case DefineServiceStep service:
+                RequireContainedExecutable(service.Executable, component, problems);
+                RequireKnownPlaceholders(service.Arguments, component, problems);
+
+                // The environment values a service is started with (CR-42) are held to the
+                // same closed substitution set as its arguments. A stray {placeholder} in one
+                // would otherwise reach the child's environment as literal braces — a
+                // first-start failure pointing nowhere near the declaration that caused it,
+                // which is exactly what the placeholder rule exists to prevent everywhere else.
+                RequireKnownPlaceholders(service.Environment.Values, component, problems);
+                RequirePositiveTimeout(service.Readiness.Timeout, component, problems);
+
+                if (service.Readiness.Kind == ReadinessKind.Port &&
+                    string.IsNullOrWhiteSpace(service.Readiness.Port))
+                {
+                    problems.Add(Problem.Error(ProblemCodes.DeclarationReadinessPortMissing, component));
+                }
+
+                break;
+
+            case RunInstallerStep installer:
+                RequireKnownPlaceholders(installer.Arguments, component, problems);
+
+                if (!installer.TargetArgument.Contains("{root}", StringComparison.Ordinal))
+                {
+                    // An installer not directed at the versioned root installs wherever it
+                    // pleases — which breaks version isolation and puts the result outside
+                    // the boundary CR-13 confines this application to.
+                    problems.Add(Problem.Error(ProblemCodes.DeclarationInstallerTargetMissing, component));
+                }
+
+                break;
+
+            case PlaceArtifactStep place:
+                // Relative and contained, checked on the text exactly as an executable is.
+                // The artifact is a file this application downloaded, and a target that
+                // could be rooted or climb out with ".." would let a declaration drop a
+                // verified-but-arbitrary file anywhere the user can write — which is the
+                // one thing a step that copies rather than executes could still be used
+                // for. `{root}` is not accepted here either: the target is resolved
+                // against the versioned root by the resolver, so a declaration that also
+                // named it would be naming the root twice.
+                RequireRelative(place.Target, component, problems);
+                RequireContainedPath(place.Target, component, problems);
+                break;
+
+            case ExtractArchiveStep archive when archive.Strip < 0:
+                problems.Add(Problem.Error(ProblemCodes.DeclarationStripNegative, component));
+                break;
+        }
+    }
+
+    private static void ValidateDiscovery(DiscoveryDeclaration discovery, string component, List<Problem> problems)
+    {
+        foreach (var location in discovery.WellKnown)
+        {
+            RequireContainedPath(location.Relative, component, problems);
+        }
+
+        foreach (var entry in discovery.Registry)
+        {
+            RequireContainedPath(entry.Relative, component, problems);
+        }
+
+        if (discovery.VersionProbe is { } probe)
+        {
+            RequireContainedExecutable(probe.Executable, component, problems);
+            RequirePositiveTimeout(probe.Timeout, component, problems);
+
+            if (string.IsNullOrWhiteSpace(probe.Pattern))
+            {
+                problems.Add(Problem.Error(ProblemCodes.DeclarationProbePatternMissing, component));
+            }
+        }
+    }
+
+    /// <summary>
+    /// An executable must live inside the package's own installed root.
+    /// </summary>
+    /// <remarks>
+    /// This is the rule that keeps a declaration from becoming an arbitrary launcher. A
+    /// declaration that could name any executable on the machine would be exactly the
+    /// execution engine C47 forbids, wearing a JSON syntax.
+    /// </remarks>
+    private static void RequireContainedExecutable(string path, string component, List<Problem> problems)
+    {
+        RequireRelative(path, component, problems);
+        RequireContainedPath(path, component, problems);
+    }
+
+    private static void RequireRelative(string path, string component, List<Problem> problems)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationPathMissing, component));
+            return;
+        }
+
+        // Rooted in any form: a drive, a UNC share, or a leading separator. Path.Combine
+        // silently discards its first argument when the second is rooted, so an absolute
+        // path here would escape the root without tripping any later containment check.
+        var rooted = path.Length > 1 && path[1] == ':'
+            || path.StartsWith('/')
+            || path.StartsWith('\\');
+
+        if (rooted)
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationPathNotRelative, component, path));
+        }
+    }
+
+    private static void RequireContainedPath(string path, string component, List<Problem> problems)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationPathMissing, component));
+            return;
+        }
+
+        // Rejected on the text, before any resolution. The runtime containment check
+        // still runs at the point of use (C37), but a declaration that needs it has
+        // already told us something is wrong with it.
+        var segments = path.Split('/', '\\');
+
+        if (segments.Any(segment => segment == ".."))
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationPathEscapesRoot, component, path));
+        }
+    }
+
+    /// <summary>
+    /// A declaration may only use the substitutions the interpreter resolves.
+    /// </summary>
+    /// <remarks>
+    /// An unknown placeholder is rejected rather than passed through literally. Passing
+    /// it through would write <c>{dataDirectory}</c> into a configuration file and produce
+    /// a tool that fails at first start with a message pointing nowhere near the
+    /// declaration that caused it. A declaration that could introduce its own names would
+    /// also be a language, and this format is deliberately not one.
+    /// </remarks>
+    private static void RequireKnownPlaceholders(
+        IEnumerable<string> values,
+        string component,
+        List<Problem> problems)
+    {
+        foreach (var value in values)
+        {
+            if (value is null)
+            {
+                continue;
+            }
+
+            var index = 0;
+
+            while ((index = value.IndexOf('{', index)) >= 0)
+            {
+                var close = value.IndexOf('}', index);
+
+                if (close < 0)
+                {
+                    break;
+                }
+
+                var placeholder = value[index..(close + 1)];
+
+                if (!KnownPlaceholders.Contains(placeholder, StringComparer.Ordinal))
+                {
+                    problems.Add(Problem.Error(ProblemCodes.DeclarationUnknownPlaceholder, component, placeholder));
+                }
+
+                index = close + 1;
+            }
+        }
+    }
+
+    private static void RequirePositiveTimeout(TimeSpan timeout, string component, List<Problem> problems)
+    {
+        if (timeout <= TimeSpan.Zero)
+        {
+            // A non-positive timeout is an operation with no bound, and §15.3 rule 4
+            // requires every stage to be bounded.
+            problems.Add(Problem.Error(ProblemCodes.DeclarationTimeoutNotPositive, component));
+        }
+    }
+}

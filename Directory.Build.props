@@ -1,0 +1,21 @@
+<Project>
+
+  <!--
+    Solution-wide build settings.
+    See 14-SOLUTION_ARCHITECTURE.md for the architectural rules these settings support.
+  -->
+
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <Product>DevServer</Product>
+    <Version>0.1.0</Version>
+    <Company>DevServer</Company>
+  </PropertyGroup>
+
+</Project>

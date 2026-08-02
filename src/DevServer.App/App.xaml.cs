@@ -1,0 +1,549 @@
+using System.Windows;
+using System.Windows.Threading;
+using DevServer.App.DependencyInjection;
+using DevServer.App.Resources;
+using DevServer.App.Services;
+using DevServer.App.Startup;
+using DevServer.App.Views;
+using DevServer.Core.Abstractions;
+using DevServer.Core.Configuration;
+using DevServer.Core.DependencyInjection;
+using DevServer.Core.Results;
+using DevServer.Infrastructure.DependencyInjection;
+using DevServer.Infrastructure.Logging;
+using DevServer.Infrastructure.Paths;
+using DevServer.Packages.Declarations;
+using DevServer.Packages.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Serilog;
+
+namespace DevServer.App;
+
+/// <summary>
+/// The composition root and the application's startup and shutdown sequence.
+/// </summary>
+/// <remarks>
+/// <para>
+/// This is the only type in the solution that names concrete implementations, decides
+/// lifetimes, and knows the whole graph (14-SOLUTION_ARCHITECTURE.md §5.8).
+/// </para>
+/// <para>
+/// <b>Stage order</b> follows 14-SOLUTION_ARCHITECTURE.md §14.2:
+/// error handlers → path resolution → logging → directory creation → container →
+/// configuration → language and theme → storage → shell.
+/// The container precedes every stage that resolves from it, because building
+/// configuration or storage beforehand would construct them twice — a second settings
+/// instance and a second connection to the operational store, which Rule 12 forbids
+/// (§14.3, rule 6).
+/// </para>
+/// <para>
+/// <b>Serilog's static logger</b> is referenced here and in
+/// <see cref="LoggingBootstrapper"/> only. Every other type logs through
+/// <c>ILogger&lt;T&gt;</c>.
+/// </para>
+/// </remarks>
+public partial class App : Application
+{
+    /// <summary>Identifier for the per-user single-instance objects (CR-18).</summary>
+    private const string InstanceId = "DevServer";
+
+    /// <summary>
+    /// How long shutdown waits for any one stage before reporting it and moving on
+    /// (14-SOLUTION_ARCHITECTURE.md §15.3 rule 4 — bounded, never hanging).
+    /// </summary>
+    private static readonly TimeSpan ShutdownStageTimeout = TimeSpan.FromSeconds(5);
+
+    private ServiceProvider? _services;
+    private IApplicationSettingsService? _settings;
+    private AppLanguage _appliedLanguage;
+    private SingleInstanceGuard? _instance;
+    private bool _shutdownRan;
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        // Stage 2, before anything that can fail. An exception raised earlier than its
+        // handler leaves no trace at all.
+        RegisterGlobalErrorHandlers();
+
+        base.OnStartup(e);
+
+        // Stage 1 — one instance per user (CR-18). Checked before the store is opened and
+        // before any window exists, so a second process releases nothing because it
+        // acquired nothing. Two instances would share one operational store and control
+        // the same child processes, breaking C21, C22 and Rule 12.
+        _instance = SingleInstanceGuard.Acquire(InstanceId);
+
+        if (!_instance.IsPrimary)
+        {
+            _instance.SignalPrimary();
+            Shutdown(0);
+            return;
+        }
+
+        _instance.ListenForActivation(
+            () => Dispatcher.InvokeAsync(BringToFront));
+
+        try
+        {
+            await StartAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            // OnStartup is async void: an escaping exception would terminate the process
+            // with no report and no log entry.
+            Log.Fatal(ex, "Startup failed");
+            StopWithFatalError(Strings.Error_Unexpected_Message);
+        }
+    }
+
+    /// <summary>
+    /// Brings the existing window forward when a second launch signals this instance.
+    /// </summary>
+    /// <remarks>
+    /// Restoring before activating matters: a minimized window ignores Activate, so
+    /// without this the second launch would appear to do nothing at all — which reads to
+    /// the user as the application being broken rather than already running.
+    /// </remarks>
+    private void BringToFront()
+    {
+        if (MainWindow is not { } window)
+        {
+            return;
+        }
+
+        if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
+
+        window.Activate();
+    }
+
+    private async Task StartAsync()
+    {
+        // Stage 3 — resolve locations. Pure string work; nothing touches the disk yet,
+        // which is what allows logging to be configured from the result.
+        var paths = new AppPaths();
+
+        // Stage 4 — logging, so every later stage has somewhere to report.
+        var logging = LoggingBootstrapper.Initialize(paths.LogDirectory);
+
+        // Stage 5 — create the writable directories. Fatal: an application that cannot
+        // write cannot record what went wrong.
+        var directories = paths.EnsureDirectories();
+        if (!directories.IsSuccess)
+        {
+            Log.Fatal("Application directories could not be prepared");
+            StopWithFatalError(Strings.Error_Fatal_Paths);
+            return;
+        }
+
+        // Stage 6 — compose. ValidateOnBuild turns a missing registration into a startup
+        // failure with a clear message instead of a crash on first navigation.
+        _services = BuildServices(paths);
+
+        var report = _services.GetRequiredService<StartupReport>();
+        report.LoggingReady = logging.IsSuccess;
+        if (!logging.IsSuccess)
+        {
+            report.Add(logging.Problems);
+        }
+
+        var log = _services.GetRequiredService<ILogger<App>>();
+        log.LogInformation("DevServer starting");
+
+        // Stage 7 — Application Configuration. Never fatal: a settings file must not be
+        // able to stop the application (05-CONFIGURATION_SYSTEM.md).
+        _settings = _services.GetRequiredService<IApplicationSettingsService>();
+        var settings = await _settings.LoadAsync().ConfigureAwait(true);
+
+        report.ConfigurationReady = settings.Problems.Count == 0;
+        report.Add(settings.Problems);
+        _settings.Changed += OnSettingsChanged;
+
+        // Stage 8 — language and theme, applied before anything else is shown so no other
+        // language or theme is ever briefly visible, and so any later failure is reported
+        // in the user's own language.
+        ApplyLanguage(_settings.Current.Language);
+        _services.GetRequiredService<IThemeService>().Apply(_settings.Current.Theme);
+
+        // Stage 9 — operational storage. Fatal: the application cannot function without it.
+        var store = _services.GetRequiredService<IOperationalStore>();
+        var storage = await store.InitializeAsync().ConfigureAwait(true);
+        if (!storage.IsSuccess)
+        {
+            log.LogCritical("Operational store unavailable; shutting down");
+            StopWithFatalError(Strings.Error_Fatal_Storage);
+            return;
+        }
+
+        report.StorageReady = store.IsInitialized;
+        report.StorageSchemaVersion = store.SchemaVersion;
+
+        // Stage 9a — history retention (CR-12). Here, once the store is open, and
+        // deliberately nowhere near a write: a write path that also deletes is a write
+        // path that can fail while deleting, and the record reported as unwritten would
+        // then be the one the user just asked for, for a reason that had nothing to do
+        // with it.
+        //
+        // Not fatal, and the contrast with stage 9 immediately above is the point. §14.2
+        // makes a storage-open failure fatal because an application that cannot open its
+        // store cannot record anything it goes on to do. An over-long history is bounded
+        // waste of disk and nothing else, so refusing to start over it would deny the user
+        // the application in exchange for some housekeeping. Reported and continued, never
+        // swallowed (§14.3 rule 4).
+        //
+        // On the thread pool because IRestorePointService.ListAsync enumerates directories
+        // synchronously before its first await: called from here it would run that
+        // enumeration on the user-interface thread, and the window would be unresponsive
+        // for as long as the disk took.
+        var pruning = await Task
+            .Run(() => HistoryPruning.PruneOperationHistoryAsync(_services, CancellationToken.None))
+            .ConfigureAwait(true);
+
+        if (!pruning.IsSuccess)
+        {
+            log.LogWarning("Operation history retention could not be enforced; startup continues");
+            report.Add(pruning.Problems);
+        }
+
+        // Both records are bounded, not only the one CR-12's title names. §16.5 raises
+        // CR-12 over the history data in a paragraph that names Diagnostics History
+        // alongside Operation History, and §16.3 rule 4 makes either of them growing
+        // without bound a defect — so a stage that bounded one and not the other would
+        // leave the defect it was written to close.
+        //
+        // Sequential rather than concurrent: two writers against one SQLite file is a lock
+        // contest, not parallelism. Separately awaited and separately reported, so the
+        // first failing neither hides the second nor skips it — the two prune different
+        // records for different reasons and neither is the other's precondition.
+        //
+        // Off the dispatcher for the reason above and one more: IDiagnosticsHistory says
+        // nothing about which thread a realization does its work on, and the responsiveness
+        // of the window must not rest on a realization's private choice.
+        var diagnosticsPruning = await Task
+            .Run(() => HistoryPruning.PruneDiagnosticsHistoryAsync(_services, CancellationToken.None))
+            .ConfigureAwait(true);
+
+        if (!diagnosticsPruning.IsSuccess)
+        {
+            log.LogWarning("Diagnostics history retention could not be enforced; startup continues");
+            report.Add(diagnosticsPruning.Problems);
+        }
+
+        // Stage 10 — the declarative catalog. Not fatal, by §14.2 and CR-10: an invalid
+        // declaration is excluded and reported while the rest stay usable, because a typo
+        // in one file must not turn into an application that can manage nothing.
+        //
+        // Off the dispatcher for the same reason as stage 9a: the shipped-content reader
+        // enumerates a directory synchronously before its first await, so calling it from
+        // here would run that on the UI thread.
+        var catalog = await Task
+            .Run(() => LoadCatalogAsync(_services))
+            .ConfigureAwait(true);
+
+        _services.GetRequiredService<PackageCatalogProvider>().Set(catalog);
+
+        if (catalog.Problems.Count > 0)
+        {
+            log.LogWarning("{Count} declaration(s) were excluded from the catalog", catalog.Problems.Count);
+            report.Add(catalog.Problems);
+        }
+
+        log.LogInformation("Catalog loaded with {Count} package(s)", catalog.Count);
+
+        // Stage 11 — show the shell.
+        ShowShell();
+
+        // Stage 12 — deferred load. Nothing to load yet: registered Projects and installed
+        // Packages arrive in Phases 2 and 3.
+        log.LogInformation("DevServer started");
+    }
+
+    /// <summary>Reads the shipped declarations and builds the catalog from them.</summary>
+    /// <remarks>
+    /// The two halves meet here and nowhere else: Infrastructure reads the files, the
+    /// Package Definition layer interprets them, and neither knows about the other (§5.6).
+    /// That is why this lives in the composition root rather than in either of them.
+    /// </remarks>
+    private static async Task<PackageCatalog> LoadCatalogAsync(IServiceProvider services)
+    {
+        var documents = await services
+            .GetRequiredService<IDeclarationSource>()
+            .ReadAllAsync()
+            .ConfigureAwait(false);
+
+        return PackageCatalog.Load(documents);
+    }
+
+    private ServiceProvider BuildServices(AppPaths paths)
+    {
+        var services = new ServiceCollection();
+
+        // Registered as an instance because it was needed before the container existed.
+        // AddInfrastructure uses TryAdd, so this registration is the one that stands.
+        services.AddSingleton<IAppPaths>(paths);
+
+        services.AddInfrastructure();
+
+        // §9.2: one group per project, composed here. The composition root names the
+        // groups and never their contents — a module's constructor changes with almost
+        // every slice, and this file has nothing to do with that work.
+        services.AddPackageDefinitions();
+        services.AddModules();
+
+        services.AddPresentation();
+
+        return services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true,
+        });
+    }
+
+    private void ApplyLanguage(AppLanguage language)
+    {
+        _services!.GetRequiredService<ILocalizationService>().Apply(language);
+        _appliedLanguage = language;
+    }
+
+    /// <summary>
+    /// Creates the shell window and makes it the main window, replacing any existing one.
+    /// </summary>
+    /// <remarks>
+    /// Rebuilding rather than mutating is what makes a language change take effect: the
+    /// XAML is parsed again, so every localized value and the mirrored layout are produced
+    /// fresh from the new culture.
+    /// </remarks>
+    private void ShowShell()
+    {
+        var previous = MainWindow;
+
+        var window = _services!.GetRequiredService<ShellWindow>();
+        MainWindow = window;
+        window.Show();
+
+        // Replace only after the new window exists, so the application is never
+        // momentarily without one — which would end the session under the default
+        // shutdown mode.
+        previous?.Close();
+    }
+
+    /// <summary>
+    /// Applies a settings change to the running shell, on the thread that owns it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Marshalled, because the event is not raised on the user-interface thread.</b>
+    /// <c>ApplicationSettingsService</c> raises <c>Changed</c> from the continuation of its
+    /// own asynchronous write, which lands on a thread-pool thread. Everything below touches
+    /// the shell: the theme swaps a resource dictionary, and rebuilding the window for a
+    /// language change reads <c>Application.MainWindow</c>. Both throw
+    /// <see cref="InvalidOperationException"/> off that thread.
+    /// </para>
+    /// <para>
+    /// The symptom was specific and easy to misread: changing the display language wrote the
+    /// setting, persisted it, logged success — and then failed to rebuild the shell, so the
+    /// interface kept the old language until the next launch, where it appeared correct. The
+    /// setting worked; the part that made it visible did not.
+    /// </para>
+    /// <para>
+    /// <see cref="Dispatcher.Invoke(Action)"/> rather than <c>BeginInvoke</c>: the handler
+    /// updates <c>_appliedLanguage</c>, and letting two changes interleave would leave the
+    /// field describing a shell that was never built.
+    /// </para>
+    /// </remarks>
+    private void OnSettingsChanged(object? sender, ApplicationSettings settings)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.Invoke(() => OnSettingsChanged(sender, settings));
+            return;
+        }
+
+        _services!.GetRequiredService<IThemeService>().Apply(settings.Theme);
+
+        if (settings.Language != _appliedLanguage)
+        {
+            ApplyLanguage(settings.Language);
+            ShowShell();
+        }
+    }
+
+    private void RegisterGlobalErrorHandlers()
+    {
+        // 1. Faults on the user-interface thread: bindings, event handlers, commands.
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+
+        // 2. Faults on any other thread. The process is usually going down; the priority
+        //    is getting the entry written before it does.
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            Log.Fatal(args.ExceptionObject as Exception, "Unhandled exception on a background thread");
+            Log.CloseAndFlush();
+        };
+
+        // 3. Faulted tasks nobody awaited. Entries here mean a fire-and-forget defect
+        //    exists somewhere; they are a bug report, not noise to be filtered.
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            Log.Error(args.Exception, "Unobserved task exception");
+            args.SetObserved();
+        };
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        Log.Error(e.Exception, "Unhandled exception on the UI thread");
+
+        // The user gets a generic message and the fact that details were recorded.
+        // Paths, stack traces and internals stay in the log
+        // (11-NON_FUNCTIONAL_REQUIREMENTS.md, Security).
+        var dialogs = _services?.GetService<IDialogService>();
+        if (dialogs is not null)
+        {
+            dialogs.ShowError(Strings.Error_Unexpected_Title, Strings.Error_Unexpected_Message);
+        }
+        else
+        {
+            MessageBox.Show(
+                Strings.Error_Unexpected_Message,
+                Strings.Error_Unexpected_Title,
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+
+        // Kept alive: a UI-level fault does not imply the application's state is unsound.
+        e.Handled = true;
+    }
+
+    private void StopWithFatalError(string message)
+    {
+        MessageBox.Show(
+            message,
+            Strings.Error_Fatal_Title,
+            MessageBoxButton.OK,
+            MessageBoxImage.Error);
+
+        Shutdown(1);
+    }
+
+    /// <summary>
+    /// Shutdown, in reverse order of startup: release what was created last, first
+    /// (14-SOLUTION_ARCHITECTURE.md §15.2).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Every stage is <b>bounded</b> and the sequence is <b>idempotent</b> (§15.3 rule 4):
+    /// a stage that cannot finish is reported and the sequence continues, and a second
+    /// shutdown request does not restart it. An exit path that can hang is an exit path
+    /// the user resolves with Task Manager, which is the abrupt termination Rule 13 exists
+    /// to make survivable rather than routine.
+    /// </para>
+    /// <para>
+    /// Logging is closed last, so shutdown records itself.
+    /// </para>
+    /// </remarks>
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_shutdownRan)
+        {
+            base.OnExit(e);
+            return;
+        }
+
+        _shutdownRan = true;
+
+        try
+        {
+            Log.Information("DevServer exiting with code {ExitCode}", e.ApplicationExitCode);
+
+            // Stage 2 — in-progress operations. Nothing to cancel yet: workflows arrive
+            // with the Rule 6 pipeline in Phase 2, and each one is cancellable by design
+            // (§7.2 rule 7), which is what will make an orderly stop possible here.
+
+            // Stage 3 — consult the user if state is at risk. Reached only when stage 2
+            // finds an operation that cannot be safely interrupted, which cannot happen
+            // before stage 2 has operations to find.
+
+            // Stage 4 — services (CR-4, and CR-4 revision 2). CR-4's rule is unchanged for
+            // child processes the application owns for the length of a session: stop those
+            // and only those. **This build owns none.** CR-3 made a controllable service a
+            // registered Windows service, and CR-4 revision 2 says in terms that one of
+            // those is left alone: the application installed it, Windows owns its lifetime,
+            // and its start type is a choice the operating system records as the user's.
+            // Stopping a database the user set to start at boot because they closed a window
+            // would be this application overruling that choice.
+            //
+            // So this stage is empty by decision and not by omission, and it is the only
+            // stage in this sequence whose correct implementation is to do nothing. The call
+            // stays, with the reason in it, so that the day something is genuinely owned for
+            // the length of a session there is a stage to put it in — and so that nobody
+            // reads the absence as the Service Manager having been forgotten.
+            RunBounded("services", static () => { });
+
+            // Stage 5 — presentation. Unhooking before disposal, so nothing arrives at a
+            // handler whose owner has already gone.
+            if (_settings is not null)
+            {
+                _settings.Changed -= OnSettingsChanged;
+            }
+
+            DispatcherUnhandledException -= OnDispatcherUnhandledException;
+
+            // Stage 6 — persist pending application state. There is none, by design:
+            // IApplicationSettingsService.UpdateAsync validates, applies and persists in
+            // one call, so a setting is on disk the moment it is accepted. Nothing is held
+            // to be flushed at exit, which is stronger than flushing here — state written
+            // at the point of change also survives a crash, and a shutdown flush does not.
+            //
+            // Phase 2 introduces Operation History and the installation record; both are
+            // written transactionally as their operations complete, for the same reason.
+            // If a future subsystem ever holds unwritten state, it is written here, before
+            // the container that owns the writer is disposed (§15.3 rule 2).
+
+            // Stages 7 and 8 — storage released and disposable services released. Both are
+            // the container's disposal, in reverse construction order.
+            RunBounded("services-disposal", () =>
+            {
+                _services?.Dispose();
+                _services = null;
+            });
+
+            _instance?.Dispose();
+            _instance = null;
+        }
+        finally
+        {
+            // Stage 9 — logging flushed and closed, last.
+            LoggingBootstrapper.Shutdown();
+            base.OnExit(e);
+        }
+    }
+
+    /// <summary>
+    /// Runs one shutdown stage, bounded and non-throwing.
+    /// </summary>
+    /// <remarks>
+    /// A stage that fails or overruns is recorded and the sequence continues (§15.3
+    /// rule 4). Letting one stage abort shutdown would skip every stage after it —
+    /// including flushing the log that would have explained why.
+    /// </remarks>
+    private static void RunBounded(string stage, Action work)
+    {
+        try
+        {
+            var task = Task.Run(work);
+
+            if (!task.Wait(ShutdownStageTimeout))
+            {
+                Log.Warning("Shutdown stage {Stage} did not complete within {Timeout}", stage, ShutdownStageTimeout);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Shutdown stage {Stage} failed", stage);
+        }
+    }
+}

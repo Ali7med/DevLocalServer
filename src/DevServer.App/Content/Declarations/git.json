@@ -1,0 +1,71 @@
+{
+  "id": "git",
+  "name": "Git",
+  "type": "DevelopmentTool",
+  "placement": "Shared",
+  "descriptionCode": "PackageDescription_Git",
+  "revision": "1",
+
+  "versions": [
+    {
+      "version": "2.55.0.3",
+      "source": "https://github.com/git-for-windows/git/releases/download/v2.55.0.windows.3/Git-2.55.0.3-64-bit.exe",
+      "reference": "git/2.55.0.3"
+    },
+    {
+      "version": "2.47.1",
+      "source": "https://github.com/git-for-windows/git/releases/download/v2.47.1.windows.1/Git-2.47.1-64-bit.exe",
+      "reference": "git/2.47.1"
+    }
+  ],
+
+  "discovery": {
+    "wellKnown": [
+      { "folder": "LocalApplicationData", "relative": "Programs/Git/cmd/git.exe" }
+    ],
+    "path": ["git.exe"],
+    "registry": [
+      { "key": "Software/GitForWindows", "value": "InstallPath", "relative": "cmd/git.exe" }
+    ],
+    "versionProbe": {
+      "executable": "cmd/git.exe",
+      "argument": "--version",
+      "pattern": "git version (\\d+\\.\\d+\\.\\d+)"
+    }
+  },
+
+  "operations": {
+    "install": [
+      {
+        "kind": "runInstaller",
+        "arguments": ["/VERYSILENT", "/NORESTART", "/NOCANCEL", "/SP-", "/CURRENTUSER"],
+        "targetArgument": "/DIR={root}"
+      }
+    ],
+
+    "update": [
+      {
+        "kind": "runInstaller",
+        "arguments": ["/VERYSILENT", "/NORESTART", "/NOCANCEL", "/SP-", "/CURRENTUSER"],
+        "targetArgument": "/DIR={root}"
+      }
+    ],
+
+    "repair": [
+      {
+        "kind": "runInstaller",
+        "arguments": ["/VERYSILENT", "/NORESTART", "/NOCANCEL", "/SP-", "/CURRENTUSER"],
+        "targetArgument": "/DIR={root}"
+      }
+    ],
+
+    "remove": [
+      {
+        "kind": "invoke",
+        "executable": "unins000.exe",
+        "arguments": ["/VERYSILENT", "/NORESTART", "/SUPPRESSMSGBOXES"],
+        "timeout": "00:10:00"
+      }
+    ]
+  }
+}

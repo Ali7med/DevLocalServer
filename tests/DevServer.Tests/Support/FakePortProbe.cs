@@ -1,0 +1,33 @@
+using DevServer.Core.Abstractions;
+
+namespace DevServer.Tests.Support;
+
+/// <summary>
+/// An <see cref="IPortProbe"/> that reports exactly the ports a test declared held.
+/// </summary>
+/// <remarks>
+/// The real probe reads the machine's listener table, which is the one input a test cannot
+/// arrange without binding a port — and binding one to test port-conflict detection would
+/// make the test the conflict. Defaults to every port free, so a test about anything else
+/// does not have to describe the network.
+/// </remarks>
+internal sealed class FakePortProbe : IPortProbe
+{
+    /// <summary>Ports to report as already in use.</summary>
+    public IReadOnlyCollection<int> InUse { get; init; } = [];
+
+    /// <summary>What <see cref="DescribeListenerAsync"/> says, when it says anything.</summary>
+    public string? Listener { get; init; }
+
+    /// <summary>Ports asked about, in order.</summary>
+    public List<int> Asked { get; } = [];
+
+    public Task<bool> IsInUseAsync(int port, CancellationToken cancellationToken = default)
+    {
+        Asked.Add(port);
+        return Task.FromResult(InUse.Contains(port));
+    }
+
+    public Task<string?> DescribeListenerAsync(int port, CancellationToken cancellationToken = default) =>
+        Task.FromResult(InUse.Contains(port) ? Listener : null);
+}

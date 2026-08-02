@@ -1,0 +1,111 @@
+namespace DevServer.Core.Configuration;
+
+/// <summary>
+/// Application Configuration — the settings that concern the application itself
+/// (05-CONFIGURATION_SYSTEM.md).
+/// </summary>
+/// <remarks>
+/// <para>
+/// Stored as JSON, per 10-TECHNOLOGY_STACK.md ("Application Settings" is a JSON
+/// responsibility). This type is the authoritative shape of that file.
+/// </para>
+/// <para>
+/// Immutable: changes produce a new instance which is validated and then persisted as a
+/// whole. 14-SOLUTION_ARCHITECTURE.md §11.5 rule 3 forbids partially applying a
+/// configuration set.
+/// </para>
+/// <para>
+/// <b>Deliberately absent:</b> "Update Preferences", which 05-CONFIGURATION_SYSTEM.md
+/// also lists. No approved document states what it governs — application self-update is
+/// specified nowhere (CR-8) — so it is not modelled rather than guessed at.
+/// </para>
+/// </remarks>
+public sealed record ApplicationSettings
+{
+    /// <summary>
+    /// The schema version of the settings file, so a file written by an earlier build
+    /// loads in a later one (Rule 16; 14-SOLUTION_ARCHITECTURE.md §10.6).
+    /// </summary>
+    public int SettingsVersion { get; init; } = CurrentSettingsVersion;
+
+    public AppLanguage Language { get; init; } = AppLanguage.English;
+
+    public AppTheme Theme { get; init; } = AppTheme.Dark;
+
+    /// <summary>
+    /// Download Location (05-CONFIGURATION_SYSTEM.md). <see langword="null"/> means
+    /// "use the application default", which the paths service resolves. Storing null
+    /// rather than the resolved default keeps one authoritative value: a user who never
+    /// chose a location does not silently pin one.
+    /// </summary>
+    public string? DownloadLocation { get; init; }
+
+    /// <summary>
+    /// The Packages the catalog shows, by identifier. Empty means show every one.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A user preference about a list, so Application Configuration rather than the
+    /// operational store (`05`, `10`): nothing about it describes the machine, and it should
+    /// follow the user rather than the installation.
+    /// </para>
+    /// <para>
+    /// <b>Empty means all, and that is what makes the default safe.</b> A build that shipped
+    /// with an explicit list would hide every Package added to the catalog afterwards, and
+    /// the user would have to know a thing existed in order to reveal it.
+    /// </para>
+    /// <para>
+    /// <b>It hides nothing that is installed.</b> The filter is applied to the catalog, and
+    /// an installed Package stays on screen whether or not it was chosen — a Package that is
+    /// on the machine and invisible cannot be updated, repaired or removed, which turns a
+    /// display preference into a way to strand software.
+    /// </para>
+    /// </remarks>
+    public IReadOnlyList<string> VisiblePackages { get; init; } = [];
+
+    /// <summary>The settings schema version this build writes.</summary>
+    public const int CurrentSettingsVersion = 1;
+
+    public static ApplicationSettings Defaults => new();
+
+    /// <summary>
+    /// Compares by value, including <see cref="VisiblePackages"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A record's generated equality compares each property with <c>EqualityComparer</c>,
+    /// which for a list means <em>reference</em> equality. Without this override, settings
+    /// written and read back would never compare equal — two empty lists are two objects —
+    /// and anything deciding "did this change" by comparing instances would answer yes on
+    /// every load.
+    /// </para>
+    /// <para>
+    /// Order matters and is not normalized. The list is what the user chose; sorting it here
+    /// would make the value that is stored differ from the value that was set.
+    /// </para>
+    /// </remarks>
+    public bool Equals(ApplicationSettings? other) =>
+        other is not null &&
+        SettingsVersion == other.SettingsVersion &&
+        Language == other.Language &&
+        Theme == other.Theme &&
+        DownloadLocation == other.DownloadLocation &&
+        VisiblePackages.SequenceEqual(other.VisiblePackages, StringComparer.Ordinal);
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+
+        hash.Add(SettingsVersion);
+        hash.Add(Language);
+        hash.Add(Theme);
+        hash.Add(DownloadLocation);
+
+        foreach (var package in VisiblePackages)
+        {
+            hash.Add(package, StringComparer.Ordinal);
+        }
+
+        return hash.ToHashCode();
+    }
+}

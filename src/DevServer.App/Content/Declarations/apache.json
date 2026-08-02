@@ -1,0 +1,110 @@
+{
+  "id": "apache",
+  "name": "Apache HTTP Server",
+  "type": "WebServer",
+  "placement": "Managed",
+  "descriptionCode": "PackageDescription_Apache",
+  "revision": "1",
+
+  "versions": [
+    {
+      "version": "2.4.68",
+      "source": "https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.68-260617-Win64-VS18.zip",
+      "reference": "apache/2.4.68"
+    }
+  ],
+
+  "dependsOn": [
+    { "id": "php" }
+  ],
+
+  "discovery": {
+    "wellKnown": [
+      { "folder": "LocalApplicationData", "relative": "Programs/Apache24/bin/httpd.exe" }
+    ],
+    "path": ["httpd.exe"],
+    "versionProbe": {
+      "executable": "bin/httpd.exe",
+      "argument": "-v",
+      "pattern": "Apache/(\\d+\\.\\d+\\.\\d+)"
+    }
+  },
+
+  "defaults": {
+    "port": "8080"
+  },
+
+  "operations": {
+    "install": [
+      { "kind": "extractArchive", "strip": 1 },
+      { "kind": "ensureDirectory", "path": "{root}/logs" },
+      {
+        "kind": "renderTemplate",
+        "template": "apache.conf.template",
+        "target": "{root}/conf/httpd.conf",
+        "values": {
+          "root": "{root}",
+          "port": "{port}",
+          "documentRoot": "{documentRoot}",
+          "runtimeAddress": "{runtimeAddress}"
+        }
+      },
+      {
+        "kind": "defineService",
+        "executable": "bin/httpd.exe",
+        "arguments": ["-f", "{root}/conf/httpd.conf"],
+        "startType": "manual",
+        "account": "localSystem",
+        "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
+      }
+    ],
+
+    "update": [
+      { "kind": "extractArchive", "strip": 1 },
+      { "kind": "ensureDirectory", "path": "{root}/logs" },
+      {
+        "kind": "renderTemplate",
+        "template": "apache.conf.template",
+        "target": "{root}/conf/httpd.conf",
+        "values": {
+          "root": "{root}",
+          "port": "{port}",
+          "documentRoot": "{documentRoot}",
+          "runtimeAddress": "{runtimeAddress}"
+        }
+      },
+      {
+        "kind": "defineService",
+        "executable": "bin/httpd.exe",
+        "arguments": ["-f", "{root}/conf/httpd.conf"],
+        "startType": "manual",
+        "account": "localSystem",
+        "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
+      }
+    ],
+
+    "repair": [
+      { "kind": "extractArchive", "strip": 1 },
+      { "kind": "ensureDirectory", "path": "{root}/logs" },
+      {
+        "kind": "renderTemplate",
+        "template": "apache.conf.template",
+        "target": "{root}/conf/httpd.conf",
+        "values": {
+          "root": "{root}",
+          "port": "{port}",
+          "documentRoot": "{documentRoot}",
+          "runtimeAddress": "{runtimeAddress}"
+        }
+      },
+      {
+        "kind": "defineService",
+        "executable": "bin/httpd.exe",
+        "arguments": ["-f", "{root}/conf/httpd.conf"],
+        "startType": "manual",
+        "account": "localSystem",
+        "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
+      }
+    ]
+  }
+}

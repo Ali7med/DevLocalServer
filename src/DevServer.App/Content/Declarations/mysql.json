@@ -1,0 +1,90 @@
+{
+  "id": "mysql",
+  "name": "MySQL",
+  "type": "DatabaseServer",
+  "placement": "Managed",
+  "descriptionCode": "PackageDescription_MySql",
+  "revision": "1",
+
+  "versions": [
+    {
+      "version": "8.4.11",
+      "source": "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.11-winx64.zip",
+      "reference": "mysql/8.4.11"
+    }
+  ],
+
+  "discovery": {
+    "wellKnown": [
+      { "folder": "ProgramFiles", "relative": "MySQL/MySQL Server 8.4/bin/mysqld.exe" },
+      { "folder": "LocalApplicationData", "relative": "Programs/mysql/bin/mysqld.exe" }
+    ],
+    "path": ["mysqld.exe"],
+    "versionProbe": {
+      "executable": "bin/mysqld.exe",
+      "argument": "--version",
+      "pattern": "Ver (\\d+\\.\\d+\\.\\d+)"
+    }
+  },
+
+  "defaults": {
+    "port": "3308"
+  },
+
+  "operations": {
+    "install": [
+      { "kind": "extractArchive", "strip": 1 },
+      { "kind": "ensureDirectory", "path": "{dataDir}" },
+      {
+        "kind": "renderTemplate",
+        "template": "mysql.ini.template",
+        "target": "{root}/my.ini",
+        "values": { "dataDir": "{dataDir}", "port": "{port}" }
+      },
+      {
+        "kind": "invoke",
+        "executable": "bin/mysqld.exe",
+        "arguments": ["--defaults-file={root}/my.ini", "--initialize-insecure"],
+        "timeout": "00:05:00"
+      },
+      {
+        "kind": "defineService",
+        "executable": "bin/mysqld.exe",
+        "arguments": ["--defaults-file={root}/my.ini"],
+        "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
+      }
+    ],
+
+    "update": [
+      { "kind": "extractArchive", "strip": 1 },
+      {
+        "kind": "renderTemplate",
+        "template": "mysql.ini.template",
+        "target": "{root}/my.ini",
+        "values": { "dataDir": "{dataDir}", "port": "{port}" }
+      },
+      {
+        "kind": "defineService",
+        "executable": "bin/mysqld.exe",
+        "arguments": ["--defaults-file={root}/my.ini"],
+        "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
+      }
+    ],
+
+    "repair": [
+      { "kind": "extractArchive", "strip": 1 },
+      {
+        "kind": "renderTemplate",
+        "template": "mysql.ini.template",
+        "target": "{root}/my.ini",
+        "values": { "dataDir": "{dataDir}", "port": "{port}" }
+      },
+      {
+        "kind": "defineService",
+        "executable": "bin/mysqld.exe",
+        "arguments": ["--defaults-file={root}/my.ini"],
+        "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
+      }
+    ]
+  }
+}

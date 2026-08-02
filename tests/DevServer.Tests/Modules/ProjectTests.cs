@@ -1,0 +1,1008 @@
+using System.Security.Cryptography;
+using DevServer.Core.Abstractions;
+using DevServer.Core.Domain;
+using DevServer.Core.Modules.ProjectManager;
+using DevServer.Core.Modules.ProjectManager.Workflow;
+using DevServer.Core.Results;
+using DevServer.Infrastructure.Configuration;
+using DevServer.Infrastructure.Projects;
+using DevServer.Tests.Support;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace DevServer.Tests.Modules;
+
+/// <summary>
+/// The Project Manager (T-301, T-302, T-303, T-305, T-310): what a Project is, what
+/// registering and importing may touch, what identification refuses, how configuration stays
+/// isolated, and what removal is allowed to delete.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Driven through <see cref="IProjectOperations"/> and through nothing else. The workflows
+/// beneath it are internal, which is `14` §6.14 rule 5a working as intended: a test that
+/// reached past the boundary would keep passing after the boundary stopped holding, and
+/// would then be the reason nobody noticed.
+/// </para>
+/// <para>
+/// <b>The file system is real.</b> The inspector, the configuration store and the file
+/// remover are the shipping types, working on a temporary directory that this suite creates
+/// and compares byte for byte. The two guarantees `04` states — importing modifies nothing,
+/// removing deletes nothing — are guarantees <em>about files</em>, and a double asked
+/// whether it wrote anything would answer whatever it was written to answer. Only the store
+/// is a double, because what it does is tested against a real database elsewhere
+/// (<c>ProjectStoreTests</c>) and what it fails to do cannot be arranged with one.
+/// </para>
+/// <para>
+/// The source tree and the application's own storage are deliberately two different
+/// directories. Sharing one would make "nothing was written into the project" impossible to
+/// assert, because the registration row and the configuration file would land in the middle
+/// of it — which is also exactly why the shipping code puts them somewhere else.
+/// </para>
+/// </remarks>
+public sealed class ProjectTests
+{
+    /// <summary>A well-formed opaque type identifier, standing in for a real one.</summary>
+    /// <remarks>
+    /// Deliberately not the name of any development tool. `04`'s types are values the catalog
+    /// defines, not members of an enumeration in the Core (Rule 3), so a test that named a
+    /// real one would be asserting against a vocabulary this build does not have.
+    /// </remarks>
+    private static ProjectType SampleType(string value = "sample-type")
+    {
+        Assert.True(ProjectType.TryCreate(value, out var type));
+        return type.Value;
+    }
+
+    /// <summary>The module, its doubles, and two separate directories on disk.</summary>
+    private sealed class Fixture : IDisposable
+    {
+        private readonly TemporaryDirectory _application;
+        private readonly TemporaryDirectory _sources;
+
+        private Fixture(
+            TemporaryDirectory application,
+            TemporaryDirectory sources,
+            IProjectOperations projects,
+            FakeProjectStore store,
+            FakeApprovalService approval,
+            FakePackageOperations packages)
+        {
+            _application = application;
+            _sources = sources;
+            Projects = projects;
+            Store = store;
+            Approval = approval;
+            Packages = packages;
+        }
+
+        public IProjectOperations Projects { get; }
+
+        public FakeProjectStore Store { get; }
+
+        public FakeApprovalService Approval { get; }
+
+        /// <summary>The Package Manager behind the one module edge this build declares.</summary>
+        public FakePackageOperations Packages { get; }
+
+        /// <summary>Where the application keeps its own files. Never the user's project.</summary>
+        public string ApplicationDirectory => _application.Path;
+
+        public static Fixture Create(
+            FakeProjectStore? store = null,
+            FakeApprovalService? approval = null,
+            FakePackageOperations? packages = null)
+        {
+            var application = new TemporaryDirectory();
+            var sources = new TemporaryDirectory();
+
+            var paths = new TestAppPaths(application);
+            paths.EnsureDirectories();
+
+            store ??= new FakeProjectStore();
+            approval ??= FakeApprovalService.Approving();
+
+            // A double rather than the real Package Manager, because what is installed on
+            // the machine running these tests must not decide whether they pass (Rule 12).
+            // It answers one member and throws on the other seven, which is itself part of
+            // what these tests assert: this module may ask a question and may not run an
+            // operation.
+            packages ??= new FakePackageOperations();
+
+            // The shipping types, not doubles. What is under test here includes whether
+            // anything writes into a directory it must not, and only the real ones can fail
+            // that.
+            var configuration = new JsonProjectConfigurationStore(
+                paths,
+                new JsonFileStore(NullLogger<JsonFileStore>.Instance, new TestClock()),
+                NullLogger<JsonProjectConfigurationStore>.Instance);
+
+            var module = new ProjectManagerModule(
+                store,
+                configuration,
+                new FileSystemProjectInspector(NullLogger<FileSystemProjectInspector>.Instance),
+                new FileProjectFileRemover(NullLogger<FileProjectFileRemover>.Instance),
+                packages,
+                approval,
+                new TestClock(),
+                NullLogger<ProjectManagerModule>.Instance);
+
+            return new Fixture(application, sources, module, store, approval, packages);
+        }
+
+        /// <summary>Creates a directory of files standing in for a user's project.</summary>
+        /// <remarks>
+        /// Nested, with content, and with a name carrying a space — a project tree is the
+        /// user's, and a guarantee that only holds for flat directories of tidy names is not
+        /// the guarantee `04` asks for.
+        /// </remarks>
+        public string CreateSourceTree(string name = "shop")
+        {
+            var root = Path.Combine(_sources.Path, name);
+
+            Directory.CreateDirectory(Path.Combine(root, "src", "nested folder"));
+            File.WriteAllText(Path.Combine(root, "entry point.txt"), "the user's own file");
+            File.WriteAllText(Path.Combine(root, "src", "main.txt"), "source");
+            File.WriteAllText(Path.Combine(root, "src", "nested folder", "deep.txt"), "deeper");
+
+            return root;
+        }
+
+        public void Dispose()
+        {
+            _application.Dispose();
+            _sources.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Everything under a directory, as content rather than as a listing.
+    /// </summary>
+    /// <remarks>
+    /// Names, sizes and a hash of every file, plus every directory. `04` says importing
+    /// "shall not modify the project files", and a comparison of names alone would pass for
+    /// an import that rewrote every one of them in place — which is the modification most
+    /// worth catching, because it is the one the user cannot see.
+    /// </remarks>
+    private static string Snapshot(string root)
+    {
+        var entries = new List<string>();
+
+        foreach (var directory in Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories))
+        {
+            entries.Add($"D {Path.GetRelativePath(root, directory)}");
+        }
+
+        foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            var bytes = File.ReadAllBytes(file);
+
+            entries.Add(
+                $"F {Path.GetRelativePath(root, file)} {bytes.Length} {Convert.ToHexString(SHA256.HashData(bytes))}");
+        }
+
+        entries.Sort(StringComparer.Ordinal);
+
+        return string.Join('\n', entries);
+    }
+
+    private static ProjectRegistrationRequest Request(string name, string location, ProjectType? type = null) =>
+        new()
+        {
+            Name = name,
+            Location = location,
+            Type = type ?? SampleType(),
+        };
+
+    private static async Task<Project> RegisterAsync(Fixture fixture, string location, string name = "shop")
+    {
+        var registered = await fixture.Projects.RegisterAsync(Request(name, location));
+
+        Assert.True(registered.IsSuccess);
+        Assert.NotNull(registered.Value);
+
+        return registered.Value!;
+    }
+
+    // ---- registration and import (T-301, T-302; `04` Project Registration and Discovery) ----
+
+    [Fact]
+    public async Task A_registered_project_carries_everything_04_requires_of_one()
+    {
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+
+        var project = await RegisterAsync(fixture, location);
+
+        // `04` Project Identity: identifier, name, location, type — and a status, which is
+        // reported rather than stored (see the status suite below).
+        Assert.NotEqual(string.Empty, project.Id.Value);
+        Assert.Equal("shop", project.Name);
+        Assert.Equal(location, project.Location);
+        Assert.Equal("sample-type", project.Type.Value);
+        Assert.Equal(ProjectOrigin.Registered, project.Origin);
+    }
+
+    [Fact]
+    public async Task Registering_a_project_writes_nothing_into_the_source_tree()
+    {
+        // The guarantee `04` states and this suite exists to keep. Compared as content, on a
+        // real directory, before and after — not asserted against a double that was told to
+        // say it wrote nothing.
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+
+        var before = Snapshot(location);
+
+        await RegisterAsync(fixture, location);
+
+        Assert.Equal(before, Snapshot(location));
+    }
+
+    [Fact]
+    public async Task Importing_a_project_writes_nothing_into_the_source_tree()
+    {
+        // `04`: "Importing a Project shall not modify the project files." Byte for byte, and
+        // including the directories: an import that copied the tree somewhere would leave
+        // this side untouched, so the assertion below is joined by the one about the
+        // application's own directory.
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+
+        var before = Snapshot(location);
+
+        var imported = await fixture.Projects.ImportAsync(Request("shop", location));
+
+        Assert.True(imported.IsSuccess);
+        Assert.Equal(before, Snapshot(location));
+    }
+
+    [Fact]
+    public async Task Importing_a_project_copies_nothing_anywhere()
+    {
+        // The other half of "import modifies nothing": nothing was written into the project,
+        // and nothing was copied out of it either. `04` never says an import copies anything,
+        // so this one does not (Rule 10) — and a build that quietly started copying would
+        // double every project on the machine before anyone noticed.
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+
+        var applicationBefore = Snapshot(fixture.ApplicationDirectory);
+
+        await fixture.Projects.ImportAsync(Request("shop", location));
+
+        Assert.Equal(applicationBefore, Snapshot(fixture.ApplicationDirectory));
+    }
+
+    [Fact]
+    public async Task Registering_and_importing_differ_only_in_the_origin_they_record()
+    {
+        // `04` lists both operations and gives them no different behaviour, so this build
+        // gives them none — and the difference it does keep is the one fact that cannot be
+        // recovered from anywhere else afterwards.
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+
+        var registered = await RegisterAsync(fixture, location);
+
+        var imported = await fixture.Projects.ImportAsync(Request("shop", location));
+
+        Assert.True(imported.IsSuccess);
+        Assert.Equal(ProjectOrigin.Registered, registered.Origin);
+        Assert.Equal(ProjectOrigin.Imported, imported.Value!.Origin);
+        Assert.Equal(registered.Location, imported.Value.Location);
+        Assert.Equal(registered.Type, imported.Value.Type);
+    }
+
+    [Fact]
+    public async Task A_blank_name_is_refused_and_nothing_is_stored()
+    {
+        // The identifier is never shown, so two blank rows are two things the user cannot
+        // tell apart in the only place they will ever see them.
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+
+        var registered = await fixture.Projects.RegisterAsync(Request("   ", location));
+
+        Assert.False(registered.IsSuccess);
+        Assert.Contains(registered.Problems, p => p.Code == ProblemCodes.ProjectNameMissing);
+        Assert.Empty(await fixture.Projects.ListAsync());
+    }
+
+    [Fact]
+    public async Task A_location_that_is_not_there_is_refused()
+    {
+        // A Project is "a local development application", and a path that is not there is
+        // not one. Recording it would produce a Project whose every later operation fails at
+        // the point of use rather than at the point of the check.
+        using var fixture = Fixture.Create();
+
+        var registered = await fixture.Projects.RegisterAsync(
+            Request("shop", Path.Combine(fixture.ApplicationDirectory, "never-created")));
+
+        Assert.False(registered.IsSuccess);
+        Assert.Contains(registered.Problems, p => p.Code == ProblemCodes.ProjectLocationNotFound);
+        Assert.Empty(await fixture.Projects.ListAsync());
+    }
+
+    [Fact]
+    public async Task A_location_that_is_a_file_is_refused_with_its_own_code()
+    {
+        // Kept apart from the absence, because the user's next action differs: a path that
+        // is not there was mistyped or moved, while a path that is a file means they picked
+        // their application's entry point instead of the folder holding it.
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+        var file = Path.Combine(location, "entry point.txt");
+
+        var registered = await fixture.Projects.RegisterAsync(Request("shop", file));
+
+        Assert.False(registered.IsSuccess);
+        Assert.Contains(registered.Problems, p => p.Code == ProblemCodes.ProjectLocationNotADirectory);
+    }
+
+    [Fact]
+    public async Task A_blank_location_is_refused_before_anything_touches_the_disk()
+    {
+        using var fixture = Fixture.Create();
+
+        var registered = await fixture.Projects.RegisterAsync(Request("shop", "   "));
+
+        Assert.False(registered.IsSuccess);
+        Assert.Contains(registered.Problems, p => p.Code == ProblemCodes.ProjectLocationMissing);
+    }
+
+    [Fact]
+    public async Task A_type_nobody_set_is_refused()
+    {
+        // `04` requires every Project to contain a Project Type. A default-constructed value
+        // carries no text, and a row holding one would be a registration the application can
+        // never read back.
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+
+        var registered = await fixture.Projects.RegisterAsync(new ProjectRegistrationRequest
+        {
+            Name = "shop",
+            Location = location,
+            Type = default,
+        });
+
+        Assert.False(registered.IsSuccess);
+        Assert.Contains(registered.Problems, p => p.Code == ProblemCodes.ProjectTypeUnsupported);
+        Assert.Equal(0, fixture.Store.Count);
+    }
+
+    [Fact]
+    public async Task Two_projects_may_carry_the_same_name()
+    {
+        // `04` gives identity and name separately, and refusing a duplicate name would be
+        // this application deciding what the user may call their own things.
+        using var fixture = Fixture.Create();
+
+        var first = await RegisterAsync(fixture, fixture.CreateSourceTree("first"), "shop");
+        var second = await RegisterAsync(fixture, fixture.CreateSourceTree("second"), "shop");
+
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal(2, (await fixture.Projects.ListAsync()).Count);
+    }
+
+    [Fact]
+    public async Task One_directory_may_be_registered_twice()
+    {
+        // Nothing in `04` forbids it: it requires a Unique Identifier and says nothing about
+        // the directory. Refusing would be this application inventing a constraint the
+        // specification does not have — met by a user at the moment their second
+        // registration failed for a reason nothing could explain.
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+
+        var first = await RegisterAsync(fixture, location, "shop");
+        var second = await RegisterAsync(fixture, location, "shop again");
+
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal(first.Location, second.Location);
+    }
+
+    [Fact]
+    public async Task The_stored_location_is_absolute_however_it_was_given()
+    {
+        // A relative path kept as it was typed resolves against whatever the process's
+        // current directory happens to be next time — a different directory once the
+        // application is launched from a shortcut.
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+
+        var unnormalized = Path.Combine(location, "src", "..");
+
+        var project = await RegisterAsync(fixture, unnormalized);
+
+        Assert.Equal(location, project.Location);
+        Assert.True(Path.IsPathFullyQualified(project.Location));
+    }
+
+    [Fact]
+    public async Task A_registration_the_store_refuses_is_reported_rather_than_claimed()
+    {
+        // Reporting success would hand back an identifier that resolves to nothing the next
+        // time anybody asks for it, and the user would have a Project they can see on one
+        // screen and not on the next.
+        using var fixture = Fixture.Create(new FakeProjectStore { FailWrites = true });
+        var location = fixture.CreateSourceTree();
+
+        var registered = await fixture.Projects.RegisterAsync(Request("shop", location));
+
+        Assert.False(registered.IsSuccess);
+        Assert.NotEmpty(registered.Problems);
+        Assert.Empty(await fixture.Projects.ListAsync());
+    }
+
+    // ---- type identification (T-303; `04` Project Identification) ----
+
+    [Fact]
+    public async Task Automatic_identification_is_refused_and_asks_for_manual_selection()
+    {
+        // The refusal, asserted. `04` requires identification from "their standard project
+        // structure" and no document in this repository names one file, directory or
+        // manifest that identifies any type — nor the set of types. Choosing markers here
+        // would be a product decision with a silent wrong answer, so it is refused visibly:
+        // an assumption is not.
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+
+        var identified = await fixture.Projects.IdentifyTypeAsync(location);
+
+        Assert.Null(identified.Type);
+        Assert.True(identified.RequiresManualSelection);
+        Assert.Contains(
+            identified.Problems,
+            p => p.Code == ProblemCodes.ProjectTypeIdentificationUnavailable);
+    }
+
+    [Fact]
+    public async Task Identification_examines_the_location_and_writes_nothing_into_it()
+    {
+        // The operation reads. It is the only thing besides registration that is given a
+        // path the user owns, and it holds one contract over it, which has one member and
+        // that member asks a question.
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+
+        var before = Snapshot(location);
+
+        await fixture.Projects.IdentifyTypeAsync(location);
+
+        Assert.Equal(before, Snapshot(location));
+    }
+
+    [Fact]
+    public async Task A_location_that_is_not_there_is_not_a_question_manual_selection_answers()
+    {
+        // Choosing a type by hand does not conjure a directory. Offering the manual list
+        // here would let the user answer a question that was never the problem, and register
+        // a Project pointing at nothing.
+        using var fixture = Fixture.Create();
+
+        var identified = await fixture.Projects.IdentifyTypeAsync(
+            Path.Combine(fixture.ApplicationDirectory, "never-created"));
+
+        Assert.Null(identified.Type);
+        Assert.False(identified.RequiresManualSelection);
+        Assert.Contains(identified.Problems, p => p.Code == ProblemCodes.ProjectLocationNotFound);
+    }
+
+    [Fact]
+    public async Task The_manual_fallback_records_exactly_the_type_the_user_chose()
+    {
+        // `04`: "If identification cannot be completed automatically, the user shall be
+        // allowed to select the project type manually." This is that path end to end — the
+        // half of T-303 that is built — and what it must not do is second-guess the answer.
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+
+        var identified = await fixture.Projects.IdentifyTypeAsync(location);
+
+        Assert.True(identified.RequiresManualSelection);
+
+        var chosen = SampleType("chosen-by-hand");
+
+        var project = await fixture.Projects.RegisterAsync(Request("shop", location, chosen));
+
+        Assert.True(project.IsSuccess);
+        Assert.Equal(chosen, project.Value!.Type);
+    }
+
+    // ---- per-project configuration (T-305; `05`, CR-5) ----
+
+    [Fact]
+    public async Task A_project_that_was_never_configured_reads_as_empty_rather_than_missing()
+    {
+        // `05` gives Project Configuration no defaults and no keys, so a Project nobody has
+        // configured genuinely has nothing. Reporting that as a fault would make every
+        // freshly registered Project look broken.
+        using var fixture = Fixture.Create();
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        var configuration = await fixture.Projects.GetConfigurationAsync(project.Id);
+
+        Assert.True(configuration.IsSuccess);
+        Assert.Empty(configuration.Value!.Values);
+    }
+
+    [Fact]
+    public async Task Configuration_persists_and_reads_back_exactly()
+    {
+        // `05`: configuration persists between application sessions. The store is the real
+        // one and the file is on disk, so this is that requirement rather than a dictionary
+        // held in memory by the test.
+        using var fixture = Fixture.Create();
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        var applied = await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest
+        {
+            ProjectId = project.Id,
+            Values = new Dictionary<string, string>
+            {
+                ["entry"] = "public/index",
+                ["port"] = "8080",
+                ["الوصف"] = "قيمة",
+            },
+        });
+
+        Assert.True(applied.IsSuccess);
+
+        var read = await fixture.Projects.GetConfigurationAsync(project.Id);
+
+        Assert.True(read.IsSuccess);
+        Assert.Equal("public/index", read.Value!.Values["entry"]);
+        Assert.Equal("8080", read.Value.Values["port"]);
+
+        // A value outside ASCII survives untouched. `05` names no key and no type, so
+        // anything the user writes is content — and a value that came back altered would be
+        // a setting silently changed by the thing storing it.
+        Assert.Equal("قيمة", read.Value.Values["الوصف"]);
+    }
+
+    [Fact]
+    public async Task One_projects_configuration_is_not_reachable_by_loading_anothers()
+    {
+        // `14` §11.3: isolation is a property of the storage layout, not of caller
+        // discipline. Two Projects, two files, and neither read touches the other's — a
+        // single document holding both would satisfy the same contract and would make
+        // isolation a matter of everybody indexing correctly, forever.
+        using var fixture = Fixture.Create();
+
+        var first = await RegisterAsync(fixture, fixture.CreateSourceTree("first"), "first");
+        var second = await RegisterAsync(fixture, fixture.CreateSourceTree("second"), "second");
+
+        await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest
+        {
+            ProjectId = first.Id,
+            Values = new Dictionary<string, string> { ["port"] = "8080" },
+        });
+
+        await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest
+        {
+            ProjectId = second.Id,
+            Values = new Dictionary<string, string> { ["port"] = "9090" },
+        });
+
+        Assert.Equal("8080", (await fixture.Projects.GetConfigurationAsync(first.Id)).Value!.Values["port"]);
+        Assert.Equal("9090", (await fixture.Projects.GetConfigurationAsync(second.Id)).Value!.Values["port"]);
+
+        // And the layout is what guarantees it: two files, one per Project, so there is no
+        // shared document to read the wrong section of.
+        var files = Directory.GetFiles(
+            Path.Combine(fixture.ApplicationDirectory, "config", "projects"),
+            "*.json");
+
+        Assert.Equal(2, files.Length);
+    }
+
+    [Fact]
+    public async Task Changing_one_projects_configuration_leaves_every_other_untouched()
+    {
+        // `05` in its own words: "Changes to one Project shall not affect another."
+        using var fixture = Fixture.Create();
+
+        var first = await RegisterAsync(fixture, fixture.CreateSourceTree("first"), "first");
+        var second = await RegisterAsync(fixture, fixture.CreateSourceTree("second"), "second");
+
+        await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest
+        {
+            ProjectId = second.Id,
+            Values = new Dictionary<string, string> { ["port"] = "9090" },
+        });
+
+        await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest
+        {
+            ProjectId = first.Id,
+            Values = new Dictionary<string, string> { ["port"] = "8080", ["extra"] = "yes" },
+        });
+
+        var untouched = await fixture.Projects.GetConfigurationAsync(second.Id);
+
+        Assert.Equal(new Dictionary<string, string> { ["port"] = "9090" }, untouched.Value!.Values);
+    }
+
+    [Fact]
+    public async Task A_replacement_removes_the_keys_it_leaves_out()
+    {
+        // A replacement rather than a merge. `05` names no keys and no defaults, so there is
+        // no basis for deciding that an absent key means "keep the old value" — and a merge
+        // would make removing a setting impossible through this contract.
+        using var fixture = Fixture.Create();
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest
+        {
+            ProjectId = project.Id,
+            Values = new Dictionary<string, string> { ["port"] = "8080", ["extra"] = "yes" },
+        });
+
+        await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest
+        {
+            ProjectId = project.Id,
+            Values = new Dictionary<string, string> { ["port"] = "8080" },
+        });
+
+        var read = await fixture.Projects.GetConfigurationAsync(project.Id);
+
+        Assert.False(read.Value!.Values.ContainsKey("extra"));
+    }
+
+    [Fact]
+    public async Task An_invalid_set_is_rejected_whole_and_the_previous_one_survives()
+    {
+        // `14` §11.5 rule 3: a configuration set is accepted whole or rejected whole. A
+        // half-applied set is the partially configured state Rule 13 exists to prevent, and
+        // it is worse than a rejection here — the user would be looking at a configuration
+        // that is neither the old one nor the one they asked for.
+        using var fixture = Fixture.Create();
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest
+        {
+            ProjectId = project.Id,
+            Values = new Dictionary<string, string> { ["port"] = "8080" },
+        });
+
+        var rejected = await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest
+        {
+            ProjectId = project.Id,
+            Values = new Dictionary<string, string> { ["port"] = "9090", ["  "] = "orphan" },
+        });
+
+        Assert.False(rejected.IsSuccess);
+        Assert.Contains(rejected.Problems, p => p.Code == ProblemCodes.ProjectConfigurationKeyBlank);
+
+        var read = await fixture.Projects.GetConfigurationAsync(project.Id);
+
+        Assert.Equal("8080", read.Value!.Values["port"]);
+        Assert.Single(read.Value.Values);
+    }
+
+    [Fact]
+    public async Task Configuring_a_project_writes_nothing_into_the_source_tree()
+    {
+        // CR-5 says "one file per Project" and does not say where. It cannot be inside the
+        // project: `04` forbids modifying the project files, and a settings file written
+        // there would do exactly that on the user's first configuration change.
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+        var project = await RegisterAsync(fixture, location);
+
+        var before = Snapshot(location);
+
+        await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest
+        {
+            ProjectId = project.Id,
+            Values = new Dictionary<string, string> { ["port"] = "8080" },
+        });
+
+        Assert.Equal(before, Snapshot(location));
+    }
+
+    [Fact]
+    public async Task Configuring_a_project_that_is_not_registered_is_refused()
+    {
+        // Refused before validation, so a configuration file is never written for a Project
+        // that is not registered — a file named after an unknown identifier would be
+        // inherited by nothing and cleaned up by nothing.
+        using var fixture = Fixture.Create();
+
+        var configured = await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest
+        {
+            ProjectId = ProjectId.New(),
+            Values = new Dictionary<string, string> { ["port"] = "8080" },
+        });
+
+        Assert.False(configured.IsSuccess);
+        Assert.Contains(configured.Problems, p => p.Code == ProblemCodes.ProjectNotFound);
+        Assert.False(Directory.Exists(Path.Combine(fixture.ApplicationDirectory, "config", "projects")));
+    }
+
+    [Fact]
+    public async Task Reading_the_configuration_of_a_project_that_is_not_registered_is_refused()
+    {
+        // An unknown identifier and an unconfigured Project both come back as "no values",
+        // and only one of them means the caller is holding a stale identifier.
+        using var fixture = Fixture.Create();
+
+        var read = await fixture.Projects.GetConfigurationAsync(ProjectId.New());
+
+        Assert.False(read.IsSuccess);
+        Assert.Contains(read.Problems, p => p.Code == ProblemCodes.ProjectNotFound);
+    }
+
+    // ---- status reporting (T-301; `04` Project Status) ----
+
+    [Fact]
+    public async Task A_registered_project_reports_registered()
+    {
+        using var fixture = Fixture.Create();
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        var report = await fixture.Projects.StatusAsync(project.Id);
+
+        Assert.True(report.IsSuccess);
+        Assert.Equal(ProjectStatus.Registered, report.Value!.Status);
+    }
+
+    [Fact]
+    public async Task Nothing_in_this_build_can_report_a_running_stopped_or_failed_project()
+    {
+        // The refusal that is easiest to lose. `04`'s other three states describe what a
+        // Project's components are doing, and nothing here starts, stops or observes one
+        // (CR-3, slice 3.8). Reporting Stopped for a Project nobody has ever started would
+        // assert something nothing had looked at — the mistake `14` §21 corrected for the
+        // Environment's status. If this ever fails, service control arrived without the
+        // question CR-3 asks being answered.
+        using var fixture = Fixture.Create();
+
+        var first = await RegisterAsync(fixture, fixture.CreateSourceTree("first"), "first");
+        var second = await RegisterAsync(fixture, fixture.CreateSourceTree("second"), "second");
+
+        foreach (var project in new[] { first, second })
+        {
+            var report = await fixture.Projects.StatusAsync(project.Id);
+
+            Assert.NotEqual(ProjectStatus.Running, report.Value!.Status);
+            Assert.NotEqual(ProjectStatus.Stopped, report.Value.Status);
+            Assert.NotEqual(ProjectStatus.Failed, report.Value.Status);
+        }
+    }
+
+    [Fact]
+    public async Task The_status_of_a_project_that_is_not_registered_is_a_reported_absence()
+    {
+        // Not one of `04`'s four states. Those describe a Project; none of them describes
+        // the absence of one, and pressing Failed into that role would tell the user
+        // something went wrong with a Project they do not have.
+        using var fixture = Fixture.Create();
+
+        var report = await fixture.Projects.StatusAsync(ProjectId.New());
+
+        Assert.False(report.IsSuccess);
+        Assert.Null(report.Value);
+        Assert.Contains(report.Problems, p => p.Code == ProblemCodes.ProjectNotFound);
+    }
+
+    [Fact]
+    public async Task Projects_are_listed_by_name_with_the_identifier_breaking_the_tie()
+    {
+        using var fixture = Fixture.Create();
+
+        await RegisterAsync(fixture, fixture.CreateSourceTree("b"), "beta");
+        await RegisterAsync(fixture, fixture.CreateSourceTree("a"), "alpha");
+
+        var listed = await fixture.Projects.ListAsync();
+
+        Assert.Equal(["alpha", "beta"], listed.Select(project => project.Name));
+    }
+
+    // ---- removal (T-310; `04` Project Operations) ----
+
+    [Fact]
+    public async Task Removing_a_project_deletes_no_user_file()
+    {
+        // The guarantee T-310 exists for, asserted against a real directory compared as
+        // content before and after. `04`: "Removing a Project from the application shall not
+        // delete the project files unless explicitly requested by the user."
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+        var project = await RegisterAsync(fixture, location);
+
+        var before = Snapshot(location);
+
+        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest
+        {
+            ProjectId = project.Id,
+        });
+
+        Assert.True(report.Result.IsSuccess);
+        Assert.False(report.ProjectFilesDeleted);
+        Assert.True(Directory.Exists(location));
+        Assert.Equal(before, Snapshot(location));
+        Assert.Empty(await fixture.Projects.ListAsync());
+    }
+
+    [Fact]
+    public async Task An_ordinary_removal_asks_the_user_for_nothing()
+    {
+        // Approval belongs to deletion, not to removal. A confirmation for an operation that
+        // destroys nothing is how a user learns to dismiss confirmations without reading
+        // them — after which the one that matters is dismissed too.
+        using var fixture = Fixture.Create();
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project.Id });
+
+        Assert.Equal(0, fixture.Approval.RequestCount);
+    }
+
+    [Fact]
+    public async Task Removal_deletes_the_applications_own_configuration_file()
+    {
+        // Ours, not the user's: it sits in the application's configuration directory and was
+        // never part of the project's source tree. Leaving it behind would be litter this
+        // application created and then abandoned.
+        using var fixture = Fixture.Create();
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest
+        {
+            ProjectId = project.Id,
+            Values = new Dictionary<string, string> { ["port"] = "8080" },
+        });
+
+        var file = Path.Combine(
+            fixture.ApplicationDirectory,
+            "config",
+            "projects",
+            $"{project.Id.Value}.json");
+
+        Assert.True(File.Exists(file));
+
+        await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project.Id });
+
+        Assert.False(File.Exists(file));
+    }
+
+    [Fact]
+    public async Task An_explicit_deletion_is_approved_before_anything_goes()
+    {
+        // Explicit is not the same as approved (slice 3.10). The approval names the
+        // directory, because `07` requires effects to be enumerated rather than summarized —
+        // and here there is exactly one thing for the user to check, which is which folder.
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+        var project = await RegisterAsync(fixture, location);
+
+        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest
+        {
+            ProjectId = project.Id,
+            DeleteProjectFiles = true,
+        });
+
+        Assert.Equal(1, fixture.Approval.RequestCount);
+
+        var effect = Assert.Single(fixture.Approval.LastRequest!.Effects);
+
+        Assert.Equal(ApprovalEffectKind.Delete, effect.Kind);
+        Assert.Equal(location, effect.Target);
+
+        Assert.True(report.Result.IsSuccess);
+        Assert.True(report.ProjectFilesDeleted);
+        Assert.False(Directory.Exists(location));
+    }
+
+    [Fact]
+    public async Task A_declined_deletion_removes_the_registration_and_leaves_every_file()
+    {
+        // The path that is easiest to get wrong and hardest to notice. Declining is the
+        // approval contract working (`14` §17.2 class 1), not an error — and every byte the
+        // user wrote stays exactly where it was.
+        using var fixture = Fixture.Create(approval: FakeApprovalService.Refusing());
+        var location = fixture.CreateSourceTree();
+        var project = await RegisterAsync(fixture, location);
+
+        var before = Snapshot(location);
+
+        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest
+        {
+            ProjectId = project.Id,
+            DeleteProjectFiles = true,
+        });
+
+        Assert.False(report.ProjectFilesDeleted);
+        Assert.Equal(before, Snapshot(location));
+
+        // Partial rather than success or failure: the registration went and the deletion did
+        // not, and Rule 13 requires both halves to be named. Reporting success would leave
+        // the user believing a directory had gone.
+        Assert.True(report.Result.IsPartial);
+        Assert.Contains(report.Result.Problems, p => p.Code == ProblemCodes.ProjectFilesDeletionNotApproved);
+        Assert.Contains("registration", report.Result.CompletedSteps);
+        Assert.Contains("project_files", report.Result.IncompleteSteps);
+
+        Assert.Empty(await fixture.Projects.ListAsync());
+    }
+
+    [Fact]
+    public async Task A_removal_the_store_refuses_deletes_nothing_at_all()
+    {
+        // The registration goes first, and this is why. If the row cannot be removed nothing
+        // is deleted, and the user still has both their Project and their files — a state
+        // they can retry from. Deleting first would make the bad case a Project entry
+        // pointing at a directory that no longer exists.
+        using var fixture = Fixture.Create(new FakeProjectStore { FailWrites = true });
+        var location = fixture.CreateSourceTree();
+
+        // Arranged through the store directly, because a store that refuses writes cannot be
+        // made to hold a Project through the module.
+        var project = new Project
+        {
+            Id = ProjectId.New(),
+            Name = "shop",
+            Location = location,
+            Type = SampleType(),
+            Origin = ProjectOrigin.Registered,
+            RegisteredAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+        };
+
+        fixture.Store.With(project);
+
+        var before = Snapshot(location);
+
+        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest
+        {
+            ProjectId = project.Id,
+            DeleteProjectFiles = true,
+        });
+
+        Assert.False(report.Result.IsSuccess);
+        Assert.False(report.ProjectFilesDeleted);
+        Assert.Equal(before, Snapshot(location));
+    }
+
+    [Fact]
+    public async Task Removing_a_project_that_is_not_registered_is_reported_and_deletes_nothing()
+    {
+        // Not the idempotent case the store handles. Without the row this workflow does not
+        // know which directory the request was about, and guessing is the one thing a
+        // deletion may never do.
+        using var fixture = Fixture.Create();
+
+        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest
+        {
+            ProjectId = ProjectId.New(),
+            DeleteProjectFiles = true,
+        });
+
+        Assert.False(report.Result.IsSuccess);
+        Assert.False(report.ProjectFilesDeleted);
+        Assert.Equal(0, fixture.Approval.RequestCount);
+        Assert.Contains(report.Result.Problems, p => p.Code == ProblemCodes.ProjectNotFound);
+    }
+
+    [Fact]
+    public async Task A_project_registered_at_the_root_of_a_drive_is_never_deleted_recursively()
+    {
+        // `04` permits deleting a Project's files when the user asks. A Project whose
+        // location is a drive root would turn that permission into the deletion of a
+        // machine, so the refusal sits next to the deletion — the only code that could get
+        // it wrong.
+        var remover = new FileProjectFileRemover(NullLogger<FileProjectFileRemover>.Instance);
+
+        var root = Path.GetPathRoot(Path.GetTempPath());
+
+        Assert.False(string.IsNullOrEmpty(root));
+
+        var outcome = await remover.DeleteAsync(root!);
+
+        Assert.False(outcome.IsComplete);
+        Assert.Contains(outcome.Problems, p => p.Code == ProblemCodes.ProjectLocationRefusedForDeletion);
+        Assert.True(Directory.Exists(root));
+    }
+}

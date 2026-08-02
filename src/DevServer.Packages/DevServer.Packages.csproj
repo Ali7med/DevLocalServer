@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    DevServer.Packages — Package Definition layer (L2).
+
+    ARCHITECTURAL CONSTRAINT (14-SOLUTION_ARCHITECTURE.md §3.3, §5.6):
+    May reference DevServer.Core only. Must NOT reference DevServer.Infrastructure —
+    this layer decides WHAT steps an operation requires; it never performs I/O.
+    Platform-neutral target framework enforces that structurally.
+
+    Phase 1 (09-IMPLEMENTATION_ROADMAP.md) creates this project as part of the
+    solution structure. Its content is delivered in Phase 2, and its declaration
+    format is blocked on CR-1.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>DevServer.Packages</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DevServer.Core\DevServer.Core.csproj" />
+  </ItemGroup>
+
+</Project>

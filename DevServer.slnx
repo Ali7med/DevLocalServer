@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DevServer.App/DevServer.App.csproj" />
+    <Project Path="src/DevServer.Core/DevServer.Core.csproj" />
+    <Project Path="src/DevServer.Elevation/DevServer.Elevation.csproj" />
+    <Project Path="src/DevServer.Infrastructure/DevServer.Infrastructure.csproj" />
+    <Project Path="src/DevServer.Packages/DevServer.Packages.csproj" />
+    <Project Path="src/DevServer.ServiceHost/DevServer.ServiceHost.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DevServer.Tests/DevServer.Tests.csproj" />
+  </Folder>
+</Solution>

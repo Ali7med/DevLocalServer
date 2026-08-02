@@ -1,0 +1,29 @@
+# MariaDB configuration written by DevServer.
+#
+# Rendered before first start, because the server initializes its data directory from
+# this file and will not start without it. This is the shape that a "unpack it and it
+# runs" declaration format cannot express — see 17-PACKAGE_DECLARATION.md §4.2.
+#
+# Repair rewrites this file and leaves the data directory untouched: `07` restricts a
+# repair to the components related to the reported issue, and the user's data is not
+# one of them.
+
+[mariadbd]
+datadir = "{dataDir}"
+port = {port}
+
+# Bound to the loopback interface only. This is a local development environment
+# (Rule 7): a database reachable from the network is a capability nothing in `01`
+# asks for and a risk the developer did not choose.
+bind-address = 127.0.0.1
+
+character-set-server = utf8mb4
+collation-server = utf8mb4_unicode_ci
+
+# Sized for a development machine, not a server.
+innodb_buffer_pool_size = 256M
+max_connections = 50
+
+[client]
+port = {port}
+default-character-set = utf8mb4

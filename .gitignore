@@ -1,0 +1,139 @@
+﻿# ---------------------------------------------------------------------------
+# DevServer — .gitignore
+#
+# Rule: nothing generated, nothing machine-specific, and no absolute paths ever
+# enter the repository. Machine-specific paths belong in CLAUDE.local.md, which
+# is ignored below.
+# ---------------------------------------------------------------------------
+
+# --- Build output ---
+bin/
+obj/
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+build/
+bld/
+artifacts/
+publish/
+[Pp]ublish[Oo]utput/
+*_i.c
+*_p.c
+*.obj
+*.pch
+*.pdb
+*.pgc
+*.pgd
+*.rsp
+*.sbr
+*.tlb
+*.tli
+*.tlh
+*.tmp
+*.log
+*.vspscc
+*.vssscc
+.builds
+
+# --- Visual Studio ---
+.vs/
+*.suo
+*.user
+*.userosscache
+*.userprefs
+*.sln.docstates
+*.VC.db
+*.VC.VC.opendb
+*.psess
+*.vsp
+*.vspx
+*.sap
+*.svclog
+*.scc
+
+# --- JetBrains Rider ---
+.idea/
+*.sln.iml
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+
+# --- Visual Studio Code ---
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# --- Test and coverage output ---
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+*.trx
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
+coverage*.info
+[Cc]overage[Rr]eport/
+
+# --- NuGet ---
+*.nupkg
+*.snupkg
+# Only a restore folder at the repository root. NOT `**/[Pp]ackages/*` — that pattern is
+# inherited from packages.config, this solution restores through PackageReference, and it
+# matched `src/DevServer.Infrastructure/Packages/` and `tests/DevServer.Tests/Packages/`.
+# Eighteen source files — every step executor, the installation remover and verifier, the
+# package configuration store and their tests — were excluded from version control while
+# building and passing their own tests. That is the one way a file is lost with nothing
+# failing, and it is also why `ctx_tree` reported those directories empty.
+/packages/
+*.nuget.props
+*.nuget.targets
+.nuget/
+
+# --- Packaging and deployment (Phase 6 / future) ---
+*.msix
+*.msixbundle
+*.appx
+*.appxbundle
+*.appxupload
+AppPackages/
+BundleArtifacts/
+_pkginfo.txt
+*.pfx
+*.snk
+
+# --- Crash dumps and profiling ---
+*.dmp
+*.mdmp
+*.dbg
+*.diagsession
+*.nvuser
+
+# --- Local, machine-specific, or secret ---
+# Absolute paths and per-machine settings live here and are never tracked.
+CLAUDE.local.md
+*.local.json
+secrets.json
+.env
+.env.*
+
+# --- Scratch ---
+.smoketest/
+*.orig
+*.rej
+*.bak
+*~
+
+# --- OS noise ---
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store

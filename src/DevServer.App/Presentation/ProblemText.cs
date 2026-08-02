@@ -1,0 +1,70 @@
+using System.Globalization;
+using System.Text;
+using DevServer.App.Resources;
+using DevServer.Core.Results;
+
+namespace DevServer.App.Presentation;
+
+/// <summary>
+/// Turns a reported <see cref="Problem"/> into text a user can read.
+/// </summary>
+/// <remarks>
+/// <para>
+/// This is the boundary described in 14-SOLUTION_ARCHITECTURE.md §17.3 rule 5: the
+/// layers below report stable codes and never choose wording, and the wording is chosen
+/// here — which is what allows the same reported condition to be shown in Arabic or in
+/// English without either layer knowing about the other.
+/// </para>
+/// <para>
+/// <see cref="Problem.Detail"/> is deliberately never used here. It is developer context
+/// for the log; showing it would put paths and exception text in front of the user, which
+/// 11-NON_FUNCTIONAL_REQUIREMENTS.md forbids.
+/// </para>
+/// </remarks>
+internal static class ProblemText
+{
+    /// <summary>
+    /// Resolves the localized description of a problem, falling back to a generic message
+    /// when a code has no text yet.
+    /// </summary>
+    public static string Describe(Problem problem)
+    {
+        ArgumentNullException.ThrowIfNull(problem);
+
+        var key = "Problem_" + ToPascalCase(problem.Code);
+        var text = Strings.Get(key);
+
+        // Strings.Get returns the key when the lookup misses. A code without text is a
+        // gap to be filled, not something to show the user.
+        return string.Equals(text, key, StringComparison.Ordinal)
+            ? Strings.Get("Problem_Unknown")
+            : text;
+    }
+
+    /// <summary>
+    /// Converts a problem code such as <c>configuration.file_corrupt</c> into the
+    /// resource-key fragment <c>ConfigurationFileCorrupt</c>.
+    /// </summary>
+    private static string ToPascalCase(string code)
+    {
+        var builder = new StringBuilder(code.Length);
+        var capitalizeNext = true;
+
+        foreach (var character in code)
+        {
+            if (character is '.' or '_' or '-')
+            {
+                capitalizeNext = true;
+                continue;
+            }
+
+            builder.Append(capitalizeNext
+                ? char.ToUpper(character, CultureInfo.InvariantCulture)
+                : character);
+
+            capitalizeNext = false;
+        }
+
+        return builder.ToString();
+    }
+}

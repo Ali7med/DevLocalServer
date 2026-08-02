@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
+
+  <!--
+    Application manifest — 13-IMPLEMENTATION_PLAN.md slice 1.9.
+
+    Display scaling is declared here and nowhere else. Design tokens make a value
+    replaceable, not scalable (14-SOLUTION_ARCHITECTURE.md §7.2 rule 11): a token
+    holding a fixed size is as wrong at 150% as a literal would be. Without this
+    manifest the process is system-DPI-aware, so WPF renders at the primary
+    monitor's scale and Windows bitmap-stretches everything else — blurred text on
+    any secondary monitor with a different scale, and on any scale change while
+    the application is running.
+
+    ELEVATION: asInvoker, declared rather than defaulted. CR-13 is answered
+    (14-SOLUTION_ARCHITECTURE.md §21): the application runs as a standard user and
+    never requests elevation. It installs under the user's own application data,
+    binds only ports above 1024, starts services as child processes rather than
+    registering them, and touches no system file.
+
+    The reason is not caution for its own sake. This application downloads archives
+    and runs installers (§12.5); doing that with administrative privilege turns a
+    package manager into a remote-code-execution path on the developer's machine —
+    risk R7 at its maximum. The alternative shapes both cost more: running the whole
+    application elevated is that risk, and a separate elevated helper introduces the
+    process boundary §2.1 does not have.
+  -->
+
+  <assemblyIdentity version="1.0.0.0" name="DevServer.app" />
+
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
+    <security>
+      <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <!--
+        Per-monitor v2. The second entry is the pre-Windows-10-1703 fallback and is
+        read only by systems that do not understand the first; both are required for
+        the Windows 10 and Windows 11 range that Rule 17 and `11` define as supported.
+      -->
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2, PerMonitor</dpiAwareness>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+    </windowsSettings>
+  </application>
+
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <!-- Windows 10 and Windows 11 only (Rule 17, 11-NON_FUNCTIONAL_REQUIREMENTS.md). -->
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" />
+    </application>
+  </compatibility>
+
+</assembly>

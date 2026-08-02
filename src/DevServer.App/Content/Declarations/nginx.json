@@ -1,0 +1,118 @@
+{
+  "id": "nginx",
+  "name": "nginx",
+  "type": "WebServer",
+  "placement": "Managed",
+  "descriptionCode": "PackageDescription_Nginx",
+  "revision": "1",
+
+  "versions": [
+    {
+      "version": "1.31.3",
+      "source": "https://nginx.org/download/nginx-1.31.3.zip",
+      "reference": "nginx/1.31.3"
+    },
+    {
+      "version": "1.30.4",
+      "source": "https://nginx.org/download/nginx-1.30.4.zip",
+      "reference": "nginx/1.30.4"
+    }
+  ],
+
+  "dependsOn": [
+    { "id": "php" }
+  ],
+
+  "discovery": {
+    "wellKnown": [
+      { "folder": "LocalApplicationData", "relative": "Programs/nginx/nginx.exe" }
+    ],
+    "path": ["nginx.exe"],
+    "versionProbe": {
+      "executable": "nginx.exe",
+      "argument": "-v",
+      "pattern": "nginx/(\\d+\\.\\d+\\.\\d+)"
+    }
+  },
+
+  "defaults": {
+    "port": "8081"
+  },
+
+  "operations": {
+    "install": [
+      { "kind": "extractArchive", "strip": 1 },
+      { "kind": "ensureDirectory", "path": "{root}/logs" },
+      { "kind": "ensureDirectory", "path": "{root}/temp" },
+      {
+        "kind": "renderTemplate",
+        "template": "nginx.conf.template",
+        "target": "{root}/conf/nginx.conf",
+        "values": {
+          "root": "{root}",
+          "port": "{port}",
+          "documentRoot": "{documentRoot}",
+          "runtimeAddress": "{runtimeAddress}"
+        }
+      },
+      {
+        "kind": "defineService",
+        "executable": "nginx.exe",
+        "arguments": ["-p", "{root}", "-c", "{root}/conf/nginx.conf", "-g", "daemon off;"],
+        "startType": "manual",
+        "account": "localSystem",
+        "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
+      }
+    ],
+
+    "update": [
+      { "kind": "extractArchive", "strip": 1 },
+      { "kind": "ensureDirectory", "path": "{root}/logs" },
+      { "kind": "ensureDirectory", "path": "{root}/temp" },
+      {
+        "kind": "renderTemplate",
+        "template": "nginx.conf.template",
+        "target": "{root}/conf/nginx.conf",
+        "values": {
+          "root": "{root}",
+          "port": "{port}",
+          "documentRoot": "{documentRoot}",
+          "runtimeAddress": "{runtimeAddress}"
+        }
+      },
+      {
+        "kind": "defineService",
+        "executable": "nginx.exe",
+        "arguments": ["-p", "{root}", "-c", "{root}/conf/nginx.conf", "-g", "daemon off;"],
+        "startType": "manual",
+        "account": "localSystem",
+        "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
+      }
+    ],
+
+    "repair": [
+      { "kind": "extractArchive", "strip": 1 },
+      { "kind": "ensureDirectory", "path": "{root}/logs" },
+      { "kind": "ensureDirectory", "path": "{root}/temp" },
+      {
+        "kind": "renderTemplate",
+        "template": "nginx.conf.template",
+        "target": "{root}/conf/nginx.conf",
+        "values": {
+          "root": "{root}",
+          "port": "{port}",
+          "documentRoot": "{documentRoot}",
+          "runtimeAddress": "{runtimeAddress}"
+        }
+      },
+      {
+        "kind": "defineService",
+        "executable": "nginx.exe",
+        "arguments": ["-p", "{root}", "-c", "{root}/conf/nginx.conf", "-g", "daemon off;"],
+        "startType": "manual",
+        "account": "localSystem",
+        "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
+      }
+    ]
+  }
+}

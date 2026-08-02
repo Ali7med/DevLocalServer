@@ -1,0 +1,108 @@
+{
+  "id": "php",
+  "name": "PHP",
+  "type": "Runtime",
+  "descriptionCode": "PackageDescription_Php",
+  "revision": "2",
+
+  "versions": [
+    {
+      "version": "8.5.9",
+      "source": "https://downloads.php.net/~windows/releases/php-8.5.9-nts-Win32-vs17-x64.zip",
+      "reference": "php/8.5.9"
+    },
+    {
+      "version": "8.4.24",
+      "source": "https://downloads.php.net/~windows/releases/php-8.4.24-nts-Win32-vs17-x64.zip",
+      "reference": "php/8.4.24"
+    },
+    {
+      "version": "8.3.33",
+      "source": "https://downloads.php.net/~windows/releases/php-8.3.33-nts-Win32-vs16-x64.zip",
+      "reference": "php/8.3.33"
+    },
+    {
+      "version": "8.2.33",
+      "source": "https://downloads.php.net/~windows/releases/php-8.2.33-nts-Win32-vs16-x64.zip",
+      "reference": "php/8.2.33"
+    }
+  ],
+
+  "discovery": {
+    "wellKnown": [
+      { "folder": "LocalApplicationData", "relative": "Programs/php/php.exe" }
+    ],
+    "path": ["php.exe"],
+    "versionProbe": {
+      "executable": "php.exe",
+      "argument": "-v",
+      "pattern": "PHP (\\d+\\.\\d+\\.\\d+)"
+    }
+  },
+
+  "defaults": {
+    "port": "9000"
+  },
+
+  "operations": {
+    "install": [
+      { "kind": "extractArchive", "strip": 0 },
+      {
+        "kind": "renderTemplate",
+        "template": "php.ini.template",
+        "target": "{root}/php.ini",
+        "values": { "extensionDir": "{root}/ext" }
+      },
+      {
+        "kind": "defineService",
+        "executable": "php-cgi.exe",
+        "arguments": ["-b", "127.0.0.1:{port}"],
+        "environment": { "PHP_FCGI_MAX_REQUESTS": "0" },
+        "displayName": "PHP FastCGI (DevServer)",
+        "startType": "manual",
+        "account": "localSystem",
+        "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
+      }
+    ],
+
+    "update": [
+      { "kind": "extractArchive", "strip": 0 },
+      {
+        "kind": "renderTemplate",
+        "template": "php.ini.template",
+        "target": "{root}/php.ini",
+        "values": { "extensionDir": "{root}/ext" }
+      },
+      {
+        "kind": "defineService",
+        "executable": "php-cgi.exe",
+        "arguments": ["-b", "127.0.0.1:{port}"],
+        "environment": { "PHP_FCGI_MAX_REQUESTS": "0" },
+        "displayName": "PHP FastCGI (DevServer)",
+        "startType": "manual",
+        "account": "localSystem",
+        "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
+      }
+    ],
+
+    "repair": [
+      { "kind": "extractArchive", "strip": 0 },
+      {
+        "kind": "renderTemplate",
+        "template": "php.ini.template",
+        "target": "{root}/php.ini",
+        "values": { "extensionDir": "{root}/ext" }
+      },
+      {
+        "kind": "defineService",
+        "executable": "php-cgi.exe",
+        "arguments": ["-b", "127.0.0.1:{port}"],
+        "environment": { "PHP_FCGI_MAX_REQUESTS": "0" },
+        "displayName": "PHP FastCGI (DevServer)",
+        "startType": "manual",
+        "account": "localSystem",
+        "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
+      }
+    ]
+  }
+}

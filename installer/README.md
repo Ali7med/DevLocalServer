@@ -1,0 +1,86 @@
+# DevServer — distribution pipeline
+
+This folder builds the shippable DevServer installer (CR-8, answered 2026-08-02:
+an installer; unsigned for now; structured so that code signing is a later build
+step, not a redesign).
+
+## What it produces
+
+A single per-user installer, `artifacts\DevServer-<version>-win-x64-setup.exe`:
+
+- Installs to `%LOCALAPPDATA%\Programs\DevServer` — **no UAC at install time**,
+  matching CR-13's standard-user posture. Elevation stays on-demand at runtime
+  (service registration, machine `PATH`), exactly as the app already does it.
+- Bundles the whole self-contained `win-x64` publish, so the machine needs no
+  pre-installed .NET runtime. The payload carries all three executables in the
+  layout the app resolves by path:
+  - `DevServer.exe` — the WPF app.
+  - `DevServer.Elevation.exe` — the elevated helper, **beside** `DevServer.exe`.
+  - `ServiceHost\DevServer.ServiceHost.exe` — the generic service host, in its own
+    subdirectory, **self-contained** (it carries its own runtime, because the
+    Service Control Manager launches it as its own process and sets no
+    `DOTNET_ROOT`).
+  - `Content\` — shipped declarations, templates and the integrity index.
+- Adds a Start Menu shortcut (and an optional, unchecked desktop shortcut).
+- Uninstalls cleanly: it removes the program directory and **leaves the user's data**
+  at `%LOCALAPPDATA%\DevServer` (installed tools, databases, configuration) untouched
+  — that data is the user's, and the app treats it that way.
+
+## The one prerequisite
+
+**Inno Setup 6** (`ISCC.exe`). Nothing else beyond the .NET SDK the repo already uses.
+
+- Download: <https://jrsoftware.org/isdl.php>
+- Or: `winget install --id JRSoftware.InnoSetup`
+- `ISCC.exe` normally lands at `%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe`.
+
+The build script finds `ISCC.exe` on `PATH` or in the default install folder. If it
+is absent, the script still runs the **publish** half to completion and verifies the
+layout, then stops with this pointer instead of failing obscurely.
+
+## How to run it
+
+```powershell
+pwsh installer\build-installer.ps1
+```
+
+What it does, in order:
+
+1. Reads `<Version>` from `Directory.Build.props` — the single source of the version.
+2. Publishes `src\DevServer.App` self-contained for `win-x64` via the committed
+   profile `src\DevServer.App\Properties\PublishProfiles\win-x64.pubxml`, into
+   `artifacts\publish\`.
+3. Verifies the published folder actually contains the three-executable + `ServiceHost\`
+   (self-contained) + `Content\` layout — a missing piece fails here, not on a user's
+   machine.
+4. Compiles `DevServer.iss` with `ISCC.exe`, writing the installer to `artifacts\`.
+
+Useful switch: `-SkipPublish` reuses an existing `artifacts\publish\` and goes
+straight to the ISCC compile, for iterating on the `.iss`.
+
+Both `artifacts\` and `publish\` are git-ignored; nothing generated enters the repo.
+
+## Where signing slots in (when a certificate is bought)
+
+Signing is deliberately staged, not stubbed out. Two things must be signed for a clean
+first run: the three payload executables, and the installer itself. Each uses a SHA-256
+digest and an RFC-3161 timestamp so the signature outlives the certificate. Turning it
+on is uncommenting and supplying a thumbprint — no restructuring:
+
+1. **The three executables**, signed *before* they are bundled — see the commented
+   `Sign-Payload` block in `build-installer.ps1`. The bytes signed there are the bytes
+   ISCC compresses and the user runs, so they must be signed before the compile step.
+
+2. **The installer output**, signed by ISCC via a named sign tool — see the commented
+   `SignTool` / `SignedUninstaller` directives in `DevServer.iss`. Uncomment them and
+   register the command on the ISCC command line:
+
+   ```
+   ISCC.exe installer\DevServer.iss ^
+     "/Sdevserver=signtool.exe sign /sha1 <THUMBPRINT> /fd sha256 ^
+       /tr http://timestamp.digicert.com /td sha256 $f"
+   ```
+
+Until then the deliverable is unsigned and will draw a SmartScreen "unknown publisher"
+prompt on first run — expected, and the reason signing is the next step once a
+certificate (OV, EV, or Azure Trusted Signing) is in hand.

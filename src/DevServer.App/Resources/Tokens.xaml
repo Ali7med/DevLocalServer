@@ -1,0 +1,72 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!--
+        Design tokens: every visual value the application uses.
+
+        Views and component styles reference these; they never contain literals.
+        Values here do NOT change between Light and Dark, so they are consumed with
+        StaticResource. Anything that does change per theme lives in Themes/*.xaml and
+        is consumed with DynamicResource.
+    -->
+
+    <!-- Spacing — 4px grid. Prefer 8 / 12 / 16 / 24 / 32. -->
+    <Thickness x:Key="Space.XS">4</Thickness>
+    <Thickness x:Key="Space.S">8</Thickness>
+    <Thickness x:Key="Space.M">12</Thickness>
+    <Thickness x:Key="Space.L">16</Thickness>
+    <Thickness x:Key="Space.XL">24</Thickness>
+    <Thickness x:Key="Space.XXL">32</Thickness>
+    <Thickness x:Key="Space.Page">32,24</Thickness>
+
+    <!-- Bare numbers, for places that need a double rather than a Thickness. -->
+    <sys:Double x:Key="Size.NavRail">220</sys:Double>
+    <sys:Double x:Key="Size.ContentMaxWidth">880</sys:Double>
+
+    <!--
+        The narrow column a dashboard puts its actions and its locations in. A measure
+        rather than a proportion: it holds a button and a short label at any window width,
+        and a proportional column would grow into a second reading column on a wide screen
+        and squeeze to nothing on a narrow one.
+    -->
+    <sys:Double x:Key="Size.SidePanel">300</sys:Double>
+
+    <!--
+        A status light. Small enough not to compete with the word beside it — which is what
+        actually carries the meaning (`11` forbids colour alone) — and large enough that its
+        outline is legible at 100% scaling.
+    -->
+    <sys:Double x:Key="Size.StatusDot">10</sys:Double>
+
+    <!--
+        Typography scale.
+        Arabic glyphs carry diacritics and descenders that clip in tight rows, so text
+        containers here are sized by content and padding, never by fixed height.
+    -->
+    <sys:Double x:Key="Font.Caption">12</sys:Double>
+    <sys:Double x:Key="Font.Body">14</sys:Double>
+    <sys:Double x:Key="Font.Subtitle">16</sys:Double>
+    <sys:Double x:Key="Font.Title">20</sys:Double>
+    <sys:Double x:Key="Font.Display">28</sys:Double>
+
+    <!-- Segoe UI covers both Latin and Arabic on Windows 10/11. -->
+    <FontFamily x:Key="Font.Family">Segoe UI</FontFamily>
+    <FontFamily x:Key="Font.Mono">Consolas, Courier New</FontFamily>
+
+    <!-- Corner radii -->
+    <CornerRadius x:Key="Radius.S">4</CornerRadius>
+    <CornerRadius x:Key="Radius.M">8</CornerRadius>
+
+    <!--
+        Fully round. WPF clamps a corner radius to half the element, so one value gives a
+        circle at any size — which is what keeps the status light round if its size token
+        ever changes.
+    -->
+    <CornerRadius x:Key="Radius.Round">999</CornerRadius>
+
+    <!-- Motion: fast enough that nobody waits for it. -->
+    <Duration x:Key="Motion.Fast">0:0:0.15</Duration>
+    <Duration x:Key="Motion.Normal">0:0:0.25</Duration>
+
+</ResourceDictionary>

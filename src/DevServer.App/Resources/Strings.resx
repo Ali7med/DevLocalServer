@@ -1,0 +1,1595 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!--
+    Neutral (English) string resources.
+    Every user-visible string in the application lives here or in a sibling culture file.
+    Log messages are NOT localized: logs are read by developers, not by users.
+  -->
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <data name="App_Title" xml:space="preserve">
+    <value>DevServer</value>
+  </data>
+  <data name="App_Subtitle" xml:space="preserve">
+    <value>Local development environment manager</value>
+  </data>
+
+  <data name="Nav_Home" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="Nav_Packages" xml:space="preserve">
+    <value>Packages</value>
+  </data>
+  <data name="Nav_Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+
+  <data name="Home_Title" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="Home_Description" xml:space="preserve">
+    <value>What is installed on this machine, what is running right now, and which version your shell actually resolves.</value>
+  </data>
+  <data name="Home_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Home_CancelLoad" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Home_Loading" xml:space="preserve">
+    <value>Reading what is installed, and asking the machine what each service is doing…</value>
+  </data>
+  <data name="Home_LoadFailed" xml:space="preserve">
+    <value>The overview could not be read. The details were recorded in the log.</value>
+  </data>
+  <data name="Home_Notices_Heading" xml:space="preserve">
+    <value>Reported while reading</value>
+  </data>
+  <data name="Home_Services_Heading" xml:space="preserve">
+    <value>Active services</value>
+  </data>
+  <data name="Home_Services_StopAll" xml:space="preserve">
+    <value>Stop all services</value>
+  </data>
+  <data name="Home_Services_Empty" xml:space="preserve">
+    <value>Nothing installed here declares a service to control.</value>
+  </data>
+  <data name="Home_Services_StopFailed" xml:space="preserve">
+    <value>Some services could not be stopped. What each one is doing now is shown above.</value>
+  </data>
+  <data name="Home_Services_Info" xml:space="preserve">
+    <value>Show details</value>
+  </data>
+  <data name="Home_Services_Terminated" xml:space="preserve">
+    <value>Started here, and no longer running.</value>
+  </data>
+  <data name="Home_Services_RequirementNotRunning" xml:space="preserve">
+    <value>Running, but a service this one needs is not started. Pages it has to hand on will fail until that one is started too.</value>
+  </data>
+  <data name="Home_Tools_Heading" xml:space="preserve">
+    <value>Installed tools</value>
+  </data>
+  <data name="Home_Tools_Empty" xml:space="preserve">
+    <value>Nothing is installed yet. The catalog is where you choose something.</value>
+  </data>
+  <data name="Home_Tools_Installed" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Home_Tools_Resolved" xml:space="preserve">
+    <value>Your shell runs</value>
+  </data>
+  <data name="Home_Tools_ResolvedNone" xml:space="preserve">
+    <value>No installed version is on your search path, so typing this tool's name runs nothing that DevServer installed.</value>
+  </data>
+  <data name="Home_Tools_Switch" xml:space="preserve">
+    <value>Make one of these the version your shell runs</value>
+  </data>
+  <data name="Home_Tools_DefaultRefused" xml:space="preserve">
+    <value>That version could not be made the one your shell runs. The details were recorded in the log.</value>
+  </data>
+  <data name="Home_Tools_Manage" xml:space="preserve">
+    <value>Open package settings</value>
+  </data>
+  <data name="Home_Actions_Heading" xml:space="preserve">
+    <value>Quick actions</value>
+  </data>
+  <data name="Home_Action_Packages" xml:space="preserve">
+    <value>Manage packages</value>
+  </data>
+  <data name="Home_Action_Catalog" xml:space="preserve">
+    <value>Browse the catalog</value>
+  </data>
+  <data name="Home_Action_Services" xml:space="preserve">
+    <value>Manage services</value>
+  </data>
+  <data name="Home_Action_Settings" xml:space="preserve">
+    <value>Application settings</value>
+  </data>
+  <data name="Home_Storage_Heading" xml:space="preserve">
+    <value>Where things are kept</value>
+  </data>
+  <data name="Home_Location_Packages" xml:space="preserve">
+    <value>Installed packages</value>
+  </data>
+  <data name="Home_Location_Cache" xml:space="preserve">
+    <value>Downloaded artifacts</value>
+  </data>
+  <data name="Home_Storage_Used" xml:space="preserve">
+    <value>Disk used</value>
+  </data>
+  <data name="Home_Storage_NotMeasured" xml:space="preserve">
+    <value>Not measured yet</value>
+  </data>
+  <data name="Home_Storage_Measuring" xml:space="preserve">
+    <value>Measuring…</value>
+  </data>
+  <data name="Home_Storage_Unavailable" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
+  <data name="Home_Storage_Bytes" xml:space="preserve">
+    <value>{0} bytes</value>
+  </data>
+  <data name="Home_Storage_Kilobytes" xml:space="preserve">
+    <value>{0} KB</value>
+  </data>
+  <data name="Home_Storage_Megabytes" xml:space="preserve">
+    <value>{0} MB</value>
+  </data>
+  <data name="Home_Storage_Gigabytes" xml:space="preserve">
+    <value>{0} GB</value>
+  </data>
+  <data name="Home_Status_Heading" xml:space="preserve">
+    <value>Core infrastructure</value>
+  </data>
+  <data name="Home_Status_Configuration" xml:space="preserve">
+    <value>Configuration</value>
+  </data>
+  <data name="Home_Status_Storage" xml:space="preserve">
+    <value>Operational store</value>
+  </data>
+  <data name="Home_Status_Logging" xml:space="preserve">
+    <value>Logging</value>
+  </data>
+  <data name="Home_Status_Ready" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="Home_Status_Degraded" xml:space="preserve">
+    <value>Degraded</value>
+  </data>
+  <data name="Home_Locations_Heading" xml:space="preserve">
+    <value>Locations</value>
+  </data>
+  <data name="Home_Location_Configuration" xml:space="preserve">
+    <value>Configuration folder</value>
+  </data>
+  <data name="Home_Location_Data" xml:space="preserve">
+    <value>Data folder</value>
+  </data>
+  <data name="Home_Location_Logs" xml:space="preserve">
+    <value>Log folder</value>
+  </data>
+  <data name="Home_SchemaVersion" xml:space="preserve">
+    <value>Schema version: {0}</value>
+  </data>
+  <data name="Home_StartupNotices_Heading" xml:space="preserve">
+    <value>Startup notices</value>
+  </data>
+  <data name="Home_StartupNotices_None" xml:space="preserve">
+    <value>Startup completed without any reported condition.</value>
+  </data>
+
+  <data name="Settings_Title" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Settings_Description" xml:space="preserve">
+    <value>These settings are stored as a JSON file you can read and edit.</value>
+  </data>
+  <data name="Settings_Appearance_Heading" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="Settings_Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Settings_Language_English" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Settings_Language_Arabic" xml:space="preserve">
+    <value>العربية</value>
+  </data>
+  <data name="Settings_Theme" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="Settings_Theme_Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Settings_Theme_Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Settings_Saved" xml:space="preserve">
+    <value>Settings saved.</value>
+  </data>
+  <data name="Settings_SaveFailed" xml:space="preserve">
+    <value>Settings could not be saved. They were left unchanged.</value>
+  </data>
+
+  <data name="Common_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Common_Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Common_Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+
+  <data name="Error_Unexpected_Title" xml:space="preserve">
+    <value>Something went wrong</value>
+  </data>
+  <data name="Error_Unexpected_Message" xml:space="preserve">
+    <value>An unexpected problem occurred. Details were written to the log file.</value>
+  </data>
+  <data name="Error_Fatal_Title" xml:space="preserve">
+    <value>DevServer cannot start</value>
+  </data>
+  <data name="Error_Fatal_Storage" xml:space="preserve">
+    <value>The operational store could not be opened, so the application cannot continue. Details were written to the log file.</value>
+  </data>
+  <data name="Error_Fatal_Paths" xml:space="preserve">
+    <value>The application data folders could not be created, so the application cannot continue.</value>
+  </data>
+
+  <data name="Problem_Unknown" xml:space="preserve">
+    <value>An unrecognized condition was reported.</value>
+  </data>
+  <data name="Problem_ConfigurationFileUnreadable" xml:space="preserve">
+    <value>A configuration file could not be read. Default settings were applied.</value>
+  </data>
+  <data name="Problem_ConfigurationFileCorrupt" xml:space="preserve">
+    <value>A configuration file is damaged. It was kept for inspection and default settings were applied.</value>
+  </data>
+  <data name="Problem_ConfigurationWriteFailed" xml:space="preserve">
+    <value>A configuration file could not be saved. Your previous settings were kept.</value>
+  </data>
+  <data name="Problem_SettingsUnsupportedVersion" xml:space="preserve">
+    <value>The settings file was written by a different version of DevServer.</value>
+  </data>
+  <data name="Problem_SettingsInvalidLanguage" xml:space="preserve">
+    <value>The stored language is not supported and was not applied.</value>
+  </data>
+  <data name="Problem_SettingsInvalidTheme" xml:space="preserve">
+    <value>The stored theme is not supported and was not applied.</value>
+  </data>
+  <data name="Problem_SettingsInvalidDownloadLocation" xml:space="preserve">
+    <value>The download location is not a valid absolute path and was not applied.</value>
+  </data>
+  <data name="Problem_StorageOpenFailed" xml:space="preserve">
+    <value>The operational store could not be opened.</value>
+  </data>
+  <data name="Problem_StorageMigrationFailed" xml:space="preserve">
+    <value>The operational store could not be brought up to date.</value>
+  </data>
+  <data name="Problem_PathsNotWritable" xml:space="preserve">
+    <value>An application folder could not be created or written to.</value>
+  </data>
+  <data name="Problem_LoggingInitializationFailed" xml:space="preserve">
+    <value>Logging could not be started, so this session will not be recorded to a file.</value>
+  </data>
+  <data name="Problem_DiskUsageUnreadable" xml:space="preserve">
+    <value>A storage folder could not be read, so how much disk it uses is unavailable rather than zero.</value>
+  </data>
+  <data name="Problem_DiskUsagePartiallyMeasured" xml:space="preserve">
+    <value>Part of a storage folder could not be read, so the size shown for it is lower than the real one.</value>
+  </data>
+  <data name="Problem_DiskUsageAreaMissing" xml:space="preserve">
+    <value>A storage folder is not present, so nothing is kept in it yet.</value>
+  </data>
+
+  <!--
+    Operation History — CR-12. The history answers "what did this application do to my
+    machine". These say which half of that answer is missing, because "an error occurred"
+    would leave the user unable to tell a lost record from a lost operation.
+  -->
+  <data name="Problem_HistoryUnavailable" xml:space="preserve">
+    <value>The operation history is not available, so this operation could not be recorded.</value>
+  </data>
+  <data name="Problem_HistoryWriteFailed" xml:space="preserve">
+    <value>This operation could not be added to the history, so it was not carried out.</value>
+  </data>
+  <data name="Problem_HistoryReadFailed" xml:space="preserve">
+    <value>The operation history could not be read.</value>
+  </data>
+  <data name="Problem_HistoryPruneFailed" xml:space="preserve">
+    <value>Old history entries could not be removed. The history is longer than it should be; nothing else is affected.</value>
+  </data>
+
+  <!--
+    Restore points — CR-23. A capture failure stops an operation before it starts; a
+    restore failure means the environment is not back as it was. The two must not read
+    alike, because only the second needs the user to act.
+  -->
+  <data name="Problem_RestorepointCaptureFailed" xml:space="preserve">
+    <value>The current state could not be saved first, so the operation was not started. Nothing was changed.</value>
+  </data>
+  <data name="Problem_RestorepointPathOutsideRoot" xml:space="preserve">
+    <value>A file outside this package's own folder was named, and was not touched.</value>
+  </data>
+  <data name="Problem_RestorepointNotFound" xml:space="preserve">
+    <value>The saved state this operation refers to no longer exists.</value>
+  </data>
+  <data name="Problem_RestorepointManifestCorrupt" xml:space="preserve">
+    <value>A saved state is damaged and cannot be restored from.</value>
+  </data>
+  <data name="Problem_RestorepointPointIncomplete" xml:space="preserve">
+    <value>A saved state is missing part of what it recorded, so it cannot be restored from.</value>
+  </data>
+  <data name="Problem_RestorepointRestoreFailed" xml:space="preserve">
+    <value>The previous state could not be fully put back. This package needs attention before it is used again.</value>
+  </data>
+  <data name="Problem_RestorepointReleaseFailed" xml:space="preserve">
+    <value>A saved state that is no longer needed could not be discarded. It uses disk space; nothing else is affected.</value>
+  </data>
+
+  <!--
+    Installed packages — 14-SOLUTION_ARCHITECTURE.md §10.4, C26. "Already installed" is
+    answered by using it and a failed write is answered by retrying, so they are worded
+    apart.
+  -->
+  <data name="Problem_InstalledPackagesUnavailable" xml:space="preserve">
+    <value>The record of installed packages is not available.</value>
+  </data>
+  <data name="Problem_InstalledPackagesWriteFailed" xml:space="preserve">
+    <value>The record of installed packages could not be updated.</value>
+  </data>
+  <data name="Problem_InstalledPackagesAlreadyRecorded" xml:space="preserve">
+    <value>This version is already installed. It was left as it is.</value>
+  </data>
+
+  <!--
+    Operation pipeline and removal — Rule 6, Rule 13, CR-14. A refusal says what was not
+    done and why; `13` forbids a partial outcome that reads as a complete one.
+  -->
+  <data name="Problem_OperationHasNoSteps" xml:space="preserve">
+    <value>This operation has nothing to do for this package, so it was not started.</value>
+  </data>
+  <data name="Problem_OperationRecordMissing" xml:space="preserve">
+    <value>There is no installation record for this version, so the operation was not started.</value>
+  </data>
+  <data name="Problem_OperationStoppedPartway" xml:space="preserve">
+    <value>The operation stopped part of the way through. What was completed is listed above.</value>
+  </data>
+  <data name="Problem_RemovalPathNotDeleted" xml:space="preserve">
+    <value>Some files could not be deleted and were left in place. Removal can be run again.</value>
+  </data>
+  <!--
+    Installation refusals — CR-23. Installing over an existing version has nothing to put
+    back if it fails, so the refusal names the two things that do replace one.
+  -->
+  <data name="Problem_InstallVersionAlreadyInstalled" xml:space="preserve">
+    <value>This version is already installed. To replace it, remove it first or run an update.</value>
+  </data>
+
+  <!--
+    Retrieval and verification — C38, C44, C45. Wording is chosen so the user's next move
+    differs where the situation differs: a size mismatch invites a retry, a hash mismatch
+    does not, and a placeholder entry is nothing the user can act on at all.
+  -->
+  <data name="Problem_RepositoryLocationInvalid" xml:space="preserve">
+    <value>The download address for this version is not a valid web address, so nothing was downloaded.</value>
+  </data>
+  <data name="Problem_RepositoryLocationNotHttps" xml:space="preserve">
+    <value>This version's download address is not a secure (HTTPS) address. It was refused rather than downloaded over an unprotected connection.</value>
+  </data>
+  <data name="Problem_RepositoryTransportInsecure" xml:space="preserve">
+    <value>The download was redirected onto an unprotected connection, so it was stopped. Nothing was saved.</value>
+  </data>
+  <data name="Problem_RepositoryUnavailable" xml:space="preserve">
+    <value>One of the configured package sources could not be reached, so its results are missing. The others were still used.</value>
+  </data>
+  <data name="Problem_RepositoryRetrievalFailed" xml:space="preserve">
+    <value>The download could not be completed. Check your internet connection and try again.</value>
+  </data>
+  <data name="Problem_RepositorySizeMismatch" xml:space="preserve">
+    <value>The downloaded file is not the size it should be, so it was discarded. This usually means the download was interrupted; try again.</value>
+  </data>
+  <data name="Problem_RepositoryHashMismatch" xml:space="preserve">
+    <value>The downloaded file does not match the file this version is supposed to be, so it was discarded and nothing was installed. Do not simply try again: confirm your network and the download source are trustworthy first.</value>
+  </data>
+  <data name="Problem_RepositoryUnsupportedAlgorithm" xml:space="preserve">
+    <value>The published fingerprint for this version uses a method this build of DevServer cannot check, so the file was not accepted. An application update is needed.</value>
+  </data>
+  <data name="Problem_RepositoryCachePathRejected" xml:space="preserve">
+    <value>No safe place inside the download folder could be worked out for this file, so it was not saved.</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsFileUnreadable" xml:space="preserve">
+    <value>The list of package sources could not be opened. It may be in use by another program, or you may not have permission to read it.</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsFileCorrupt" xml:space="preserve">
+    <value>The list of package sources could not be understood, so it was left untouched rather than replaced. Correct it or delete it to return to the defaults.</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsWriteFailed" xml:space="preserve">
+    <value>The list of package sources could not be saved. Nothing was changed.</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsUnsupportedVersion" xml:space="preserve">
+    <value>The list of package sources was written by a newer version of this application. It was read as far as this version understands it.</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsIdMissing" xml:space="preserve">
+    <value>A package source in the list has no name, so it cannot be used: {0}</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsDuplicateId" xml:space="preserve">
+    <value>Two package sources share the same name, so which one is used first is unclear: {0}</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsUnknownKind" xml:space="preserve">
+    <value>A package source is of a kind this version does not have: {0}</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsOfficialHasDirectory" xml:space="preserve">
+    <value>The official source cannot be pointed at a folder. Each package version carries its own location, so there is nothing here to redirect: {0}</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsCacheDirectoryMissing" xml:space="preserve">
+    <value>The downloaded-files source has no folder set, so nothing can be kept there: {0}</value>
+  </data>
+  <data name="Problem_RepositoryDefinitionsCacheDirectoryUnsupported" xml:space="preserve">
+    <value>This version keeps downloaded files in one folder of its own and cannot be pointed at another, so the list of package sources was not applied. Set that source back to DevServer's own download folder.</value>
+  </data>
+  <data name="Problem_RepositoryCacheWriteFailed" xml:space="preserve">
+    <value>The downloaded file could not be saved to the download folder. Check that folder's free space and permissions.</value>
+  </data>
+  <data name="Problem_RepositoryIntegrityIndexMissing" xml:space="preserve">
+    <value>The list of published fingerprints is missing from this installation of DevServer, so nothing could be verified and nothing was installed. Reinstall DevServer.</value>
+  </data>
+  <data name="Problem_RepositoryIntegrityIndexUnreadable" xml:space="preserve">
+    <value>The list of published fingerprints could not be read, so nothing could be verified. Reinstall DevServer.</value>
+  </data>
+  <data name="Problem_RepositoryIntegrityIndexCorrupt" xml:space="preserve">
+    <value>The list of published fingerprints is damaged, so nothing could be verified. Reinstall DevServer.</value>
+  </data>
+  <data name="Problem_RepositoryIntegrityEntryMissing" xml:space="preserve">
+    <value>There is no published fingerprint for this version, so its file could not be verified and it was not installed.</value>
+  </data>
+  <data name="Problem_RepositoryIntegrityEntryPlaceholder" xml:space="preserve">
+    <value>DevServer shipped without a real published fingerprint for this version, so it refuses to install it. There is nothing you can do about this; wait for a DevServer update that adds it, and choose another version in the meantime.</value>
+  </data>
+  <data name="Problem_RepositoryIntegrityEntryInvalid" xml:space="preserve">
+    <value>The published fingerprint for this version cannot be used, so the file could not be verified and nothing was installed. An application update is needed.</value>
+  </data>
+
+  <!--
+    Installation steps — C37, §15.3. A step that refuses says what was left untouched,
+    because "installation failed" leaves the user unable to tell a stopped installation
+    from a half-finished one.
+  -->
+  <data name="Problem_StepUnknownKind" xml:space="preserve">
+    <value>This package asks for an installation step DevServer does not know how to carry out, so nothing was changed. A newer version of DevServer may be needed.</value>
+  </data>
+  <data name="Problem_StepParameterMissing" xml:space="preserve">
+    <value>An installation step is missing something it needs, so it was not carried out.</value>
+  </data>
+  <data name="Problem_StepParameterInvalid" xml:space="preserve">
+    <value>An installation step was given something it cannot use, so it was not carried out.</value>
+  </data>
+  <data name="Problem_StepPathOutsideRoot" xml:space="preserve">
+    <value>An installation step named a location outside this package's own folder, so it was refused. Nothing outside that folder was touched.</value>
+  </data>
+  <data name="Problem_StepArchiveUnreadable" xml:space="preserve">
+    <value>The downloaded archive could not be opened. It is most likely incomplete; downloading it again usually settles it.</value>
+  </data>
+  <data name="Problem_StepArchiveEntryEscapesRoot" xml:space="preserve">
+    <value>The archive tried to write files outside this package's own folder. The installation was stopped and nothing outside that folder was written. Do not install this package again until you trust where it came from.</value>
+  </data>
+  <data name="Problem_StepExtractFailed" xml:space="preserve">
+    <value>The archive could not be fully unpacked. Check the installation folder's free space and permissions.</value>
+  </data>
+  <data name="Problem_StepDirectoryCreateFailed" xml:space="preserve">
+    <value>A folder this package needs could not be created. Check the installation folder's permissions.</value>
+  </data>
+  <data name="Problem_StepArtifactPlaceFailed" xml:space="preserve">
+    <value>The downloaded file could not be copied into this package's folder. Check the folder's free space and permissions, and close the tool if it is running.</value>
+  </data>
+  <data name="Problem_StepTemplateMissing" xml:space="preserve">
+    <value>A configuration file this package needs is missing from DevServer itself, so the package could not be set up. An application update is needed.</value>
+  </data>
+  <data name="Problem_StepTemplatePlaceholderUnresolved" xml:space="preserve">
+    <value>A setting in this package's configuration file had no value to fill in, so the file was not written. Written as it stood, the package would not have started correctly.</value>
+  </data>
+  <data name="Problem_StepTemplateWriteFailed" xml:space="preserve">
+    <value>This package's configuration file could not be written. Check the installation folder's free space and permissions.</value>
+  </data>
+  <data name="Problem_StepExecutableMissing" xml:space="preserve">
+    <value>A program this installation step has to run is not where it was expected, so the step was not carried out.</value>
+  </data>
+  <data name="Problem_StepProcessStartFailed" xml:space="preserve">
+    <value>A program this installation needs could not be started.</value>
+  </data>
+  <data name="Problem_StepProcessTimedOut" xml:space="preserve">
+    <value>A step of this installation took longer than it is allowed to and was stopped.</value>
+  </data>
+  <data name="Problem_StepProcessExitCode" xml:space="preserve">
+    <value>A step of this installation finished and reported that it did not succeed.</value>
+  </data>
+  <data name="Problem_StepServiceDefinitionInvalid" xml:space="preserve">
+    <value>This package's Windows service description cannot be used as written, so the service was not set up.</value>
+  </data>
+
+  <!--
+    One installed version's own settings — CR-5. Absent, damaged and locked are three
+    different situations with three different answers, so they are worded apart.
+  -->
+  <data name="Problem_PackageConfigurationMissing" xml:space="preserve">
+    <value>This installed version has no settings file. The installation is incomplete and needs to be repaired.</value>
+  </data>
+  <data name="Problem_PackageConfigurationCorrupt" xml:space="preserve">
+    <value>The settings file of this installed version is damaged and could not be read.</value>
+  </data>
+  <data name="Problem_PackageConfigurationUnsupportedVersion" xml:space="preserve">
+    <value>The settings file of this installed version was written by a newer version of DevServer and cannot be read by this one.</value>
+  </data>
+  <data name="Problem_PackageConfigurationUnreadable" xml:space="preserve">
+    <value>The settings file of this installed version could not be read. It may be open in another program; try again.</value>
+  </data>
+  <data name="Problem_PackageConfigurationWriteFailed" xml:space="preserve">
+    <value>The settings of this installed version could not be saved. The previous values were kept.</value>
+  </data>
+  <data name="Problem_PackageConfigurationIdentityMismatch" xml:space="preserve">
+    <value>The settings file in this folder belongs to a different package or version, so it was not used. This folder was most likely copied rather than installed.</value>
+  </data>
+  <data name="Problem_PackageConfigurationPathOutsideRoot" xml:space="preserve">
+    <value>The folder named for this version's settings is not one DevServer may read or write inside, so nothing was read and nothing was written.</value>
+  </data>
+  <!--
+    Discovery — §13.1. Warnings, not errors: a copy found outside DevServer is useful
+    news even when its version cannot be confirmed. "Not found" and "could not look" are
+    worded apart because only one of them says the machine is clear.
+  -->
+  <data name="Problem_DiscoveryProbeFailed" xml:space="preserve">
+    <value>This package could not be searched for on your computer, so a copy installed outside DevServer may not be listed.</value>
+  </data>
+  <data name="Problem_DiscoveryVersionNotDeclared" xml:space="preserve">
+    <value>A copy of this package was found on your computer, but DevServer does not know how to ask it for its version, so the version is shown as unknown.</value>
+  </data>
+  <data name="Problem_DiscoveryVersionUnknown" xml:space="preserve">
+    <value>A copy of this package was found on your computer, but it did not report a version, so the version is shown as unknown.</value>
+  </data>
+
+  <!--
+    Resolving an installed version — Rule 12. "Nothing installed" and "not that version"
+    lead the user to different actions, so they never share a line.
+  -->
+  <data name="Problem_PackageNotInstalled" xml:space="preserve">
+    <value>This package is not installed, so there is no version to use. Install it first.</value>
+  </data>
+  <data name="Problem_RequestedVersionNotInstalled" xml:space="preserve">
+    <value>The version asked for is not installed. No other version was used in its place, because a project pinned to one version must not silently get another.</value>
+  </data>
+
+  <!--
+    Broken package definitions — `17` §3.5. These are faults in what DevServer itself
+    ships, and the user can do nothing about any of them. So each line says the same two
+    things the user actually needs: this package cannot be used, and the rest still can.
+    What a JSON reader objected to belongs in the log (`11`), never here.
+  -->
+  <data name="Problem_PackageNotInCatalog" xml:space="preserve">
+    <value>This package is not available in this version of DevServer.</value>
+  </data>
+  <data name="Problem_DeclarationDuplicateId" xml:space="preserve">
+    <value>Two packages that ship with DevServer claim the same name. The first was kept and the second was ignored. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationEmpty" xml:space="preserve">
+    <value>The definition of one package that ships with DevServer is empty, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationMalformed" xml:space="preserve">
+    <value>The definition of one package that ships with DevServer is damaged and could not be read, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationIdInvalid" xml:space="preserve">
+    <value>The definition of one package that ships with DevServer carries no usable name, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationTypeInvalid" xml:space="preserve">
+    <value>One package definition describes a kind of package this version of DevServer does not support, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationDependencyIdInvalid" xml:space="preserve">
+    <value>One package definition names a package it requires in a way DevServer cannot read, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationConflictIdInvalid" xml:space="preserve">
+    <value>One package definition names a package it conflicts with in a way DevServer cannot read, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationOperationNotArray" xml:space="preserve">
+    <value>One package definition describes an operation in a form DevServer cannot read, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationUnknownStepKind" xml:space="preserve">
+    <value>One package definition asks for an installation step this version of DevServer does not support, so that package cannot be used. A newer version of DevServer may add it. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationNameMissing" xml:space="preserve">
+    <value>One package definition has no name to display, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationRevisionMissing" xml:space="preserve">
+    <value>One package definition does not say which revision it is, so DevServer could not tell later whether it had changed. That package cannot be used; other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationNoVersions" xml:space="preserve">
+    <value>One package definition offers no versions to install, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationNoInstallOperation" xml:space="preserve">
+    <value>One package definition does not describe how to install it, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationUnknownOperation" xml:space="preserve">
+    <value>One package definition describes an operation DevServer does not perform, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationEmptyOperation" xml:space="preserve">
+    <value>One package definition declares an operation with nothing in it, which would report success without doing anything. That package cannot be used; other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationVersionMissing" xml:space="preserve">
+    <value>A version listed in one package definition has no version number, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationSourceMissing" xml:space="preserve">
+    <value>A version listed in one package definition has no download address, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationIntegrityReferenceMissing" xml:space="preserve">
+    <value>A version listed in one package definition has nothing its download could be checked against, so it could never have been verified. That package cannot be used; other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationReadinessPortMissing" xml:space="preserve">
+    <value>One package definition says its service is ready when a port opens, but does not say which port. That package cannot be used; other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationInstallerTargetMissing" xml:space="preserve">
+    <value>One package definition does not point its installer at the folder DevServer manages, so it could have installed anywhere on your computer. That package cannot be used; other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationStripNegative" xml:space="preserve">
+    <value>One package definition asks to remove a negative number of folder levels from its archive, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationProbePatternMissing" xml:space="preserve">
+    <value>One package definition does not say how to read the version its program reports, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationPathMissing" xml:space="preserve">
+    <value>One package definition leaves out a file or folder it needs, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationPathNotRelative" xml:space="preserve">
+    <value>One package definition names a fixed location on your computer instead of a place inside its own folder, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationPathEscapesRoot" xml:space="preserve">
+    <value>One package definition names a location outside its own folder, so that package cannot be used. Nothing was installed and nothing outside that folder was touched. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationUnknownPlaceholder" xml:space="preserve">
+    <value>One package definition uses a substitution DevServer does not recognize, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationTimeoutNotPositive" xml:space="preserve">
+    <value>One package definition sets a time limit of zero or less, which would leave a step free to run without end. That package cannot be used; other packages are unaffected.</value>
+  </data>
+
+  <!--
+    Preparing the steps of an operation, before any of them runs. Each of these stops the
+    operation with nothing changed, which is what the wording has to make certain of.
+  -->
+  <data name="Problem_StepValueUnresolved" xml:space="preserve">
+    <value>A value an installation step needs could not be filled in, so the operation was not started and nothing was changed.</value>
+  </data>
+  <data name="Problem_StepArtifactMissing" xml:space="preserve">
+    <value>An installation step needs the downloaded file and it was not available, so the operation was not started and nothing was changed.</value>
+  </data>
+  <data name="Problem_StepKindNotResolvable" xml:space="preserve">
+    <value>An installation step asks for something this version of DevServer cannot prepare, so the operation was not started and nothing was changed.</value>
+  </data>
+
+  <!--
+    Operation planning. Raised while working out what an operation would do, before
+    anything is approved, retrieved or changed.
+  -->
+  <data name="Problem_PlanVersionNotDeclared" xml:space="preserve">
+    <value>That version is not one this package offers, so nothing was installed. Choose a version from the list rather than typing one.</value>
+  </data>
+  <data name="Problem_PlanOperationNotDeclared" xml:space="preserve">
+    <value>This package does not support that operation, so nothing was attempted.</value>
+  </data>
+  <data name="Problem_PlanDeclarationChanged" xml:space="preserve">
+    <value>The package details changed while you were deciding, so the operation was stopped before it began. Nothing was changed; try again.</value>
+  </data>
+  <data name="Problem_PlanStepsNotAsApproved" xml:space="preserve">
+    <value>The work to be done no longer matched what you approved, so it was stopped before any of it ran. Nothing was changed.</value>
+  </data>
+
+  <!--
+    CR-14 rule 5 makes a removal name what it breaks, and rule 5 also says dependants are
+    never used to block. So this says plainly that the list could not be drawn, rather than
+    letting an approval that names nothing be read as "nothing depends on this". Raised as
+    CR-29.
+  -->
+  <data name="Problem_DeclarationPlacementInvalid" xml:space="preserve">
+    <value>A package declaration asks to be installed in a way this build does not recognise. It can only be a managed package, kept inside DevServer's own folder, or a shared tool placed where your shell can find it. The package was not loaded.</value>
+  </data>
+  <data name="Problem_InstallSharedProgramsRootMissing" xml:space="preserve">
+    <value>This package is meant to be installed where your shell can find it, and no such location was given, so the installation was refused. Installing it inside DevServer's own folder instead would have left you with a tool that works and that nothing can find.</value>
+  </data>
+  <data name="Problem_PathUserNotWritable" xml:space="preserve">
+    <value>The package is installed and working, but your search path could not be updated, so typing its name in a terminal may still run an older copy or nothing at all. You can add the folder shown above to your PATH yourself.</value>
+  </data>
+  <data name="Problem_RemovalDependantsUnknown" xml:space="preserve">
+    <value>This version of DevServer cannot work out which other packages still need this one, so a removal cannot list what it may break. The removal still goes ahead — it is your machine — but check anything you know depends on this package yourself.</value>
+  </data>
+  <!--
+    CR-28: a repair rebuilds the version that is installed, from that version's own
+    download. If the package no longer offers it, there is nothing safe to repair from —
+    repairing from a different version would quietly change which version is installed.
+  -->
+  <data name="Problem_PlanInstalledVersionNotDeclared" xml:space="preserve">
+    <value>This package no longer offers the version you have installed, so there is nothing to repair it from and nothing was changed. Install a version the package still offers instead.</value>
+  </data>
+  <!--
+    CR-29b: an operation that substitutes a setting the developer chooses — a port, say —
+    is refused before it asks for anything, rather than started and abandoned half-way.
+    Worded as a thing to finish rather than as a fault, because it is: the screen shows the
+    settings above the buttons and nothing was touched.
+  -->
+  <data name="Problem_PlanValueNotSupplied" xml:space="preserve">
+    <value>This package needs a setting that has not been filled in yet, so nothing was started and nothing on your machine was changed. Fill in the settings shown with the package and try again.</value>
+  </data>
+  <data name="Problem_PlanDataDirectoryNotSupplied" xml:space="preserve">
+    <value>This package keeps its data in a folder outside its own, and DevServer was not told where that folder is, so the operation was refused before it began. This is a fault in DevServer rather than something you can fill in.</value>
+  </data>
+  <!--
+    A declaration suggesting a value for something the operation decides for itself — which
+    version is being installed, where it is going. Shipped content, so the user cannot fix
+    it; they are told the package was not loaded rather than left wondering why it is
+    missing.
+  -->
+  <data name="Problem_DeclarationDefaultNotConfigurable" xml:space="preserve">
+    <value>A package declaration suggests a value for something it does not get to choose, such as the version being installed. The package was not loaded.</value>
+  </data>
+
+
+  <data name="Approval_Title" xml:space="preserve">
+    <value>Confirm changes</value>
+  </data>
+  <data name="Approval_Component" xml:space="preserve">
+    <value>Component: {0}</value>
+  </data>
+  <data name="Approval_Effects_Heading" xml:space="preserve">
+    <value>The following changes will be made:</value>
+  </data>
+  <data name="Approval_Question" xml:space="preserve">
+    <value>Do you want to continue?</value>
+  </data>
+  <data name="Approval_Effect_Create" xml:space="preserve">
+    <value>• Create: {0}</value>
+  </data>
+  <data name="Approval_Effect_Retrieve" xml:space="preserve">
+    <value>• Download from the internet: {0}</value>
+  </data>
+  <data name="Approval_Effect_Overwrite" xml:space="preserve">
+    <value>• Overwrite: {0}</value>
+  </data>
+  <data name="Approval_Effect_Delete" xml:space="preserve">
+    <value>• Delete: {0}</value>
+  </data>
+  <data name="Approval_Effect_StopService" xml:space="preserve">
+    <value>• Stop: {0}</value>
+  </data>
+  <data name="Approval_Effect_StartService" xml:space="preserve">
+    <value>• Start: {0}</value>
+  </data>
+  <data name="Approval_Effect_ChangeConfiguration" xml:space="preserve">
+    <value>• Change setting: {0}</value>
+  </data>
+  <!--
+    CR-14 rule 5: a removal names what it breaks. This line is the only place the user is
+    told, so it says what will be left wrong rather than merely naming the package.
+  -->
+  <data name="Approval_Effect_BreakDependency" xml:space="preserve">
+    <value>• Leave broken — this package still needs what is being removed: {0}</value>
+  </data>
+  <data name="Approval_Effect_DiscardConfiguration" xml:space="preserve">
+    <value>• Not kept — the new version no longer has this setting, so your value for it will be lost: {0}</value>
+  </data>
+  <data name="Approval_Operation_PackageRemove" xml:space="preserve">
+    <value>This will remove an installed package.</value>
+  </data>
+  <data name="Approval_Operation_PackageInstall" xml:space="preserve">
+    <value>This will install a package on your machine.</value>
+  </data>
+  <data name="Approval_Operation_PackageUpdate" xml:space="preserve">
+    <value>This will install a newer version. The version you have now is kept.</value>
+  </data>
+  <data name="Approval_Operation_PackageRepair" xml:space="preserve">
+    <value>This will repair an installed package.</value>
+  </data>
+  <data name="Approval_Operation_EnvironmentRepair" xml:space="preserve">
+    <value>This will repair the development environment.</value>
+  </data>
+  <data name="Approval_Operation_ProjectRemove" xml:space="preserve">
+    <value>This will remove a registered project.</value>
+  </data>
+  <!--
+    Repair approvals. Package repair already has its wording from Wave 2 — the repair a
+    finding recommends is the same operation, so it reuses that key rather than adding a
+    second name for one thing.
+  -->
+  <data name="Approval_Operation_ConfigurationReset" xml:space="preserve">
+    <value>Reset this package's settings</value>
+  </data>
+
+  <!-- Diagnostics and repair — `07`, Wave 5. -->
+  <data name="Problem_DiagnosticInstallationFilesMissing" xml:space="preserve">
+    <value>Files this package installed are missing, so it cannot run until it is repaired.</value>
+  </data>
+  <data name="Problem_DiagnosticConfigurationUnreadable" xml:space="preserve">
+    <value>This package's settings cannot be read, so it will not start.</value>
+  </data>
+  <data name="Problem_DiagnosticConfigurationRevisionChanged" xml:space="preserve">
+    <value>These settings were created for an earlier definition of this package. They still work; review them when convenient.</value>
+  </data>
+  <data name="Problem_DiagnosticPortInUse" xml:space="preserve">
+    <value>The port this service needs is already being used by something else on this computer.</value>
+  </data>
+  <data name="Problem_DiagnosticRuleFailed" xml:space="preserve">
+    <value>One check could not be completed. The remaining checks still ran.</value>
+  </data>
+  <data name="Problem_DiagnosticProjectSystemUnavailable" xml:space="preserve">
+    <value>Project checks are not available in this version, so nothing was examined for them.</value>
+  </data>
+  <data name="Problem_DiagnosticServiceManagerUnavailable" xml:space="preserve">
+    <value>Service checks are not available in this version, so nothing was examined for them.</value>
+  </data>
+  <data name="Problem_DiagnosticHistoryWriteFailed" xml:space="preserve">
+    <value>The results are shown above but could not be saved to the history.</value>
+  </data>
+  <data name="Problem_RepairNotSupported" xml:space="preserve">
+    <value>There is no repair available for this problem.</value>
+  </data>
+  <data name="Problem_RepairNotApproved" xml:space="preserve">
+    <value>The repair was not approved, so nothing was changed.</value>
+  </data>
+  <data name="Problem_RepairDidNotResolve" xml:space="preserve">
+    <value>The repair finished, but the problem is still there.</value>
+  </data>
+  <data name="Problem_RepairRolledBack" xml:space="preserve">
+    <value>The repair failed and everything was put back as it was.</value>
+  </data>
+  <data name="Problem_RepairRollbackFailed" xml:space="preserve">
+    <value>The repair failed and could not be undone. Review the log file before continuing.</value>
+  </data>
+
+  <!--
+    Development environments — `14` §6.10, CR-2, CR-3, CR-24. Written about the user's
+    situation, never about the store or the layer that noticed: `11` keeps class names and
+    SQL text out of the screen, and Problem.Detail carries them to the log instead.
+  -->
+  <data name="Problem_EnvironmentNameMissing" xml:space="preserve">
+    <value>This environment needs a name before it can be saved.</value>
+  </data>
+  <data name="Problem_EnvironmentDuplicateSuppliedPackage" xml:space="preserve">
+    <value>This environment lists the same package twice. Keep the one version you want it to use and remove the other.</value>
+  </data>
+  <data name="Problem_EnvironmentPackageNotInstalled" xml:space="preserve">
+    <value>This environment needs a package that is not installed on this computer. Install it, then the environment is ready to use.</value>
+  </data>
+  <data name="Problem_EnvironmentPackageVersionUnavailable" xml:space="preserve">
+    <value>This package is installed, but not the version this environment asks for. Add that version, or point the environment at a version you already have.</value>
+  </data>
+  <data name="Problem_EnvironmentActivationUnavailable" xml:space="preserve">
+    <value>Starting and stopping an environment's services is not part of this version yet. Nothing went wrong, and there is nothing to try again — everything else about this environment still works.</value>
+  </data>
+  <data name="Problem_EnvironmentUnavailable" xml:space="preserve">
+    <value>Environments cannot be reached right now. Restart the application and try again.</value>
+  </data>
+  <data name="Problem_EnvironmentReadFailed" xml:space="preserve">
+    <value>This environment could not be opened. Whether it still exists is unknown, so nothing about it was changed.</value>
+  </data>
+  <data name="Problem_EnvironmentNotFound" xml:space="preserve">
+    <value>This environment no longer exists. It may have been deleted since it was last opened.</value>
+  </data>
+  <data name="Problem_EnvironmentWriteFailed" xml:space="preserve">
+    <value>The change to this environment could not be saved, so the environment is as it was before.</value>
+  </data>
+  <data name="Problem_EnvironmentAlreadyDefined" xml:space="preserve">
+    <value>An environment with this identity already exists. It was left untouched rather than replaced.</value>
+  </data>
+  <data name="Problem_ProjectNameMissing" xml:space="preserve">
+    <value>This project needs a name. The name is what identifies it on screen, so it cannot be left blank.</value>
+  </data>
+  <data name="Problem_ProjectLocationMissing" xml:space="preserve">
+    <value>No folder was chosen for this project. Choose the folder that holds its files.</value>
+  </data>
+  <data name="Problem_ProjectLocationNotFound" xml:space="preserve">
+    <value>That folder does not exist. Check whether it was moved or renamed, then choose it again.</value>
+  </data>
+  <data name="Problem_ProjectLocationNotADirectory" xml:space="preserve">
+    <value>That is a file, not a folder. Choose the folder that holds the project's files.</value>
+  </data>
+  <data name="Problem_ProjectLocationUnreadable" xml:space="preserve">
+    <value>That location could not be opened. Check that the path is valid and that you have access to it.</value>
+  </data>
+  <data name="Problem_ProjectTypeUnsupported" xml:space="preserve">
+    <value>This project needs a type before it can be registered. Choose one and try again.</value>
+  </data>
+  <data name="Problem_ProjectTypeIdentificationUnavailable" xml:space="preserve">
+    <value>The project type could not be worked out from the folder's contents. Choose the type yourself to continue.</value>
+  </data>
+  <data name="Problem_ProjectNotFound" xml:space="preserve">
+    <value>This project is no longer registered. It may have been removed since the list was last opened.</value>
+  </data>
+  <data name="Problem_ProjectReadFailed" xml:space="preserve">
+    <value>This project could not be opened. Whether it is still registered is unknown, so nothing about it was changed.</value>
+  </data>
+  <data name="Problem_ProjectWriteFailed" xml:space="preserve">
+    <value>The change to this project could not be saved, so the project is as it was before.</value>
+  </data>
+  <data name="Problem_ProjectAlreadyRegistered" xml:space="preserve">
+    <value>A project with this identity is already registered. It was left untouched rather than replaced.</value>
+  </data>
+  <data name="Problem_ProjectUnavailable" xml:space="preserve">
+    <value>Registered projects are not available right now. Restarting the application usually restores them.</value>
+  </data>
+  <data name="Problem_ProjectConfigurationKeyBlank" xml:space="preserve">
+    <value>A setting was given without a name. Name it or remove it and save again; nothing was changed.</value>
+  </data>
+  <data name="Problem_ProjectConfigurationUnreadable" xml:space="preserve">
+    <value>This project's settings could not be read. They were left as they are rather than replaced with empty ones.</value>
+  </data>
+  <data name="Problem_ProjectConfigurationWriteFailed" xml:space="preserve">
+    <value>These settings could not be saved, so the project's previous settings are still in force.</value>
+  </data>
+  <data name="Problem_ProjectFilesDeletionNotApproved" xml:space="preserve">
+    <value>The project was removed from the application and its files were kept, because the deletion was not confirmed.</value>
+  </data>
+  <data name="Problem_ProjectFilesNotDeleted" xml:space="preserve">
+    <value>Part of the project folder could not be deleted. Close anything still using those files, then remove what remains.</value>
+  </data>
+  <data name="Problem_ProjectLocationRefusedForDeletion" xml:space="preserve">
+    <value>This folder is the root of a drive, so it will not be deleted. Only a project's own folder can be removed this way.</value>
+  </data>
+  <data name="Problem_ProjectDuplicateRequirement" xml:space="preserve">
+    <value>This project lists the same package more than once. Keep one entry for each package, with the version range you need.</value>
+  </data>
+  <data name="Problem_ProjectRequirementNotInstalled" xml:space="preserve">
+    <value>A package this project needs is not installed. Install it, then check the project again.</value>
+  </data>
+  <data name="Problem_ProjectRequirementVersionUnavailable" xml:space="preserve">
+    <value>A package this project needs is installed, but not at a version the project accepts. Install a version within the range it asks for.</value>
+  </data>
+
+  <!--
+    The Packages screen. It reports what is known about each Package and carries out the
+    four operations on one. Nothing here promises an outcome: every sentence below either
+    states a fact that was established or explains something that did not happen.
+  -->
+  <data name="Packages_Title" xml:space="preserve">
+    <value>Packages</value>
+  </data>
+  <data name="Packages_Description" xml:space="preserve">
+    <value>Every package this application knows about, what is installed of it, and which of its versions can actually be obtained — and from here you can install, update, remove and repair one.</value>
+  </data>
+  <data name="Packages_List_Heading" xml:space="preserve">
+    <value>Catalog</value>
+  </data>
+  <data name="Packages_Loading" xml:space="preserve">
+    <value>Reading the package list…</value>
+  </data>
+  <data name="Packages_Empty" xml:space="preserve">
+    <value>The catalog contains no packages.</value>
+  </data>
+  <data name="Packages_LoadFailed" xml:space="preserve">
+    <value>The package list could not be read. What went wrong was written to the log.</value>
+  </data>
+  <data name="Packages_Notices_Heading" xml:space="preserve">
+    <value>Reported while reading the list</value>
+  </data>
+  <data name="Packages_Refresh" xml:space="preserve">
+    <value>Read again</value>
+  </data>
+  <data name="Packages_CancelLoad" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Packages_NoSelection" xml:space="preserve">
+    <value>Choose a package to see what is known about it.</value>
+  </data>
+  <data name="Packages_Field_InstalledVersion" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Packages_Field_LatestVersion" xml:space="preserve">
+    <value>Latest available</value>
+  </data>
+  <data name="Packages_Install_State_NotInstalled" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+  <data name="Packages_Install_State_Installed" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Packages_Install_State_UpdateAvailable" xml:space="preserve">
+    <value>Update available</value>
+  </data>
+  <data name="Packages_LatestNote" xml:space="preserve">
+    <value>"Latest available" is the newest version DevServer's own catalog lists. It is not a check with the vendor: the list is read from this installation and costs no network traffic.</value>
+  </data>
+  <data name="Packages_Field_Type" xml:space="preserve">
+    <value>Kind</value>
+  </data>
+  <data name="Packages_Field_State" xml:space="preserve">
+    <value>State</value>
+  </data>
+  <data name="Packages_Field_InstalledVersions" xml:space="preserve">
+    <value>Installed versions</value>
+  </data>
+  <data name="Packages_Field_InstallPath" xml:space="preserve">
+    <value>Installed at</value>
+  </data>
+  <data name="Packages_MakeDefault" xml:space="preserve">
+    <value>Use this version by default</value>
+  </data>
+  <data name="Packages_TakePrecedence" xml:space="preserve">
+    <value>Make Windows use this version</value>
+  </data>
+  <data name="Packages_Outcome_Precedence_Refused" xml:space="preserve">
+    <value>Windows was not changed. This version is still installed — your shell will keep running the other copy.</value>
+  </data>
+  <data name="Problem_ElevationDeclined" xml:space="preserve">
+    <value>You declined the administrator prompt, so nothing on the machine was changed. The package is installed and working; only which copy your shell runs is unchanged.</value>
+  </data>
+  <data name="Problem_ElevationHelperMissing" xml:space="preserve">
+    <value>The component that performs administrator-level changes is not installed beside DevServer, so this change cannot be made. Everything that does not need administrator rights still works.</value>
+  </data>
+  <data name="Problem_PathMachineNotWritable" xml:space="preserve">
+    <value>The machine-wide search path could not be written even with administrator rights. Nothing was changed.</value>
+  </data>
+  <data name="Packages_Shadowed_Machine" xml:space="preserve">
+    <value>Your shell will not run this version. Typing "{0}" runs the copy in {1}, which is installed for the whole machine and therefore comes first on the search path. DevServer cannot change that without administrator rights — uninstall that copy, or keep using it.</value>
+  </data>
+  <data name="Packages_Shadowed_User" xml:space="preserve">
+    <value>Your shell will not run this version. Typing "{0}" runs the copy in {1}, which comes earlier on your search path. You can reorder or remove that entry yourself.</value>
+  </data>
+  <data name="Packages_IsDefault" xml:space="preserve">
+    <value>This version is on your PATH — it is the one your shell runs.</value>
+  </data>
+  <data name="Packages_Outcome_Default_Refused" xml:space="preserve">
+    <value>The default version was not changed.</value>
+  </data>
+  <data name="Packages_Outcome_Choices_Refused" xml:space="preserve">
+    <value>The list of shown packages was not saved.</value>
+  </data>
+  <data name="Packages_Choose_Heading" xml:space="preserve">
+    <value>Show in the list</value>
+  </data>
+  <data name="Packages_Choose_Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="Packages_Choose_Installed" xml:space="preserve">
+    <value>Installed packages are always shown, so they can still be updated or removed.</value>
+  </data>
+  <data name="Packages_Field_ResolvedVersion" xml:space="preserve">
+    <value>Version in use</value>
+  </data>
+  <data name="Packages_Field_Update" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="Packages_Field_UpdateTo" xml:space="preserve">
+    <value>Would move to</value>
+  </data>
+  <data name="Packages_Versions_Heading" xml:space="preserve">
+    <value>Declared versions</value>
+  </data>
+  <data name="Packages_Versions_None" xml:space="preserve">
+    <value>This package declares no versions.</value>
+  </data>
+  <data name="Packages_NotInstalled" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+  <data name="Packages_None" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="Packages_Cached" xml:space="preserve">
+    <value>Already on this machine</value>
+  </data>
+  <data name="Packages_Obtainable" xml:space="preserve">
+    <value>{0} of {1} declared versions can be obtained.</value>
+  </data>
+
+  <!--
+    The four operations. Every label is a verb the user is about to cause, and no label
+    promises a result — what actually happened is said afterwards, by the outcome below.
+  -->
+  <data name="Packages_Actions_Heading" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+
+  <!--
+    CR-29b: the settings a package's own declaration substitutes. Shown above the four
+    buttons because they have to be decided before any of them runs — a value missing here
+    is refused before the package is asked to do anything, so the fields and the controls
+    they gate belong beside one another.
+
+    One label per value name. A name with no text here is shown as the declaration writes
+    it, which reads as untranslated because it is; the fix is a key, not a fallback
+    sentence.
+  -->
+  <data name="Packages_Values_Heading" xml:space="preserve">
+    <value>Settings this package needs</value>
+  </data>
+  <data name="Packages_Values_Note" xml:space="preserve">
+    <value>These are written into the package's own configuration when it is installed. Where a value is suggested you can change it; nothing is decided until you start an operation.</value>
+  </data>
+  <data name="Packages_Values_Incomplete" xml:space="preserve">
+    <value>Fill in every setting above before installing, updating, repairing or removing this package.</value>
+  </data>
+  <data name="Packages_Value_Port" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="Packages_Value_DocumentRoot" xml:space="preserve">
+    <value>Folder to serve</value>
+  </data>
+  <data name="Packages_Value_RuntimeAddress" xml:space="preserve">
+    <value>Address of the runtime that handles dynamic pages (host:port)</value>
+  </data>
+  <data name="Packages_Install_Choose" xml:space="preserve">
+    <value>Version to install</value>
+  </data>
+  <data name="Packages_Install" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="Packages_Installed_Choose" xml:space="preserve">
+    <value>Installed version to act on</value>
+  </data>
+  <data name="Packages_Update" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="Packages_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Packages_Repair" xml:space="preserve">
+    <value>Repair</value>
+  </data>
+  <data name="Packages_CancelOperation" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+
+  <!--
+    Retrieval progress. A download whose size the source did not state has no percentage,
+    and saying so is the point: a bar sitting at zero reads as a hang, and the honest answer
+    is "this is working and nobody said how long it is".
+  -->
+  <data name="Packages_Progress_Retrieving" xml:space="preserve">
+    <value>Downloading. The source did not say how large the file is, so there is no percentage to show.</value>
+  </data>
+  <data name="Packages_Progress_Retrieving_Known" xml:space="preserve">
+    <value>Downloading — {0}%</value>
+  </data>
+  <data name="Packages_Progress_Verifying" xml:space="preserve">
+    <value>Checking the downloaded file against its published checksum…</value>
+  </data>
+
+  <!--
+    What an operation came to. Three grades, and the middle one is the reason there are
+    three: a removal that kept your data and a repair that ran without fixing anything both
+    succeeded at what they were permitted to do and left something outstanding. Reporting
+    either as a plain success is what makes a user stop looking.
+
+    The refused wording is deliberately not an error. The refusal every user of this build
+    meets is the checksum check doing its job, and a message that read as a fault would
+    teach them this application is broken rather than that the checksum is unpublished.
+  -->
+  <data name="Packages_Outcome_Heading" xml:space="preserve">
+    <value>What happened</value>
+  </data>
+  <data name="Packages_Outcome_Installed" xml:space="preserve">
+    <value>Version {0} was installed.</value>
+  </data>
+  <data name="Packages_Outcome_Install_Refused" xml:space="preserve">
+    <value>Nothing was installed, and nothing on your machine was changed.</value>
+  </data>
+  <data name="Packages_Outcome_Updated" xml:space="preserve">
+    <value>Version {1} was installed alongside {0}.</value>
+  </data>
+  <data name="Packages_Outcome_Update_Refused" xml:space="preserve">
+    <value>Nothing was updated, and nothing on your machine was changed.</value>
+  </data>
+  <data name="Packages_Outcome_PreviousVersionRetained" xml:space="preserve">
+    <value>Version {0} is still installed, with its own settings. An update never replaces the version you had.</value>
+  </data>
+  <data name="Packages_Outcome_CarriedForward" xml:space="preserve">
+    <value>Settings carried over to the new version: {0}</value>
+  </data>
+  <!--
+    CR-25: a value the new version no longer declares cannot be carried, and it is named
+    rather than dropped quietly — writing it would leave it in the file doing nothing while
+    the setting appeared to be preserved.
+  -->
+  <data name="Packages_Outcome_Dropped" xml:space="preserve">
+    <value>Settings the new version no longer has, so your values for them were not carried over: {0}</value>
+  </data>
+  <data name="Packages_Outcome_PreviousConfigurationUnreadable" xml:space="preserve">
+    <value>The previous version's settings could not be read, so none of them were carried over. The update itself still went ahead.</value>
+  </data>
+  <data name="Packages_Outcome_FromCache" xml:space="preserve">
+    <value>The file was already on this machine, so nothing was downloaded. It was checked against its published checksum all the same.</value>
+  </data>
+  <data name="Packages_Outcome_Removed" xml:space="preserve">
+    <value>Version {0} was removed, and nothing was left behind.</value>
+  </data>
+  <!--
+    CR-14 rule 3: a removal that retained something is reported as incomplete rather than as
+    success. Retention is a decision, not a failure — which is why this is worded as what was
+    kept rather than as what went wrong.
+  -->
+  <data name="Packages_Outcome_Removed_Retained" xml:space="preserve">
+    <value>Version {0} was removed, and some things were deliberately kept.</value>
+  </data>
+  <data name="Packages_Outcome_Remove_Refused" xml:space="preserve">
+    <value>Nothing was removed, and nothing on your machine was changed.</value>
+  </data>
+  <data name="Packages_Outcome_Dependant" xml:space="preserve">
+    <value>Still needs what was just removed: {0}</value>
+  </data>
+  <data name="Packages_Retained_DataDirectory" xml:space="preserve">
+    <value>Kept: {0} location holding this package's data. It is your work, and a removal never takes it.</value>
+  </data>
+  <data name="Packages_Retained_OutsideInstallRoot" xml:space="preserve">
+    <value>Kept: {0} location recorded outside this version's own folder. A removal deletes one folder and nothing else.</value>
+  </data>
+  <data name="Packages_Retained_NotEmpty" xml:space="preserve">
+    <value>Kept: {0} folder that still had something in it after everything in scope was deleted.</value>
+  </data>
+  <data name="Packages_Outcome_Repaired" xml:space="preserve">
+    <value>Version {0} was repaired, and the files it recorded are all present again.</value>
+  </data>
+  <!--
+    `13` slice 2.13: a repair is verified afterwards, and a repair that ran without fixing
+    anything must not be reported as a success — that is what makes a user stop investigating
+    a problem that is still there.
+  -->
+  <data name="Packages_Outcome_Repaired_Unverified" xml:space="preserve">
+    <value>The repair of version {0} ran, and the problem is still there. Treat it as unrepaired.</value>
+  </data>
+  <data name="Packages_Outcome_StillMissing" xml:space="preserve">
+    <value>Still missing from this version's folder: {0}</value>
+  </data>
+  <data name="Packages_Outcome_Repair_Refused" xml:space="preserve">
+    <value>Nothing was repaired, and nothing on your machine was changed.</value>
+  </data>
+  <data name="Packages_Outcome_Partial" xml:space="preserve">
+    <value>The operation stopped part-way, so this package is now in a part-changed state.</value>
+  </data>
+  <data name="Packages_Outcome_StepsCompleted" xml:space="preserve">
+    <value>Finished: {0}</value>
+  </data>
+  <data name="Packages_Outcome_StepsIncomplete" xml:space="preserve">
+    <value>Did not run: {0}</value>
+  </data>
+  <data name="Packages_Outcome_Failed" xml:space="preserve">
+    <value>The operation could not be carried out.</value>
+  </data>
+
+  <!-- Package states — exactly the set 03-PACKAGE_SYSTEM.md defines. -->
+  <data name="Packages_State_Available" xml:space="preserve">
+    <value>Available, not installed</value>
+  </data>
+  <data name="Packages_State_Downloading" xml:space="preserve">
+    <value>Downloading</value>
+  </data>
+  <data name="Packages_State_Installed" xml:space="preserve">
+    <value>Installed, not yet configured</value>
+  </data>
+  <data name="Packages_State_Ready" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="Packages_State_Running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="Packages_State_Updating" xml:space="preserve">
+    <value>Updating</value>
+  </data>
+  <data name="Packages_State_Repairing" xml:space="preserve">
+    <value>Repairing</value>
+  </data>
+  <data name="Packages_State_Failed" xml:space="preserve">
+    <value>Failed, and unusable</value>
+  </data>
+  <data name="Packages_State_Removed" xml:space="preserve">
+    <value>Removed</value>
+  </data>
+
+  <!-- Package kinds. A role, never a product name. -->
+  <data name="Packages_Type_Runtime" xml:space="preserve">
+    <value>Runtime</value>
+  </data>
+  <data name="Packages_Type_WebServer" xml:space="preserve">
+    <value>Web server</value>
+  </data>
+  <data name="Packages_Type_DatabaseServer" xml:space="preserve">
+    <value>Database server</value>
+  </data>
+  <data name="Packages_Type_DevelopmentTool" xml:space="preserve">
+    <value>Development tool</value>
+  </data>
+  <data name="Packages_Type_CommandLineTool" xml:space="preserve">
+    <value>Command line tool</value>
+  </data>
+
+  <!--
+    Why one declared version can or cannot be had. Each reason names a different next step,
+    which is why none of them is worded as a plain "unavailable".
+  -->
+  <data name="Packages_Availability_Obtainable" xml:space="preserve">
+    <value>Can be obtained and verified.</value>
+  </data>
+  <data name="Packages_Availability_Cached" xml:space="preserve">
+    <value>Already on this machine. It is still verified before it is used.</value>
+  </data>
+  <data name="Packages_Availability_NoPublishedIntegrity" xml:space="preserve">
+    <value>No published checksum, so it will not be installed. Nothing you can change here affects this; only a newer version of this application can supply one.</value>
+  </data>
+  <data name="Packages_Availability_UnusableLocation" xml:space="preserve">
+    <value>It is declared somewhere this application will not retrieve from.</value>
+  </data>
+  <data name="Packages_Availability_NoEnabledRepository" xml:space="preserve">
+    <value>Every repository that could supply it is switched off.</value>
+  </data>
+  <data name="Packages_Availability_RepositoryUnavailable" xml:space="preserve">
+    <value>The repositories that could supply it are switched on and could not answer today.</value>
+  </data>
+
+  <!--
+    Why an update is, or is not, available. NewerVersionNotObtainable must never read as
+    AlreadyNewest: one says the user is up to date, the other says a newer version exists
+    that this application refuses to install unverified, and today only the second is true.
+  -->
+  <data name="Packages_Update_UpdateAvailable" xml:space="preserve">
+    <value>A newer version is available.</value>
+  </data>
+  <data name="Packages_Update_AlreadyNewest" xml:space="preserve">
+    <value>Up to date — nothing declared is newer than what is installed.</value>
+  </data>
+  <data name="Packages_Update_NotInstalled" xml:space="preserve">
+    <value>Nothing is installed, so there is nothing to update.</value>
+  </data>
+  <data name="Packages_Update_NewerVersionNotObtainable" xml:space="preserve">
+    <value>A newer version exists, and none of the newer versions can be verified — so none of them will be installed. This is not the same as being up to date.</value>
+  </data>
+  <data name="Packages_Update_VersionsUnavailable" xml:space="preserve">
+    <value>The declared versions could not be established, so nothing could be compared.</value>
+  </data>
+
+  <!--
+    Browsing the whole catalog by category.
+
+    The headings are not here: a category is a PackageType, so it is worded by the
+    Packages_Type_* entries above and by nothing else. Adding a heading here would be a
+    second name for one kind, and only one of the two would be translated next time.
+  -->
+  <data name="Packages_Browse" xml:space="preserve">
+    <value>Browse all packages by category</value>
+  </data>
+  <data name="Browse_Title" xml:space="preserve">
+    <value>All packages</value>
+  </data>
+  <data name="Browse_Description" xml:space="preserve">
+    <value>Everything this application can install, grouped by what kind of thing it is. This page shows the whole catalog, including packages you have hidden from the list.</value>
+  </data>
+  <data name="Browse_Back" xml:space="preserve">
+    <value>Back to packages</value>
+  </data>
+  <data name="Browse_Loading" xml:space="preserve">
+    <value>Reading the catalog…</value>
+  </data>
+  <data name="Browse_CancelLoad" xml:space="preserve">
+    <value>Stop reading</value>
+  </data>
+  <data name="Browse_Empty" xml:space="preserve">
+    <value>This application declares no packages.</value>
+  </data>
+  <data name="Browse_LoadFailed" xml:space="preserve">
+    <value>The catalog could not be read.</value>
+  </data>
+  <data name="Browse_Notices_Heading" xml:space="preserve">
+    <value>Reported while reading</value>
+  </data>
+  <data name="Browse_Category_Count" xml:space="preserve">
+    <value>{0} packages</value>
+  </data>
+  <data name="Browse_Show" xml:space="preserve">
+    <value>Show in the package list</value>
+  </data>
+  <data name="Browse_Choose_Heading" xml:space="preserve">
+    <value>What the package list shows</value>
+  </data>
+  <data name="Browse_Choose_Explanation" xml:space="preserve">
+    <value>Ticked packages appear in the list on the Packages screen. Leaving every one ticked keeps showing all of them, including any added by a later version of this application.</value>
+  </data>
+  <data name="Browse_Choose_Installed" xml:space="preserve">
+    <value>Installed packages are always shown, so they can still be updated or removed.</value>
+  </data>
+  <data name="Browse_Apply" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Browse_Saved" xml:space="preserve">
+    <value>Saved. The package list will show your choice.</value>
+  </data>
+  <data name="Browse_SaveFailed" xml:space="preserve">
+    <value>The list of shown packages was not saved.</value>
+  </data>
+
+  <!--
+    Why something a developer will look for is not here (CR-33). An absence with no
+    explanation reads as an unfinished application; a stated one is a fact they learn from
+    us rather than after an hour of their own searching. It is text on a page and nothing
+    else: no declaration, no integrity entry, no row to click.
+  -->
+  <data name="Browse_Absent_Heading" xml:space="preserve">
+    <value>Not in this catalog</value>
+  </data>
+  <data name="Browse_Absent_Redis" xml:space="preserve">
+    <value>Redis is not offered, because there is no official native Windows build of it — the Redis documentation directs Windows users to WSL2. Every available substitute is a different product, and listing one of them under the name Redis would tell you that you installed something you did not.</value>
+  </data>
+
+  <!--
+    Package descriptions. The catalog carries a stable code and the wording is chosen here,
+    so a declaration never freezes the application into one language.
+  -->
+  <data name="PackageDescription_Node" xml:space="preserve">
+    <value>A JavaScript runtime, with the package manager most front-end and tooling projects are built with.</value>
+  </data>
+  <data name="PackageDescription_Composer" xml:space="preserve">
+    <value>The dependency manager for PHP projects. It is a single file that PHP runs, so PHP has to be installed for it to work.</value>
+  </data>
+  <data name="PackageDescription_Php" xml:space="preserve">
+    <value>A runtime for PHP applications and the command line tools that come with it.</value>
+  </data>
+  <data name="PackageDescription_MariaDb" xml:space="preserve">
+    <value>A relational database server for local development.</value>
+  </data>
+  <data name="PackageDescription_MySql" xml:space="preserve">
+    <value>The MySQL relational database server, for local development.</value>
+  </data>
+  <data name="PackageDescription_Git" xml:space="preserve">
+    <value>Version control for tracking the changes in a project.</value>
+  </data>
+  <data name="PackageDescription_Apache" xml:space="preserve">
+    <value>A web server for local development. It serves your project's folder and hands pages that need PHP to the PHP runtime.</value>
+  </data>
+  <data name="PackageDescription_Nginx" xml:space="preserve">
+    <value>A light web server for local development. It serves your project's folder and hands pages that need PHP to the PHP runtime.</value>
+  </data>
+  <data name="Approval_Effect_RegisterService" xml:space="preserve">
+    <value>• A Windows service will be registered and will keep running after this application closes: {0}</value>
+  </data>
+  <data name="Approval_Effect_DeregisterService" xml:space="preserve">
+    <value>• The Windows service entry for this version will be removed: {0}</value>
+  </data>
+  <data name="Problem_DeclarationServiceStartTypeInvalid" xml:space="preserve">
+    <value>This package asks for a start setting that is not one of manual, automatic or disabled, so it will start only when asked.</value>
+  </data>
+  <data name="Problem_DeclarationServiceAccountInvalid" xml:space="preserve">
+    <value>This package asks to run its service as an account this application cannot use, so the built-in system account was used instead.</value>
+  </data>
+  <data name="Problem_ServiceHostMissing" xml:space="preserve">
+    <value>The component that hosts a service is missing from this installation, so services cannot be registered.</value>
+  </data>
+  <data name="Problem_ServiceNotDeclared" xml:space="preserve">
+    <value>This package has nothing that can be started or stopped.</value>
+  </data>
+  <data name="Problem_ServiceNotRegistered" xml:space="preserve">
+    <value>No service is registered for this version yet. Repairing the package registers it.</value>
+  </data>
+  <data name="Problem_ServiceAlreadyRegistered" xml:space="preserve">
+    <value>A service is already registered under the name this version uses. It was probably left behind by a removal that did not finish.</value>
+  </data>
+  <data name="Problem_ServiceRegistrationFailed" xml:space="preserve">
+    <value>The service could not be registered. Everything else about the installation is in place.</value>
+  </data>
+  <data name="Problem_ServiceRegistrationRolledBack" xml:space="preserve">
+    <value>Registering the service did not finish and the half-made entry could not be taken back. Look for it in the Windows Services list.</value>
+  </data>
+  <data name="Problem_ServiceDeregistrationFailed" xml:space="preserve">
+    <value>The service entry could not be removed, so nothing was deleted. Windows would otherwise keep trying to start it at every boot.</value>
+  </data>
+  <data name="Problem_ServiceStartFailed" xml:space="preserve">
+    <value>Windows did not start the service.</value>
+  </data>
+  <data name="Problem_ServiceStopFailed" xml:space="preserve">
+    <value>Windows did not stop the service within the time allowed. It was left alone rather than forced.</value>
+  </data>
+  <data name="Problem_ServiceNotReady" xml:space="preserve">
+    <value>The service is running and nothing answered on the port it is meant to serve on.</value>
+  </data>
+  <data name="Problem_ServiceTerminatedUnexpectedly" xml:space="preserve">
+    <value>This service stopped on its own after being started. Nothing asked it to stop.</value>
+  </data>
+  <data name="Problem_ServiceDisabled" xml:space="preserve">
+    <value>This service is set to disabled in Windows, so it will not start until that is changed.</value>
+  </data>
+  <data name="Problem_ServiceStateUnreadable" xml:space="preserve">
+    <value>Windows could not be asked about this service, so its state is unknown.</value>
+  </data>
+  <data name="Problem_ServiceRequirementNotRunning" xml:space="preserve">
+    <value>This service is running and a service it needs is not. It will answer what it holds itself and fail everything it has to hand on, so start the other service too.</value>
+  </data>
+  <data name="Nav_Services" xml:space="preserve">
+    <value>Services</value>
+  </data>
+  <data name="Services_Title" xml:space="preserve">
+    <value>Services</value>
+  </data>
+  <data name="Services_Description" xml:space="preserve">
+    <value>Start and stop the servers your installed packages provide. Nothing starts on its own.</value>
+  </data>
+  <data name="Services_List_Heading" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Services_Loading" xml:space="preserve">
+    <value>Reading what is installed…</value>
+  </data>
+  <data name="Services_Empty" xml:space="preserve">
+    <value>None of the packages you have installed provides a service.</value>
+  </data>
+  <data name="Services_LoadFailed" xml:space="preserve">
+    <value>The list of services could not be read.</value>
+  </data>
+  <data name="Services_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Services_Start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="Services_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Services_Restart" xml:space="preserve">
+    <value>Restart</value>
+  </data>
+  <data name="Services_Notices_Heading" xml:space="preserve">
+    <value>Worth knowing</value>
+  </data>
+  <data name="Services_RequirementNotRunning" xml:space="preserve">
+    <value>A service this one needs is not started. Start that one as well.</value>
+  </data>
+  <data name="Services_Field_State" xml:space="preserve">
+    <value>State</value>
+  </data>
+  <data name="Services_Field_StartType" xml:space="preserve">
+    <value>Windows starts it</value>
+  </data>
+  <data name="Services_Field_Name" xml:space="preserve">
+    <value>Registered as</value>
+  </data>
+  <data name="Services_NoSelection" xml:space="preserve">
+    <value>Choose a package to see what its service is doing.</value>
+  </data>
+  <data name="Services_StartedBy_Person" xml:space="preserve">
+    <value>Started here, {0}.</value>
+  </data>
+  <data name="Services_StartedBy_Project" xml:space="preserve">
+    <value>Started for the project {0}.</value>
+  </data>
+  <data name="Services_OutlivesApplication" xml:space="preserve">
+    <value>A running service keeps running after you close this application. Windows decides when it starts.</value>
+  </data>
+  <data name="ServiceState_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="ServiceState_NotRegistered" xml:space="preserve">
+    <value>Not registered</value>
+  </data>
+  <data name="ServiceState_Stopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="ServiceState_Starting" xml:space="preserve">
+    <value>Starting</value>
+  </data>
+  <data name="ServiceState_Running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="ServiceState_Stopping" xml:space="preserve">
+    <value>Stopping</value>
+  </data>
+  <data name="ServiceStartType_Manual" xml:space="preserve">
+    <value>Only when asked</value>
+  </data>
+  <data name="ServiceStartType_Automatic" xml:space="preserve">
+    <value>At every boot</value>
+  </data>
+  <data name="ServiceStartType_Disabled" xml:space="preserve">
+    <value>Never — it is disabled</value>
+  </data>
+</root>

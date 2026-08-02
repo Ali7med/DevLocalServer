@@ -1,0 +1,137 @@
+{
+  "schema": "devserver.integrity/1",
+  "status": "partial",
+  "note": "TRUST ROOT. An entry is usable only when its 'status' is 'published' AND its 'hash' is the digest the VENDOR published for that exact file, read from the vendor's own checksum document over HTTPS. Never copy a digest out of a package declaration: the declaration names the download location, and a hash from the same origin verifies nothing (14-SOLUTION_ARCHITECTURE.md §12.6, C45). Entries still marked 'placeholder' are refused at lookup (repository.integrity_entry_placeholder) and their artifacts cannot be installed — that refusal is the trust chain working, not a fault. To publish one: set 'hash' to the lowercase hexadecimal digest, set 'sizeInBytes' to the exact byte count when it is known, and set 'status' to 'published'. 'publishedBy' records where the digest was read from; it is documentation for whoever audits this file, and no code reads it.",
+
+  "entries": [
+    {
+      "reference": "git/2.47.1",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "25527923debc06515b3016f2d6bca0820656e8281a23be2f43bfb658bd5dda70",
+      "sizeInBytes": 69109976,
+      "publishedBy": "https://github.com/git-for-windows/git/releases/tag/v2.47.1.windows.1"
+    },
+    {
+      "reference": "git/2.55.0.3",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "af12577d0fdff74243a5988197aa49b957d5044edc17004f6ddf0768996f1dca",
+      "sizeInBytes": 65388144,
+      "publishedBy": "https://github.com/git-for-windows/git/releases/tag/v2.55.0.windows.3"
+    },
+    {
+      "reference": "php/8.5.9",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "516c2d72231bd035c8a910120834add0ad208098b790b4909b2cbeb93ce135fc",
+      "sizeInBytes": 36015210,
+      "publishedBy": "https://downloads.php.net/~windows/releases/sha256sum.txt"
+    },
+    {
+      "reference": "php/8.4.24",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "86470a30cbbaeafb259e727dfa5cd336f2f3f0a462cd6f8e3eac00fdbded13cb",
+      "sizeInBytes": 35076036,
+      "publishedBy": "https://downloads.php.net/~windows/releases/sha256sum.txt"
+    },
+    {
+      "reference": "php/8.3.33",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "534399107056313246f424adbbb7937337e40fbbf6aa7bc26287ba9cfd2e4a2a",
+      "sizeInBytes": 33852188,
+      "publishedBy": "https://downloads.php.net/~windows/releases/sha256sum.txt"
+    },
+    {
+      "reference": "php/8.2.33",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "d0bd189522fa50255ee94ed4b340ed4330f5ae33a90a74205275b0f0b221d388",
+      "sizeInBytes": 33452452,
+      "publishedBy": "https://downloads.php.net/~windows/releases/sha256sum.txt"
+    },
+    {
+      "reference": "mariadb/11.8.8",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "20871a79964e1819ddaad9247b676b9d08c958c345e5e3d4748242b2b2965ff1",
+      "sizeInBytes": 96738552,
+      "publishedBy": "https://archive.mariadb.org/mariadb-11.8.8/winx64-packages/sha256sums.txt"
+    },
+    {
+      "reference": "mysql/8.4.11",
+      "algorithm": "sha256",
+      "status": "placeholder",
+      "hash": "PLACEHOLDER-NOT-A-VENDOR-HASH",
+      "sizeInBytes": 281191914,
+      "note": "⛔ VERIFIED AGAINST ORACLE'S CDN ON 2026-08-01, not recalled: the .sha256 and .sha1 URLs both answer 404 while .md5 and .asc both answer 200, the latter a real PGP signature. The file itself is intact — its MD5 matches Oracle's published value exactly — so what is missing is a usable vendor digest, not a good download. MD5 is not adequate as a trust root for an executable download; retrieval implements sha256 and sha512 and refuses every other algorithm by name. Computing a SHA-256 locally would be a digest from the same origin as the download, which C45 says verifies nothing, and one was computed during that verification and deliberately NOT published here. So this stays a placeholder and MySQL refuses to install, deliberately. TWO CORRECTIONS to what this note previously claimed: the refusal is repository.integrity_entry_placeholder, not repository.unsupported_algorithm — ShippedIntegrityIndex tests 'status' first and returns before the algorithm is examined, and this entry's algorithm reads 'sha256', so the unsupported-algorithm path is unreachable for it; and retrieval is not 'SHA-256 only'. sizeInBytes is recorded for completeness and does NOT make this entry usable. Raised as CR-31: accept MD5 and implement it, implement signature verification against Oracle's published GPG key, or leave MySQL declarable and uninstallable."
+    },
+    {
+      "reference": "apache/2.4.68",
+      "algorithm": "sha256",
+      "status": "placeholder",
+      "hash": "PLACEHOLDER-NOT-A-VENDOR-HASH",
+      "note": "⛔ WHAT IS MISSING IS NOT A DIGEST — IT IS A VENDOR. VERIFIED ON 2026-08-01, not recalled: the Apache Software Foundation ships no Windows binaries at all. downloads.apache.org/httpd/binaries/ holds none, and the project's own download page points at third-party distributors instead. So there is no vendor location to declare, and apache.json declares APACHE LOUNGE, which is where the Windows builds of this server actually come from. Apache Lounge does publish a separate SHA-256 and SHA-512 document beside each archive, in exactly the form this project already accepts — the same shape as node's SHASUMS256.txt — so a digest is available and this entry could be published in one line. IT IS DELIBERATELY NOT. CR-41 IS NOW ANSWERED — APACHE IS DEFERRED — and the reason is no longer a suspicion. The owner asked where XAMPP gets its Apache; the answer, read out of Apache Friends' own build system rather than a readme, is that XAMPP does not compile Apache on Windows at all: it downloads Apache Lounge's prebuilt zip, and its other source path (home.apache.org/~steffenal) is a 302 to apachelounge.com. So the question converged on the vendor already declared here. Then four verified facts decided it. (1) XAMPP ships 2.4.58 and has released nothing for Windows since 2023-11-21 — ten point releases and 52 CVEs behind. (2) Apache Lounge does not retain prior builds: httpd-2.4.58-win64-VS16.zip, the exact artifact XAMPP was built from, is gone, and so is 2.4.65 which its build repo currently targets — XAMPP's own build system could not rebuild XAMPP today. For a catalog that pins versions, that means every entry rots on the distributor's schedule rather than ours. (3) A missing file there returns HTTP 200 with a 2451-byte HTML page, so a withdrawn artifact would be reported as a digest mismatch — something that reads like tampering. (4) The PGP signature is over SHA-1, so signature verification buys less here than the digest does. The trust root also remains one named individual with no stated support policy, though he is an ASF committer, which is more than 'some third party'. So apache appears in the catalog, configures correctly, declares its service and REFUSES TO INSTALL — repository.integrity_entry_placeholder, because ShippedIntegrityIndex tests 'status' before it looks at the algorithm or the hash. That refusal is the trust chain working, not a gap. NOTHING HERE WAS COMPUTED LOCALLY and nothing here should be: a digest taken from the same origin as the download confirms only that the file matches itself (14-SOLUTION_ARCHITECTURE.md §12.6, C45)."
+    },
+    {
+      "reference": "nginx/1.31.3",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "934a8fedd91646a4d7c51079ac9b71397d1caf7a6aeb81ccfd361250c04ace2c",
+      "sizeInBytes": 2786061,
+      "publishedBy": "https://api.github.com/repos/nginx/nginx/releases/assets/478220799",
+      "note": "A DIFFERENT ORIGIN FROM THE DOWNLOAD, WHICH IS THE WHOLE POINT. nginx.org publishes a detached PGP signature beside this archive and no checksum of any algorithm — every candidate .sha256 and .sha512 URL is a real 404 — so read literally there was nothing here to record. But nginx.org links github.com/nginx/nginx from its own front page, that organisation's release carries this same Windows zip, and GitHub's release API publishes a per-asset SHA-256. That digest is the vendor's own, over HTTPS, from a host that is not the one the artifact is fetched from: exactly the separation §12.6 and C45 require, and exactly what a locally computed hash cannot provide. CONFIRMED AGAINST THE BYTES ON 2026-08-01, not inferred from a matching Content-Length — the archive was retrieved from the declared nginx.org location, hashed, and the result equalled the digest above character for character. The local hash is the CHECK and never the source: what is recorded here is what GitHub publishes."
+    },
+    {
+      "reference": "nginx/1.30.4",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "159294214d403f34f0bb4ae598801ab1f6a0d8c8da707f8f08748e294a222a01",
+      "sizeInBytes": 2774788,
+      "publishedBy": "https://api.github.com/repos/nginx/nginx/releases/assets/478218734",
+      "note": "Same arrangement as nginx/1.31.3 above, and confirmed the same way on the same day: retrieved from the declared nginx.org location, hashed, and equal to the digest GitHub's release API publishes for its own copy of this asset. Recorded per version rather than by reference to its neighbour, because an entry is what a retrieval looks up — a version covered only by a sentence in another entry is a version with no entry at all, and that reports 'missing' rather than anything a reader could act on."
+    },
+    {
+      "reference": "mariadb/11.4.4",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "ee15985d5d0f604fce817986a2749bb972e79e6f8647ae0e09d821a2fdcd6373",
+      "sizeInBytes": 90882276,
+      "publishedBy": "https://archive.mariadb.org/mariadb-11.4.4/winx64-packages/sha256sums.txt"
+    },
+    {
+      "reference": "node/24.18.1",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "ec56b84a7551893ab2324ebdfdc4ab974a63b4781162600b68a1293cc3e53765",
+      "sizeInBytes": 37177316,
+      "publishedBy": "https://nodejs.org/dist/v24.18.1/SHASUMS256.txt"
+    },
+    {
+      "reference": "node/22.23.2",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "1177b4137ba5adaa56354ae40f1080c7450e8ae09cecb47da459d1c52ac99f97",
+      "sizeInBytes": 35683585,
+      "publishedBy": "https://nodejs.org/dist/v22.23.2/SHASUMS256.txt"
+    },
+    {
+      "reference": "composer/2.10.2",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "5ee7125f8a30a34d246cefdc0bc85b8a783b28f2aec968994118512350d28027",
+      "sizeInBytes": 3639279,
+      "publishedBy": "https://getcomposer.org/download/2.10.2/composer.phar.sha256sum"
+    },
+    {
+      "reference": "composer/2.2.29",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "f38623ebdeeab5905b24b048fd32804150e598436cc43db9fc12362894c1279d",
+      "sizeInBytes": 2410619,
+      "publishedBy": "https://getcomposer.org/download/2.2.29/composer.phar.sha256sum"
+    }
+  ]
+}
