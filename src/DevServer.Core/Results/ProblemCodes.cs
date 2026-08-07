@@ -849,6 +849,18 @@ public static class ProblemCodes
     /// </remarks>
     public const string ProjectRequirementVersionUnavailable = "project.requirement_version_unavailable";
 
+    /// <summary>An Environment was asked for and does not meet the Project's requirements.</summary>
+    /// <remarks>
+    /// Raised by <c>ProjectEnvironmentAssigner</c> (CR-24) over the same
+    /// <c>CompatibilityReport</c> the Environment Manager's <c>CanAssignAsync</c> already
+    /// computed — this names the refusal at the point a Project asked to be assigned, the way
+    /// <see cref="EnvironmentActivationUnavailable"/> names a refusal at the point activation
+    /// was asked for. The detail of <em>which</em> requirement is unmet and why travels
+    /// alongside on the report's own <c>Unmet</c> list rather than being repeated in this
+    /// code's text — one meaning of "unmet," per <see cref="UnmetReason"/>.
+    /// </remarks>
+    public const string ProjectEnvironmentIncompatible = "project.environment_incompatible";
+
     // ================================================================================
     // Codes whose value is PascalCase rather than `area.snake_case`.
     //

@@ -78,6 +78,42 @@ public sealed class ChildProcessSupervisor : BackgroundService
     public static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(25);
 
     /// <summary>
+    /// How long the console the stop relay needs is given to be obtained before the host
+    /// stops waiting on it and starts the child without one.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>CR-43. <see cref="ConsoleSignal.TryEnsureConsole"/> is not itself bounded, and on
+    /// one real machine it did not need to be — until the first real service start, run in
+    /// Session 0, where every Windows service runs and where there is no interactive window
+    /// station. <c>AllocConsole</c> called with none can block indefinitely rather than fail,
+    /// and the generic host does not report <c>SERVICE_RUNNING</c> until every hosted
+    /// service's <c>StartAsync</c> returns — so a blocked call here was a blocked service
+    /// start, caught only by the Service Control Manager's own thirty-second timeout, which
+    /// then killed the process. Nothing was ever running for any tool this image could wrap.</b>
+    /// </para>
+    /// <para>
+    /// The call is attempted on a pooled thread and given this long to finish; if it has not
+    /// by then, the host stops waiting on it and starts the child without a console, so the
+    /// stop relay degrades to the Job Object's hard kill (see <see cref="Terminate"/>) instead
+    /// of a graceful request. On a real desktop the call already returns in a few
+    /// milliseconds — every by-hand run of this host has one already, or allocates one
+    /// instantly — so this bound is never felt there; three seconds is generous for that case
+    /// and short enough that Session 0 is never again the reason the SCM's own, much longer,
+    /// timeout is what ends this process.
+    /// </para>
+    /// <para>
+    /// The attempt itself is not cancelled when the bound is reached — <c>AllocConsole</c>
+    /// offers nothing to cancel it with — so a thread-pool thread is left occupied by it for
+    /// as long as it stays blocked, which in the Session 0 case is the life of the process.
+    /// That is an accepted cost, not a leak past the process: the OS reclaims the thread when
+    /// the process exits, exactly as it would any other thread of a service that stops rather
+    /// than being killed.
+    /// </para>
+    /// </remarks>
+    public static readonly TimeSpan ConsoleAllocationTimeout = TimeSpan.FromSeconds(3);
+
+    /// <summary>
     /// How long a freshly started child is given to prove it is more than a launch.
     /// </summary>
     /// <remarks>
@@ -214,8 +250,10 @@ public sealed class ChildProcessSupervisor : BackgroundService
     private Process Start()
     {
         // Before the child, never after: the child inherits this console, and inheriting it
-        // is what makes the stop event deliverable. See ConsoleSignal.
-        _stopCanBeRequested = ConsoleSignal.TryEnsureConsole();
+        // is what makes the stop event deliverable. See ConsoleSignal. Bounded rather than
+        // awaited outright — see ConsoleAllocationTimeout — because CR-43 is exactly this
+        // call blocking the service start it sits on.
+        _stopCanBeRequested = TryEnsureConsoleWithinTimeout();
 
         if (!_stopCanBeRequested)
         {
@@ -310,6 +348,36 @@ public sealed class ChildProcessSupervisor : BackgroundService
             _arguments.WorkingDirectory);
 
         return child;
+    }
+
+    /// <summary>
+    /// Attempts <see cref="ConsoleSignal.TryEnsureConsole"/> without letting it block the
+    /// service start it runs inside (CR-43).
+    /// </summary>
+    /// <remarks>
+    /// The attempt runs on a pooled thread so that a call which never returns — the Session 0
+    /// case — never prevents this method from returning. A wait with no bound would defeat the
+    /// point; a plain timed wait on the calling thread would not, either, since the thing being
+    /// waited on is the same call that can hang, so it has to be the task's completion, not the
+    /// call itself, that is bounded here.
+    /// </remarks>
+    private bool TryEnsureConsoleWithinTimeout()
+    {
+        var attempt = Task.Run(ConsoleSignal.TryEnsureConsole);
+
+        if (attempt.Wait(ConsoleAllocationTimeout))
+        {
+            return attempt.Result;
+        }
+
+        _logger.LogWarning(
+            "No console was obtained within {Timeout}, so this service is starting {Executable} without waiting " +
+            "any further for one. This is expected when running as a Windows service — Session 0 has no " +
+            "interactive window station for a console to attach to — and is not a fault in the tool itself.",
+            ConsoleAllocationTimeout,
+            _arguments.ChildExecutablePath);
+
+        return false;
     }
 
     /// <summary>

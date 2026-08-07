@@ -17,6 +17,7 @@
                 <ResourceDictionary Source="Resources/Tokens.xaml"/>
                 <ResourceDictionary Source="Resources/Controls.xaml"/>
                 <ResourceDictionary Source="Resources/PackageIcons.xaml"/>
+                <ResourceDictionary Source="Resources/StatusIcons.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

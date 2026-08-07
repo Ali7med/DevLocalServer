@@ -1,4 +1,5 @@
 using DevServer.Core.Domain;
+using DevServer.Core.Modules.EnvironmentManager.Workflow;
 using DevServer.Core.Modules.PackageManager;
 using DevServer.Core.Modules.ProjectManager;
 using DevServer.Core.Modules.ProjectManager.Workflow;
@@ -122,6 +123,15 @@ public sealed class ProjectRequirementTests
                 Installed = installed ?? new Dictionary<PackageId, IReadOnlyList<string>>(),
             };
 
+            // Not under test here (that is EnvironmentTests and the new assignment cases in
+            // ProjectTests) — constructed only because the constructor now takes the second
+            // edge §6.11 permits (CR-24).
+            var environments = new EnvironmentManagerModule(
+                new FakeEnvironmentStore(),
+                packages,
+                new TestClock(),
+                NullLogger<EnvironmentManagerModule>.Instance);
+
             var module = new ProjectManagerModule(
                 store,
                 new JsonProjectConfigurationStore(
@@ -131,6 +141,7 @@ public sealed class ProjectRequirementTests
                 new FileSystemProjectInspector(NullLogger<FileSystemProjectInspector>.Instance),
                 new FileProjectFileRemover(NullLogger<FileProjectFileRemover>.Instance),
                 packages,
+                environments,
                 FakeApprovalService.Approving(),
                 new TestClock(),
                 NullLogger<ProjectManagerModule>.Instance);

@@ -9,6 +9,12 @@ using DevServer.Core.Domain;
 using DevServer.Core.Modules.PackageManager;
 using DevServer.Core.Results;
 
+// The second edge §6.11 permits and this build now uses (CR-2; `14` §6.1, §6.10). Reused
+// for the same reason the Package Manager's vocabulary is: `CanAssignAsync` and
+// `CompatibilityReport` already describe "would this Environment work for this Project," and
+// a second description of that question here could disagree with the first.
+using DevServer.Core.Modules.EnvironmentManager;
+
 namespace DevServer.Core.Modules.ProjectManager;
 
 /// <summary>
@@ -45,9 +51,15 @@ namespace DevServer.Core.Modules.ProjectManager;
 /// user approves.
 /// </para>
 /// <para>
-/// <b>One edge out, and it is the one §6.11 permits.</b> The Package Manager, for the only
-/// question this module cannot answer itself — is that Package installed at a version this
-/// Project can use. <b>No edge to the Service Manager</b>, which does not exist (CR-3).
+/// <b>Two edges out, both of the two §6.11 permits for this build.</b> The Package Manager,
+/// for the only question this module cannot answer itself — is that Package installed at a
+/// version this Project can use; and, since CR-24 closed the gap `14` §6.10 recorded, the
+/// Environment Manager, for whether an Environment meets a Project's requirements
+/// (<see cref="AssignEnvironmentAsync"/> reuses <c>CanAssignAsync</c> rather than
+/// re-deriving compatibility — one definition of "a usable version," not a second one kept
+/// here). <b>Still no edge to the Service Manager</b>, which exists since CR-3 but has no
+/// caller here yet: starting a Project through it is still slice 3.8's Project half, and
+/// what it would need beyond this module's two edges is CR-43.
 /// </para>
 /// <para>
 /// <b>Verification is published as its own operation, and not folded into starting.</b>
@@ -285,6 +297,45 @@ public interface IProjectOperations
     /// </remarks>
     Task<OperationResult<ProjectRequirementReport>> VerifyRequirementsAsync(
         ProjectId projectId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>The Environment this Project is assigned to, if any (CR-24; `14` §6.10).</summary>
+    /// <remarks>
+    /// A pass-through of <see cref="IProjectStore.GetAssignedEnvironmentAsync"/>, reported
+    /// rather than answered with <see langword="null"/> for an unregistered Project — the
+    /// same reason <see cref="RequirementsAsync"/> is a result and not a bare list.
+    /// </remarks>
+    Task<OperationResult<EnvironmentId?>> AssignedEnvironmentAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Assigns the Environment this Project runs in (`04`; CR-24), after confirming it meets
+    /// the Project's requirements.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The gap `14` §6.10 recorded rather than filled: <c>CanAssignAsync</c> could always
+    /// answer whether an Environment <em>would</em> work, and nothing followed it that kept
+    /// the answer. This does — it asks the same question, through the same edge, and on a
+    /// compatible Environment persists the reference `04` says a Project holds.
+    /// </para>
+    /// <para>
+    /// Refused, and nothing written, when the Environment does not meet the Project's
+    /// requirements — <see cref="ProblemCodes.ProjectEnvironmentIncompatible"/>, with the
+    /// unmet requirements attached. `03` and CR-15 draw the same line for a Package's
+    /// dependencies and an Environment's supplied set: a reference this application would
+    /// immediately have to call unusable is not one it records.
+    /// </para>
+    /// <para>
+    /// Assigning again overwrites the previous Environment rather than being refused —
+    /// `04` states no rule against it, and a Project moving to a newer Environment is the
+    /// ordinary case CR-24's "many Projects to one Environment" answer exists to serve.
+    /// </para>
+    /// </remarks>
+    Task<OperationResult> AssignEnvironmentAsync(
+        ProjectId projectId,
+        EnvironmentId environmentId,
         CancellationToken cancellationToken = default);
 }
 

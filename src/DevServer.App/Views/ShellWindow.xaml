@@ -39,6 +39,12 @@
         <DataTemplate DataType="{x:Type vm:ServicesViewModel}">
             <views:ServicesView/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:EnvironmentsViewModel}">
+            <views:EnvironmentsView/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ProjectsViewModel}">
+            <views:ProjectsView/>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
             <views:SettingsView/>
         </DataTemplate>

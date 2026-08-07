@@ -123,4 +123,28 @@ public interface IProjectStore
         ProjectId projectId,
         IReadOnlyList<PackageRequirement> requirements,
         CancellationToken cancellationToken = default);
+
+    /// <summary>The Environment this Project is assigned to, if any (CR-24; `14` §6.10).</summary>
+    /// <remarks>
+    /// A Project that is not registered is reported, for the same reason
+    /// <see cref="GetRequirementsAsync"/> is: "assigned to nothing" and "does not exist" are
+    /// not the same fact, and only a result can tell a caller which one it is looking at.
+    /// </remarks>
+    Task<OperationResult<EnvironmentId?>> GetAssignedEnvironmentAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Records, or clears, the Environment this Project is assigned to.</summary>
+    /// <remarks>
+    /// A null identifier clears the assignment, the way an empty set clears requirements —
+    /// `04` never says an assignment is permanent, and a Project between Environments is not
+    /// an error state. Whether the identifier names an Environment that still exists is not
+    /// this store's question: <c>ProjectEnvironmentAssigner</c> confirms that through
+    /// the Environment Manager before this is ever called, the same trust boundary
+    /// <see cref="AddAsync"/> already draws around <see cref="Project"/> itself.
+    /// </remarks>
+    Task<OperationResult> SetAssignedEnvironmentAsync(
+        ProjectId projectId,
+        EnvironmentId? environmentId,
+        CancellationToken cancellationToken = default);
 }

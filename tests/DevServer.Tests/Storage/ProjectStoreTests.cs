@@ -37,6 +37,12 @@ public sealed class ProjectStoreTests
         return type.Value;
     }
 
+    private static EnvironmentId Env(string value)
+    {
+        Assert.True(EnvironmentId.TryCreate(value, out var id));
+        return id.Value;
+    }
+
     /// <summary>A store on its own database file, torn down with the test.</summary>
     private sealed class Fixture : IDisposable
     {
@@ -255,7 +261,11 @@ public sealed class ProjectStoreTests
         // way nothing corrects and nobody sees, because the record looks exactly as it did
         // when it was true.
         Assert.Equal(
-            new[] { "ProjectId", "Name", "Location", "ProjectType", "Origin", "RegisteredAt" },
+            new[]
+            {
+                "ProjectId", "Name", "Location", "ProjectType", "Origin", "RegisteredAt",
+                "EnvironmentId",
+            },
             columns);
 
         // And the same rule stated the way it would be broken, so a failure names the rule
@@ -282,6 +292,111 @@ public sealed class ProjectStoreTests
         await AddAsync(fixture, Define("e5f6a7b8", name: "Second", location: @"D:\work\shop"));
 
         Assert.Equal(2, (await fixture.Store.GetAllAsync()).Count);
+    }
+
+    // ---- The assigned Environment (CR-24; `14` §6.10) ----
+
+    [Fact]
+    public async Task A_column_holds_it_and_a_newly_registered_project_is_assigned_to_nothing()
+    {
+        using var fixture = await Fixture.OpenAsync();
+
+        Assert.Contains("EnvironmentId", ColumnsOf(fixture, "RegisteredProject"));
+
+        await AddAsync(fixture, Define("a1b2c3d4"));
+
+        var assigned = await fixture.Store.GetAssignedEnvironmentAsync(Id("a1b2c3d4"));
+
+        Assert.True(assigned.IsSuccess);
+        Assert.Null(assigned.Value);
+    }
+
+    [Fact]
+    public async Task Assigning_an_environment_reads_back()
+    {
+        using var fixture = await Fixture.OpenAsync();
+
+        await AddAsync(fixture, Define("a1b2c3d4"));
+
+        var environmentId = Env("php-stack");
+
+        Assert.True((await fixture.Store
+            .SetAssignedEnvironmentAsync(Id("a1b2c3d4"), environmentId))
+            .IsSuccess);
+
+        var assigned = await fixture.Store.GetAssignedEnvironmentAsync(Id("a1b2c3d4"));
+
+        Assert.True(assigned.IsSuccess);
+        Assert.Equal(environmentId, assigned.Value);
+    }
+
+    [Fact]
+    public async Task Assigning_again_overwrites_the_previous_environment()
+    {
+        // `04` states no rule against reassignment, and a Project moving to a newer
+        // Environment is the ordinary case CR-24's "many Projects to one Environment" answer
+        // exists to serve.
+        using var fixture = await Fixture.OpenAsync();
+
+        await AddAsync(fixture, Define("a1b2c3d4"));
+
+        await fixture.Store.SetAssignedEnvironmentAsync(Id("a1b2c3d4"), Env("php-8-2"));
+        await fixture.Store.SetAssignedEnvironmentAsync(Id("a1b2c3d4"), Env("php-8-3"));
+
+        var assigned = await fixture.Store.GetAssignedEnvironmentAsync(Id("a1b2c3d4"));
+
+        Assert.True(assigned.IsSuccess);
+        Assert.Equal(Env("php-8-3"), assigned.Value);
+    }
+
+    [Fact]
+    public async Task Assigning_null_clears_it()
+    {
+        using var fixture = await Fixture.OpenAsync();
+
+        await AddAsync(fixture, Define("a1b2c3d4"));
+        await fixture.Store.SetAssignedEnvironmentAsync(Id("a1b2c3d4"), Env("php-stack"));
+
+        Assert.True((await fixture.Store
+            .SetAssignedEnvironmentAsync(Id("a1b2c3d4"), null))
+            .IsSuccess);
+
+        var assigned = await fixture.Store.GetAssignedEnvironmentAsync(Id("a1b2c3d4"));
+
+        Assert.True(assigned.IsSuccess);
+        Assert.Null(assigned.Value);
+    }
+
+    [Fact]
+    public async Task An_assignment_survives_the_application_restarting()
+    {
+        using var fixture = await Fixture.OpenAsync();
+
+        await AddAsync(fixture, Define("a1b2c3d4"));
+        await fixture.Store.SetAssignedEnvironmentAsync(Id("a1b2c3d4"), Env("php-stack"));
+
+        var reopened = await fixture.ReopenAsync();
+        var assigned = await reopened.GetAssignedEnvironmentAsync(Id("a1b2c3d4"));
+
+        Assert.True(assigned.IsSuccess);
+        Assert.Equal(Env("php-stack"), assigned.Value);
+    }
+
+    [Fact]
+    public async Task Getting_or_setting_the_environment_of_an_unregistered_project_is_reported()
+    {
+        // "Assigned to nothing" and "does not exist" must not collapse into one answer, for
+        // the same reason GetRequirementsAsync keeps them apart: a caller that read either as
+        // "fine, start it" would be starting a Project that was never registered.
+        using var fixture = await Fixture.OpenAsync();
+
+        var get = await fixture.Store.GetAssignedEnvironmentAsync(Id("a1b2c3d4"));
+        Assert.False(get.IsSuccess);
+        Assert.Contains(get.Problems, p => p.Code == ProblemCodes.ProjectNotFound);
+
+        var set = await fixture.Store.SetAssignedEnvironmentAsync(Id("a1b2c3d4"), Env("php-stack"));
+        Assert.False(set.IsSuccess);
+        Assert.Contains(set.Problems, p => p.Code == ProblemCodes.ProjectNotFound);
     }
 
     // ---- Writing ----

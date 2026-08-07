@@ -50,6 +50,8 @@ public static class Strings
     public static string Nav_Settings => Get(nameof(Nav_Settings));
     public static string Nav_Packages => Get(nameof(Nav_Packages));
     public static string Nav_Services => Get(nameof(Nav_Services));
+    public static string Nav_Projects => Get(nameof(Nav_Projects));
+    public static string Nav_Environments => Get(nameof(Nav_Environments));
 
     public static string Home_Title => Get(nameof(Home_Title));
     public static string Home_Description => Get(nameof(Home_Description));
@@ -161,6 +163,10 @@ public static class Strings
     public static string Packages_IsDefault => Get(nameof(Packages_IsDefault));
 
     public static string Packages_TakePrecedence => Get(nameof(Packages_TakePrecedence));
+    public static string Packages_Configuration_Heading => Get(nameof(Packages_Configuration_Heading));
+    public static string Packages_Configuration_Save => Get(nameof(Packages_Configuration_Save));
+    public static string Packages_Configuration_SaveFailed => Get(nameof(Packages_Configuration_SaveFailed));
+    public static string Packages_Configuration_ReadFailed => Get(nameof(Packages_Configuration_ReadFailed));
 
     public static string Packages_Outcome_Precedence_Refused => Get(nameof(Packages_Outcome_Precedence_Refused));
 
@@ -262,7 +268,71 @@ public static class Strings
     public static string Services_NoSelection => Get(nameof(Services_NoSelection));
     public static string Services_OutlivesApplication => Get(nameof(Services_OutlivesApplication));
 
+    // The status icon (task #33): the tray tooltip's non-colour channel. Tray_Tooltip_Problem
+    // is not declared here — it carries {0}/{1} placeholders and is resolved through Format
+    // at the one call site that has both values, the same shape Services_StartedBy_Person
+    // and Services_StartedBy_Project already use above.
+    public static string Tray_Tooltip_Ok => Get(nameof(Tray_Tooltip_Ok));
+    public static string Tray_Reason_Terminated => Get(nameof(Tray_Reason_Terminated));
+    public static string Tray_Reason_Impaired => Get(nameof(Tray_Reason_Impaired));
+
+    // The Projects screen (T-301–T-304, T-307, T-310; CR-24). ProjectStatus_* is keyed by
+    // a reported value and resolved through Get by DevServer.App.Presentation.ProjectText,
+    // the same shape ServiceText and PackageText already use.
+    public static string Projects_Title => Get(nameof(Projects_Title));
+    public static string Projects_Description => Get(nameof(Projects_Description));
+    public static string Projects_Refresh => Get(nameof(Projects_Refresh));
+    public static string Projects_LoadFailed => Get(nameof(Projects_LoadFailed));
+    public static string Projects_Add_Heading => Get(nameof(Projects_Add_Heading));
+    public static string Projects_Field_Name => Get(nameof(Projects_Field_Name));
+    public static string Projects_Field_Location => Get(nameof(Projects_Field_Location));
+    public static string Projects_Browse => Get(nameof(Projects_Browse));
+    public static string Projects_Browse_Title => Get(nameof(Projects_Browse_Title));
+    public static string Projects_Field_Type => Get(nameof(Projects_Field_Type));
+    public static string Projects_Field_Type_Help => Get(nameof(Projects_Field_Type_Help));
+    public static string Projects_Register => Get(nameof(Projects_Register));
+    public static string Projects_Import => Get(nameof(Projects_Import));
+    public static string Projects_RegisterFailed => Get(nameof(Projects_RegisterFailed));
+    public static string Projects_Empty => Get(nameof(Projects_Empty));
+    public static string Projects_List_Heading => Get(nameof(Projects_List_Heading));
+    public static string Projects_Field_Status => Get(nameof(Projects_Field_Status));
+    public static string Projects_Field_Environment => Get(nameof(Projects_Field_Environment));
+    public static string Projects_NoEnvironment => Get(nameof(Projects_NoEnvironment));
+    public static string Projects_AssignEnvironment => Get(nameof(Projects_AssignEnvironment));
+    public static string Projects_AssignFailed => Get(nameof(Projects_AssignFailed));
+    public static string Projects_Verify => Get(nameof(Projects_Verify));
+    public static string Projects_VerifyFailed => Get(nameof(Projects_VerifyFailed));
+    public static string Projects_Requirements_Satisfied => Get(nameof(Projects_Requirements_Satisfied));
+    public static string Projects_Remove_Heading => Get(nameof(Projects_Remove_Heading));
+    public static string Projects_DeleteFiles => Get(nameof(Projects_DeleteFiles));
+    public static string Projects_Remove => Get(nameof(Projects_Remove));
+    public static string Projects_RemoveFailed => Get(nameof(Projects_RemoveFailed));
+    public static string Projects_Identification_ManualRequired =>
+        Get(nameof(Projects_Identification_ManualRequired));
+    public static string Projects_Configuration_Heading => Get(nameof(Projects_Configuration_Heading));
+    public static string Projects_Configuration_Save => Get(nameof(Projects_Configuration_Save));
+    public static string Projects_ConfigurationSaveFailed => Get(nameof(Projects_ConfigurationSaveFailed));
+
+    // The Environments screen (T-304; `05`; CR-2). EnvironmentStatus_* is keyed the same
+    // way, resolved by DevServer.App.Presentation.EnvironmentText.
+    public static string Environments_Title => Get(nameof(Environments_Title));
+    public static string Environments_Description => Get(nameof(Environments_Description));
+    public static string Environments_Refresh => Get(nameof(Environments_Refresh));
+    public static string Environments_LoadFailed => Get(nameof(Environments_LoadFailed));
+    public static string Environments_Create_Heading => Get(nameof(Environments_Create_Heading));
+    public static string Environments_Field_Name => Get(nameof(Environments_Field_Name));
+    public static string Environments_Field_Supplies => Get(nameof(Environments_Field_Supplies));
+    public static string Environments_AddSupply => Get(nameof(Environments_AddSupply));
+    public static string Environments_RemoveSupply => Get(nameof(Environments_RemoveSupply));
+    public static string Environments_Create => Get(nameof(Environments_Create));
+    public static string Environments_CreateFailed => Get(nameof(Environments_CreateFailed));
+    public static string Environments_Empty => Get(nameof(Environments_Empty));
+    public static string Environments_List_Heading => Get(nameof(Environments_List_Heading));
+    public static string Environments_Field_CreatedAt => Get(nameof(Environments_Field_CreatedAt));
+    public static string Environments_Field_Status => Get(nameof(Environments_Field_Status));
+
     public static string Common_Close => Get(nameof(Common_Close));
+    public static string Common_Remove => Get(nameof(Common_Remove));
     public static string Common_Ok => Get(nameof(Common_Ok));
     public static string Common_Dismiss => Get(nameof(Common_Dismiss));
 

@@ -794,6 +794,16 @@ same force as every other Version 1 capability, so `09`'s release criterion
 Discovering that in Phase 6 means either extending the project or quietly
 dropping a required capability. It is raised as CR-21 and scheduled here.
 
+**Correction, 2026-08-06 — slice 3.4's "assign it to a Project" clause is now
+built.** It had shipped only as `CanAssignAsync`, a question with nothing keeping
+the answer — recorded in `14` §6.10 as "a gap in `13`, not a decision" rather than
+filled on assumption. `ProjectEnvironmentAssigner` closes it: the same question,
+through the module edge CR-2 already licensed, and on a compatible answer the
+reference is persisted (migration 7). No new slice number, because this is 3.4's
+own stated scope finishing, not new work — 3.4 stays **C** and stays 🟡 on the
+board regardless, per `13` §5.3 rule 5: nothing here is reachable from a screen,
+because no Projects or Environments screen exists yet.
+
 ## Phase 4 — Repository
 
 **Roadmap objectives:** repository connection, package search, package retrieval.

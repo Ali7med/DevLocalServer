@@ -37,6 +37,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             // the rail in order is how a user finds out. Navigating here starts nothing —
             // CR-16 — so its position costs no more than the read it performs.
             new NavigationItem(Strings.Nav_Services, typeof(ServicesViewModel)),
+
+            // Environments before Projects: a Project's Environment picker reads what is
+            // already defined, so a user who follows the rail top to bottom has something
+            // to assign before the screen that asks them to.
+            new NavigationItem(Strings.Nav_Environments, typeof(EnvironmentsViewModel)),
+            new NavigationItem(Strings.Nav_Projects, typeof(ProjectsViewModel)),
             new NavigationItem(Strings.Nav_Settings, typeof(SettingsViewModel)),
         ];
 

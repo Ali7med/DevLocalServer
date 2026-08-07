@@ -1,5 +1,6 @@
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
+using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Modules.PackageManager;
 using DevServer.Core.Results;
 using Microsoft.Extensions.Logging;
@@ -50,16 +51,19 @@ public sealed class ProjectManagerModule : IProjectOperations
     private readonly IProjectStore _store;
     private readonly IProjectConfigurationStore _configuration;
     private readonly IPackageOperations _packages;
+    private readonly IEnvironmentOperations _environments;
     private readonly ProjectRegistrar _registrar;
     private readonly ProjectRemover _remover;
     private readonly ILogger<ProjectManagerModule> _log;
 
     /// <summary>Creates the module over the stores it reads and the capabilities it uses.</summary>
     /// <remarks>
-    /// <paramref name="packages"/> is the module edge §6.11 permits, and it arrives as the
-    /// published contract rather than as a workflow of the Package Manager — §6.14 rule 5a,
-    /// checked by the conformance suite. It is used for one question and never for an
-    /// operation; see the remarks on this type.
+    /// <paramref name="packages"/> and <paramref name="environments"/> are the two module
+    /// edges §6.11 permits, and both arrive as published contracts rather than as workflows
+    /// of the modules that realize them — §6.14 rule 5a, checked by the conformance suite.
+    /// <paramref name="packages"/> is used for one question and never for an operation;
+    /// <paramref name="environments"/> the same, through <c>ProjectEnvironmentAssigner</c>;
+    /// see the remarks on this type.
     /// </remarks>
     public ProjectManagerModule(
         IProjectStore store,
@@ -67,6 +71,7 @@ public sealed class ProjectManagerModule : IProjectOperations
         IProjectInspector inspector,
         IProjectFileRemover files,
         IPackageOperations packages,
+        IEnvironmentOperations environments,
         IApprovalService approval,
         IClock clock,
         ILogger<ProjectManagerModule> log)
@@ -74,6 +79,7 @@ public sealed class ProjectManagerModule : IProjectOperations
         _store = store;
         _configuration = configuration;
         _packages = packages;
+        _environments = environments;
         _log = log;
         _registrar = new ProjectRegistrar(store, inspector, clock, log);
         _remover = new ProjectRemover(store, configuration, files, approval, log);
@@ -349,6 +355,24 @@ public sealed class ProjectManagerModule : IProjectOperations
 
         return OperationResult<ProjectRequirementReport>.Success(report);
     }
+
+    /// <inheritdoc />
+    public Task<OperationResult<EnvironmentId?>> AssignedEnvironmentAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default) =>
+        _store.GetAssignedEnvironmentAsync(projectId, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<OperationResult> AssignEnvironmentAsync(
+        ProjectId projectId,
+        EnvironmentId environmentId,
+        CancellationToken cancellationToken = default) =>
+        ProjectEnvironmentAssigner.AssignAsync(
+            projectId,
+            environmentId,
+            _store,
+            _environments,
+            cancellationToken);
 
     /// <summary>What the store reported, or a stand-in when it reported nothing.</summary>
     /// <remarks>

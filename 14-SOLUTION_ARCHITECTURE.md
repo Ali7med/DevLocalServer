@@ -714,24 +714,30 @@ configuration isolation; required-package verification before start; start, stop
 restart; status reporting; removal without deleting user files unless explicitly
 requested.
 **Owner layer:** L4, on L3 concepts. Persistence and project inspection are L1.
-**Dependencies:** Package Manager, Service Manager (per `02`).
+**Dependencies:** Package Manager, Service Manager, Environment Manager (per `02`, CR-2).
 
-**Edges declared in this build: one — the Package Manager.** `02` permits two. The
-Service Manager does not exist (**CR-3**) and is not reached for. The Package
-Manager edge is what required-package verification needs (slice 3.7), and it
-carries **a question, not a command**: of that module's nine operations this one
-uses `StatusAsync` alone, so nothing on any path here can install, update, repair
-or remove a Package. `04` asks for Packages to be *verified* before a Project
-starts, and a module able to install them would eventually be asked to.
+**Edges declared in this build: two — the Package Manager and the Environment
+Manager.** `02` permits the first two named above; the third, to the Environment
+Manager, is CR-2's own (§6.10), drawn for the first time by
+`ProjectEnvironmentAssigner`. The Service Manager still does not have a caller here
+(**CR-3** answered the mechanism; nothing here starts one yet — see the paragraph
+below and **CR-43**). The Package Manager edge is what required-package
+verification needs (slice 3.7), and it carries **a question, not a command**: of
+that module's nine operations this one uses `StatusAsync` alone, so nothing on any
+path here can install, update, repair or remove a Package. `04` asks for Packages
+to be *verified* before a Project starts, and a module able to install them would
+eventually be asked to. The Environment Manager edge is the same shape: it uses
+`CanAssignAsync` alone, reusing CR-15's compatibility answer rather than
+re-deriving it.
 
 **Not implemented, and why:**
 
 | Responsibility | State |
 |---|---|
-| Registration, import without modification, per-project configuration, **required-package verification**, removal | Built |
+| Registration, import without modification, per-project configuration, **required-package verification**, **Environment assignment (CR-24)**, removal | Built |
 | **Project type identification** | **Refused** — **CR-26**. No document names the structure that identifies a type, or fixes the catalog of types. `04`'s manual fallback is built and is the whole of the path today. |
-| Start, stop, restart | Not built — slice 3.8, on **CR-3** |
-| Status reporting | Answers `Registered` and nothing else while CR-3 is open; the other three states describe services |
+| Start, stop, restart | Not built — slice 3.8's Project half. The Environment reference it needed is now stored; what is still missing is **CR-43** |
+| Status reporting | Answers `Registered` and nothing else while nothing here starts a service; the other three states describe services |
 
 **Verification is published as its own operation rather than folded into starting.**
 `04` says required Packages are verified *before* the Project starts; slice 3.7 is
@@ -748,13 +754,18 @@ rather than describing the same finding a third time: one definition of "a usabl
 version" for the installed check, the Environment's compatibility check (CR-15) and
 this one, so a user is never told a version is usable in one screen and not another.
 
-**A Project's requirements are stored, and a Project's Environment is not.** `04`
-says a Project references the development environment required to run it, and
-nothing in this build records that reference — no slice in `13` assigns an
-Environment to a Project, and the direction CR-24 settled (a Project knows its
-Environment) means the field belongs on the Project rather than on the Environment
-that T-304 built. It is recorded here rather than added on assumption; it is a gap
-in `13`, not a decision.
+**~~A Project's requirements are stored, and a Project's Environment is not.~~
+Corrected 2026-08-06 — both are now stored.** `04` says a Project references the
+development environment required to run it, and CR-24 settled the direction (a
+Project knows its Environment); what was missing was never the decision, only the
+field, and `ProjectEnvironmentAssigner` is where it landed — asking
+`CanAssignAsync` through the edge above and, on a compatible answer, writing
+migration 7's `RegisteredProject.EnvironmentId` (nullable, because a Project is
+registered before it is assigned one). This closes the gap this paragraph used to
+record. What CR-24 answered and this build never revisited: whether the reference
+runs the other way. It does not — an Environment still holds no reference to a
+Project, and reading "which Projects use this Environment" stays a query,
+never a stored back-reference (§6.10).
 
 The type is an **opaque validated identifier**, not an enumeration of PHP, Node.js
 and the rest. `04` introduces its four types with "Examples include", and a closed
@@ -888,10 +899,25 @@ needs a revision to match, and until it has one **this section is the authority 
 the Environment Manager's edges** and the conformance suite checks against it.
 
 **Activation is not implemented.** `05` lists Activate and Deactivate, and both mean
-starting and stopping the services the Environment's Packages expose — which is
-**CR-3**, still open. The status model, validation, assignment and compatibility are
-built; activation is refused rather than guessed, in the same way the operation
-pipeline refused update, repair and remove while CR-23 was open.
+starting and stopping the services the Environment's Packages expose. **CR-3 is
+answered and this is refused for a different reason than before:** the mechanism is
+decided — a registered Windows service — and the Service Manager exists and can
+start one, but an Environment supplies *several* Packages, so activation is an
+ordered start of several services, and nothing states the order, what happens when
+the third one fails, or whether the two that started are then stopped again. The
+status model, validation, assignment and compatibility are built; activation is
+refused rather than guessed, in the same way the operation pipeline refused update,
+repair and remove while CR-23 was open.
+
+**~~A Project's requirements are stored, and a Project's Environment is not… it is
+a gap in `13`, not a decision.~~ Corrected 2026-08-06 — closed.** The reference now
+has a place to live: `RegisteredProject.EnvironmentId` (migration 7), written by
+`ProjectEnvironmentAssigner` (§6.1) through `CanAssignAsync` above — the same
+question this section already answered, kept to one definition rather than
+re-derived at the Project Manager. What is still open, and named rather than
+assumed, is **CR-43**: assigning is not starting, and starting a Project's
+components through its Environment needs facts (an `InstallationRecord`, resolved
+configuration) that live behind edges §6.11 does not grant the Project Manager.
 
 
 **Unassigned is not unscheduled.** Not knowing *which* module owns these
@@ -932,7 +958,21 @@ answered. What CR-2 decides is the owner, not the existence of the work.
                         reverse dependency)
 ```
 
-These are the **only** permitted module-to-module edges.
+These are the **only** permitted module-to-module edges `02` grants — `02` predates
+the Environment Manager entirely, so it has no opinion on it either way, and `02`
+still needs the revision §6.10 already flags. Until then, the tenth module's edges
+are §6.10's own text, not this diagram, and are added here only for the reader who
+came to this section looking for the whole graph in one place:
+
+```
+   Project Manager ──> Environment Manager ──> Package Manager
+```
+
+`Project Manager ──> Environment Manager` is CR-2's edge, drawn for the first time
+by `ProjectEnvironmentAssigner` (§6.1); `Environment Manager ──> Package Manager`
+is the one question the tenth module cannot answer itself (§6.10). Conformance is
+checked against `ModuleEdgeTests.PermittedEdges`, which is authoritative over both
+blocks above — a diagram is read by people, that dictionary is read by the build.
 
 ## 6.12 Supporting Architectural Components
 
@@ -3702,6 +3742,49 @@ is the whole of what this request is about. `8081` in particular exists only bec
 declarations may not suggest the same port and 8080 was taken, which is `3308`'s reasoning
 exactly one round later.
 
+## CR-43 — the service host never starts on a real machine: `AllocConsole` hangs in Session 0
+
+**Found 2026-08-02, by the first real service registration and start ever attempted on an
+actual machine**, not by review. A throwaway service (`ping.exe` as the child) was registered
+through the elevated helper — registration succeeded, exit code 0, the entry appeared in
+`services.msc` exactly as declared. **Starting it failed on every attempt**, with the Service
+Control Manager's own event log stating the fact plainly: *"A timeout was reached (30000
+milliseconds) while waiting for the … service to connect"* (event 7009), preceded by no crash
+event (no 7031/7034 "terminated unexpectedly") and followed by nothing at all in the
+Application log, though the host is built to write there. The process was confirmed alive for
+the full window and gone afterward — killed by the SCM once it gave up, not exited on its own.
+
+**This is exactly the gap the CR-37 build round named as unproven and did not close**: *"Unproven
+until it is registered on a real machine: `AllocConsole` in session 0, since every by-hand run
+already had a console."* It was not proven wrong until today, and today it was.
+
+**The mechanism.** `AllocConsole()` runs inside the hosted service's `StartAsync` so the CTRL_BREAK
+stop-relay (`ConsoleSignal`) has a console to attach to. .NET's generic host does not report
+`SERVICE_RUNNING` to the SCM until every hosted service's `StartAsync` returns. Session 0 — where
+every Windows service runs — has no interactive window station by design, and `AllocConsole`
+called from a process with no attached interactive desktop can block indefinitely rather than
+fail cleanly. So the host never reaches "running", the SCM waits the full timeout, and kills it.
+**No registered service can start at all, on any machine, for any tool** — this is not specific
+to the throwaway probe; it is the host itself, and it blocks every consequence of CR-3, CR-34,
+CR-36, CR-37, CR-40 and CR-42 that depends on a service actually running.
+
+**Not yet decided: the fix's shape**, and it should not be picked inside a bug-fix pass without
+being stated. Two directions, both compatible with CR-34's "no per-tool variation":
+1. **Move console allocation off the startup-blocking path** — attempt it after
+   `SetServiceStatus(RUNNING)` is already reported, and degrade the stop relay to
+   process-termination (through the CR-37 Job Object, already present) if no console can be
+   obtained, rather than letting the attempt block startup itself.
+2. **Replace the stop relay's dependence on a real console entirely** — `GenerateConsoleCtrlEvent`
+   fundamentally needs a console, but the graceful-stop intent could instead be carried by a
+   named, per-instance signal the child can be taught to watch for, at the cost of the relay no
+   longer being tool-agnostic by construction.
+
+**Recommended: (1).** It keeps the existing tool-agnostic stop mechanism for every process that
+*can* receive a console signal once one is available, degrades safely for the case that cannot,
+and — critically — never again lets a startup-path console call be the reason a service fails to
+report running. This is now the blocking defect for every "unproven" item every prior round
+listed: no page has been served, because nothing has started.
+
 ## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
 
 **Answered 2026-08-01 under a standing instruction, not a fresh choice.** Asked who the
@@ -4030,6 +4113,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-40** | **The binding points at a process no declaration starts.** Both web servers hand dynamic requests to a gateway listener over FastCGI, and nothing in this catalog can define a service for it: `17` §3.5 rule 1 confines `defineService` to an executable inside the **declaring** Package's own installed root, so a web server cannot register a service for a runtime it does not contain, and the runtime's own declaration defines no service at all. The result is a web server that installs, configures, registers and starts — and answers 502 on the first dynamic page, with nothing on screen connecting that to a process the developer was never told to run. Three ways out, and none is free: have the runtime's declaration define its own gateway service, which means it needs its own port and the two Packages must then agree on one value that no contract relates; relax rule 1 to permit naming another Package's root, which is the rule that keeps a declaration from being an arbitrary launcher; or say so on screen and let the developer start it. **Recommended: the third for now, the first as the real answer** — but the first depends on CR-39, because "the two must agree on a value" is exactly the cross-package fact nothing can offer. Raised rather than settled inside the work that found it. | Yes — before either web server is usable for PHP | new |
 | **CR-41** | **A catalog entry whose only available trust root is one person.** The Apache Software Foundation ships **no Windows binaries** — verified 2026-08-01, `downloads.apache.org/httpd/binaries/` holds none and the project points at third-party distributors instead. So unlike every other entry in this catalog there is no vendor location to declare, and `apache.json` declares Apache Lounge, which is where Windows builds of this server actually come from. Apache Lounge **does** publish SHA-256 and SHA-512 beside each archive in exactly the form §12.6 already accepts, so the entry is one line from being publishable — and it was deliberately left a placeholder, because publishing it makes the trust root for a network-facing server one named individual with no stated support policy. That is a product decision in CR-31's and CR-33's class, not one for whoever writes the file. Three ways out: accept Apache Lounge and record why; find or require a distributor with an organisational security process; or leave Apache declarable and uninstallable and say so on screen. **Shipped meanwhile as the third**: it appears in the catalog, configures correctly, declares its service and refuses to install with `repository.integrity_entry_placeholder`. | No — but Apache cannot be installed until it is answered | new |
 | **CR-42** | **A service whose tool is configured by an environment variable, which `defineService` cannot carry.** Raised 2026-08-02 while building CR-40's answer, and raised rather than settled inside it. The gateway process PHP now declares decides **how many requests one process serves before it exits** from an environment variable — PHP's own IIS instructions set it explicitly rather than relying on whatever the built-in value is, and no `.ini` directive substitutes for it (verified against `ini.core`, which documents two `fastcgi.*` directives and no request count). `defineService` carries an executable, arguments, a readiness probe and CR-34's four registration fields, and **nothing in `17` can express an environment variable for a service**; the generic host passes on its own environment and no declaration reaches it. What a user would meet is a listener that stops on its own after some number of requests, the host following its child out, and a service reported `Stopped` with `service.terminated_unexpectedly` beside it — correct, and pointing at nothing they can act on. Three ways out: add an `environment` map to `defineService`, which is a `17` change reviewed as an architecture change on the seventh-step-kind terms; teach the generic host to accept declared variables as arguments, which puts the same field in a different file and buys nothing; or establish what the built-in value is on the builds this catalog actually ships and decide it is acceptable — the only one that costs nothing and the one nobody has done, because it needs a machine with the tool installed rather than a document. **Not blocking**: before CR-40 there was no service at all, so nothing here is a regression. | No — but before a developer is asked to rely on it for a working day | new |
+| **CR-43** | **Which module resolves a Project's supplied Packages into startable services.** Raised 2026-08-06 while closing the gap `14` §6.10 recorded for T-304 — CR-24's answer, plus `ProjectEnvironmentAssigner`, now stores which Environment a Project needs, and raised rather than assumed is what that reference does not yet buy: T-308's Project half, starting the Project's required components. Starting one of an Environment's supplied Packages needs its `InstallationRecord` (the Version Manager) and its resolved configuration values (the Configuration Manager) to build the `ServiceSubject` that `IServiceOperations.StartAsync` already accepts — `ServicesViewModel.ReadSubjectsAsync` proves the shape works today, from the presentation layer, where both edges are already reachable. §6.11 grants the Project Manager none of that: only the Package Manager, the Service Manager, and now the Environment Manager. Three ways out, and none is free: grant the Project Manager two more edges, which is the module `02` scoped to the fewest connections in the graph gaining the most; grow the Package Manager a member that resolves both facts at once, so the existing edge suffices — the shape T-307's own `StatusAsync` edge already takes, one question rather than a workflow; or add a new outward capability contract at Category A, belonging to no module, the shape `IDeclaredServiceSource` already uses to cross exactly this kind of boundary without a module edge at all. **Recommended: the third** — fewest edges, and it reuses a pattern this application already trusts — but it is the owner's call, not this session's. | Yes — Phase 3 (slice 3.8, Project half) | new |
 | **CR-27** | **Whether the Local Cache Repository's directory is relocatable by the user.** CR-6 defines the Local Cache Repository as "the application's own download directory" — singular, and the application's — while the Repository Definitions format carries a per-repository `directory` that a user edits by hand, and `06` puts repository storage implementation out of scope. The two cannot both be taken at face value. If the directory is configurable then "the cache" is not one place: several `LocalCache` definitions may each name a different one, and nothing in the approved documents says which of them a *download* is written into — which the single `IArtifactCache` registration and §12.6's "one type decides the layout" both assume has an answer. If it is not configurable, the field exists only to state where artifacts are kept, and any other value is a configuration error. **Version 1 takes the second reading and reports the first**: a `LocalCache` definition naming any other folder is refused with `repository_definitions.cache_directory_unsupported`, because the previous behaviour — accepting the value and never reading it — was a setting the application honoured silently in the negative (§17.4 rule 1, Rule 12). What is needed is the product decision: may a user relocate the cache, and if so, which of several named directories receives a download. Not blocking: the reporting behaviour is complete and the default configuration is unaffected. | No | new |
 
 ---

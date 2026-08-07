@@ -152,6 +152,19 @@ internal sealed class SqliteProjectStore : IProjectStore
         return Task.Run(() => SetRequirements(projectId, requirements), cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task<OperationResult<EnvironmentId?>> GetAssignedEnvironmentAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default) =>
+        Task.Run(() => GetAssignedEnvironment(projectId), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<OperationResult> SetAssignedEnvironmentAsync(
+        ProjectId projectId,
+        EnvironmentId? environmentId,
+        CancellationToken cancellationToken = default) =>
+        Task.Run(() => SetAssignedEnvironment(projectId, environmentId), cancellationToken);
+
     /// <summary>The Packages a Project requires, in the order they were set.</summary>
     /// <remarks>
     /// The registration is confirmed first, so an unknown identifier is reported rather than
@@ -292,6 +305,138 @@ internal sealed class SqliteProjectStore : IProjectStore
         catch (SqliteException ex)
         {
             _log.LogError(ex, "Requirements for project {ProjectId} could not be written", projectId.Value);
+
+            return OperationResult.Failure(Problem.Error(
+                ProblemCodes.ProjectWriteFailed,
+                component: Component,
+                detail: ex.Message));
+        }
+    }
+
+    /// <summary>The Environment a Project is assigned to, or a reported absence of the Project.</summary>
+    /// <remarks>
+    /// A single <c>SELECT</c> answers both questions <see cref="Exists"/> and a column read
+    /// would otherwise split into two round trips: <see cref="SqliteDataReader"/>'s absence of
+    /// rows means the Project is not registered, while a present row whose column is
+    /// <see cref="DBNull"/> means it is registered and unassigned. The two must not collapse
+    /// into one "nothing" the way <see cref="ProblemCodes.ProjectNotFound"/> and "no
+    /// Environment yet" would if this returned a bare nullable instead of a result.
+    /// </remarks>
+    private OperationResult<EnvironmentId?> GetAssignedEnvironment(ProjectId projectId)
+    {
+        if (!_store.IsInitialized)
+        {
+            return OperationResult<EnvironmentId?>.Failure(Unavailable(ProblemCodes.ProjectReadFailed));
+        }
+
+        try
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+
+            command.CommandText =
+                """
+                SELECT EnvironmentId FROM RegisteredProject
+                WHERE ProjectId = $ProjectId;
+                """;
+
+            command.Parameters.AddWithValue("$ProjectId", projectId.Value);
+
+            var result = command.ExecuteScalar();
+
+            if (result is null)
+            {
+                return OperationResult<EnvironmentId?>.Failure(Problem.Error(
+                    ProblemCodes.ProjectNotFound,
+                    component: Component,
+                    detail: projectId.Value));
+            }
+
+            if (result is DBNull)
+            {
+                return OperationResult<EnvironmentId?>.Success(null);
+            }
+
+            var stored = (string)result;
+
+            if (!EnvironmentId.TryCreate(stored, out var environmentId))
+            {
+                throw new FormatException($"Stored environment identifier is not valid: '{stored}'.");
+            }
+
+            return OperationResult<EnvironmentId?>.Success(environmentId.Value);
+        }
+        catch (Exception ex) when (ex is SqliteException or FormatException)
+        {
+            _log.LogError(
+                ex,
+                "Assigned environment for project {ProjectId} could not be read",
+                projectId.Value);
+
+            return OperationResult<EnvironmentId?>.Failure(Problem.Error(
+                ProblemCodes.ProjectReadFailed,
+                component: Component,
+                detail: ex.Message));
+        }
+    }
+
+    /// <summary>Records, or clears, the Environment a Project is assigned to.</summary>
+    /// <remarks>
+    /// Whether <paramref name="environmentId"/> names an Environment that exists is not
+    /// checked here — <c>ProjectEnvironmentAssigner</c> confirms that through the Environment
+    /// Manager, using <c>CanAssignAsync</c>, before this is ever reached. Checking it again
+    /// here would be a second definition of "assignable" answering the same question the
+    /// module already asked, and the two would eventually disagree.
+    /// </remarks>
+    private OperationResult SetAssignedEnvironment(ProjectId projectId, EnvironmentId? environmentId)
+    {
+        if (!_store.IsInitialized)
+        {
+            return OperationResult.Failure(Unavailable(ProblemCodes.ProjectWriteFailed));
+        }
+
+        try
+        {
+            using var connection = Open();
+            using var transaction = connection.BeginTransaction();
+
+            if (!Exists(connection, transaction, projectId))
+            {
+                return OperationResult.Failure(Problem.Error(
+                    ProblemCodes.ProjectNotFound,
+                    component: Component,
+                    detail: projectId.Value));
+            }
+
+            using (var command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+
+                command.CommandText =
+                    """
+                    UPDATE RegisteredProject
+                    SET EnvironmentId = $EnvironmentId
+                    WHERE ProjectId = $ProjectId;
+                    """;
+
+                command.Parameters.AddWithValue("$ProjectId", projectId.Value);
+                command.Parameters.AddWithValue(
+                    "$EnvironmentId",
+                    (object?)environmentId?.Value ?? DBNull.Value);
+
+                command.ExecuteNonQuery();
+            }
+
+            transaction.Commit();
+
+            return OperationResult.Success();
+        }
+        catch (SqliteException ex)
+        {
+            _log.LogError(
+                ex,
+                "Assigned environment for project {ProjectId} could not be written",
+                projectId.Value);
 
             return OperationResult.Failure(Problem.Error(
                 ProblemCodes.ProjectWriteFailed,

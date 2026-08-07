@@ -43,6 +43,12 @@ public static class PresentationServiceRegistration
         // it any other way would give a background thread a dispatcher of its own.
         services.TryAddSingleton(Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher);
 
+        // Task #33: the live status icon. One health watcher, one tray/taskbar owner, both
+        // singletons — TrayIconService starts and stops the watcher itself, so there is
+        // exactly one poll loop no matter how many places resolve either interface.
+        services.TryAddSingleton<IServiceHealthWatcher, ServiceHealthWatcher>();
+        services.TryAddSingleton<ITrayIconService, TrayIconService>();
+
         // Per view. The shell is resolved again whenever the language changes and the
         // window is rebuilt, so each instance is short-lived by design.
         services.TryAddTransient<ShellViewModel>();
@@ -64,6 +70,14 @@ public static class PresentationServiceRegistration
         // which for a screen whose whole subject is a changing state would be the one defect
         // it cannot have.
         services.TryAddTransient<ServicesViewModel>();
+
+        // Transient for the same reason: it reads the defined Environments and the
+        // Packages actually installed when the view appears.
+        services.TryAddTransient<EnvironmentsViewModel>();
+
+        // Transient for the same reason again: it reads the registered Projects, each
+        // one's assigned Environment and its verification result when the view appears.
+        services.TryAddTransient<ProjectsViewModel>();
 
         services.TryAddTransient<SettingsViewModel>();
         services.TryAddTransient<ShellWindow>();

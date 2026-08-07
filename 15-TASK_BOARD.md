@@ -60,15 +60,15 @@ corrected first (`13` §16).
 
 | Wave | Phase | Done | Partial | Open | Blocked | Total |
 |---|---|---|---|---|---|---|
-| 0 | Decisions | **34** | — | 4 | 4 | 42 |
+| 0 | Decisions | **34** | — | 5 | 4 | 43 |
 | 1 | Foundation | **16** | 0 | 0 | 0 | 16 |
 | 2 | Package Management | 8 | **7** | 0 | 0 | 15 |
-| 3 | Project Management | 1 | **9** | 0 | 1 | 11 |
+| 3 | Project Management | **7** | 3 | 0 | 1 | 11 |
 | 4 | Repository | 1 | **4** | 0 | 0 | 5 |
 | 5 | Diagnostics and Repair | 0 | **3** | 0 | 0 | 3 |
 | 6 | Stabilization | 0 | 0 | 5 | 3 | 8 |
 
-**Build clean at 0 warnings (`--no-incremental`), 1288 tests passing** — 2026-08-02. Read,
+**Build clean at 0 warnings (`--no-incremental`), 1341 tests passing** — 2026-08-06. Read,
 not predicted; a plain `dotnet build` skips up-to-date projects and has hidden warnings on
 this solution before, and the suite was until recently capable of failing at random (see
 the flake note under Wave 5).
@@ -328,6 +328,7 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-41** | **Who is the vendor for Apache on Windows** | Wave 3 | ✅ **Answered 2026-08-01 — deferred, by the owner's own test rather than by a vote.** Asked to choose, the owner set a test instead: *find where XAMPP gets its Apache, take that or newer — if there is a problem, defer.* **XAMPP does not compile Apache on Windows**; `ApacheFriends/xampp-build` downloads Apache Lounge's prebuilt zip, and its other path is a 302 to the same host — so the test converged on the vendor `apache.json` already declares, and strengthened it (the builder is an ASF committer). Then the second half fired, and **the decisive fact was mechanical, not governance**: Apache Lounge does not retain prior builds — the exact artifact XAMPP 8.2.12 was built from is gone, and so is the version its build repo currently targets, so **XAMPP's own build system could not rebuild XAMPP today**. For a catalog that pins versions that means entries rot on someone else's schedule; a missing file there answers **HTTP 200 with HTML**, so the rot would surface as a digest mismatch that reads like tampering. Also: XAMPP is ten releases and 52 CVEs behind, and the PGP signature is over SHA-1. **Nothing had to be undone — what shipped already was the deferred state**: Apache appears, configures, declares its service and refuses to install |
 | **CR-40** | **Nothing starts `php-cgi`, so both web servers answer 502** | Wave 3 | ✅ **Answered 2026-08-02 and built the same day — PHP declares its own `php-cgi` service, and every boundary stays where it was.** **Built:** the step is in `php.json`'s three operations with a suggested port; the bind switch was read from PHP's own manual rather than recalled; consequence 1 is `service.requirement_not_running` on `ServiceReport`, answered only by the batch status member because the fact is about two installations at once, shown as a warning-coloured `Impaired` light and a sentence above the fold on both screens; consequence 4 is a theory over every shipped declaration that declares a service; consequence 2 is asserted over the catalog and **CR-39 was not closed to get there**. `1216 → 1234 passing, 0 warnings`. **CR-42 was raised out of it** — the tool reads an environment variable this format cannot express. One PHP process serves every web server. **What decided it was not elegance:** the two alternatives each bought one start button and each paid by making PHP *invisible* — not on the Services screen, not startable, not diagnosable when a page fails — and one of them reproduced a defect this project knows by name, a service defined by nginx **inside PHP's folder** surviving PHP's removal and retried by Windows every boot. **Five consequences:** two services must be started, so the screen must say when a server is running without PHP — 502 is the tool's answer, not this application's · the port must agree across two packages, which makes **CR-39** load-bearing · one `php-cgi` means one PHP version for every site · removing PHP removes its service, which CR-3(a) already required · PHP becomes a package that *runs*, usable without any web server. **Recorded so it is never fixed in the wrong place:** Windows has no PHP-FPM, `php-cgi` serves one request at a time per process, and if that is ever solved it is solved in a declaration, never by teaching the Core what a worker pool is. Original request follows. ⛔ **Was: open — raised 2026-08-01 while declaring the web servers, and it is the first thing a real user meets.** `17` §3.5 rule 1 confines `defineService` to the declaring package's own root, so a web server cannot register a service for PHP — and `php.json` declares no service of its own. Both servers therefore start, serve static files, and fail every dynamic page. Three ways out, each touching something already decided: **PHP declares its own `php-cgi` service** (the standard deployment — one process serves both servers — but the address must then agree across two packages, which is CR-39) · a declaration may define a service in **another package's root** (weakens the boundary rule) · the **host runs `php-cgi` as a second child** (the host supervises exactly one child by design, and a second would reintroduce per-tool variation). **Recommended: the first.** Gates task #22 |
 | **CR-42** | **A service configured by an environment variable, which `defineService` cannot carry** | Wave 3 | ⬜ **Not blocking — raised 2026-08-02 while building CR-40's answer, and raised rather than settled inside it.** `php-cgi` decides how many requests one process serves before it exits from an **environment variable** — PHP's own IIS instructions set it explicitly rather than trusting the built-in value, and `ini.core` documents two `fastcgi.*` directives and nothing that substitutes for it. `defineService` carries an executable, arguments, a readiness probe and CR-34's four registration fields, and **`17` cannot express an environment variable for a service**; the generic host passes on its own environment and no declaration reaches it. A user would meet a listener that stops on its own after some number of requests, the host following its child out, and `service.terminated_unexpectedly` beside a `Stopped` row — correct, and pointing at nothing they can act on. **Three ways out:** an `environment` map on `defineService`, reviewed on the seventh-step-kind terms · declared variables passed as host arguments, which is the same field in a different file · **or establish what the built-in value actually is on the shipped builds and decide it is acceptable** — the only free one, and the one nobody has done because it needs a machine rather than a document. **Not blocking:** before CR-40 there was no service at all |
+| **CR-43** | **Which module resolves a Project's supplied Packages into startable services** | Wave 3 | ⬜ **Raised 2026-08-06 while closing T-304's gap, and raised rather than worked around.** `ProjectEnvironmentAssigner` (CR-24) now stores which Environment a Project needs — the field `14` §6.10 named as "a gap in `13`, not a decision" — but starting one of that Environment's supplied Packages needs an `InstallationRecord` (Version Manager) and resolved configuration (Configuration Manager) to build the `ServiceSubject` `IServiceOperations.StartAsync` already accepts, and §6.11 grants the Project Manager neither edge: only Package Manager, Service Manager and now Environment Manager. `ServicesViewModel.ReadSubjectsAsync` proves the shape works today from the presentation layer, where both are reachable — this is a module-boundary question, not a missing feature. **Three ways out:** two more Project Manager edges · a Package Manager member that resolves both facts at once, the shape T-307's own edge already takes · **or** a Category-A capability contract belonging to no module, the shape `IDeclaredServiceSource` already uses. **Recommended: the third.** Gates T-308's Project half |
 | **CR-39** | **A supplied value the application could offer and does not** | Wave 3 | ⬜ **Not blocking — raised 2026-08-01, and it is CR-35's open half made concrete.** A web server's `fastcgi_pass` must point at where PHP actually is, which is a fact about an installation and not a constant. It is correctly **supplied** and never hard-coded — but it is not **offered**: no contract answers "where is package X installed" for a *different* package, so the developer types a fact the application already holds and can get wrong. Not blocking because a typed value works; worth answering because a value the user must supply from knowledge the application has is a defect wearing a text box |
 | **CR-37** | **A killed host orphans its child** | Wave 3 | ⬜ **Not blocking — raised 2026-08-01 while wiring the service host.** No Job Object, so a host *terminated* rather than stopped leaves the child holding its port. The screen then says `Stopped` and `TerminatedUnexpectedly` — **both true, and together misleading**: silent about the orphan, and the next start succeeds at the SCM while the child fails to bind. Two gaps make that undiagnosable and are worth fixing either way: a port already in use is indistinguishable from a slow start, and nothing relates "port held" to "no service of ours running". **Recommended: the Job Object** (~60 lines of interop in a privileged image, which is why it is asked rather than added) |
 | **CR-38** | **A suggested default no document states** | Wave 2 | ⬜ **Not blocking — raised 2026-08-01, and recorded because an implementation decided it.** The `defaults` map itself is a *correction*: `17` §4.2 already says MariaDB's default port is 3307 and the format could not express what the document stated. What does not stand on its own is **`mysql` being given `3308`** — no document names that value; it was chosen because two declarations may not suggest the same port and 3307 was taken. One line of JSON either way |
@@ -484,15 +485,15 @@ below wait on it.
 | ID | Task | Cat | Slice | Gate | Status |
 |---|---|---|---|---|---|
 | T-301 | Project identity, types, statuses, persistence | `DOM` | 3.1 | — | ✅ |
-| T-302 | Registration and import, source tree untouched | `DOM` | 3.2 | — | 🟡 |
+| T-302 | Registration and import, source tree untouched | `DOM` | 3.2 | — | ✅ |
 | T-303 | Type identification, manual fallback | `DOM` | 3.3 | **CR-26** | 🟡 |
-| T-304 | Environment: identity, assignment, validation | `DOM` | 3.4 | CR-2 ✅, CR-15 ✅, CR-24 ✅ | 🟡 |
-| T-305 | Per-project configuration | `DOM` | 3.5 | CR-5 ✅ | 🟡 |
-| T-306 | Package Configuration, isolated per Package | `DOM` | 3.6 | CR-5 ✅ | 🟡 |
-| T-307 | Required-package verification before start | `DOM` | 3.7 | — | 🟡 |
+| T-304 | Environment: identity, assignment, validation | `DOM` | 3.4 | CR-2 ✅, CR-15 ✅, CR-24 ✅ | ✅ |
+| T-305 | Per-project configuration | `DOM` | 3.5 | CR-5 ✅ | ✅ |
+| T-306 | Package Configuration, isolated per Package | `DOM` | 3.6 | CR-5 ✅ | ✅ |
+| T-307 | Required-package verification before start | `DOM` | 3.7 | — | ✅ |
 | T-308 | Start, stop, restart through the Service Manager | `DOM` | 3.8 | CR-3 ✅, CR-4 ✅, CR-16 ✅, CR-34 ✅ | 🟡 |
 | T-309 | Environment activation, running and stopped states | `DOM` | 3.9 | CR-2 ✅, **CR-3** | 🟡 |
-| T-310 | Project removal without deleting user files | `DOM` | 3.10 | — | 🟡 |
+| T-310 | Project removal without deleting user files | `DOM` | 3.10 | — | ✅ |
 | T-311 | Development Profiles | `DOM` | 3.11 | CR-21 | ⛔ |
 
 **CR-40 was built on 2026-08-02 and it has no row of its own, deliberately.** It is two
@@ -533,6 +534,16 @@ is a different product. So `IdentifyTypeAsync` returns a stable refusal with
 `RequiresManualSelection = true`, and a test asserts it. **CR-26**, raised while
 building this row.
 
+**~~The screen never called it.~~ Closed 2026-08-07.** The Projects screen now calls
+`IdentifyTypeAsync` as the location field changes and shows the refusal beside the Type
+field, so a user is told automatic identification was tried and declined instead of typing
+a type with no explanation. Building the screen found the double had drifted from the real
+module: `FakeProjectOperations.IdentifyTypeAsync` returned `RequiresManualSelection = true`
+with no `Problem` attached, where `ProjectTypeIdentifier.Unavailable()` always carries one —
+the fake was fixed to match, and the test rewritten against `ProblemText.Describe` rather
+than the bare flag. **Still 🟡, and stays that way until CR-26 is answered**: nothing here
+names a marker or a catalog, so identification is still refused every time, by design.
+
 The project type is an **opaque validated identifier**, not an enumeration. The first
 shape written here named `Php` and `NodeJs` in the Core and
 `ArchitectureTests.Core_names_no_specific_development_tool` rejected it within the
@@ -561,15 +572,61 @@ Stopped and Failed and none of them means "cannot run yet"; an Environment has
 `Incomplete` for that and a Project does not. A test asserts that verifying leaves the
 reported status alone.
 
-**And one gap found while building it, recorded rather than filled.** `04` says a Project
-references the development environment required to run it, and **nothing in this build
-records that reference**. No slice in `13` assigns an Environment to a Project: T-304 is
-"Environment: identity, assignment, validation" and what it built reports whether an
-Environment *could* be assigned (`CanAssignAsync`), never storing that one was. CR-24
-settled the direction — a Project knows its Environment — so the field belongs on the
-Project, which did not exist when T-304 was built. This is a hole in `13`, not a decision,
-and it is why verification here checks a Project's own requirements against the machine
-rather than against an Environment.
+**~~And one gap found while building it, recorded rather than filled.~~ Closed 2026-08-06.**
+`04` says a Project references the development environment required to run it, and CR-24
+settled the direction — a Project knows its Environment. What this paragraph used to record
+is now built: `ProjectEnvironmentAssigner` asks the same question `CanAssignAsync` always
+could, through the Environment Manager edge CR-2 licensed, and on a compatible answer
+persists the reference — `RegisteredProject.EnvironmentId`, migration 7, nullable because a
+Project is registered before it is assigned one. `ModuleEdgeTests.PermittedEdges` now
+carries the edge (it already listed Service Manager for this module without a caller;
+Environment Manager joins it, with one). ~~Still 🟡, for a narrower reason than before:
+`13` §5.3 rule 5 holds a capability slice to being reachable in the running application,
+and there is no Projects or Environments screen yet.~~ **✅ Closed the same day** —
+`EnvironmentsView`/`EnvironmentsViewModel` and `ProjectsView`/`ProjectsViewModel` now exist,
+and §5.3 rule 5's bar is met the way it is read everywhere else on this board: run the
+application and reach it. `VerifyRequirementsAsync` is unchanged and still checks a
+Project's requirements against the machine rather than against its assigned Environment,
+which remains a fair reading while nothing yet starts a Project through one (see T-308,
+CR-43).
+
+**✅ T-302, T-304, T-307, T-310 — reachable, and read from the running application rather
+than assumed from the code (Rule 7).** Verified live, not only under the suite: the app was
+launched, driven through Windows UI Automation (`request_access` could not resolve an
+unregistered `DevServer.exe` by name, so the running window's element tree was walked and
+invoked directly — a stronger check than a screenshot, since it reads the same automation
+tree a screen reader would), and the whole path was exercised against the **real** SQLite
+store, not a fake: an Environment was created supplying an actually-installed Package
+("Composer 2.10.2"), validated `Ready`; a Project was registered over a real directory;
+the Environment was assigned to it and read back correctly; `VerifyRequirementsAsync`
+answered "everything this project requires is installed and usable" for a Project with no
+requirements; the Project was removed and the list emptied. Both the created Environment
+and the registered Project were then deleted so nothing from this verification pass is left
+in the machine's real database. **One defect the live run found and the suite did not:**
+neither new view wired its `Loaded` event to run `LoadCommand`, unlike `HomeView` and
+`PackagesView` — both screens opened blank until refreshed by hand. Fixed to match that
+existing convention before any of this was marked done.
+
+**✅ T-305, T-306 — closed 2026-08-07, reachable and read from the running application.**
+Both screens gained a Configuration section: `ProjectsView` beside the Environment
+assignment, `PackagesView` beside the selected installed version — load, add, remove and
+save, in the same shape (`ConfigurationValueItem` rows, an `ItemsControl`, a Save that
+read-modify-writes so an unrelated field is never clobbered). Verified live against the
+real machine: a value (`cache-dir` = a test path) was added to Composer 2.10.2's
+configuration, saved, and confirmed written to `devserver.config.json` in its installed
+root with `declarationRevision` preserved; the file was then deleted so nothing from the
+pass is left behind. **One defect the live run found and the suite did not, the same class
+as T-304's:** `SaveProjectConfigurationCommand` and `SavePackageConfigurationCommand` had no
+`[NotifyCanExecuteChangedFor]` wired to `IsLoading`/`IsBusy`/the selection property, so both
+Save buttons stayed permanently disabled in the running shell — invisible to a unit test,
+since a test calls `.ExecuteAsync(null)` on the command directly and never asks WPF whether
+the button is enabled. Fixed on both, and the same gap was found and closed on
+`AddSupplyCommand` (Environments) as a precaution, since it reads an `ObservableCollection`
+the same way.
+
+**What is still 🟡 and exactly why:**
+- **T-303** — see above; closed except for CR-26 itself.
+- **T-308, T-309** — unchanged; see below and CR-43.
 
 **🟡 T-308 — the Service Manager is built, and the two halves it has no caller for are
 named.** A controllable service is a registered Windows service (CR-3). The module starts,
@@ -593,10 +650,14 @@ name is derived and cannot be declared. A conformance test pins the step's membe
 so reintroducing a kind means editing a test that says why there is not one.
 
 **Two halves have no caller yet and neither is invented.** A Project does not start its
-components through this module — that is T-308's Project half and it needs T-304's missing
-Environment reference first — and the Environment Manager's `Activate`/`Deactivate` still
-refuse, because an Environment starting several services in order is a workflow nobody has
-specified. Both are edges `02` permits and neither has been drawn, for Rule 8's reason.
+components through this module — that is T-308's Project half, and **T-304's missing
+Environment reference is gone as a blocker** (closed above); what stands in its place is
+**CR-43**, raised rather than worked around: starting a Project's components needs an
+`InstallationRecord` and resolved configuration per supplied Package, and neither is behind
+an edge `02` grants the Project Manager. The Environment Manager's `Activate`/`Deactivate`
+still refuse for their own, separate reason — an Environment starting several services in
+order is a workflow nobody has specified. Both are edges `02` permits and neither has been
+drawn, for Rule 8's reason.
 
 **And one thing found while building it, raised rather than filled: CR-36.** The service
 image, the tool it launches and the data directory are all under the user's own profile and

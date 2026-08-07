@@ -48,6 +48,9 @@ internal sealed class FakeProjectStore : IProjectStore
     /// <summary>The requirements of each Project, as the real store's child table holds them.</summary>
     private readonly Dictionary<ProjectId, IReadOnlyList<PackageRequirement>> _requirements = [];
 
+    /// <summary>The Environment each Project is assigned to, as the real store's column holds it.</summary>
+    private readonly Dictionary<ProjectId, EnvironmentId?> _assignedEnvironments = [];
+
     /// <summary>When true, every read reports a failure and returns nothing.</summary>
     /// <remarks>
     /// Reported as unreadable rather than as absent, because the two lead somewhere
@@ -196,6 +199,7 @@ internal sealed class FakeProjectStore : IProjectStore
         // and the real store cannot do that — so the difference would only ever show up as a
         // test passing over behaviour the store does not have.
         _requirements.Remove(projectId);
+        _assignedEnvironments.Remove(projectId);
 
         return Task.FromResult(OperationResult.Success());
     }
@@ -261,6 +265,58 @@ internal sealed class FakeProjectStore : IProjectStore
         }
 
         _requirements[projectId] = [.. requirements];
+
+        return Task.FromResult(OperationResult.Success());
+    }
+
+    /// <inheritdoc />
+    public Task<OperationResult<EnvironmentId?>> GetAssignedEnvironmentAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default)
+    {
+        if (FailReads)
+        {
+            return Task.FromResult(OperationResult<EnvironmentId?>.Failure(Problem.Error(
+                ProblemCodes.ProjectReadFailed,
+                component: Component,
+                detail: projectId.Value)));
+        }
+
+        if (!_projects.Exists(project => project.Id == projectId))
+        {
+            return Task.FromResult(OperationResult<EnvironmentId?>.Failure(Problem.Error(
+                ProblemCodes.ProjectNotFound,
+                component: Component,
+                detail: projectId.Value)));
+        }
+
+        return Task.FromResult(OperationResult<EnvironmentId?>.Success(
+            _assignedEnvironments.TryGetValue(projectId, out var assigned) ? assigned : null));
+    }
+
+    /// <inheritdoc />
+    public Task<OperationResult> SetAssignedEnvironmentAsync(
+        ProjectId projectId,
+        EnvironmentId? environmentId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_projects.Exists(project => project.Id == projectId))
+        {
+            return Task.FromResult(OperationResult.Failure(Problem.Error(
+                ProblemCodes.ProjectNotFound,
+                component: Component,
+                detail: projectId.Value)));
+        }
+
+        if (FailWrites)
+        {
+            return Task.FromResult(OperationResult.Failure(Problem.Error(
+                ProblemCodes.ProjectWriteFailed,
+                component: Component,
+                detail: projectId.Value)));
+        }
+
+        _assignedEnvironments[projectId] = environmentId;
 
         return Task.FromResult(OperationResult.Success());
     }

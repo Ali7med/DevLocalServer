@@ -256,6 +256,14 @@ public partial class App : Application
         // Stage 11 — show the shell.
         ShowShell();
 
+        // Stage 11a — the tray icon and the live health watcher behind it (task #33).
+        // After the shell, deliberately: the tray icon's window handle comes from the main
+        // window (WindowInteropHelper.EnsureHandle), so it needs one to exist first. Not
+        // fatal on failure — Shell_NotifyIcon can decline (no explorer.exe shell, a locked
+        // down session) and an application that could not put an icon in a notification
+        // area nobody may even have is not an application that failed to start.
+        _services.GetRequiredService<ITrayIconService>().Start();
+
         // Stage 12 — deferred load. Nothing to load yet: registered Projects and installed
         // Packages arrive in Phases 2 and 3.
         log.LogInformation("DevServer started");
@@ -430,6 +438,31 @@ public partial class App : Application
     }
 
     /// <summary>
+    /// Removes the tray icon before a Windows sign-off or shutdown ends the process outside
+    /// <see cref="OnExit"/>'s own path.
+    /// </summary>
+    /// <remarks>
+    /// A user closing the last window still reaches <see cref="OnExit"/>; a Windows session
+    /// ending while this application is still running does not necessarily wait for it, so
+    /// the same <c>NIM_DELETE</c> the task asked for at "OnExit/OnSessionEnding" is repeated
+    /// here. <see cref="TrayIconService.Stop"/> is idempotent about its own state, so running
+    /// it twice on an ordinary exit costs nothing.
+    /// </remarks>
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        try
+        {
+            _services?.GetService<ITrayIconService>()?.Stop();
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "The tray icon could not be removed while the session was ending");
+        }
+
+        base.OnSessionEnding(e);
+    }
+
+    /// <summary>
     /// Shutdown, in reverse order of startup: release what was created last, first
     /// (14-SOLUTION_ARCHITECTURE.md §15.2).
     /// </summary>
@@ -489,6 +522,13 @@ public partial class App : Application
             {
                 _settings.Changed -= OnSettingsChanged;
             }
+
+            // The tray icon, removed explicitly rather than left to the container's
+            // disposal order. Shell_NotifyIcon leaves a ghost entry in the notification
+            // area overflow — one that outlives this process and only clears on the next
+            // explorer.exe restart — if NIM_DELETE is never sent, so this runs on every
+            // path out of the process, not only the graceful ones (see OnSessionEnding).
+            RunBounded("tray-icon", () => _services?.GetService<ITrayIconService>()?.Stop());
 
             DispatcherUnhandledException -= OnDispatcherUnhandledException;
 

@@ -56,7 +56,11 @@ public sealed class ModuleEdgeTests
     /// </summary>
     private static readonly Dictionary<string, string[]> PermittedEdges = new()
     {
-        ["ProjectManager"] = ["PackageManager", "ServiceManager"],
+        // §6.1, §6.10 and §6.11: two edges declared, both licensed before this line existed
+        // — the Package Manager for T-307's verification, and now the Environment Manager
+        // for CR-24's assignment (ProjectEnvironmentAssigner). Still no Service Manager: that
+        // is slice 3.8's Project half, and what it needs beyond these two edges is CR-43.
+        ["ProjectManager"] = ["PackageManager", "ServiceManager", "EnvironmentManager"],
         ["PackageManager"] = ["RepositoryManager", "VersionManager", "ConfigurationManager"],
         ["ServiceManager"] = [],
         ["VersionManager"] = [],

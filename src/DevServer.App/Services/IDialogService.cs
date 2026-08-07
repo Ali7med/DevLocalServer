@@ -30,4 +30,15 @@ public interface IDialogService
     /// is a refusal and never a default.
     /// </remarks>
     bool Confirm(string title, string message);
+
+    /// <summary>
+    /// Asks the user to choose a folder, returning its path or <see langword="null"/> if
+    /// they closed the dialog without choosing one.
+    /// </summary>
+    /// <remarks>
+    /// The one piece of external input `04` requires and nothing in this application reads
+    /// on its own — a Project's location. Presentation-only: the chosen path is validated by
+    /// the Project Manager's own inspector, never by this service.
+    /// </remarks>
+    string? PickFolder(string title, string? initialDirectory = null);
 }

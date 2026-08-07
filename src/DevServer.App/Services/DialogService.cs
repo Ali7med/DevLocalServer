@@ -1,4 +1,6 @@
+using System.IO;
 using System.Windows;
+using Microsoft.Win32;
 
 namespace DevServer.App.Services;
 
@@ -32,5 +34,27 @@ internal sealed class DialogService : IDialogService
             : MessageBox.Show(message, title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
 
         return result == MessageBoxResult.Yes;
+    }
+
+    public string? PickFolder(string title, string? initialDirectory = null)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = title,
+            Multiselect = false,
+        };
+
+        if (!string.IsNullOrWhiteSpace(initialDirectory) && Directory.Exists(initialDirectory))
+        {
+            dialog.InitialDirectory = initialDirectory;
+        }
+
+        var owner = Application.Current?.MainWindow;
+
+        var chosen = owner is not null && owner.IsLoaded
+            ? dialog.ShowDialog(owner)
+            : dialog.ShowDialog();
+
+        return chosen == true ? dialog.FolderName : null;
     }
 }

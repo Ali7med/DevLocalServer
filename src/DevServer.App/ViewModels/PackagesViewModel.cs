@@ -74,6 +74,10 @@ public sealed partial class PackagesViewModel : ObservableObject
     private readonly IPackageOperationPlanner _planner;
     private readonly IDeclaredRuntimeAddressSource _runtimeAddresses;
     private readonly IVersionManager _versions;
+
+    /// <summary>The selected installed version's own configuration (T-306; CR-5).</summary>
+    private readonly IPackageConfigurationStore _configuration;
+
     private readonly IAppPaths _paths;
 
     /// <summary>
@@ -140,6 +144,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
     [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SavePackageConfigurationCommand))]
     private bool isLoading;
 
     /// <summary>
@@ -160,6 +165,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
     [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelOperationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SavePackageConfigurationCommand))]
     private bool isBusy;
 
     /// <summary>Whether a read has completed, whatever it found.</summary>
@@ -241,7 +247,32 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
     [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
     [NotifyCanExecuteChangedFor(nameof(MakeDefaultCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SavePackageConfigurationCommand))]
     private string? selectedInstalledVersion;
+
+    /// <summary>The selected installed version's own configuration values (T-306; CR-5).</summary>
+    public ObservableCollection<ConfigurationValueItem> PackageConfigurationValues { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddPackageConfigurationValueCommand))]
+    private string newPackageConfigKey = string.Empty;
+
+    [ObservableProperty]
+    private string newPackageConfigValue = string.Empty;
+
+    /// <summary>
+    /// The record last read, kept only for its <c>DeclarationRevision</c> — the one field
+    /// a write needs that the edited values do not carry.
+    /// </summary>
+    private PackageConfiguration? _loadedPackageConfiguration;
+
+    private int _packageConfigurationGeneration;
+
+    /// <summary>
+    /// What the last configuration read or write reported, if anything went wrong.
+    /// </summary>
+    [ObservableProperty]
+    private string packageConfigurationMessage = string.Empty;
 
     /// <summary>
     /// Where the selected installed version actually lives. Empty when nothing is selected.
@@ -371,6 +402,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         IPackageOperationPlanner planner,
         IDeclaredRuntimeAddressSource runtimeAddresses,
         IVersionManager versionManager,
+        IPackageConfigurationStore configuration,
         IAppPaths paths,
         IApplicationSettingsService settings,
         IUserPathRegistry userPath,
@@ -386,6 +418,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         _planner = planner;
         _runtimeAddresses = runtimeAddresses;
         _versions = versionManager;
+        _configuration = configuration;
         _paths = paths;
         _settings = settings;
         _log = log;
@@ -1571,6 +1604,12 @@ public sealed partial class PackagesViewModel : ObservableObject
         InstallPath = string.Empty;
         ShadowNotice = string.Empty;
 
+        PackageConfigurationValues.Clear();
+        NewPackageConfigKey = string.Empty;
+        NewPackageConfigValue = string.Empty;
+        PackageConfigurationMessage = string.Empty;
+        _loadedPackageConfiguration = null;
+
         if (SelectedPackage is not { } package || value is null)
         {
             return;
@@ -1581,6 +1620,126 @@ public sealed partial class PackagesViewModel : ObservableObject
         // read-only convenience and no operation depends on it having arrived.
         _ = ReportInstallPathAsync(package.PackageId, value);
         _ = RefreshDefaultVersionAsync(package.PackageId);
+        _ = LoadPackageConfigurationAsync(package.PackageId, value);
+    }
+
+    /// <summary>Reads the selected installed version's configuration (T-306; CR-5).</summary>
+    private async Task LoadPackageConfigurationAsync(PackageId packageId, string version)
+    {
+        var generation = ++_packageConfigurationGeneration;
+
+        var found = await FindInstallationAsync(packageId, version, CancellationToken.None).ConfigureAwait(true);
+
+        if (generation != _packageConfigurationGeneration || found.Value is not { } record)
+        {
+            return;
+        }
+
+        var read = await _configuration
+            .ReadAsync(packageId, version, record.InstallRoot, CancellationToken.None)
+            .ConfigureAwait(true);
+
+        if (generation != _packageConfigurationGeneration)
+        {
+            return;
+        }
+
+        if (!read.IsSuccess || read.Value is not { } configuration)
+        {
+            // Absent is damage (`07`), not "never created" — every install writes one. Said
+            // rather than left blank with no explanation, but nothing here repairs it: that
+            // stays Diagnostics and Repair's path.
+            PackageConfigurationMessage = read.Problems.Count > 0
+                ? ProblemText.Describe(read.Problems[0])
+                : Strings.Packages_Configuration_ReadFailed;
+
+            return;
+        }
+
+        _loadedPackageConfiguration = configuration;
+
+        foreach (var (key, value2) in configuration.Values.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        {
+            PackageConfigurationValues.Add(new ConfigurationValueItem(key, value2));
+        }
+
+        // The collection carries no change notification a command can subscribe to, so its
+        // own command is told explicitly here and after every Add/Remove below.
+        AddPackageConfigurationValueCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanAddPackageConfigurationValue =>
+        !string.IsNullOrWhiteSpace(NewPackageConfigKey)
+        && PackageConfigurationValues.All(v => v.Key != NewPackageConfigKey);
+
+    [RelayCommand(CanExecute = nameof(CanAddPackageConfigurationValue))]
+    private void AddPackageConfigurationValue()
+    {
+        PackageConfigurationValues.Add(new ConfigurationValueItem(NewPackageConfigKey, NewPackageConfigValue));
+        NewPackageConfigKey = string.Empty;
+        NewPackageConfigValue = string.Empty;
+        AddPackageConfigurationValueCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand]
+    private void RemovePackageConfigurationValue(ConfigurationValueItem? item)
+    {
+        if (item is not null)
+        {
+            PackageConfigurationValues.Remove(item);
+            AddPackageConfigurationValueCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    /// <summary>Writes the selected installed version's configuration back (T-306; CR-5).</summary>
+    /// <remarks>
+    /// Outside the Rule 6 pipeline, like <see cref="MakeDefaultAsync"/>: this changes one
+    /// file already inside the versioned root and neither installs nor retrieves anything,
+    /// so a restore point buys nothing a rewrite of the same file does not already give it.
+    /// The <c>DeclarationRevision</c> travels from the read that started this edit, never
+    /// invented here — a write that changed it would tell a later reader the declaration had
+    /// moved on when only the values had.
+    /// </remarks>
+    private bool CanSavePackageConfiguration => IsIdle && HasInstalledSelection;
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanSavePackageConfiguration))]
+    private async Task SavePackageConfigurationAsync(CancellationToken cancellationToken)
+    {
+        if (SelectedPackage is not { } package
+            || SelectedInstalledVersion is not { } version
+            || _loadedPackageConfiguration is not { } current)
+        {
+            return;
+        }
+
+        var found = await FindInstallationAsync(package.PackageId, version, cancellationToken)
+            .ConfigureAwait(true);
+
+        if (found.Value is not { } record)
+        {
+            PackageConfigurationMessage = Strings.Packages_Configuration_SaveFailed;
+            return;
+        }
+
+        var updated = current with
+        {
+            Values = PackageConfigurationValues.ToDictionary(v => v.Key, v => v.Value, StringComparer.Ordinal),
+        };
+
+        var written = await _configuration.WriteAsync(updated, record.InstallRoot, cancellationToken)
+            .ConfigureAwait(true);
+
+        if (written.IsSuccess)
+        {
+            _loadedPackageConfiguration = updated;
+            PackageConfigurationMessage = string.Empty;
+        }
+        else
+        {
+            PackageConfigurationMessage = written.Problems.Count > 0
+                ? ProblemText.Describe(written.Problems[0])
+                : Strings.Packages_Configuration_SaveFailed;
+        }
     }
 
     /// <summary>

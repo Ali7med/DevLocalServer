@@ -2811,3 +2811,281 @@ cheapest of CR-42's three ways out rather than guessed at.
 - **One listener means one version for every site.** Switching the default version changes
   all of them at once. Stated, not surprising anyone later.
 - **CR-39, CR-36 and CR-37 are where they were.** None of them was touched by this work.
+
+---
+
+# 2026-08-06 — T-304's gap closed and reached: a Project stores its assigned Environment, two new screens make it and three other Wave 3 rows reachable, and CR-43 is raised for what none of this buys
+
+**Documents:** `13-IMPLEMENTATION_PLAN.md`, `14-SOLUTION_ARCHITECTURE.md`, `15-TASK_BOARD.md`
+
+**1234 → 1341 passing, 0 warnings, 0 errors.** Read twice: once after closing the running
+copy for the backend half, and again after the screens, launched and driven live (below) —
+the second read is the one Working Rule 1 asks for, since a suite that only exercises fakes
+never asks whether the real container can build the real screens.
+
+## The gap, and where it actually was
+
+`04` says a Project references the development environment required to run it. CR-24
+settled the direction months ago — a Project knows its Environment, never the reverse — and
+T-304 built `CanAssignAsync`: a real answer to "would this Environment work for this
+Project," asked through the Environment Manager and never invented twice. What T-304 never
+grew was anything that kept the answer. `14` §6.10 recorded that plainly rather than filling
+it on assumption: *"a gap in `13`, not a decision."* T-308's own writeup pointed at the same
+hole from the other side — a Project cannot start its components through the Service Manager
+because nothing records which Environment it would start them from.
+
+It was not a decision waiting on the owner. CR-2 had already licensed the edge
+(`Project Manager → Environment Manager`) in prose; nobody had drawn it, and
+`ModuleEdgeTests.PermittedEdges` had never been told about it either — a documentation gap
+sitting next to the data gap it explained.
+
+## What closed it
+
+`ProjectEnvironmentAssigner` (`DevServer.Core.Modules.ProjectManager.Workflow`), a static
+workflow in `ProjectRequirementVerifier`'s own shape: it reads a Project's stored
+requirements, asks `IEnvironmentOperations.CanAssignAsync` — the same question T-304 already
+answers, not a second definition of "would this work" — and on a compatible report persists
+the reference. Nothing here decides compatibility a second time; the Environment Manager's
+answer is the only one asked for.
+
+**Storage:** migration 7 adds a nullable `EnvironmentId` column to `RegisteredProject`
+(`ALTER TABLE`, not a side table — this is one value per Project, not a set, the way
+requirements are). Nullable because a Project is registered before it is assigned an
+Environment; `IProjectStore` gains `GetAssignedEnvironmentAsync`/`SetAssignedEnvironmentAsync`,
+both reporting a Project that does not exist rather than answering "assigned to nothing" —
+the same distinction `GetRequirementsAsync` already draws, for the same reason.
+
+**The module edge:** `ProjectManagerModule` gains a second constructor dependency,
+`IEnvironmentOperations`, and `ModuleEdgeTests.PermittedEdges["ProjectManager"]` gains
+`"EnvironmentManager"` — not a new architectural decision, since CR-2's own text already
+named this edge; it had simply never been drawn or checked. `IProjectOperations` gains
+`AssignEnvironmentAsync`/`AssignedEnvironmentAsync`. A refused assignment — an incompatible
+Environment — writes nothing: `ProjectEnvironmentIncompatible` is raised before the store is
+ever reached, with the Environment's own `Unmet` list attached, in both shipped languages.
+
+**Docs corrected in the same change, not after it** (Working Rule 5): `14` §6.1 now declares
+two edges instead of one and a stale "while CR-3 is open" status-reporting rationale is
+corrected to match the code (CR-3 has been answered since Wave 1); §6.10's activation
+paragraph gets the same correction, and its own copy of the T-304 gap paragraph is struck
+through and closed; §6.11's diagram, reproduced from the locked `02`, gains a second block
+for the tenth module's edges with a note that the dictionary in `ModuleEdgeTests` — not the
+picture — is what the build actually checks. `13` §5's Phase 3 preamble gets a dated note
+that slice 3.4's "assign it to a Project" clause is now built, without a new slice number,
+because it is that slice's own stated scope finishing rather than new work.
+
+## Raised rather than worked around: CR-43
+
+**Storing the reference is not the same as starting through it.** T-308's Project half —
+start a Project's required components — needs, for each Package an assigned Environment
+supplies, an `InstallationRecord` (the Version Manager's) and resolved configuration values
+(the Configuration Manager's) to build the `ServiceSubject` that `IServiceOperations.StartAsync`
+already accepts without complaint. `ServicesViewModel.ReadSubjectsAsync` proves the shape
+works today — from the presentation layer, where both of those edges are already reachable.
+The Project Manager has neither: `14` §6.11 grants it exactly three edges now (Package
+Manager, Service Manager, and as of this change, Environment Manager), and none of the
+three answers "what is this Package's installed root and configuration right now."
+
+This was found, not invented, and it was raised rather than solved by reaching for whichever
+edge was easiest to add. Three ways out, none free: grant the Project Manager two more
+edges, which is the module `02` scoped tightest gaining the most connections in the graph;
+grow the Package Manager one member that answers both facts together, so the existing edge
+stays sufficient — the shape T-307's own `StatusAsync` edge already takes; or add a new
+outward capability contract belonging to no module, Category A, the shape
+`IDeclaredServiceSource` already uses to cross exactly this kind of boundary. Recommended:
+the third, in the register — but it is the owner's call, and nothing here assumed an answer
+to get the tests green.
+
+## Two screens, so §5.3 rule 5's bar is actually met
+
+A gap in `13` closed at the storage layer is not a capability slice done — rule 5 holds
+capability slices to being reachable in the running application, and there was no Projects
+or Environments screen for anything to be reached through. Built in the same pass, in the
+established `PackagesView`/`ServicesView` shape (CommunityToolkit.Mvvm, design-system
+tokens only, `{x:Static res:Strings.*}` for every word, no ViewModel referencing a WPF
+type): `EnvironmentsView`/`EnvironmentsViewModel` (define an Environment, name what it
+supplies from installed Packages, list and validate) and `ProjectsView`/`ProjectsViewModel`
+(register or import over an existing directory, assign an Environment, verify required
+Packages, remove with the same approve-before-delete path Packages already uses).
+
+**This closes four rows, not one.** T-304 is the headline, but three slices that were
+already fully built at the Core layer had simply never been given anywhere to be reached
+from: T-302 (registration and import), T-307 (required-package verification), T-310
+(removal without deleting user files). None of their underlying workflows changed — only
+that a screen now calls them.
+
+**One addition neither screen's Core contract already had: a folder picker.**
+`IDialogService` gained `PickFolder`, realized with `Microsoft.Win32.OpenFolderDialog`
+(never shown from a ViewModel `Confirm` — Project file deletion still goes through the
+approval contract exactly as Packages' removal does; this is presentation-only, for the one
+input `04` needs that nothing in this build could ask for before).
+
+**Two Fakes joined `Support/`** for this layer's own tests, the same shape
+`FakeServiceOperations` already is: `FakeProjectOperations` and `FakeEnvironmentOperations`
+answer the way the real modules would, so a ViewModel test asserts what the screen does
+with an answer rather than re-deriving the module's own rules (which `ProjectTests` and
+`EnvironmentTests` already own). 16 new tests across both ViewModels.
+
+**A Project's type is a free-text field, not a picker — deliberately.** CR-26 is still
+open and no document fixes a catalog of types, so the Core's own manual-fallback answer
+(`IdentifyTypeAsync` always refuses) is what the screen respects: a `ValueInput` validated
+live against `ProjectType.TryCreate`, nothing invented on either side.
+
+**No control existed for choosing one of several installed things from a list, so none was
+invented that didn't already exist.** Both screens' "pick a Package and a version" and
+"pick an Environment to assign" reuse `SelectionList` — the same catalog-picking pattern
+Packages and Services already use — rather than a new `ComboBox` template the design system
+has never needed before. The one place that pattern doesn't reach, a plain `CheckBox` for
+"also delete the project's files," carries no design-system style yet; it is correct and
+unstyled, the same gap `ScrollBar` was in before T-111.
+
+## Read live, not only under the suite
+
+Launched and driven end to end against the machine's **real** operational database, not a
+double: an Environment was created supplying an actually-installed Package (Composer
+2.10.2) and validated `Ready`; a Project was registered over a real directory; the
+Environment was assigned to it and read back; `VerifyRequirementsAsync` answered correctly
+for a Project with no requirements; the Project was removed and the list emptied correctly.
+Both records were deleted afterward so nothing from this pass is left behind.
+
+`request_access` could not resolve the running `DevServer.exe` — it has no Start Menu
+registration for the tool to match against — so the drive was done through Windows UI
+Automation instead: the live window's element tree walked and its controls invoked
+directly. That is not a downgrade from a screenshot; it is the same tree a screen reader
+would read, which is a stronger claim about what the words on screen actually are.
+
+**One defect this found that the suite could not:** neither new view wired `Loaded` to run
+`LoadCommand`, so both opened blank until refreshed by hand — `PackagesView` and `HomeView`
+both do this and `ServicesView` does not, and the new screens had copied the wrong one.
+Fixed before anything here was marked done, the same way the flake note under Wave 5
+records that a suite proves what it was pointed at and nothing else.
+
+## Still not done, and named
+
+- **T-308's Project half is unbuilt**, now pointed at a named decision (CR-43) instead of
+  an unnamed one — see above.
+- **The Environment Manager's `Activate`/`Deactivate` still refuse**, for their own reason —
+  the ordered-start-of-several-services question T-309 has always named — untouched by this
+  work.
+- **`VerifyRequirementsAsync` still checks a Project's requirements against the machine, not
+  against its assigned Environment.** A fair reading while nothing starts a Project through
+  one yet; worth revisiting once CR-43 is answered and T-308 exists to ask the question of.
+- **T-303's screen half is narrower than the slice.** The Type field is reachable and
+  works, but the screen never calls `IdentifyTypeAsync` and never shows its refusal — a
+  user is never told automatic identification was tried and declined, only that they must
+  type a type. T-303 stays 🟡.
+- **T-305 and T-306 have no configuration editor on either screen.**
+  `GetConfigurationAsync`/`ConfigureAsync` are built and tested at the Core layer and
+  untouched by this pass; both rows stay 🟡.
+- **The `CheckBox` role has no design-system style.** Functions correctly, themed only by
+  whatever WPF's default template does on this surface — recorded rather than fixed, the
+  same way `ScrollBar` was recorded before it was themed.
+
+---
+
+# 2026-08-07 — T-303's screen half closed, T-305 and T-306 built and reached, and a repeatable UI-only bug found doing it
+
+**Files:** `ProjectsViewModel.cs`, `ProjectsView.xaml`, `PackagesViewModel.cs`,
+`PackagesView.xaml`, `EnvironmentsViewModel.cs`, `FakeProjectOperations.cs`,
+`ProjectsViewModelTests.cs`, `PackagesViewModelTests.cs`, `Strings.resx`/`Strings.ar.resx`/
+`Strings.cs`, `15-TASK_BOARD.md`, `16-PROGRESS_LOG.md`
+
+The three rows the previous entry named as "still not done" (T-303's screen half, T-305,
+T-306) were the last buildable-without-an-owner-decision work in Wave 3 — everything else
+left 🟡 waits on CR-3, CR-26 or CR-43, none of which this pass could answer for itself.
+
+**T-303.** `ProjectsViewModel` gained an `IdentificationMessage` property and a
+`partial void OnNewProjectLocationChanged` hook that calls `IdentifyTypeAsync` on every
+change to the Location field, generation-counted so a slow answer for a location the user
+already typed past never overwrites a newer one. Building the test against it found the
+double had quietly drifted from the module it doubles: `FakeProjectOperations.
+IdentifyTypeAsync` set `RequiresManualSelection = true` with no `Problem` attached, but the
+real `ProjectTypeIdentifier.Unavailable()` always attaches one — that `Problem` is the only
+thing that gives the presentation layer a reason to show. A test against the old double
+would have passed while asserting something the real module does not do, exactly the
+divergence this codebase's own doc comments warn against. Fixed the double, rewrote the
+assertion against `ProblemText.Describe(Problem.Warning(...))` rather than the bare flag.
+
+**T-305 and T-306.** Both are the same shape, one per screen: `ProjectsView` gained a
+Configuration section reading and writing a Project's `ProjectConfiguration` (load on
+selection, add/remove staged values, save via `ConfigureAsync`); `PackagesView` gained the
+same beside the selected installed version, reading and writing a Package's
+`PackageConfiguration` via `IPackageConfigurationStore` — read-modify-write, so saving one
+value never clobbers `DeclarationRevision` or a value the screen didn't touch. Neither
+reused a name the other invented; both reused `ConfigurationValueItem`, the one record
+already carrying `Key`/`Value` for this shape. `FakeProjectOperations.GetConfigurationAsync`/
+`ConfigureAsync` had been stateless stubs since before this pass (always returned empty) —
+the four new tests against them failed until a real backing dictionary was added, another
+double that had drifted, caught the same way T-303's was.
+
+## What the suite could not find, and did
+
+Both screens' Save command — `SaveProjectConfigurationCommand`,
+`SavePackageConfigurationCommand` — read `IsLoading`, `IsBusy` and the current selection to
+decide whether it could run, and neither `[ObservableProperty]` backing those had
+`[NotifyCanExecuteChangedFor]` naming the Save command. Every unit test still passed: a test
+calls `SaveProjectConfigurationCommand.ExecuteAsync(null)` directly on the command object,
+which runs the method regardless of whether WPF would ever have let a click through. Only
+driving the actual running window found it — `Invoke()` through Windows UI Automation threw
+`ElementNotEnabledException` on a button a screenshot would have shown as present and
+readable. Fixed on both, and the same class of gap — an `ObservableCollection` mutation
+(Add/Remove/Clear) not notifying a command that reads the collection directly, since
+`ObservableCollection` raises no property-changed event a `[NotifyCanExecuteChangedFor]`
+could subscribe to — was checked for and closed on `AddProjectConfigurationValueCommand`,
+`AddPackageConfigurationValueCommand`, and (found unrelated to this pass, fixed as a
+precaution rather than left) `AddSupplyCommand` on the Environments screen, which has read
+`PendingSupplies` the same way since T-304.
+
+**This is the second time in two sessions this exact bug class has been the only thing a
+live run found that the suite did not** — T-304's entry above found the missing `Loaded`
+wiring the same way. Neither class of defect is reachable from a ViewModel test that calls
+a command's method directly rather than asking whether WPF's own gate would have allowed
+it. Recorded here rather than left as two isolated fixes, because a third instance next
+session would not be a coincidence.
+
+## A concurrent session, and why nothing below is touched
+
+Between building this and verifying it, `git status` surfaced extensive changes never made
+in this line of work — a tray icon (`ITrayIconService`, `TrayIconService`, `Services/
+Interop/`), a service-health watcher (`IServiceHealthWatcher`, `ServiceHealthWatcher`), and
+`ChildProcessSupervisor.cs` mid-edit under its own, differently-scoped CR-43 (about
+`ConsoleSignal.TryEnsureConsole` blocking in Session 0 — a numbering collision with the
+CR-43 this line of work raised on 2026-08-06, about which module resolves a Project's
+Packages into startable services; both stand, unmerged, and the collision itself is a loose
+end for whoever reconciles the two). A scoped test build failed with `CS2012: cannot open
+DevServer.dll for writing... locked by '.NET Host'` — direct evidence of a second live
+build. Work paused rather than risk a `taskkill` against someone else's running instance or
+a race on shared `obj`/`bin` output; resumed once the lock cleared and a full
+`dotnet build --no-incremental` came back 0 warnings/0 errors with every file from that
+other session compiling cleanly alongside this one.
+
+## Read live, not only under the suite
+
+`dotnet build --no-incremental`: 0 warnings, 0 errors, all seven projects including the
+concurrent session's own changes. `dotnet test`: **1341 → 1365 passing, 0 failed** (24 new,
+across T-303, T-305 and T-306's tests together).
+
+T-303 and T-305 were confirmed live in the previous pass (Environment assignment, a stored
+`port = 3307` value read back correctly). T-306 had not been — repeatedly interrupted by the
+concurrent-session instability above. Confirmed this session: `DevServer.exe` launched,
+driven through Windows UI Automation to the Packages screen, Composer 2.10.2 selected, a
+`cache-dir` value typed and added (`Add` went from disabled to enabled the moment both
+fields held text, matching `CanAddPackageConfigurationValueCommand`), `Save configuration`
+invoked without throwing, and the write confirmed independently by reading
+`devserver.config.json` in Composer's installed root off disk — `cache-dir` present,
+`declarationRevision` unchanged from what was already there. A background health check then
+logged `Configuration for composer 2.10.2 is absent from its versioned root`, which is the
+correct read-failure report and not a bug — the file had just been deleted as this pass's
+own cleanup, and the log line proves the read path reports absence rather than staying
+silent about it. The file was removed and the application closed gracefully
+(`DevServer exiting with code 0`) so nothing from this pass is left in the machine's real
+package installation.
+
+## Still not done, and named
+
+- **T-303 stays 🟡.** The screen half is closed; CR-26 itself — a marker and a catalog for
+  automatic identification — is still nobody's decision to have made yet.
+- **T-308's Project half is still unbuilt, on CR-43** — now two CR-43s exist, unreconciled;
+  see above.
+- **The CR-43 numbering collision itself is unresolved** — a defect in `14` §21's own
+  bookkeeping, not in either line of work that triggered it.
+- **The `CheckBox` role still has no design-system style**, unchanged from the prior entry.

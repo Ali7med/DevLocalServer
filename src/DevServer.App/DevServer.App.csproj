@@ -21,6 +21,16 @@
          nothing was declared. See 14-SOLUTION_ARCHITECTURE.md §7.2 rule 11. -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
+    <!--
+      The one fixed icon surface (task #33): the exe resource, Start Menu / taskbar
+      shortcut and (via installer/DevServer.iss, which points UninstallDisplayIcon and
+      every shortcut at {app}\DevServer.exe with no IconFilename override) the installer.
+      Multi-resolution (16/32/48/256), rasterized offline from the indigo "static identity"
+      variant of Resources/StatusIcons.xaml — see that file's remarks for why this one asset
+      is raster while the live tray/taskbar icons stay vector.
+    -->
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+
     <!-- 11-NON_FUNCTIONAL_REQUIREMENTS.md: satisfied both cultures must be available. -->
     <SatelliteResourceLanguages>en;ar</SatelliteResourceLanguages>
   </PropertyGroup>

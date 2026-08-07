@@ -1,6 +1,9 @@
 using System.Security.Cryptography;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
+using DevServer.Core.Modules.EnvironmentManager;
+using DevServer.Core.Modules.EnvironmentManager.Workflow;
+using DevServer.Core.Modules.PackageManager;
 using DevServer.Core.Modules.ProjectManager;
 using DevServer.Core.Modules.ProjectManager.Workflow;
 using DevServer.Core.Results;
@@ -54,6 +57,18 @@ public sealed class ProjectTests
         return type.Value;
     }
 
+    private static PackageId Package(string id)
+    {
+        Assert.True(PackageId.TryCreate(id, out var parsed));
+        return parsed.Value;
+    }
+
+    private static EnvironmentId Env(string value)
+    {
+        Assert.True(EnvironmentId.TryCreate(value, out var id));
+        return id.Value;
+    }
+
     /// <summary>The module, its doubles, and two separate directories on disk.</summary>
     private sealed class Fixture : IDisposable
     {
@@ -66,7 +81,9 @@ public sealed class ProjectTests
             IProjectOperations projects,
             FakeProjectStore store,
             FakeApprovalService approval,
-            FakePackageOperations packages)
+            FakePackageOperations packages,
+            IEnvironmentOperations environments,
+            FakeEnvironmentStore environmentStore)
         {
             _application = application;
             _sources = sources;
@@ -74,9 +91,17 @@ public sealed class ProjectTests
             Store = store;
             Approval = approval;
             Packages = packages;
+            Environments = environments;
+            EnvironmentStore = environmentStore;
         }
 
         public IProjectOperations Projects { get; }
+
+        /// <summary>The second edge §6.11 permits (CR-24), behind an in-memory store a test
+        /// can seed directly with <c>EnvironmentStore.With(...)</c>.</summary>
+        public IEnvironmentOperations Environments { get; }
+
+        public FakeEnvironmentStore EnvironmentStore { get; }
 
         public FakeProjectStore Store { get; }
 
@@ -91,7 +116,8 @@ public sealed class ProjectTests
         public static Fixture Create(
             FakeProjectStore? store = null,
             FakeApprovalService? approval = null,
-            FakePackageOperations? packages = null)
+            FakePackageOperations? packages = null,
+            FakeEnvironmentStore? environmentStore = null)
         {
             var application = new TemporaryDirectory();
             var sources = new TemporaryDirectory();
@@ -108,6 +134,17 @@ public sealed class ProjectTests
             // what these tests assert: this module may ask a question and may not run an
             // operation.
             packages ??= new FakePackageOperations();
+            environmentStore ??= new FakeEnvironmentStore();
+
+            // The real module over the fake store, for the same reason `packages` above is a
+            // fake store behind a real module wherever one exists: what is under test is
+            // when this module asks and what it does with the answer, not the Environment
+            // Manager's own compatibility rules — those are EnvironmentTests's job.
+            IEnvironmentOperations environments = new EnvironmentManagerModule(
+                environmentStore,
+                packages,
+                new TestClock(),
+                NullLogger<EnvironmentManagerModule>.Instance);
 
             // The shipping types, not doubles. What is under test here includes whether
             // anything writes into a directory it must not, and only the real ones can fail
@@ -123,11 +160,20 @@ public sealed class ProjectTests
                 new FileSystemProjectInspector(NullLogger<FileSystemProjectInspector>.Instance),
                 new FileProjectFileRemover(NullLogger<FileProjectFileRemover>.Instance),
                 packages,
+                environments,
                 approval,
                 new TestClock(),
                 NullLogger<ProjectManagerModule>.Instance);
 
-            return new Fixture(application, sources, module, store, approval, packages);
+            return new Fixture(
+                application,
+                sources,
+                module,
+                store,
+                approval,
+                packages,
+                environments,
+                environmentStore);
         }
 
         /// <summary>Creates a directory of files standing in for a user's project.</summary>
@@ -1004,5 +1050,105 @@ public sealed class ProjectTests
         Assert.False(outcome.IsComplete);
         Assert.Contains(outcome.Problems, p => p.Code == ProblemCodes.ProjectLocationRefusedForDeletion);
         Assert.True(Directory.Exists(root));
+    }
+
+    // ---- Environment assignment (T-304; CR-24; `14` §6.10) ----
+
+    [Fact]
+    public async Task A_newly_registered_project_is_assigned_to_no_environment()
+    {
+        using var fixture = Fixture.Create();
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        var assigned = await fixture.Projects.AssignedEnvironmentAsync(project.Id);
+
+        Assert.True(assigned.IsSuccess);
+        Assert.Null(assigned.Value);
+    }
+
+    [Fact]
+    public async Task A_compatible_environment_is_assigned_and_reads_back()
+    {
+        using var fixture = Fixture.Create();
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        await fixture.Projects.SetRequirementsAsync(new SetProjectRequirementsRequest
+        {
+            ProjectId = project.Id,
+            Requires = [new PackageRequirement { PackageId = Package("php") }],
+        });
+
+        fixture.EnvironmentStore.With("php-stack", "PHP stack", ("php", "8.3.14"));
+        var environmentId = Env("php-stack");
+
+        var assign = await fixture.Projects.AssignEnvironmentAsync(project.Id, environmentId);
+        Assert.True(assign.IsSuccess);
+
+        var assigned = await fixture.Projects.AssignedEnvironmentAsync(project.Id);
+
+        Assert.True(assigned.IsSuccess);
+        Assert.Equal(environmentId, assigned.Value);
+    }
+
+    [Fact]
+    public async Task An_incompatible_environment_is_refused_and_nothing_is_assigned()
+    {
+        // `03` and CR-15 draw the same line here that they draw for a Package's own
+        // dependencies and an Environment's supplied set: a reference this application would
+        // immediately have to call unusable is not one it records.
+        using var fixture = Fixture.Create();
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        await fixture.Projects.SetRequirementsAsync(new SetProjectRequirementsRequest
+        {
+            ProjectId = project.Id,
+            Requires = [new PackageRequirement { PackageId = Package("mariadb"), Minimum = "11.0.0" }],
+        });
+
+        fixture.EnvironmentStore.With("php-only", "PHP only", ("php", "8.3.14"));
+
+        var assign = await fixture.Projects.AssignEnvironmentAsync(project.Id, Env("php-only"));
+
+        Assert.False(assign.IsSuccess);
+        Assert.Contains(assign.Problems, p => p.Code == ProblemCodes.ProjectEnvironmentIncompatible);
+
+        var assigned = await fixture.Projects.AssignedEnvironmentAsync(project.Id);
+
+        Assert.True(assigned.IsSuccess);
+        Assert.Null(assigned.Value);
+    }
+
+    [Fact]
+    public async Task Assigning_an_environment_to_an_unregistered_project_is_refused()
+    {
+        using var fixture = Fixture.Create();
+
+        fixture.EnvironmentStore.With("php-stack", "PHP stack", ("php", "8.3.14"));
+
+        var result = await fixture.Projects.AssignEnvironmentAsync(ProjectId.New(), Env("php-stack"));
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains(result.Problems, p => p.Code == ProblemCodes.ProjectNotFound);
+    }
+
+    [Fact]
+    public async Task Assigning_a_second_compatible_environment_overwrites_the_first()
+    {
+        // `04` states no rule against reassignment, and a Project moving to a newer
+        // Environment is the ordinary case CR-24's "many Projects to one Environment" answer
+        // exists to serve.
+        using var fixture = Fixture.Create();
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        fixture.EnvironmentStore.With("php-8-2", "PHP 8.2", ("php", "8.2.29"));
+        fixture.EnvironmentStore.With("php-8-3", "PHP 8.3", ("php", "8.3.14"));
+
+        Assert.True((await fixture.Projects.AssignEnvironmentAsync(project.Id, Env("php-8-2"))).IsSuccess);
+        Assert.True((await fixture.Projects.AssignEnvironmentAsync(project.Id, Env("php-8-3"))).IsSuccess);
+
+        var assigned = await fixture.Projects.AssignedEnvironmentAsync(project.Id);
+
+        Assert.True(assigned.IsSuccess);
+        Assert.Equal(Env("php-8-3"), assigned.Value);
     }
 }

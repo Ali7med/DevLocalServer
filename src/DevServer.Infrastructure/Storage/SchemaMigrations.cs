@@ -5,13 +5,15 @@ namespace DevServer.Infrastructure.Storage;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Six steps, all from Phase 2 onwards.</b> Phase 1 delivered the store's bootstrap
+/// <b>Seven steps, all from Phase 2 onwards.</b> Phase 1 delivered the store's bootstrap
 /// and versioning <em>mechanism</em> and no tables at all
 /// (09-IMPLEMENTATION_ROADMAP.md); step 1 arrived with Operation History (CR-12), step 2
 /// with the installation record (14-SOLUTION_ARCHITECTURE.md §10.4), step 3 with
 /// Development Environments (`05`, CR-2), step 4 with Diagnostics History (`07`), step 5
 /// with Registered Projects (`04`) and step 6 with the Packages those Projects depend on
-/// (`04` Project Dependencies, slice 3.7). The tables for Package Versions and Application State
+/// (`04` Project Dependencies, slice 3.7), and step 7 with the Environment a Project is
+/// assigned to (CR-24, `14` §6.10 — closing the gap that section recorded rather than
+/// filled). The tables for Package Versions and Application State
 /// (10-TECHNOLOGY_STACK.md) still belong to the phases that introduce those concepts, and
 /// creating them earlier would be building ahead of the roadmap.
 /// </para>
@@ -31,6 +33,7 @@ internal static class SchemaMigrations
         new(4, DiagnosticsHistoryTables),
         new(5, ProjectTables),
         new(6, ProjectRequirementTable),
+        new(7, ProjectEnvironmentColumn),
     ];
 
     /// <summary>
@@ -418,5 +421,31 @@ internal static class SchemaMigrations
                 REFERENCES RegisteredProject (ProjectId)
                 ON DELETE CASCADE
         );
+        """;
+
+    /// <summary>
+    /// The Environment a Project is assigned to (CR-24; `14` §6.10).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A column added to <c>RegisteredProject</c> rather than a side table: unlike
+    /// requirements, this is one value, not a set, and SQLite's <c>ALTER TABLE ... ADD
+    /// COLUMN</c> can add it without rebuilding the table. Nullable, because a Project is
+    /// registered before it is assigned an Environment — `13` §5 slice 3.4 treats the two
+    /// as separate steps, and a required column would force a value neither this build nor
+    /// `04` has one for at registration time.
+    /// </para>
+    /// <para>
+    /// No <c>FOREIGN KEY</c>: SQLite cannot add one to an existing table without rebuilding
+    /// it, and <c>RegisteredProject</c> itself carries none today. The reference is kept
+    /// honest by the module instead — <c>ProjectEnvironmentAssigner</c> confirms the
+    /// Environment exists (through <c>CanAssignAsync</c>) before this column is ever
+    /// written, the same trust boundary the store already holds everywhere else in this
+    /// class.
+    /// </para>
+    /// </remarks>
+    private const string ProjectEnvironmentColumn =
+        """
+        ALTER TABLE RegisteredProject ADD COLUMN EnvironmentId TEXT NULL;
         """;
 }

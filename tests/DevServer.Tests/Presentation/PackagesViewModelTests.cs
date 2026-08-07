@@ -67,6 +67,7 @@ public sealed class PackagesViewModelTests
         FakePackageOperations? packages = null,
         FakePackageOperationPlanner? planner = null,
         FakeVersionManager? versions = null,
+        FakePackageConfigurationStore? configuration = null,
         FakeApplicationSettingsService? settings = null,
         FakeUserPathRegistry? userPath = null,
         FakeMachinePathRegistry? machinePath = null,
@@ -78,6 +79,7 @@ public sealed class PackagesViewModelTests
             planner ?? new FakePackageOperationPlanner(),
             runtimeAddresses ?? new FakeDeclaredRuntimeAddressSource(),
             versions ?? new FakeVersionManager(),
+            configuration ?? new FakePackageConfigurationStore(),
             new ScreenPaths(),
             settings ?? new FakeApplicationSettingsService(),
             userPath ?? new FakeUserPathRegistry(),
@@ -1815,6 +1817,122 @@ public sealed class PackagesViewModelTests
         Assert.Empty(screen.RequiredValues);
         Assert.False(screen.HasNotices);
         Assert.Empty(screen.Notices);
+    }
+
+    // ==========================================================================
+    // Per-installation configuration (T-306; CR-5)
+    // ==========================================================================
+
+    [Fact]
+    public async Task Selecting_an_installed_version_loads_its_own_configuration()
+    {
+        var (repositories, packages, versions) = Installed();
+
+        var configuration = new FakePackageConfigurationStore().With(
+            new PackageConfiguration
+            {
+                PackageId = Id("php"),
+                Version = "8.3.14",
+                Values = new Dictionary<string, string>(StringComparer.Ordinal) { ["port"] = "9000" },
+                DeclarationRevision = "1",
+            },
+            "packages/php/8.3.14");
+
+        var screen = Screen(repositories, packages, versions: versions, configuration: configuration);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        // Selecting the Package selects its newest installed version too (OnSelectedPackageChanged),
+        // which is what carries the configuration load along with it.
+        screen.SelectedPackage = Assert.Single(screen.Packages);
+
+        var entry = Assert.Single(screen.PackageConfigurationValues);
+        Assert.Equal("port", entry.Key);
+        Assert.Equal("9000", entry.Value);
+    }
+
+    [Fact]
+    public async Task No_configuration_on_disk_reports_rather_than_shows_a_blank_editor()
+    {
+        // Absent is damage (`07`), not "nothing to show" — every install writes one.
+        var (repositories, packages, versions) = Installed();
+
+        var screen = Screen(repositories, packages, versions: versions, configuration: new FakePackageConfigurationStore());
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        screen.SelectedPackage = Assert.Single(screen.Packages);
+
+        Assert.Empty(screen.PackageConfigurationValues);
+        Assert.NotEqual(string.Empty, screen.PackageConfigurationMessage);
+    }
+
+    [Fact]
+    public async Task Adding_and_saving_a_configuration_value_writes_it_back()
+    {
+        var (repositories, packages, versions) = Installed();
+
+        var configuration = new FakePackageConfigurationStore().With(
+            new PackageConfiguration
+            {
+                PackageId = Id("php"),
+                Version = "8.3.14",
+                Values = new Dictionary<string, string>(StringComparer.Ordinal),
+                DeclarationRevision = "1",
+            },
+            "packages/php/8.3.14");
+
+        var screen = Screen(repositories, packages, versions: versions, configuration: configuration);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        screen.SelectedPackage = Assert.Single(screen.Packages);
+
+        screen.NewPackageConfigKey = "port";
+        screen.NewPackageConfigValue = "9000";
+        screen.AddPackageConfigurationValueCommand.Execute(null);
+
+        Assert.Single(screen.PackageConfigurationValues);
+
+        await screen.SavePackageConfigurationCommand.ExecuteAsync(null);
+
+        var written = Assert.Single(configuration.Writes);
+        Assert.Equal("9000", written.Values["port"]);
+
+        // The revision the file was read with travels through the write untouched.
+        Assert.Equal("1", written.DeclarationRevision);
+    }
+
+    [Fact]
+    public async Task Removing_a_staged_value_before_saving_drops_it()
+    {
+        var (repositories, packages, versions) = Installed();
+
+        var configuration = new FakePackageConfigurationStore().With(
+            new PackageConfiguration
+            {
+                PackageId = Id("php"),
+                Version = "8.3.14",
+                Values = new Dictionary<string, string>(StringComparer.Ordinal) { ["port"] = "9000" },
+                DeclarationRevision = "1",
+            },
+            "packages/php/8.3.14");
+
+        var screen = Screen(repositories, packages, versions: versions, configuration: configuration);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        screen.SelectedPackage = Assert.Single(screen.Packages);
+
+        var entry = Assert.Single(screen.PackageConfigurationValues);
+        screen.RemovePackageConfigurationValueCommand.Execute(entry);
+
+        Assert.Empty(screen.PackageConfigurationValues);
+
+        await screen.SavePackageConfigurationCommand.ExecuteAsync(null);
+
+        var written = Assert.Single(configuration.Writes);
+        Assert.Empty(written.Values);
     }
 
     /// <summary>

@@ -1,0 +1,602 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DevServer.App.Presentation;
+using DevServer.App.Resources;
+using DevServer.App.Services;
+using DevServer.Core.Abstractions;
+using DevServer.Core.Domain;
+using DevServer.Core.Modules.EnvironmentManager;
+using DevServer.Core.Modules.ProjectManager;
+using DevServer.Core.Results;
+using Microsoft.Extensions.Logging;
+
+namespace DevServer.App.ViewModels;
+
+/// <summary>
+/// Registers, imports, assigns an Environment to, verifies and removes Projects
+/// (T-301–T-304, T-307, T-310; `04`).
+/// </summary>
+/// <remarks>
+/// <para>
+/// <b>No tool name appears in this file.</b> A Project's type is free text the user types
+/// and this application validates the shape of, never a choice from a catalog this build
+/// does not have — `04` gives four examples and no closed list, and CR-26 is still open.
+/// </para>
+/// <para>
+/// <b>Nothing here starts a Project.</b> `IProjectOperations` carries no such member — that
+/// is slice 3.8's Project half, blocked on CR-43 — so there is no button for it to be
+/// missing from; a method that does not exist cannot be half-built on this screen either.
+/// </para>
+/// <para>
+/// <b>File deletion is never confirmed here.</b> Removing a Project with
+/// <c>DeleteProjectFiles</c> set routes through the Project removal workflow, which asks
+/// the approval contract itself — the same separation the Packages screen keeps
+/// (`14` §7.1).
+/// </para>
+/// </remarks>
+public sealed partial class ProjectsViewModel : ObservableObject
+{
+    private readonly IProjectOperations _projects;
+    private readonly IEnvironmentOperations _environments;
+    private readonly IDialogService _dialogs;
+    private readonly ILogger<ProjectsViewModel> _log;
+
+    public ProjectsViewModel(
+        IProjectOperations projects,
+        IEnvironmentOperations environments,
+        IDialogService dialogs,
+        ILogger<ProjectsViewModel> log)
+    {
+        _projects = projects;
+        _environments = environments;
+        _dialogs = dialogs;
+        _log = log;
+
+        Title = Strings.Projects_Title;
+        Description = Strings.Projects_Description;
+    }
+
+    public string Title { get; }
+
+    public string Description { get; }
+
+    public ObservableCollection<ProjectListItem> Projects { get; } = [];
+
+    public ObservableCollection<EnvironmentOption> AvailableEnvironments { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RegisterCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AssignEnvironmentCommand))]
+    [NotifyCanExecuteChangedFor(nameof(VerifyCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveProjectConfigurationCommand))]
+    private bool isLoading;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RegisterCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AssignEnvironmentCommand))]
+    [NotifyCanExecuteChangedFor(nameof(VerifyCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveProjectConfigurationCommand))]
+    private bool isBusy;
+
+    [ObservableProperty]
+    private bool hasLoaded;
+
+    [ObservableProperty]
+    private bool isEmpty;
+
+    [ObservableProperty]
+    private string statusMessage = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AssignEnvironmentCommand))]
+    [NotifyCanExecuteChangedFor(nameof(VerifyCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveProjectConfigurationCommand))]
+    private ProjectListItem? selected;
+
+    /// <summary>The selected Project's configuration values (T-305; `05`).</summary>
+    public ObservableCollection<ConfigurationValueItem> ProjectConfigurationValues { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddProjectConfigurationValueCommand))]
+    private string newProjectConfigKey = string.Empty;
+
+    [ObservableProperty]
+    private string newProjectConfigValue = string.Empty;
+
+    private int _configurationGeneration;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RegisterCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
+    private string newProjectName = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RegisterCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
+    private string newProjectLocation = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RegisterCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
+    private string newProjectType = string.Empty;
+
+    /// <summary>What `IdentifyTypeAsync` said about the current location, once asked.</summary>
+    [ObservableProperty]
+    private string identificationMessage = string.Empty;
+
+    private int _identificationGeneration;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AssignEnvironmentCommand))]
+    private EnvironmentOption? selectedEnvironmentToAssign;
+
+    /// <summary>Whether removal should also delete the Project's own files.</summary>
+    [ObservableProperty]
+    private bool deleteFilesOnRemove;
+
+    public bool IsIdle => !IsLoading && !IsBusy;
+
+    private bool CanRegisterOrImport =>
+        IsIdle
+        && !string.IsNullOrWhiteSpace(NewProjectName)
+        && !string.IsNullOrWhiteSpace(NewProjectLocation)
+        && ProjectType.TryCreate(NewProjectType, out _);
+
+    private bool CanActOnSelected => IsIdle && Selected is not null;
+
+    private bool CanAssign => CanActOnSelected && SelectedEnvironmentToAssign is not null;
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(IsIdle))]
+    private async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        IsLoading = true;
+        StatusMessage = string.Empty;
+
+        try
+        {
+            var environments = await _environments.ListAsync(cancellationToken).ConfigureAwait(true);
+            var environmentNames = environments.ToDictionary(e => e.Id, e => e.Name);
+
+            AvailableEnvironments.Clear();
+
+            foreach (var environment in environments.OrderBy(e => e.Name, StringComparer.Ordinal))
+            {
+                AvailableEnvironments.Add(new EnvironmentOption(environment.Id, environment.Name));
+            }
+
+            var projects = await _projects.ListAsync(cancellationToken).ConfigureAwait(true);
+            var selectedId = Selected?.Id;
+
+            Projects.Clear();
+
+            foreach (var project in projects)
+            {
+                var item = new ProjectListItem(project);
+
+                var status = await _projects.StatusAsync(project.Id, cancellationToken).ConfigureAwait(true);
+
+                if (status.IsSuccess && status.Value is not null)
+                {
+                    item.ApplyStatus(status.Value);
+                }
+
+                var assigned = await _projects.AssignedEnvironmentAsync(project.Id, cancellationToken)
+                    .ConfigureAwait(true);
+
+                item.ApplyAssignedEnvironment(
+                    assigned is { IsSuccess: true, Value: { } environmentId }
+                        && environmentNames.TryGetValue(environmentId, out var name)
+                        ? name
+                        : null);
+
+                Projects.Add(item);
+            }
+
+            Selected = Projects.FirstOrDefault(p => p.Id == selectedId) ?? Projects.FirstOrDefault();
+            IsEmpty = Projects.Count == 0;
+            HasLoaded = true;
+        }
+        catch (OperationCanceledException)
+        {
+            // The user stopped it.
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "The projects list could not be read");
+            StatusMessage = Strings.Projects_LoadFailed;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    /// <summary>Reloads the selected Project's configuration values (T-305).</summary>
+    /// <remarks>
+    /// Loaded on demand rather than with the list — `05` gives Project Configuration no
+    /// fixed keys, so nothing about it is needed until a Project is actually open, the same
+    /// reasoning <see cref="IProjectOperations.GetConfigurationAsync"/> itself documents.
+    /// </remarks>
+    partial void OnSelectedChanged(ProjectListItem? value) => _ = LoadProjectConfigurationAsync(value?.Id);
+
+    private async Task LoadProjectConfigurationAsync(ProjectId? projectId)
+    {
+        var generation = ++_configurationGeneration;
+
+        ProjectConfigurationValues.Clear();
+        NewProjectConfigKey = string.Empty;
+        NewProjectConfigValue = string.Empty;
+
+        if (projectId is not { } id)
+        {
+            return;
+        }
+
+        var read = await _projects.GetConfigurationAsync(id, CancellationToken.None).ConfigureAwait(true);
+
+        if (generation != _configurationGeneration || !read.IsSuccess || read.Value is not { } configuration)
+        {
+            return;
+        }
+
+        foreach (var (key, value) in configuration.Values.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        {
+            ProjectConfigurationValues.Add(new ConfigurationValueItem(key, value));
+        }
+
+        // The collection itself carries no change notification a command can subscribe to,
+        // so its two commands are told explicitly — the same reason Add and Remove below
+        // tell them again after every mutation, rather than trusting a binding that would
+        // otherwise go stale the moment this loop finishes.
+        AddProjectConfigurationValueCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanAddProjectConfigurationValue =>
+        !string.IsNullOrWhiteSpace(NewProjectConfigKey)
+        && ProjectConfigurationValues.All(v => v.Key != NewProjectConfigKey);
+
+    [RelayCommand(CanExecute = nameof(CanAddProjectConfigurationValue))]
+    private void AddProjectConfigurationValue()
+    {
+        ProjectConfigurationValues.Add(new ConfigurationValueItem(NewProjectConfigKey, NewProjectConfigValue));
+        NewProjectConfigKey = string.Empty;
+        NewProjectConfigValue = string.Empty;
+        AddProjectConfigurationValueCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand]
+    private void RemoveProjectConfigurationValue(ConfigurationValueItem? item)
+    {
+        if (item is not null)
+        {
+            ProjectConfigurationValues.Remove(item);
+            AddProjectConfigurationValueCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanActOnSelected))]
+    private async Task SaveProjectConfigurationAsync(CancellationToken cancellationToken)
+    {
+        if (Selected is not { } project)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusMessage = string.Empty;
+
+        try
+        {
+            var request = new ConfigureProjectRequest
+            {
+                ProjectId = project.Id,
+                Values = ProjectConfigurationValues.ToDictionary(
+                    v => v.Key, v => v.Value, StringComparer.Ordinal),
+            };
+
+            var result = await _projects.ConfigureAsync(request, cancellationToken).ConfigureAwait(true);
+
+            if (!result.IsSuccess)
+            {
+                StatusMessage = result.Problems.Count > 0
+                    ? ProblemText.Describe(result.Problems[0])
+                    : Strings.Projects_ConfigurationSaveFailed;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The user stopped it.
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Configuration could not be saved for {Project}", project.Id.Value);
+            StatusMessage = Strings.Projects_ConfigurationSaveFailed;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void Browse()
+    {
+        var chosen = _dialogs.PickFolder(Strings.Projects_Browse_Title, NewProjectLocation);
+
+        if (chosen is not null)
+        {
+            NewProjectLocation = chosen;
+        }
+    }
+
+    /// <summary>
+    /// Tries automatic identification whenever the location changes, per `04`: identify
+    /// "using their standard project structure whenever possible", manual selection only
+    /// when that cannot complete.
+    /// </summary>
+    /// <remarks>
+    /// `IdentifyTypeAsync` always refuses in this build (CR-26 — no document names the
+    /// identifying structure or fixes the catalog of types), so the outcome shown here is
+    /// always the manual-selection message today. It is still asked rather than assumed:
+    /// the day CR-26 is answered and a type comes back, this is the one place that needs to
+    /// change, and nothing about the Type field itself has to.
+    /// </remarks>
+    partial void OnNewProjectLocationChanged(string value) => _ = IdentifyLocationAsync(value);
+
+    private async Task IdentifyLocationAsync(string location)
+    {
+        var generation = ++_identificationGeneration;
+
+        if (string.IsNullOrWhiteSpace(location))
+        {
+            IdentificationMessage = string.Empty;
+            return;
+        }
+
+        ProjectTypeIdentification result;
+
+        try
+        {
+            result = await _projects.IdentifyTypeAsync(location).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Type identification failed for {Location}", location);
+            return;
+        }
+
+        if (generation != _identificationGeneration)
+        {
+            // Superseded by a newer edit; that call's answer is the one that matters now.
+            return;
+        }
+
+        IdentificationMessage = result.Problems.Count > 0
+            ? ProblemText.Describe(result.Problems[0])
+            : result.RequiresManualSelection
+                ? Strings.Projects_Identification_ManualRequired
+                : string.Empty;
+    }
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRegisterOrImport))]
+    private Task RegisterAsync(CancellationToken cancellationToken) =>
+        AddProjectAsync(_projects.RegisterAsync, cancellationToken);
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRegisterOrImport))]
+    private Task ImportAsync(CancellationToken cancellationToken) =>
+        AddProjectAsync(_projects.ImportAsync, cancellationToken);
+
+    private async Task AddProjectAsync(
+        Func<ProjectRegistrationRequest, CancellationToken, Task<OperationResult<Project>>> operation,
+        CancellationToken cancellationToken)
+    {
+        if (!ProjectType.TryCreate(NewProjectType, out var type))
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusMessage = string.Empty;
+
+        try
+        {
+            var request = new ProjectRegistrationRequest
+            {
+                Name = NewProjectName,
+                Location = NewProjectLocation,
+                Type = type.Value,
+            };
+
+            var result = await operation(request, cancellationToken).ConfigureAwait(true);
+
+            if (!result.IsSuccess)
+            {
+                StatusMessage = result.Problems.Count > 0
+                    ? ProblemText.Describe(result.Problems[0])
+                    : Strings.Projects_RegisterFailed;
+
+                return;
+            }
+
+            NewProjectName = string.Empty;
+            NewProjectLocation = string.Empty;
+            NewProjectType = string.Empty;
+
+            await LoadAsync(cancellationToken).ConfigureAwait(true);
+
+            Selected = Projects.FirstOrDefault(p => p.Id == result.Value!.Id);
+        }
+        catch (OperationCanceledException)
+        {
+            // The user stopped it.
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "A project could not be registered");
+            StatusMessage = Strings.Projects_RegisterFailed;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanAssign))]
+    private async Task AssignEnvironmentAsync(CancellationToken cancellationToken)
+    {
+        if (Selected is not { } project || SelectedEnvironmentToAssign is not { } environment)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusMessage = string.Empty;
+
+        try
+        {
+            var result = await _projects
+                .AssignEnvironmentAsync(project.Id, environment.Id, cancellationToken)
+                .ConfigureAwait(true);
+
+            if (!result.IsSuccess)
+            {
+                StatusMessage = result.Problems.Count > 0
+                    ? ProblemText.Describe(result.Problems[0])
+                    : Strings.Projects_AssignFailed;
+
+                return;
+            }
+
+            project.ApplyAssignedEnvironment(environment.Name);
+        }
+        catch (OperationCanceledException)
+        {
+            // The user stopped it.
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "An environment could not be assigned to {Project}", project.Id.Value);
+            StatusMessage = Strings.Projects_AssignFailed;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanActOnSelected))]
+    private async Task VerifyAsync(CancellationToken cancellationToken)
+    {
+        if (Selected is not { } project)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusMessage = string.Empty;
+
+        try
+        {
+            var result = await _projects.VerifyRequirementsAsync(project.Id, cancellationToken)
+                .ConfigureAwait(true);
+
+            if (result.IsSuccess && result.Value is not null)
+            {
+                project.ApplyVerification(result.Value);
+            }
+            else
+            {
+                StatusMessage = result.Problems.Count > 0
+                    ? ProblemText.Describe(result.Problems[0])
+                    : Strings.Projects_VerifyFailed;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The user stopped it.
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Requirements could not be verified for {Project}", project.Id.Value);
+            StatusMessage = Strings.Projects_VerifyFailed;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanActOnSelected))]
+    private async Task RemoveAsync(CancellationToken cancellationToken)
+    {
+        if (Selected is not { } project)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusMessage = string.Empty;
+
+        try
+        {
+            var report = await _projects
+                .RemoveAsync(
+                    new RemoveProjectRequest
+                    {
+                        ProjectId = project.Id,
+                        DeleteProjectFiles = DeleteFilesOnRemove,
+                    },
+                    cancellationToken)
+                .ConfigureAwait(true);
+
+            if (report.Result.IsCancelled)
+            {
+                // A declined approval. The registration and every file are exactly as they
+                // were; nothing to report.
+                return;
+            }
+
+            if (!report.Result.IsSuccess)
+            {
+                StatusMessage = report.Result.Problems.Count > 0
+                    ? ProblemText.Describe(report.Result.Problems[0])
+                    : Strings.Projects_RemoveFailed;
+
+                return;
+            }
+
+            DeleteFilesOnRemove = false;
+
+            await LoadAsync(cancellationToken).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            // The user stopped it.
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Project {Project} could not be removed", project.Id.Value);
+            StatusMessage = Strings.Projects_RemoveFailed;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+}
+
+/// <summary>An Environment a Project may be assigned to.</summary>
+public sealed record EnvironmentOption(EnvironmentId Id, string Name);
+
+/// <summary>One configuration value, staged for editing. Shared with the Packages screen.</summary>
+public sealed record ConfigurationValueItem(string Key, string Value);

@@ -884,6 +884,9 @@
   <data name="Problem_ProjectRequirementVersionUnavailable" xml:space="preserve">
     <value>حزمة يحتاجها هذا المشروع مثبَّتة، لكن ليس بإصدار يقبله المشروع. ثبّت إصداراً ضمن المدى الذي يطلبه.</value>
   </data>
+  <data name="Problem_ProjectEnvironmentIncompatible" xml:space="preserve">
+    <value>هذه البيئة لا تلبي متطلبات المشروع. تحقّق من الحزم الناقصة أو ذات الإصدار غير المناسب، ثم أعد محاولة تعيينها.</value>
+  </data>
 
   <!--
     شاشة الحزم. تعرض ما هو معروف عن كل حزمة وتنفّذ العمليات الأربع على واحدة منها. ولا تَعِد
@@ -1487,6 +1490,18 @@
   <data name="Services_OutlivesApplication" xml:space="preserve">
     <value>تستمر الخدمة العاملة بعد إغلاق هذا التطبيق، وويندوز هو من يقرر متى تبدأ.</value>
   </data>
+  <data name="Tray_Tooltip_Ok" xml:space="preserve">
+    <value>DevServer — كل الخدمات تعمل بسلامة</value>
+  </data>
+  <data name="Tray_Tooltip_Problem" xml:space="preserve">
+    <value>DevServer — {0}: {1}</value>
+  </data>
+  <data name="Tray_Reason_Terminated" xml:space="preserve">
+    <value>توقفت بشكل غير متوقع</value>
+  </data>
+  <data name="Tray_Reason_Impaired" xml:space="preserve">
+    <value>تعمل دون خدمة مطلوبة لها</value>
+  </data>
   <data name="ServiceState_Unknown" xml:space="preserve">
     <value>غير معروفة</value>
   </data>
@@ -1513,5 +1528,200 @@
   </data>
   <data name="ServiceStartType_Disabled" xml:space="preserve">
     <value>أبداً — فهي معطَّلة</value>
+  </data>
+  <data name="Nav_Projects" xml:space="preserve">
+    <value>المشاريع</value>
+  </data>
+  <data name="Nav_Environments" xml:space="preserve">
+    <value>البيئات</value>
+  </data>
+  <data name="Projects_Title" xml:space="preserve">
+    <value>المشاريع</value>
+  </data>
+  <data name="Projects_Description" xml:space="preserve">
+    <value>سجّل أو استورد مشروعاً محلياً، وعيّن له البيئة التي يحتاجها، وتحقّق من أن كل ما يعتمد عليه جاهز.</value>
+  </data>
+  <data name="Projects_Refresh" xml:space="preserve">
+    <value>تحديث</value>
+  </data>
+  <data name="Projects_LoadFailed" xml:space="preserve">
+    <value>تعذّرت قراءة قائمة المشاريع. حاول مرة أخرى.</value>
+  </data>
+  <data name="Projects_Add_Heading" xml:space="preserve">
+    <value>تسجيل أو استيراد مشروع</value>
+  </data>
+  <data name="Projects_Field_Name" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="Projects_Field_Location" xml:space="preserve">
+    <value>المسار</value>
+  </data>
+  <data name="Projects_Browse" xml:space="preserve">
+    <value>استعراض…</value>
+  </data>
+  <data name="Projects_Browse_Title" xml:space="preserve">
+    <value>اختر مجلد المشروع</value>
+  </data>
+  <data name="Projects_Field_Type" xml:space="preserve">
+    <value>النوع</value>
+  </data>
+  <data name="Projects_Field_Type_Help" xml:space="preserve">
+    <value>أحرف لاتينية صغيرة وأرقام وشرطات فقط، مثل "php-app". لا يوجد بعد مستند يحدّد قائمة ثابتة للأنواع، لذا يُكتب هذا الحقل بدل أن يُختار.</value>
+  </data>
+  <data name="Projects_Register" xml:space="preserve">
+    <value>تسجيل</value>
+  </data>
+  <data name="Projects_Import" xml:space="preserve">
+    <value>استيراد مشروع موجود</value>
+  </data>
+  <data name="Projects_RegisterFailed" xml:space="preserve">
+    <value>تعذّرت إضافة المشروع.</value>
+  </data>
+  <data name="Projects_Empty" xml:space="preserve">
+    <value>لا يوجد أي مشروع مسجَّل بعد.</value>
+  </data>
+  <data name="Projects_List_Heading" xml:space="preserve">
+    <value>المشاريع المسجَّلة</value>
+  </data>
+  <data name="Projects_Field_Status" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="Projects_Field_Environment" xml:space="preserve">
+    <value>البيئة</value>
+  </data>
+  <data name="Projects_NoEnvironment" xml:space="preserve">
+    <value>لم تُعيَّن بيئة بعد.</value>
+  </data>
+  <data name="Projects_AssignEnvironment" xml:space="preserve">
+    <value>تعيين البيئة</value>
+  </data>
+  <data name="Projects_AssignFailed" xml:space="preserve">
+    <value>تعذّر تعيين هذه البيئة للمشروع.</value>
+  </data>
+  <data name="Projects_Verify" xml:space="preserve">
+    <value>التحقق من الحزم المطلوبة</value>
+  </data>
+  <data name="Projects_VerifyFailed" xml:space="preserve">
+    <value>تعذّر التحقق من المتطلبات.</value>
+  </data>
+  <data name="Projects_Requirements_Satisfied" xml:space="preserve">
+    <value>كل ما يحتاجه هذا المشروع مثبَّت وقابل للاستخدام.</value>
+  </data>
+  <data name="Projects_Remove_Heading" xml:space="preserve">
+    <value>إزالة هذا المشروع</value>
+  </data>
+  <data name="Projects_DeleteFiles" xml:space="preserve">
+    <value>احذف أيضاً ملفات المشروع نفسها</value>
+  </data>
+  <data name="Projects_Remove" xml:space="preserve">
+    <value>إزالة</value>
+  </data>
+  <data name="Projects_RemoveFailed" xml:space="preserve">
+    <value>تعذّرت إزالة المشروع.</value>
+  </data>
+  <data name="ProjectStatus_Registered" xml:space="preserve">
+    <value>مسجَّل</value>
+  </data>
+  <data name="ProjectStatus_Running" xml:space="preserve">
+    <value>يعمل</value>
+  </data>
+  <data name="ProjectStatus_Stopped" xml:space="preserve">
+    <value>متوقف</value>
+  </data>
+  <data name="ProjectStatus_Failed" xml:space="preserve">
+    <value>فشل</value>
+  </data>
+  <data name="Environments_Title" xml:space="preserve">
+    <value>البيئات</value>
+  </data>
+  <data name="Environments_Description" xml:space="preserve">
+    <value>عرّف الحزم والإصدارات التي يحتاجها مشروع، وتحقّق مما إذا كانت مثبَّتة فعلاً.</value>
+  </data>
+  <data name="Environments_Refresh" xml:space="preserve">
+    <value>تحديث</value>
+  </data>
+  <data name="Environments_LoadFailed" xml:space="preserve">
+    <value>تعذّرت قراءة قائمة البيئات. حاول مرة أخرى.</value>
+  </data>
+  <data name="Environments_Create_Heading" xml:space="preserve">
+    <value>تعريف بيئة</value>
+  </data>
+  <data name="Environments_Field_Name" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="Environments_Field_Supplies" xml:space="preserve">
+    <value>الحزم التي توفّرها</value>
+  </data>
+  <data name="Environments_AddSupply" xml:space="preserve">
+    <value>إضافة</value>
+  </data>
+  <data name="Environments_RemoveSupply" xml:space="preserve">
+    <value>إزالة</value>
+  </data>
+  <data name="Environments_Create" xml:space="preserve">
+    <value>إنشاء</value>
+  </data>
+  <data name="Environments_CreateFailed" xml:space="preserve">
+    <value>تعذّر إنشاء البيئة.</value>
+  </data>
+  <data name="Environments_Empty" xml:space="preserve">
+    <value>لا توجد أي بيئة معرَّفة بعد.</value>
+  </data>
+  <data name="Environments_List_Heading" xml:space="preserve">
+    <value>البيئات المعرَّفة</value>
+  </data>
+  <data name="Environments_Field_CreatedAt" xml:space="preserve">
+    <value>أُنشئت</value>
+  </data>
+  <data name="Environments_Field_Status" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="EnvironmentStatus_Invalid" xml:space="preserve">
+    <value>غير صالحة — الحزمة نفسها موفَّرة أكثر من مرة</value>
+  </data>
+  <data name="EnvironmentStatus_Incomplete" xml:space="preserve">
+    <value>غير مكتملة — شيء مما توفّره غير مثبَّت</value>
+  </data>
+  <data name="EnvironmentStatus_Ready" xml:space="preserve">
+    <value>جاهزة</value>
+  </data>
+  <data name="EnvironmentStatus_Running" xml:space="preserve">
+    <value>جاهزة — كل خدمة تعمل</value>
+  </data>
+  <data name="EnvironmentStatus_Stopped" xml:space="preserve">
+    <value>جاهزة — لا شيء يعمل</value>
+  </data>
+  <data name="Unmet_NotInstalled" xml:space="preserve">
+    <value>{0}: غير مثبَّتة.</value>
+  </data>
+  <data name="Projects_Identification_ManualRequired" xml:space="preserve">
+    <value>تعذّر تحديد نوع هذا المشروع تلقائياً. اكتبه بنفسك أدناه.</value>
+  </data>
+  <data name="Projects_Configuration_Heading" xml:space="preserve">
+    <value>الإعدادات</value>
+  </data>
+  <data name="Projects_Configuration_Save" xml:space="preserve">
+    <value>حفظ الإعدادات</value>
+  </data>
+  <data name="Projects_ConfigurationSaveFailed" xml:space="preserve">
+    <value>تعذّر حفظ الإعدادات.</value>
+  </data>
+  <data name="Packages_Configuration_Heading" xml:space="preserve">
+    <value>الإعدادات</value>
+  </data>
+  <data name="Packages_Configuration_Save" xml:space="preserve">
+    <value>حفظ الإعدادات</value>
+  </data>
+  <data name="Packages_Configuration_SaveFailed" xml:space="preserve">
+    <value>تعذّر حفظ الإعدادات.</value>
+  </data>
+  <data name="Packages_Configuration_ReadFailed" xml:space="preserve">
+    <value>تعذّرت قراءة إعدادات هذا التثبيت.</value>
+  </data>
+  <data name="Common_Remove" xml:space="preserve">
+    <value>إزالة</value>
+  </data>
+  <data name="Unmet_VersionOutOfRange" xml:space="preserve">
+    <value>{0}: مثبَّتة بإصدار {1}، وهو خارج المدى المطلوب.</value>
   </data>
 </root>
