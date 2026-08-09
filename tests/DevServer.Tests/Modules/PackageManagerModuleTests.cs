@@ -28,7 +28,8 @@ public sealed class PackageManagerModuleTests
         FakeOperationHistory? history = null,
         FakeInstallationRemover? remover = null,
         FakeInstallationVerifier? verifier = null,
-        FakeApprovalService? approval = null) =>
+        FakeApprovalService? approval = null,
+        FakeDeclaredDependencySource? declaredDependencies = null) =>
         new PackageManagerModule(
             new FakeStepExecutor(),
             approval ?? FakeApprovalService.Approving(),
@@ -44,6 +45,7 @@ public sealed class PackageManagerModuleTests
             new VersionManagerModule(store, new FakeDeclaredRequirementSource(), new FakeUserPathRegistry()),
             new FakeUserPathRegistry(),
             new FakeDeclaredServiceSource(),
+            declaredDependencies ?? new FakeDeclaredDependencySource(),
             new FakeServiceRegistry(),
             new TestClock(),
             NullLogger<PackageManagerModule>.Instance);
@@ -243,6 +245,50 @@ public sealed class PackageManagerModuleTests
 
         Assert.False(present.IsSatisfied);
         Assert.Equal("PortClash", present.Conflicts[0].ReasonCode);
+    }
+
+    // ---- Own dependency verification (T-210) ----
+    //
+    // VerifyDependenciesAsync above takes the request as given; these compose it from a
+    // Package's own declaration first (IDeclaredDependencySource), which is the half
+    // InstallAsync's pre-approval check actually calls. apache/php is the real shape this
+    // guards -- DeclaredDependencySourceTests proves the shipped declaration projects the
+    // same way; this proves the module composes that answer with what is installed.
+
+    [Fact]
+    public async Task A_declared_dependency_that_is_installed_is_satisfied()
+    {
+        var declared = new FakeDeclaredDependencySource()
+            .Declaring(Id("apache"), requires: [new PackageRequirement { PackageId = Id("php") }]);
+        var store = new FakeInstalledPackageStore().With("php", "8.3.0");
+
+        var result = await Build(store: store, declaredDependencies: declared)
+            .VerifyOwnDependenciesAsync(Id("apache"));
+
+        Assert.True(result.Value is { IsSatisfied: true });
+    }
+
+    [Fact]
+    public async Task A_declared_dependency_that_is_not_installed_is_reported_unmet()
+    {
+        var declared = new FakeDeclaredDependencySource()
+            .Declaring(Id("apache"), requires: [new PackageRequirement { PackageId = Id("php") }]);
+
+        var result = await Build(declaredDependencies: declared).VerifyOwnDependenciesAsync(Id("apache"));
+
+        Assert.True(result.IsSuccess);
+        var report = result.Value!;
+        Assert.False(report.IsSatisfied);
+        Assert.Equal(UnmetReason.NotInstalled, report.Unmet[0].Reason);
+        Assert.Equal("php", report.Unmet[0].Requirement.PackageId.Value);
+    }
+
+    [Fact]
+    public async Task A_package_with_no_declared_dependencies_is_always_satisfied()
+    {
+        var result = await Build().VerifyOwnDependenciesAsync(Id("standalone"));
+
+        Assert.True(result.Value is { IsSatisfied: true });
     }
 
     // ---- Status reporting (T-212) ----

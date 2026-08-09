@@ -232,6 +232,7 @@ public static class Strings
     public static string Packages_Values_Incomplete => Get(nameof(Packages_Values_Incomplete));
 
     public static string Packages_Install => Get(nameof(Packages_Install));
+    public static string Packages_Discover => Get(nameof(Packages_Discover));
     public static string Packages_Install_Choose => Get(nameof(Packages_Install_Choose));
     public static string Packages_Update => Get(nameof(Packages_Update));
     public static string Packages_Remove => Get(nameof(Packages_Remove));

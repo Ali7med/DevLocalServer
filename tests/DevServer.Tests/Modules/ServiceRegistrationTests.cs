@@ -72,6 +72,7 @@ public sealed class ServiceRegistrationTests
             new VersionManagerModule(store, new FakeDeclaredRequirementSource(), new FakeUserPathRegistry()),
             new FakeUserPathRegistry(),
             declared,
+            new FakeDeclaredDependencySource(),
             registry,
             new TestClock(),
             NullLogger<PackageManagerModule>.Instance);
@@ -184,6 +185,7 @@ public sealed class ServiceRegistrationTests
                 new FakeUserPathRegistry()),
             new FakeUserPathRegistry(),
             new FakeDeclaredServiceSource().Declaring(Id()),
+            new FakeDeclaredDependencySource(),
             registry,
             new TestClock(),
             NullLogger<PackageManagerModule>.Instance)

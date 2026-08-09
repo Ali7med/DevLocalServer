@@ -3217,3 +3217,83 @@ something manufactured to test with — so no cleanup was needed afterward for o
   from the prior entry.
 - **Wave 4 and Wave 5 are otherwise fully closed** — 5/5 and 2/3 (the third gated on
   CR-44), the first waves in this project to reach that state.
+
+
+---
+
+# 2026-08-09 — Wave 2 closed: T-208's Discover wired, T-210's dependency check wired; CR-45 raised
+
+**Files:** `IPackageOperationPlanner.cs`, `DeclaredOperationPlanner.cs`, `PackagesViewModel.cs`,
+`PackagesView.xaml`, `IDeclaredDependencySource.cs` (new), `DeclaredDependencySource.cs` (new),
+`IPackageOperations.cs`, `PackageManagerModule.cs`, `ProblemCodes.cs`, `Strings.resx`/
+`Strings.ar.resx`/`Strings.cs`, `PackagesViewModelTests.cs`, `DeclaredDependencySourceTests.cs`
+(new), `FakeDeclaredDependencySource.cs` (new), `OperationPlanningTests.cs`,
+`14-SOLUTION_ARCHITECTURE.md`, `15-TASK_BOARD.md`, `16-PROGRESS_LOG.md`
+
+The same pattern the last two entries already named repeated itself once more: reading Wave 2
+against the running code before writing anything found the board already wrong about four of
+its seven rows — T-209, T-211, T-212 and T-214 were fully built and reachable, corrected in
+place in the prior pass (Rule 7). What was genuinely left was T-208 (Discover) and T-210
+(pre-install dependency check), plus T-213's stale doc comment, closed across this pass and the
+one before it.
+
+## T-208 — Discover
+
+`IPackageOperationPlanner.PlanDiscovery` and `DeclaredOperationPlanner`'s implementation existed
+from an earlier slice but were never wired to anything a user could reach. Added a Discover
+command to `PackagesViewModel`, a button on `PackagesView.xaml` enabled exactly when nothing is
+selected (mirroring the existing enablement pattern the screen already uses for Install), and
+routed its result through the same `PlanResult` → approval → apply pipeline every other
+operation on this screen already uses — no new pipeline invented for the one command that
+happened to be missing.
+
+**What Discover cannot honestly do.** A discovered installation is a read: `Root`,
+`ExecutablePath`, `Source`, an optional `Version` — not the `InstallationRecord` this
+application would need to *manage* what it found (`DeclarationRevision`, `InstalledAt`,
+`CreatedPaths`). Making the find "stick" would mean inventing those three facts about
+something this application did not do, which is exactly what `InstallationRecord`'s own doc
+comment calls out as the bounded exception it is not meant to be stretched to cover. **CR-45**
+raised rather than worked around: discovery stays a pure, honest, read-only query; a user who
+wants a find adopted runs Install or Repair deliberately, which already produces a real record.
+Not blocking — Discover is a complete answer either way the owner decides it.
+
+## T-210 — dependency check before approval
+
+`IDeclaredDependencySource` (new, Category A, the same shape `IDeclaredRequirementSource` and
+`IDeclaredValueSource` already establish per `14` §5.6) projects `dependsOn`/`incompatibleWith`
+off a Package's own declaration. `IPackageOperations.VerifyOwnDependenciesAsync` wires it into
+`PackageManagerModule`, and `PackagesViewModel.InstallAsync` calls it before an install reaches
+approval — refusing early, with the specific missing or conflicting Package named, rather than
+letting an install proceed only to fail later inside the service it depends on. Verified against
+the declarations this build actually ships (`DeclaredDependencySourceTests`, driven from the real
+catalog the same way `OperationPlanningTests` already is), not a hand-built sample.
+
+## The one test the new coverage broke, and what it was actually testing
+
+`Nothing_can_be_selected_and_discovery_is_not_offered` failed against a single-Package catalog —
+not a regression in the new code. `ApplyChoicesAsync`/`Publish` (`PackagesViewModel.cs`) both
+auto-select the sole row on a load with exactly one Package, `Packages.FirstOrDefault(row =>
+row.PackageId == previous) ?? Packages.FirstOrDefault()` — legitimate, pre-existing UX,
+unrelated to Discover. The test's premise was wrong, not the ViewModel: rewritten against an
+empty catalog, the actual "nothing to select" case, with an explicit `Assert.Null(SelectedPackage)`.
+
+## Read live, not only under the suite
+
+`dotnet build --no-incremental`: 0 warnings, 0 errors. `dotnet test`: **1408/1408 passing**, no
+skips. Live UI-Automation verification against the running `DevServer.exe` was not performed
+this pass — `computer-use` access was requested and denied earlier in this session, a standing
+limitation reported here rather than a live pass fabricated to close the row.
+
+## Still not done, and named
+
+- **CR-45 stays open**, not blocking — discovery's read-only shape is already a complete
+  answer; the CR records the option for the owner to accept or reject formally.
+- **Wave 2 is now 15 of 15** on the board's own count. Live UI-Automation confirmation of
+  T-208/T-210 specifically (as opposed to the build+test evidence above) remains outstanding
+  for the same `computer-use` reason named in the entry above — carried forward, not silently
+  dropped.
+- **T-303 stays 🟡** (CR-26) and **T-308's Project half stays unbuilt** (CR-43) — both
+  unchanged, carried forward from prior entries.
+- The Wave-0 CR narrative's stale prose (counts and "answered and built" claims that
+  contradict the CR register table beneath them) was found but left uncorrected here — flagged
+  for a separate pass rather than folded into this one's scope.

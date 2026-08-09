@@ -41,14 +41,15 @@ namespace DevServer.App.ViewModels;
 /// commands call go through the one pipeline (Rule 6).
 /// </para>
 /// <para>
-/// <b>What the four operations actually do against the shipped catalog today is refuse</b>,
-/// and that is the correct outcome rather than a gap. The declarations carry bare file names
-/// and the shipped integrity index carries placeholders, so an installation is approved,
-/// reaches retrieval and stops there with nothing changed (`14` §12.5, §12.6); a repair is
-/// refused during planning, before approval and before a restore point, because every
-/// shipped repair re-extracts an archive or re-runs a vendor installer and repair retrieves
-/// neither (CR-28). Those refusals are worded as explanations, because they are the trust
-/// chain working rather than a fault.
+/// <b>What the four operations do against the shipped catalog is what the integrity index
+/// says, not a blanket refusal.</b> Six of the eight shipped Packages (composer, git,
+/// mariadb, nginx, node, php) carry a vendor-published digest and install, update and
+/// repair against them retrieve for real; apache and mysql still carry a placeholder entry
+/// (CR-41, CR-31) and refuse at retrieval with nothing changed (`14` §12.5, §12.6). Repair
+/// resolves through the same retrieval an install uses, under one approval that names it
+/// (CR-28) — it is refused only where the entry it needs is still a placeholder, the same
+/// reason install refuses there. Those refusals are worded as explanations, because they
+/// are the trust chain working rather than a fault.
 /// </para>
 /// <para>
 /// <b>CR-29 is closed here, both halves.</b> Dependants are read from the Version Manager
@@ -142,6 +143,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand))]
     [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DiscoverCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
     [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
     [NotifyCanExecuteChangedFor(nameof(SavePackageConfigurationCommand))]
@@ -162,6 +164,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand))]
     [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DiscoverCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
     [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelOperationCommand))]
@@ -226,6 +229,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowUpdate))]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand))]
     [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DiscoverCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
     [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
     private PackageListItem? selectedPackage;
@@ -748,6 +752,27 @@ public sealed partial class PackagesViewModel : ObservableObject
         return RunAsync(
             async token =>
             {
+                // T-210 (`13` slice 2.10). Checked before the plan is composed: a Package
+                // whose declared dependency is missing would still plan and copy correctly,
+                // then sit on disk unable to do anything useful, with nothing having asked
+                // first whether it could.
+                var dependencies = await _packages
+                    .VerifyOwnDependenciesAsync(row.PackageId, token)
+                    .ConfigureAwait(true);
+
+                if (dependencies.Value is not { } dependencyReport)
+                {
+                    return PackageOperationOutcome.Refused(
+                        "Packages_Outcome_Install_Refused", dependencies.Problems);
+                }
+
+                if (!dependencyReport.IsSatisfied)
+                {
+                    return PackageOperationOutcome.Refused(
+                        "Packages_Outcome_Install_Refused",
+                        [.. DependencyProblems(dependencyReport)]);
+                }
+
                 var planned = _planner.PlanInstall(new InstallPlanRequest
                 {
                     PackageId = row.PackageId,
@@ -780,6 +805,74 @@ public sealed partial class PackagesViewModel : ObservableObject
                 return report.Result.IsCancelled ? null : PackageOperationOutcome.Installed(report);
             },
             cancellationToken);
+    }
+
+    /// <summary>
+    /// Looks for a copy of this Package already on the machine, without installing anything.
+    /// </summary>
+    /// <remarks>
+    /// CR-17. The request states where to look and how to confirm a version — both are
+    /// facts about the Package, not this screen's to invent — so composing it is the
+    /// planner's job, the same as every other operation on this screen (Rule 3). Nothing
+    /// this finds is installed by it; that is a separate, not-yet-built step (T-208's CR
+    /// on registering a discovered installation), so <see cref="RunAsync"/> is told not to
+    /// refresh the list afterwards — there is nothing for a refresh to find.
+    /// </remarks>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanDiscover))]
+    private Task DiscoverAsync(CancellationToken cancellationToken)
+    {
+        var row = SelectedPackage;
+
+        if (row is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        return RunAsync(
+            async token =>
+            {
+                var planned = _planner.PlanDiscovery(row.PackageId);
+
+                if (planned.Value is not { } request)
+                {
+                    return PackageOperationOutcome.Refused(
+                        "Packages_Outcome_Discover_Refused", planned.Problems);
+                }
+
+                var outcome = await _packages.DiscoverAsync(request, token).ConfigureAwait(true);
+
+                return PackageOperationOutcome.Discovered(outcome);
+            },
+            cancellationToken,
+            refreshAfter: false);
+    }
+
+    /// <summary>Turns an unsatisfied dependency report into refusal Problems.</summary>
+    /// <remarks>
+    /// The same translation <c>EnvironmentValidator</c> makes from a dependency report to
+    /// Problems, made here instead because this caller is the one that asked the question —
+    /// the module only knows what remains unmet, not what to tell the user about installing
+    /// over it.
+    /// </remarks>
+    private static IEnumerable<Problem> DependencyProblems(DependencyReport report)
+    {
+        foreach (var unmet in report.Unmet)
+        {
+            yield return Problem.Error(
+                unmet.Reason == UnmetReason.NotInstalled
+                    ? ProblemCodes.PackageDependencyNotInstalled
+                    : ProblemCodes.PackageDependencyVersionOutOfRange,
+                unmet.Requirement.PackageId.Value,
+                unmet.Requirement.Minimum);
+        }
+
+        foreach (var conflict in report.Conflicts)
+        {
+            yield return Problem.Error(
+                ProblemCodes.PackageDependencyConflict,
+                conflict.PackageId.Value,
+                conflict.ReasonCode);
+        }
     }
 
     /// <summary>
@@ -947,13 +1040,14 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>Refused during planning for every Package this build ships, by CR-28.</b> Repair
-    /// resolves its steps immediately — its versioned root already exists on the record, so
-    /// it waits on nothing — and it retrieves no artifact. Every shipped repair operation
-    /// re-extracts an archive or re-runs a vendor installer, and both act on an artifact this
-    /// operation was never specified to fetch. The refusal therefore happens before approval
-    /// and before a restore point, with nothing on the machine touched, which is the honest
-    /// outcome rather than a repair that half-runs.
+    /// <b>Retrieves through the same path an install uses, by CR-28.</b> Repair resolves its
+    /// steps immediately — its versioned root already exists on the record, so it waits on
+    /// nothing — then retrieves the artifact under the one approval that names it, the same
+    /// as install. Every shipped repair operation re-extracts an archive or re-runs a vendor
+    /// installer, so it succeeds wherever the shipped integrity index carries a published
+    /// digest (six of the eight shipped Packages) and is refused, before approval and before
+    /// a restore point, wherever the entry is still a placeholder (apache, mysql — CR-41,
+    /// CR-31), with nothing on the machine touched either way.
     /// </para>
     /// <para>
     /// The command is neither hidden nor disabled for it. Hiding it would present a missing
@@ -1077,6 +1171,14 @@ public sealed partial class PackagesViewModel : ObservableObject
     private bool CanOperateOnInstalled =>
         IsIdle && SelectedPackage is not null && HasInstalledSelection && AreValuesSupplied;
 
+    /// <summary>Whether a search for an already-installed copy can be started.</summary>
+    /// <remarks>
+    /// CR-17. Gated on a selected Package only — not on a chosen version, and not on
+    /// <see cref="AreValuesSupplied"/>. Discovery answers "is this on the machine already",
+    /// which is a question worth asking before either of those is decided, not after.
+    /// </remarks>
+    private bool CanDiscover => IsIdle && SelectedPackage is not null;
+
     /// <summary>
     /// Runs one operation: clear what the last one said, do the work, report what this one
     /// came to, and leave the screen showing the machine as it now is.
@@ -1096,14 +1198,17 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// on screen, because in both cases the user already knows what they chose.
     /// </para>
     /// <para>
-    /// The list is re-read afterwards only when something actually happened. A refused
-    /// operation changed nothing, so refreshing would cost a read that could only produce the
-    /// same list — while momentarily replacing the explanation the user is still reading.
+    /// The list is re-read afterwards only when something actually happened and the caller
+    /// wants that reflected: a refused operation changed nothing, and
+    /// <paramref name="refreshAfter"/> — true by default — is passed as false by discovery,
+    /// which never changes the machine either. Both cases would cost a read that could only
+    /// produce the same list.
     /// </para>
     /// </remarks>
     private async Task RunAsync(
         Func<CancellationToken, Task<PackageOperationOutcome?>> work,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool refreshAfter = true)
     {
         IsBusy = true;
         Outcome = null;
@@ -1120,7 +1225,7 @@ public sealed partial class PackagesViewModel : ObservableObject
 
             Outcome = result;
 
-            if (result is not null && !result.IsRefused)
+            if (result is not null && !result.IsRefused && refreshAfter)
             {
                 // What is installed has changed, so what the screen says about it is now the
                 // previous answer. Re-read with the same token: a user who cancels during the

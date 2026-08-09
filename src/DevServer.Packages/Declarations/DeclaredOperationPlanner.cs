@@ -313,6 +313,44 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
         });
     }
 
+    /// <inheritdoc />
+    public OperationResult<DiscoveryRequest> PlanDiscovery(PackageId packageId)
+    {
+        var found = Find(packageId);
+
+        if (found.Value is not { } declaration)
+        {
+            return OperationResult<DiscoveryRequest>.Failure([.. found.Problems]);
+        }
+
+        var discovery = declaration.Discovery;
+
+        return OperationResult<DiscoveryRequest>.Success(new DiscoveryRequest
+        {
+            PackageId = declaration.Id,
+            Plan = new DiscoveryPlan
+            {
+                WellKnown = [.. discovery.WellKnown.Select(location => (location.Folder, location.Relative))],
+                SearchPath = discovery.SearchPath,
+                CurrentUserRegistry =
+                    [.. discovery.Registry.Select(entry => (entry.Key, entry.Value, entry.Relative))],
+            },
+
+            // Null when the declaration names no probe. That is a real answer rather than a
+            // gap: a Package with nothing to run to confirm a version reports every
+            // candidate found, with the version unknown (§13.1 rule 3) — never a guess.
+            VersionProbe = discovery.VersionProbe is { } probe
+                ? new VersionProbe
+                {
+                    Executable = probe.Executable,
+                    Argument = probe.Argument,
+                    Pattern = probe.Pattern,
+                    Timeout = probe.Timeout,
+                }
+                : null,
+        });
+    }
+
     // ---- planning ----
 
     /// <summary>

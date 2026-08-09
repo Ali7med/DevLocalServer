@@ -158,6 +158,42 @@ public static class ProblemCodes
     /// </remarks>
     public const string PackageVersionAlreadyInstalled = "install.version_already_installed";
 
+    /// <summary>
+    /// A Package this one declares it requires (`17` §3.3 <c>dependsOn</c>) is not installed
+    /// at all.
+    /// </summary>
+    /// <remarks>
+    /// Checked before the install proceeds, from the target's own declaration
+    /// (<see cref="DevServer.Core.Abstractions.IDeclaredDependencySource"/>) rather than
+    /// after it fails partway through — installing something whose dependency is missing
+    /// would leave a Package on disk that cannot work, with nothing to say why. Kept apart
+    /// from <see cref="PackageDependencyVersionOutOfRange"/> for the reason
+    /// <see cref="EnvironmentPackageNotInstalled"/> gives: the user's next action differs.
+    /// </remarks>
+    public const string PackageDependencyNotInstalled = "install.dependency_not_installed";
+
+    /// <summary>
+    /// A Package this one declares it requires is installed, but not at a version the
+    /// requirement's range accepts.
+    /// </summary>
+    /// <remarks>
+    /// The counterpart to <see cref="PackageDependencyNotInstalled"/>: installing the
+    /// dependency again will not help, since a copy is already present. The user's action is
+    /// to install a different version of it, not to install it at all.
+    /// </remarks>
+    public const string PackageDependencyVersionOutOfRange = "install.dependency_version_out_of_range";
+
+    /// <summary>
+    /// A Package that is installed conflicts with the one about to be installed
+    /// (`17` §3.3 <c>incompatibleWith</c>).
+    /// </summary>
+    /// <remarks>
+    /// Refused rather than left to surface as a runtime failure between the two: the
+    /// declaration already names the pair, so the check can be made before either is
+    /// touched, the same way an unmet requirement is.
+    /// </remarks>
+    public const string PackageDependencyConflict = "install.dependency_conflict";
+
     // ---- repository definitions ----
     //
     // A separate area from `repository.*`, which means retrieving and verifying an

@@ -1,4 +1,5 @@
 using DevServer.Core.Abstractions;
+using DevServer.Core.Modules.PackageManager;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.Packages.Steps;
@@ -534,6 +535,73 @@ public sealed class OperationPlanningTests
         });
 
         Assert.False(planned.IsSuccess);
+        Assert.Contains(planned.Problems, problem => problem.Code == ProblemCodes.PackageNotInCatalog);
+    }
+
+    // ---- discovery (T-208, CR-17) ----
+
+    /// <summary>Every Package the catalog ships, by id.</summary>
+    public static TheoryData<string> EveryShippedPackage
+    {
+        get
+        {
+            var data = new TheoryData<string>();
+
+            foreach (var declaration in Shipped().Catalog.Declarations)
+            {
+                data.Add(declaration.Id.Value);
+            }
+
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryShippedPackage))]
+    public void A_shipped_declaration_plans_a_discovery_request(string package)
+    {
+        // Before this member existed, IPackageOperations.DiscoverAsync had the same
+        // uncallable contract PlanInstall used to: DiscoveryRequest.Plan and .VersionProbe
+        // are stated by a declaration, and only this layer may read one (Rule 3). Every
+        // shipped Package must actually project into one, or discovery for it could never
+        // run at all.
+        var planned = Shipped().Planner.PlanDiscovery(Id(package));
+
+        Assert.True(planned.IsSuccess);
+        Assert.Equal(package, planned.Value!.PackageId.Value);
+    }
+
+    [Fact]
+    public void Nodes_declared_sources_project_into_the_plan_exactly()
+    {
+        // A concrete shape, not just "it succeeded" — node declares one wellKnown location,
+        // one search path entry and a version probe, and this is the one place a wrong
+        // field name or a swapped folder/relative pair would be caught.
+        var planned = Shipped().Planner.PlanDiscovery(Id("node"));
+
+        Assert.True(planned.IsSuccess);
+        var request = planned.Value!;
+
+        var location = Assert.Single(request.Plan.WellKnown);
+        Assert.Equal("LocalApplicationData", location.Folder);
+        Assert.Equal("Programs/nodejs/node.exe", location.Relative);
+
+        Assert.Equal(["node.exe"], request.Plan.SearchPath);
+        Assert.Empty(request.Plan.CurrentUserRegistry);
+
+        Assert.NotNull(request.VersionProbe);
+        Assert.Equal("node.exe", request.VersionProbe!.Executable);
+        Assert.Equal("-v", request.VersionProbe.Argument);
+        Assert.Equal(@"v(\d+\.\d+\.\d+)", request.VersionProbe.Pattern);
+    }
+
+    [Fact]
+    public void A_discovery_plan_for_a_package_the_catalog_does_not_hold_is_reported()
+    {
+        var planned = Shipped().Planner.PlanDiscovery(Id("absent"));
+
+        Assert.False(planned.IsSuccess);
+        Assert.Null(planned.Value);
         Assert.Contains(planned.Problems, problem => problem.Code == ProblemCodes.PackageNotInCatalog);
     }
 

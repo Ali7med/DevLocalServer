@@ -35,6 +35,12 @@ public static class PackagesServiceRegistration
         services.TryAddSingleton<IServiceEndpointSource, DeclaredServiceEndpointSource>();
         services.TryAddSingleton<IDeclaredRequirementSource, DeclaredRequirementSource>();
 
+        // `13` slice 2.10's declared half. The opposite direction from the projection
+        // above: this answers what one Package itself requires and conflicts with, read
+        // once here so a dependency check can be composed without the Core knowing what a
+        // declaration looks like.
+        services.TryAddSingleton<IDeclaredDependencySource, DeclaredDependencySource>();
+
         // CR-3's half of the same arrangement. Registering a Windows service needs a display
         // name, a start type, an account and a resolved command — all of them declared, none
         // of them readable outside this layer. The name is the one fact this projection does

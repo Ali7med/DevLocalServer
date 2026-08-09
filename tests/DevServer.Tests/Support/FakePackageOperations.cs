@@ -26,8 +26,8 @@ namespace DevServer.Tests.Support;
 /// relied on (Rule 12).
 /// </para>
 /// <para>
-/// The <b>Packages screen</b> is the third caller and it reaches all four operations, so
-/// install, update and remove are arrangeable — but only by a test that says so. Left
+/// The <b>Packages screen</b> is the third caller and it reaches five operations, so
+/// install, update, remove and discover are arrangeable — but only by a test that says so. Left
 /// unarranged they still throw, and that stays load-bearing: the Project Manager is supposed
 /// to be able to ask a question and unable to run an operation, and a double that quietly
 /// answered <c>InstallAsync</c> for everyone would let a regression through in the exact
@@ -53,6 +53,7 @@ internal sealed class FakePackageOperations : IPackageOperations
     private readonly List<UpdateRequest> _updates = [];
     private readonly List<RemovalRequest> _removals = [];
     private readonly List<PackageId> _statusQueries = [];
+    private readonly List<DiscoveryRequest> _discoveries = [];
 
     /// <summary>Every repair that was asked for, in order.</summary>
     public IReadOnlyList<RepairRequest> Repairs => _repairs;
@@ -74,6 +75,9 @@ internal sealed class FakePackageOperations : IPackageOperations
     /// <summary>Every removal that was asked for, in order.</summary>
     public IReadOnlyList<RemovalRequest> Removals => _removals;
 
+    /// <summary>Every discovery that was asked for, in order.</summary>
+    public IReadOnlyList<DiscoveryRequest> Discoveries => _discoveries;
+
     /// <summary>
     /// What an installation does, when a test says it may happen at all.
     /// </summary>
@@ -89,6 +93,9 @@ internal sealed class FakePackageOperations : IPackageOperations
 
     /// <inheritdoc cref="Installing" />
     public Func<RemovalRequest, CancellationToken, Task<RemovalReport>>? Removing { get; init; }
+
+    /// <inheritdoc cref="Installing" />
+    public Func<DiscoveryRequest, CancellationToken, Task<DiscoveryOutcome>>? Discovering { get; init; }
 
     /// <summary>Every Package whose state was asked for, in order.</summary>
     /// <remarks>
@@ -111,6 +118,14 @@ internal sealed class FakePackageOperations : IPackageOperations
     /// <summary>The update answer per Package, for the Packages screen.</summary>
     public IReadOnlyDictionary<PackageId, UpdateAvailability> Updates { get; init; } =
         new Dictionary<PackageId, UpdateAvailability>();
+
+    /// <summary>
+    /// The declared-dependency answer per Package, for the pre-approval check T-210 wires
+    /// into installing. Absent from the dictionary means satisfied -- so existing tests
+    /// that never arrange this keep installing without having to say so.
+    /// </summary>
+    public IReadOnlyDictionary<PackageId, OperationResult<DependencyReport>> OwnDependencies
+        { get; init; } = new Dictionary<PackageId, OperationResult<DependencyReport>>();
 
     /// <summary>When set, the repair reports this problem instead of succeeding.</summary>
     public Problem? Fails { get; init; }
@@ -144,15 +159,36 @@ internal sealed class FakePackageOperations : IPackageOperations
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException(Unreached);
 
+    /// <summary>Discovers, when a test arranged what discovery does.</summary>
     public Task<DiscoveryOutcome> DiscoverAsync(
         DiscoveryRequest request,
-        CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException(Unreached);
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        _discoveries.Add(request);
+
+        return Discovering is { } discovering
+            ? discovering(request, cancellationToken)
+            : throw new NotSupportedException(NotArranged);
+    }
 
     public Task<DependencyReport> VerifyDependenciesAsync(
         DependencyCheckRequest request,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException(Unreached);
+
+    public Task<OperationResult<DependencyReport>> VerifyOwnDependenciesAsync(
+        PackageId packageId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(OwnDependencies.TryGetValue(packageId, out var arranged)
+            ? arranged
+            : OperationResult<DependencyReport>.Success(new DependencyReport
+            {
+                PackageId = packageId,
+                Unmet = [],
+                Conflicts = [],
+            }));
 
     /// <summary>Installs, when a test arranged what installing does.</summary>
     /// <remarks>

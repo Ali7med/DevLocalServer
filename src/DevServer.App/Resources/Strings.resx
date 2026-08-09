@@ -380,6 +380,20 @@
   </data>
 
   <!--
+    T-210: checked before an install proceeds, against what the package's own declaration
+    says it requires and conflicts with (`17` section 3.3).
+  -->
+  <data name="Problem_InstallDependencyNotInstalled" xml:space="preserve">
+    <value>This package needs another package that is not installed. Install that one first, then try again.</value>
+  </data>
+  <data name="Problem_InstallDependencyVersionOutOfRange" xml:space="preserve">
+    <value>This package needs another package, but not the version that is installed. Install a version in the required range, then try again.</value>
+  </data>
+  <data name="Problem_InstallDependencyConflict" xml:space="preserve">
+    <value>This package cannot be installed alongside a package that already is. Remove the conflicting package first, then try again.</value>
+  </data>
+
+  <!--
     Retrieval and verification — C38, C44, C45. Wording is chosen so the user's next move
     differs where the situation differs: a size mismatch invites a retry, a hash mismatch
     does not, and a placeholder entry is nothing the user can act on at all.
@@ -1141,6 +1155,9 @@
   <data name="Packages_Install" xml:space="preserve">
     <value>Install</value>
   </data>
+  <data name="Packages_Discover" xml:space="preserve">
+    <value>Discover</value>
+  </data>
   <data name="Packages_Installed_Choose" xml:space="preserve">
     <value>Installed version to act on</value>
   </data>
@@ -1271,6 +1288,21 @@
   </data>
   <data name="Packages_Outcome_Failed" xml:space="preserve">
     <value>The operation could not be carried out.</value>
+  </data>
+  <data name="Packages_Outcome_Discover_Refused" xml:space="preserve">
+    <value>Nothing was found, and nothing on your machine was changed.</value>
+  </data>
+  <data name="Packages_Outcome_Discovered" xml:space="preserve">
+    <value>Found {0} installation(s) of this package on your machine.</value>
+  </data>
+  <data name="Packages_Outcome_Discovered_NotFound" xml:space="preserve">
+    <value>No installation of this package was found on your machine.</value>
+  </data>
+  <data name="Packages_Outcome_Discovered_Found" xml:space="preserve">
+    <value>Found, version {0}.</value>
+  </data>
+  <data name="Packages_Outcome_Discovered_FoundVersionUnknown" xml:space="preserve">
+    <value>Found, but the version could not be confirmed.</value>
   </data>
 
   <!-- Package states — exactly the set 03-PACKAGE_SYSTEM.md defines. -->

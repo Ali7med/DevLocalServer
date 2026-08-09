@@ -296,6 +296,7 @@ public sealed class ProtectedOperationCaptureTests
             new VersionManagerModule(store, new FakeDeclaredRequirementSource(), new FakeUserPathRegistry()),
             new FakeUserPathRegistry(),
             new FakeDeclaredServiceSource(),
+            new FakeDeclaredDependencySource(),
             new FakeServiceRegistry(),
             new TestClock(),
             NullLogger<PackageManagerModule>.Instance);

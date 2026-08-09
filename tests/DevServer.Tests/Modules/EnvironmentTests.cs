@@ -77,6 +77,7 @@ public sealed class EnvironmentTests
             new VersionManagerModule(installed, new FakeDeclaredRequirementSource(), new FakeUserPathRegistry()),
             new FakeUserPathRegistry(),
             new FakeDeclaredServiceSource(),
+            new FakeDeclaredDependencySource(),
             new FakeServiceRegistry(),
             new TestClock(),
             NullLogger<PackageManagerModule>.Instance);

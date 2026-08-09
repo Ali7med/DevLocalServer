@@ -63,6 +63,22 @@ public interface IPackageOperations
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Checks what <paramref name="packageId"/> itself declares it requires and conflicts
+    /// with, against what is installed.
+    /// </summary>
+    /// <remarks>
+    /// The declared half of the same question <see cref="VerifyDependenciesAsync"/>
+    /// answers generically: this composes the request from the Package's own declaration
+    /// (`13` slice 2.10) rather than asking a caller to already know what it requires, so
+    /// a check made before the user commits to installing something needs nothing but the
+    /// PackageId. Failure here means the declaration could not be read, not that a
+    /// requirement is unmet - an unmet requirement is a successful report that says so.
+    /// </remarks>
+    Task<OperationResult<DependencyReport>> VerifyOwnDependenciesAsync(
+        PackageId packageId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Installs one version: retrieve and verify, then run the declared steps, then
     /// initialize configuration and record what happened.
     /// </summary>

@@ -124,6 +124,27 @@ public interface IPackageOperationPlanner
     /// no step kind deletes anything (`17` §3.5).
     /// </remarks>
     OperationResult<RemovalRequest> PlanRemoval(RemovalPlanRequest request);
+
+    /// <summary>Composes the request that looks for an already-installed copy.</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>CR-17's plan, produced the same way every other request on this contract is.</b>
+    /// <see cref="IPackageOperations.DiscoverAsync"/> takes a
+    /// <see cref="DiscoveryRequest"/> whose <see cref="DiscoveryRequest.Plan"/> and
+    /// <see cref="DiscoveryRequest.VersionProbe"/> are stated by the declaration's own
+    /// <c>discovery</c> block — where to look and how to confirm a version are facts about
+    /// the Package, not a caller's to invent. Only the Package Definition layer may read
+    /// one (Rule 3), so this composes the request the same way <see cref="PlanInstall"/>
+    /// composes an installation's.
+    /// </para>
+    /// <para>
+    /// Nothing here is a caller's to decide — discovery runs before anything is installed,
+    /// so there is no version, no supplied value and no data directory to carry, unlike
+    /// every other member on this contract. A <see cref="PackageId"/> is the whole
+    /// question.
+    /// </para>
+    /// </remarks>
+    OperationResult<DiscoveryRequest> PlanDiscovery(PackageId packageId);
 }
 
 /// <summary>What a caller must decide before an installation can be planned.</summary>

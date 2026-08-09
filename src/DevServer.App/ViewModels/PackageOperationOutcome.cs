@@ -309,6 +309,47 @@ public sealed class PackageOperationOutcome
     }
 
     /// <summary>
+    /// What discovery found already on the machine, without installing anything.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// CR-17. Read-only by construction, so the grade is not about whether the machine
+    /// changed — it never does. "Found" and "not found" are both complete answers; the
+    /// grade turns to <see cref="PackageOperationGrade.Incomplete"/> only when something
+    /// about confirming a candidate is outstanding (no declared probe, or a probe that
+    /// failed to run), which is the one part of the answer discovery could not finish.
+    /// </para>
+    /// <para>
+    /// Reported by version, never by path — the same restraint <see cref="Removed"/>
+    /// already applies to a retained path, and for the same reason: a located candidate's
+    /// path is absolute, and this is a formatted sentence, not the isolated run
+    /// <c>InstallPath</c> is shown through.
+    /// </para>
+    /// </remarks>
+    public static PackageOperationOutcome Discovered(DiscoveryOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        var details = new List<string>();
+
+        foreach (var found in outcome.Found)
+        {
+            details.Add(found.Version is { } version
+                ? Strings.Format("Packages_Outcome_Discovered_Found", version)
+                : Strings.Get("Packages_Outcome_Discovered_FoundVersionUnknown"));
+        }
+
+        details.AddRange(Describe(outcome.Problems));
+
+        return new PackageOperationOutcome(
+            outcome.Problems.Count > 0 ? PackageOperationGrade.Incomplete : PackageOperationGrade.Completed,
+            outcome.Found.Count > 0
+                ? Strings.Format("Packages_Outcome_Discovered", outcome.Found.Count)
+                : Strings.Get("Packages_Outcome_Discovered_NotFound"),
+            details);
+    }
+
+    /// <summary>
     /// An operation that was stopped before it began, with the conditions that stopped it.
     /// </summary>
     /// <remarks>

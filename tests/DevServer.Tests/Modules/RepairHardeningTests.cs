@@ -158,6 +158,7 @@ public sealed class RepairHardeningTests
             new VersionManagerModule(store, new FakeDeclaredRequirementSource(), new FakeUserPathRegistry()),
             new FakeUserPathRegistry(),
             declared,
+            new FakeDeclaredDependencySource(),
             registry,
             new TestClock(),
             NullLogger<PackageManagerModule>.Instance);

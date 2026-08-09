@@ -929,6 +929,19 @@
                             </StackPanel>
 
                             <!--
+                                Discover. A read-only check for whether this Package is already
+                                on the machine, offered before a version is chosen — CR-17
+                                answers "is it here" independently of what installing it would
+                                take.
+                            -->
+                            <Button Content="{x:Static res:Strings.Packages_Discover}"
+                                    Command="{Binding DiscoverCommand}"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,0,0,12"
+                                    Style="{StaticResource SecondaryButton}"
+                                    AutomationProperties.Name="{x:Static res:Strings.Packages_Discover}"/>
+
+                            <!--
                                 Install. `13` slice 4.3's version list is the selection
                                 itself, so each version is shown with why it can or cannot
                                 be had — and none is filtered out. A version with no

@@ -36,6 +36,7 @@ internal sealed class FakePackageOperationPlanner : IPackageOperationPlanner
     private readonly List<UpdatePlanRequest> _updates = [];
     private readonly List<RepairPlanRequest> _repairs = [];
     private readonly List<RemovalPlanRequest> _removals = [];
+    private readonly List<PackageId> _discoveries = [];
 
     /// <summary>Every installation the screen asked to have planned, in order.</summary>
     public IReadOnlyList<InstallPlanRequest> Installs => _installs;
@@ -67,6 +68,12 @@ internal sealed class FakePackageOperationPlanner : IPackageOperationPlanner
 
     /// <summary>When set, planning a removal reports this instead of answering.</summary>
     public Problem? RefusesRemoval { get; init; }
+
+    /// <summary>Every Package the screen asked to have discovery planned for, in order.</summary>
+    public IReadOnlyList<PackageId> Discoveries => _discoveries;
+
+    /// <summary>When set, planning a discovery reports this instead of answering.</summary>
+    public Problem? RefusesDiscovery { get; init; }
 
     /// <summary>
     /// What every operation of every Package is reported to need. Nothing, by default.
@@ -152,6 +159,19 @@ internal sealed class FakePackageOperationPlanner : IPackageOperationPlanner
             {
                 InstallationRecord = request.InstallationRecord,
                 Dependants = request.Dependants,
+            });
+    }
+
+    public OperationResult<DiscoveryRequest> PlanDiscovery(PackageId packageId)
+    {
+        _discoveries.Add(packageId);
+
+        return RefusesDiscovery is { } problem
+            ? OperationResult<DiscoveryRequest>.Failure(problem)
+            : OperationResult<DiscoveryRequest>.Success(new DiscoveryRequest
+            {
+                PackageId = packageId,
+                Plan = new DiscoveryPlan(),
             });
     }
 

@@ -80,6 +80,7 @@ public sealed class UpdateTests
             new VersionManagerModule(store, new FakeDeclaredRequirementSource(), new FakeUserPathRegistry()),
             new FakeUserPathRegistry(),
             new FakeDeclaredServiceSource(),
+            new FakeDeclaredDependencySource(),
             new FakeServiceRegistry(),
             new TestClock(),
             NullLogger<PackageManagerModule>.Instance);
@@ -361,6 +362,7 @@ public sealed class UpdateTests
 
             // The real projection, so what is asserted is what a declaration actually says.
             new DeclaredServiceSource(provider),
+            new FakeDeclaredDependencySource(),
             registry,
             new TestClock(),
             NullLogger<PackageManagerModule>.Instance);

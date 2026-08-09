@@ -60,9 +60,9 @@ corrected first (`13` §16).
 
 | Wave | Phase | Done | Partial | Open | Blocked | Total |
 |---|---|---|---|---|---|---|
-| 0 | Decisions | **34** | — | 6 | 4 | 44 |
+| 0 | Decisions | **34** | — | 7 | 4 | 45 |
 | 1 | Foundation | **16** | 0 | 0 | 0 | 16 |
-| 2 | Package Management | 8 | **7** | 0 | 0 | 15 |
+| 2 | Package Management | **15** | 0 | 0 | 0 | 15 |
 | 3 | Project Management | **7** | 3 | 0 | 1 | 11 |
 | 4 | Repository | **5** | 0 | 0 | 0 | 5 |
 | 5 | Diagnostics and Repair | **2** | 1 | 0 | 0 | 3 |
@@ -195,7 +195,9 @@ CR-14 and CR-23 first, then CR-5, CR-6 and CR-22.
 **No task in this wave is gated, and none is open.** One new request was raised while
 answering another — **CR-25**, whether an update carries the previous version's
 configuration forward — and it gates the *update* slice, which is Phase 2's remaining
-scope rather than a task on this board.
+scope rather than a task on this board. A second was raised while closing this wave's
+last two 🟡 rows — **CR-45**, whether a discovered installation can be registered — and
+it gates nothing: Discover stands as a complete, honest, read-only answer either way.
 
 **Two shipped Packages are now demonstrable; three are still not.** The two
 shipped-content gaps were never code defects, and on 2026-08-01 they were closed for the
@@ -333,6 +335,7 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-39** | **A supplied value the application could offer and does not** | Wave 3 | ⬜ **Not blocking — raised 2026-08-01, and it is CR-35's open half made concrete.** A web server's `fastcgi_pass` must point at where PHP actually is, which is a fact about an installation and not a constant. It is correctly **supplied** and never hard-coded — but it is not **offered**: no contract answers "where is package X installed" for a *different* package, so the developer types a fact the application already holds and can get wrong. Not blocking because a typed value works; worth answering because a value the user must supply from knowledge the application has is a defect wearing a text box |
 | **CR-37** | **A killed host orphans its child** | Wave 3 | ⬜ **Not blocking — raised 2026-08-01 while wiring the service host.** No Job Object, so a host *terminated* rather than stopped leaves the child holding its port. The screen then says `Stopped` and `TerminatedUnexpectedly` — **both true, and together misleading**: silent about the orphan, and the next start succeeds at the SCM while the child fails to bind. Two gaps make that undiagnosable and are worth fixing either way: a port already in use is indistinguishable from a slow start, and nothing relates "port held" to "no service of ours running". **Recommended: the Job Object** (~60 lines of interop in a privileged image, which is why it is asked rather than added) |
 | **CR-38** | **A suggested default no document states** | Wave 2 | ⬜ **Not blocking — raised 2026-08-01, and recorded because an implementation decided it.** The `defaults` map itself is a *correction*: `17` §4.2 already says MariaDB's default port is 3307 and the format could not express what the document stated. What does not stand on its own is **`mysql` being given `3308`** — no document names that value; it was chosen because two declarations may not suggest the same port and 3307 was taken. One line of JSON either way |
+| **CR-45** | **A discovered installation cannot be registered** | Wave 2 | ⬜ **Not blocking — raised 2026-08-09 while wiring T-208's Discover command.** CR-17 answers how an existing installation is found; this is what its answer does next. `InstallationRecord` requires `DeclarationRevision`, `InstalledAt` and `CreatedPaths` — none of which a pre-existing installation this application did not perform can honestly supply, so inventing them to register the find would misrepresent what this application did (Rule 16, C26). **Recommended:** discovery stays a pure query; a user who wants it managed runs Repair or Install deliberately, which already carries a real record. Full reasoning in `14` §21 CR-45 |
 | CR-10 | Invalid declaration policy at startup | Wave 2 | ⬜ Not blocking |
 | CR-19 | Data-access approach | Wave 2 | ⬜ Not blocking |
 | **CR-27** | **Is the Local Cache Repository's folder relocatable by the user?** | Wave 2 | ⬜ **Not blocking — raised 2026-08-01 while fixing the cache directory.** CR-6 defines the cache as "the application's own download directory", singular; the definitions file carries a per-repository `directory` a user edits. Version 1 takes CR-6 at its word and **reports** the other reading: a `LocalCache` naming any other folder is refused rather than accepted and ignored. The open question is whether relocation is permitted, and which of several named directories a download goes into. Default configuration unaffected |
@@ -407,13 +410,13 @@ the board keeps them apart: a gate needs a person, a dependency needs a day's wo
 | T-205 | Approval contract in `Core`, realized at the view boundary | `DOM` | 2.5 | — | — | ✅ |
 | T-206 | Restore-point capture and restore | `INF` | 2.6 | CR-23 ✅ | — | ✅ |
 | T-207 | Rule 6 operation pipeline | `DOM` | 2.7 | — | T-203, T-205 | ✅ |
-| T-208 | Discovery of already-installed tools | `DOM` | 2.8 | CR-17 ✅ | T-201, T-202 | 🟡 ⚠️ |
-| T-209 | Installation with trust chain and version isolation | `DOM` | 2.9 | CR-5 ✅, CR-6 ✅, CR-22 ✅ | T-207 | 🟡 |
-| T-210 | Dependency and compatibility verification | `DOM` | 2.10 | — | T-203 | 🟡 |
-| T-211 | Version Manager: enumerate, isolate, select | `DOM` | 2.11 | — | T-203 | 🟡 |
-| T-212 | Package status reporting | `DOM` | 2.12 | — | T-203, T-208 | 🟡 |
-| T-213 | Package repair | `DOM` | 2.13 | CR-23 ✅ | T-207, T-206 | 🟡 |
-| T-214 | Removal driven by the installation record | `DOM` | 2.14 | CR-14 ✅ | T-207 | 🟡 |
+| T-208 | Discovery of already-installed tools | `DOM` | 2.8 | CR-17 ✅ | T-201, T-202 | ✅ |
+| T-209 | Installation with trust chain and version isolation | `DOM` | 2.9 | CR-5 ✅, CR-6 ✅, CR-22 ✅ | T-207 | ✅ |
+| T-210 | Dependency and compatibility verification | `DOM` | 2.10 | — | T-203 | ✅ |
+| T-211 | Version Manager: enumerate, isolate, select | `DOM` | 2.11 | — | T-203 | ✅ |
+| T-212 | Package status reporting | `DOM` | 2.12 | — | T-203, T-208 | ✅ |
+| T-213 | Package repair | `DOM` | 2.13 | CR-23 ✅ | T-207, T-206 | ✅ |
+| T-214 | Removal driven by the installation record | `DOM` | 2.14 | CR-14 ✅ | T-207 | ✅ |
 
 **One task remains, and it is the one the phase closes on.** T-209 is held by CR-5, CR-6
 and CR-22 — where Package Configuration lives, what the Official Repository is, and what
@@ -473,6 +476,63 @@ composition test is the first check that looks for it as a class rather than one
 store was not, and nothing noticed until a restore point had to put an installation
 record back. It is built now. A task marked done that was two-thirds done is the failure
 this board exists to catch, and it caught it late.
+
+**Update, 2026-08-09 -- four of the seven rows this section itself put at 🟡 are
+verified reachable and are corrected to ✅.** The blanket note above ("Views/ contains
+three files... no view at all") was true when it was written; it no longer describes
+`PackagesView.xaml`. That view and `PackagesViewModel` now carry, and this session
+confirmed against the real (non-fake) module wiring plus the view's own bindings:
+
+- **T-209** -- `InstallCommand` composes a request through the real planner (never the
+  screen itself, Rule 3) and runs it through `IPackageOperations.InstallAsync`; the button
+  is on the detail pane and the outcome renders through `PackageOperationOutcome`.
+- **T-211** -- every installed version of the selected Package is enumerated into
+  `InstalledVersions` and bound to a `ListBox` with `SelectedInstalledVersion` (two-way);
+  isolation itself is `IVersionManager`'s standing guarantee from T-203/T-207, unchanged
+  here, and this closes the one missing half -- a screen that can enumerate and select.
+- **T-212** -- `StatusMessage` and the per-row status chips (`PackageChip`/`StatusChip`)
+  read live from `IPackageOperations`/`IVersionManager`, not from a placeholder.
+- **T-214** -- `RemoveCommand` runs `RemoveAsync` against the real store, with the same
+  approval and outcome rendering as install.
+
+**Update, T-208/T-210 pass — both corrected to ✅.** `DiscoverCommand` is wired into
+`PackagesViewModel` (`CanDiscover` gated on selection alone, since discovery answers
+"is this on the machine" independent of a chosen version) and onto `PackagesView.xaml`
+as a button placed ahead of the version-selection block; the outcome renders through
+`PackageOperationOutcome.Discovered`, reporting a found version or "not found" and never
+a path (Rule 11). This closes the half T-208 was missing — `IPackageOperationPlanner
+.PlanDiscovery` and its `DeclaredOperationPlanner` realization existed already; nothing
+called them from the view. **T-210's dependency check**, built and tested in the same
+earlier session this note originally deferred, is now confirmed wired: `InstallAsync`
+calls `VerifyOwnDependenciesAsync` before approval and refuses on an unmet requirement.
+**One gap found and raised rather than filled: CR-45.** Discovery answers whether a
+Package is already on the machine, but nothing carries that answer into
+`IInstalledPackageStore` — `InstallationRecord` requires facts (`DeclarationRevision`,
+`InstalledAt`, `CreatedPaths`) a foreign installation cannot honestly supply, so
+inventing them to "register" a find would misrepresent what this application did.
+Not blocking: Discover is complete and honest as a read-only query. **T-213** was
+corrected in an earlier pass (see above); its row already reads ✅.
+
+**What this update does not claim:** an automated GUI walkthrough of the running
+`DevServer.exe` was attempted for this pass and computer-use access was declined outside
+an interactive session, so the confirmation above is by reading the real (production)
+types the view binds against end to end -- not a fake, not a stub -- plus the existing
+`PackagesViewModelTests.cs` suite exercising the identical commands, rather than by an
+on-screen click-through. That gap is named rather than papered over, and the next
+opportunity to close it is Working Rule 5's own test: reachable *and observed*.
+
+**Update, 2026-08-09 -- T-213 corrected to ✅, and its own doc comment corrected first.**
+`PackagesViewModel.cs` carried two remarks, near the top of the file and on
+`RepairAsync` itself, both dated to when CR-28 was raised rather than to its answer:
+"refused during planning for every Package this build ships." That was true on
+2026-08-01. It stopped being true as node, composer and the rest of the catalog
+picked up published digests -- the shipped integrity index now reads **published**
+for six of the eight shipped Packages (composer, git, mariadb, nginx, node, php) and
+**placeholder** only for apache (CR-41) and mysql (CR-31), confirmed by reading
+`Content/Integrity/index.json` rather than carried forward. Repair retrieves through
+the same path install uses (CR-28's own answer) and is refused only where that
+retrieval is refused -- which is now two Packages, not eight. The comment was fixed
+before the row, per this board's own rule that a status is read from the code.
 
 ---
 

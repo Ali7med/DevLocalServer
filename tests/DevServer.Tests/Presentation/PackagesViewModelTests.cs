@@ -736,6 +736,181 @@ public sealed class PackagesViewModelTests
     }
 
     [Fact]
+    public async Task Discovery_can_be_started_with_no_version_chosen_and_is_composed_by_the_planner()
+    {
+        // CR-17. Discovery answers "is this on the machine already" before a version is
+        // decided, so it must not wait on SelectedVersion the way Install does.
+        var repositories = new FakeRepositoryOperations { Found = [Found("php")] };
+        var planner = new FakePackageOperationPlanner();
+
+        var packages = new FakePackageOperations
+        {
+            Discovering = (request, _) => Task.FromResult(new DiscoveryOutcome
+            {
+                PackageId = request.PackageId,
+                Found = [],
+            }),
+        };
+
+        var screen = Screen(repositories, packages, planner);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.SelectedPackage = Assert.Single(screen.Packages);
+
+        Assert.True(screen.DiscoverCommand.CanExecute(null));
+        Assert.Null(screen.SelectedVersion);
+
+        await screen.DiscoverCommand.ExecuteAsync(null);
+
+        Assert.Equal([Id("php")], planner.Discoveries);
+        var executed = Assert.Single(packages.Discoveries);
+        Assert.Equal(Id("php"), executed.PackageId);
+    }
+
+    [Fact]
+    public async Task Nothing_can_be_selected_and_discovery_is_not_offered()
+    {
+        // An empty catalog, not a populated one — Publish auto-selects the sole row when
+        // there is exactly one, the same convenience a single-Package catalog gets after any
+        // load. Nothing to select is the only case where the button should stay disabled.
+        var screen = Screen(new FakeRepositoryOperations { Found = [] });
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        Assert.Null(screen.SelectedPackage);
+        Assert.False(screen.DiscoverCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task A_planning_refusal_stops_discovery_before_the_module_is_reached()
+    {
+        var repositories = new FakeRepositoryOperations { Found = [Found("php")] };
+        var planner = new FakePackageOperationPlanner
+        {
+            RefusesDiscovery = Problem.Error(ProblemCodes.PackageNotInCatalog, "php"),
+        };
+        var packages = new FakePackageOperations();
+
+        var screen = Screen(repositories, packages, planner);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.SelectedPackage = Assert.Single(screen.Packages);
+
+        await screen.DiscoverCommand.ExecuteAsync(null);
+
+        Assert.Empty(packages.Discoveries);
+
+        var outcome = screen.Outcome;
+
+        Assert.NotNull(outcome);
+        Assert.True(outcome!.IsRefused);
+    }
+
+    [Fact]
+    public async Task Finding_nothing_is_a_complete_answer_and_the_list_is_not_re_read()
+    {
+        // A Package that is not on the machine is a real answer, not a lesser one — and
+        // discovery never changes anything a refresh could reflect.
+        var repositories = new FakeRepositoryOperations { Found = [Found("php")] };
+        var planner = new FakePackageOperationPlanner();
+
+        var packages = new FakePackageOperations
+        {
+            Discovering = (request, _) => Task.FromResult(new DiscoveryOutcome
+            {
+                PackageId = request.PackageId,
+                Found = [],
+            }),
+        };
+
+        var screen = Screen(repositories, packages, planner);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.SelectedPackage = Assert.Single(screen.Packages);
+
+        var readsAfterLoad = repositories.VersionQueries.Count;
+
+        await screen.DiscoverCommand.ExecuteAsync(null);
+
+        var outcome = screen.Outcome;
+
+        Assert.NotNull(outcome);
+        Assert.True(outcome!.IsCompleted);
+        Assert.Equal(readsAfterLoad, repositories.VersionQueries.Count);
+    }
+
+    [Fact]
+    public async Task Finding_an_installation_reports_its_version_and_no_path()
+    {
+        var repositories = new FakeRepositoryOperations { Found = [Found("php")] };
+        var planner = new FakePackageOperationPlanner();
+
+        var packages = new FakePackageOperations
+        {
+            Discovering = (request, _) => Task.FromResult(new DiscoveryOutcome
+            {
+                PackageId = request.PackageId,
+                Found =
+                [
+                    new DiscoveredInstallation
+                    {
+                        Root = @"C:\Program Files\php",
+                        ExecutablePath = @"C:\Program Files\php\php.exe",
+                        Source = "registry",
+                        Version = "8.3.14",
+                    },
+                ],
+            }),
+        };
+
+        var screen = Screen(repositories, packages, planner);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.SelectedPackage = Assert.Single(screen.Packages);
+
+        await screen.DiscoverCommand.ExecuteAsync(null);
+
+        var outcome = screen.Outcome;
+
+        Assert.NotNull(outcome);
+        Assert.True(outcome!.IsCompleted);
+
+        var detail = Assert.Single(outcome.Details);
+        Assert.Contains("8.3.14", detail, StringComparison.Ordinal);
+        Assert.DoesNotContain(@"C:\", detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_probe_that_could_not_run_is_reported_and_the_answer_is_incomplete()
+    {
+        var repositories = new FakeRepositoryOperations { Found = [Found("php")] };
+        var planner = new FakePackageOperationPlanner();
+
+        var packages = new FakePackageOperations
+        {
+            Discovering = (request, _) => Task.FromResult(new DiscoveryOutcome
+            {
+                PackageId = request.PackageId,
+                Found = [],
+                Problems = [Problem.Error(ProblemCodes.DiscoveryProbeFailed, "php")],
+            }),
+        };
+
+        var screen = Screen(repositories, packages, planner);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.SelectedPackage = Assert.Single(screen.Packages);
+
+        await screen.DiscoverCommand.ExecuteAsync(null);
+
+        var outcome = screen.Outcome;
+
+        Assert.NotNull(outcome);
+        Assert.True(outcome!.IsIncomplete);
+        Assert.NotEmpty(outcome.Details);
+    }
+
+    [Fact]
     public async Task An_operation_reads_the_installation_record_when_it_runs_and_not_before()
     {
         // Removal and repair act on the record — what this installation actually created, on
@@ -1002,6 +1177,60 @@ public sealed class PackagesViewModelTests
             ProblemCodes.RepositoryIntegrityEntryPlaceholder,
             reason,
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_unmet_dependency_refuses_installation_before_anything_is_planned()
+    {
+        // T-210: apache declares it requires php (`17` §3.3 dependsOn), and the shipped
+        // declaration names no version range -- any installed copy would satisfy it, so the
+        // only way to see this refusal is for php to be entirely absent, the case arranged
+        // here. Checked from the declaration itself, before the planner is ever asked, so
+        // nothing on the machine is touched for an installation that could not have worked.
+        var (repositories, packages, versions) = Installed("apache", "2.4.58");
+        var planner = new FakePackageOperationPlanner();
+
+        var unmetDependency = new FakePackageOperations
+        {
+            Installed = packages.Installed,
+            OwnDependencies = new Dictionary<PackageId, OperationResult<DependencyReport>>
+            {
+                [Id("apache")] = OperationResult<DependencyReport>.Success(new DependencyReport
+                {
+                    PackageId = Id("apache"),
+                    Unmet =
+                    [
+                        new UnmetRequirement
+                        {
+                            Requirement = new PackageRequirement { PackageId = Id("php") },
+                            Reason = UnmetReason.NotInstalled,
+                            InstalledVersions = [],
+                        },
+                    ],
+                    Conflicts = [],
+                }),
+            },
+        };
+
+        var screen = Screen(repositories, unmetDependency, planner, versions);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.InstallCommand.ExecuteAsync(null);
+
+        var outcome = screen.Outcome;
+
+        Assert.NotNull(outcome);
+        Assert.True(outcome!.IsRefused);
+        Assert.False(outcome.IsCompleted);
+        Assert.False(outcome.IsIncomplete);
+        Assert.NotEmpty(outcome.Headline);
+        Assert.NotEmpty(outcome.Details);
+
+        // The core guarantee T-210 exists for: the refusal happens before a plan is even
+        // composed, let alone approved -- the same standing CR-28's repair refusal already
+        // holds for a missing artifact.
+        Assert.Empty(planner.Installs);
+        Assert.Empty(unmetDependency.Installs);
     }
 
     [Fact]

@@ -28,6 +28,7 @@ public sealed class PackageManagerModule : IPackageOperations
     private readonly OperationPipeline _pipeline;
     private readonly DiscoveryWorkflow _discovery;
     private readonly DependencyVerifier _dependencies;
+    private readonly IDeclaredDependencySource _declaredDependencies;
     private readonly RemovalWorkflow _removal;
     private readonly RepairWorkflow _repair;
     private readonly InstallationWorkflow _installation;
@@ -50,6 +51,7 @@ public sealed class PackageManagerModule : IPackageOperations
         IVersionManager versions,
         IUserPathRegistry userPath,
         IDeclaredServiceSource declaredServices,
+        IDeclaredDependencySource declaredDependencies,
         IServiceRegistry serviceRegistry,
         IClock clock,
         ILogger<PackageManagerModule> log)
@@ -58,6 +60,7 @@ public sealed class PackageManagerModule : IPackageOperations
         _pipeline = new OperationPipeline(executor, approval, restorePoints, history, clock, log);
         _discovery = new DiscoveryWorkflow(probe, log);
         _dependencies = new DependencyVerifier(versions);
+        _declaredDependencies = declaredDependencies;
 
         // CR-3. Two outward capabilities and no module edge: `02` draws none from here to the
         // Service Manager, and registering is an act of an installation and a removal rather
@@ -150,6 +153,29 @@ public sealed class PackageManagerModule : IPackageOperations
         ArgumentNullException.ThrowIfNull(request);
 
         return _dependencies.VerifyAsync(request, cancellationToken);
+    }
+
+    public async Task<OperationResult<DependencyReport>> VerifyOwnDependenciesAsync(
+        PackageId packageId,
+        CancellationToken cancellationToken = default)
+    {
+        var declared = _declaredDependencies.Own(packageId);
+
+        if (declared.Value is not { } dependencies)
+        {
+            return OperationResult<DependencyReport>.Failure([.. declared.Problems]);
+        }
+
+        var request = new DependencyCheckRequest
+        {
+            PackageId = packageId,
+            Requires = dependencies.Requires,
+            ConflictsWith = dependencies.ConflictsWith,
+        };
+
+        var report = await _dependencies.VerifyAsync(request, cancellationToken).ConfigureAwait(false);
+
+        return OperationResult<DependencyReport>.Success(report);
     }
 
     public async Task<PackageStatus> StatusAsync(

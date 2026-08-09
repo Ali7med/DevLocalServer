@@ -354,6 +354,15 @@
   <data name="Problem_InstallVersionAlreadyInstalled" xml:space="preserve">
     <value>هذا الإصدار مثبَّت بالفعل. لاستبداله، أزِله أولاً أو نفِّذ تحديثاً.</value>
   </data>
+  <data name="Problem_InstallDependencyNotInstalled" xml:space="preserve">
+    <value>تحتاج هذه الحزمة إلى حزمة أخرى غير مثبتة. ثبّت تلك الحزمة أولاً، ثم حاول مرة أخرى.</value>
+  </data>
+  <data name="Problem_InstallDependencyVersionOutOfRange" xml:space="preserve">
+    <value>تحتاج هذه الحزمة إلى حزمة أخرى، لكن ليس بالإصدار المثبت. ثبّت إصداراً ضمن النطاق المطلوب، ثم حاول مرة أخرى.</value>
+  </data>
+  <data name="Problem_InstallDependencyConflict" xml:space="preserve">
+    <value>لا يمكن تثبيت هذه الحزمة إلى جانب حزمة مثبتة بالفعل تتعارض معها. أزِل الحزمة المتعارضة أولاً، ثم حاول مرة أخرى.</value>
+  </data>
 
   <data name="Problem_RepositoryLocationInvalid" xml:space="preserve">
     <value>عنوان تنزيل هذا الإصدار ليس عنوان ويب صالحاً، فلم يُنزَّل شيء.</value>
@@ -1071,6 +1080,9 @@
   <data name="Packages_Install" xml:space="preserve">
     <value>تثبيت</value>
   </data>
+  <data name="Packages_Discover" xml:space="preserve">
+    <value>اكتشاف</value>
+  </data>
   <data name="Packages_Installed_Choose" xml:space="preserve">
     <value>الإصدار المثبَّت المراد التعامل معه</value>
   </data>
@@ -1195,6 +1207,21 @@
   </data>
   <data name="Packages_Outcome_Failed" xml:space="preserve">
     <value>تعذّر تنفيذ العملية.</value>
+  </data>
+  <data name="Packages_Outcome_Discover_Refused" xml:space="preserve">
+    <value>لم يُعثَر على شيء، ولم يتغيّر شيء على جهازك.</value>
+  </data>
+  <data name="Packages_Outcome_Discovered" xml:space="preserve">
+    <value>عُثر على {0} من نُسخ هذه الحزمة المثبَّتة على جهازك.</value>
+  </data>
+  <data name="Packages_Outcome_Discovered_NotFound" xml:space="preserve">
+    <value>لم يُعثَر على أي تثبيت لهذه الحزمة على جهازك.</value>
+  </data>
+  <data name="Packages_Outcome_Discovered_Found" xml:space="preserve">
+    <value>عُثر عليها، الإصدار {0}.</value>
+  </data>
+  <data name="Packages_Outcome_Discovered_FoundVersionUnknown" xml:space="preserve">
+    <value>عُثر عليها، لكن تعذّر التأكد من إصدارها.</value>
   </data>
 
   <!-- حالات الحزمة — المجموعة نفسها التي يحددها 03-PACKAGE_SYSTEM.md. -->

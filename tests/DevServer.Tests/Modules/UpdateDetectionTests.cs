@@ -93,6 +93,7 @@ public sealed class UpdateDetectionTests
             new VersionManagerModule(store, new FakeDeclaredRequirementSource(), new FakeUserPathRegistry()),
             new FakeUserPathRegistry(),
             new FakeDeclaredServiceSource(),
+            new FakeDeclaredDependencySource(),
             new FakeServiceRegistry(),
             new TestClock(),
             NullLogger<PackageManagerModule>.Instance);
@@ -359,6 +360,7 @@ public sealed class UpdateDetectionTests
             new VersionManagerModule(store, new FakeDeclaredRequirementSource(), new FakeUserPathRegistry()),
             new FakeUserPathRegistry(),
             new FakeDeclaredServiceSource(),
+            new FakeDeclaredDependencySource(),
             new FakeServiceRegistry(),
             new TestClock(),
             NullLogger<PackageManagerModule>.Instance);
@@ -378,6 +380,7 @@ public sealed class UpdateDetectionTests
             new VersionManagerModule(store, new FakeDeclaredRequirementSource(), new FakeUserPathRegistry()),
             new FakeUserPathRegistry(),
             new FakeDeclaredServiceSource(),
+            new FakeDeclaredDependencySource(),
             new FakeServiceRegistry(),
             new TestClock(),
             NullLogger<PackageManagerModule>.Instance).AvailableUpdateAsync(Id("sample"));
