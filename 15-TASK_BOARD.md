@@ -60,7 +60,7 @@ corrected first (`13` §16).
 
 | Wave | Phase | Done | Partial | Open | Blocked | Total |
 |---|---|---|---|---|---|---|
-| 0 | Decisions | **34** | — | 7 | 4 | 45 |
+| 0 | Decisions | **30** | — | 10 | 5 | 45 |
 | 1 | Foundation | **16** | 0 | 0 | 0 | 16 |
 | 2 | Package Management | **15** | 0 | 0 | 0 | 15 |
 | 3 | Project Management | **7** | 3 | 0 | 1 | 11 |
@@ -238,30 +238,35 @@ fail, each on an open decision rather than on missing work.
 # Wave 0 — Decisions
 
 `DEC` · Not code. These are the questions `14` §21 records, ordered by the wave they
-release. **Thirty-four of the forty-two are answered, and every one of the eight that remain is
-here** — four blocking and four not. Counted from the table, not carried forward. **CR-40 was answered and built on 2026-08-02**, and
+release. **Thirty of the forty-five are answered, and every one of the fifteen that remain is
+here** — five blocking and ten not. Counted from the table, not carried forward. **CR-40 was answered and built on 2026-08-02**, and
 **CR-33 was answered the same day**; **CR-42 joined this list out of the CR-40 work**, and
 blocks nothing.
 
-The four blocking, and what each holds: **CR-21** holds T-311; **CR-26** holds automatic
+The five blocking, and what each holds: **CR-21** holds T-311; **CR-26** holds automatic
 project-type identification; **CR-8** holds T-604 to T-606 — **and now also the service host,
 which is a binary this project signs rather than verifies** (the deliverable and signing posture
-are decided; only which certificate remains); **CR-31** holds MySQL's installability. The four
-that block nothing are CR-10, CR-19, CR-27 and **CR-38**.
+are decided; only which certificate remains); **CR-31** holds MySQL's installability; **CR-44**
+holds T-501's fifth health category, Missing Project Dependency, which stays `NotAssessed`
+until the Health Manager has an edge into the Project Manager. The ten that block nothing are
+CR-10, CR-19, CR-27, CR-36, CR-37, **CR-38**, CR-39, CR-42, CR-43 and CR-45.
 
-**CR-36, CR-37, CR-39 and CR-42 were answered and built on 2026-08-02**, leaving four
-not-blocking decisions where there were eight. CR-38 is now the only *invented* value still
-open, and it shrank: CR-39's build removed the invented `runtimeAddress` defaults entirely, so
-what CR-38 still covers is the suggested ports alone.
+**CR-36, CR-37, CR-39 and CR-42 are still open and not-blocking** — the earlier claim that all
+four were answered and built on 2026-08-02 was itself stale, and is withdrawn here; the table
+has carried them as open the whole time. CR-38 remains the only *invented* value still open:
+no other not-blocking decision is a default an implementation chose in a document's silence.
 
 **Not one blocking decision now stands between this project and buildable work.** CR-21 and
 CR-26 gate features nobody has started; CR-8 gates delivery; CR-31 gates one catalog entry
-that already refuses honestly. Everything else that remains is code.
+that already refuses honestly; CR-44 gates one health category that already reports
+`NotAssessed` rather than guessing. Everything else that remains is code.
 
-**Deferred is not open, and the two are not interchangeable.** Redis (CR-33), Apache (CR-41)
-and MySQL's installability (CR-31) are all *answered* — the answer was "not now". A deferral
-carries a reason and a **named condition that reopens it**, and §4 holds all three, because
-the way a deferral becomes a silent cancellation is by living nowhere anyone reads.
+**Deferred is not open, and the two are not interchangeable.** Redis (CR-33) and Apache
+(CR-41) are *answered* — the answer was "not now". MySQL's installability (CR-31) is not: it is
+still open, with three ways out on the table and no named condition that reopens it, which is
+why it is counted among the blocking five above rather than here. A deferral carries a reason
+and a **named condition that reopens it**, and §4 holds the two that qualify, because the way
+a deferral becomes a silent cancellation is by living nowhere anyone reads.
 
 **This table was three rows behind itself when that was noticed** — CR-39, CR-40 and CR-41
 existed in `14` §21 and in the code, and none of them was here. The sentence below has warned
@@ -285,9 +290,9 @@ which is what CR-13 revision 2 exists to do; its row said "open" for a round aft
 that answers it shipped. And **CR-35** was raised and answered in the same round: PHP is
 bound to a web server by a configuration file, the way XAMPP does it.
 
-**Counted rather than remembered.** Two rounds running, this sentence has been a round
-behind the table — nineteen of twenty-seven, then twenty-two of thirty-one, both stale when
-written. The table below is the authority; this sentence is derived from it and is re-derived
+**Counted rather than remembered.** Three rounds running, this sentence has been a round
+behind the table — nineteen of twenty-seven, then twenty-two of thirty-one, then thirty-four of
+forty-two, each stale when written. The table below is the authority; this sentence is derived from it and is re-derived
 every time it changes. **CR-27 appeared twice in that table with two framings and two waves; it
 is now reconciled to the single Wave 2 row below** — the fuller framing, which also carries what the
 removed Wave 4 row said (that the question is which of several named directories a download goes into).
@@ -1057,17 +1062,24 @@ remembers why it was opened. So an entry here carries three things, and an entry
 of them is itself a defect: **what was deferred**, **why**, and **the specific condition that
 reopens it**. "When someone has time" is not a condition.
 
+**MySQL installability (CR-31) does not belong here.** It was carried as a third row in this
+register, but CR-31's row in the Wave 0 table has never recorded a chosen deferral — it lists
+three ways out (implement MD5, implement signature verification, or leave it declarable and
+uninstallable) and none has been taken. A decision with live options still on the table is
+open, not deferred; CR-31 is tracked as blocking in Wave 0 instead.
+
 | Item | Why it was deferred | What reopens it |
 |---|---|---|
 | **Redis** — task #18, CR-33 | Verified against the vendor: Redis is not officially supported on Windows and its own documentation directs Windows users to WSL2. **There is no official native Windows build to declare.** Every substitute is a different product — the Microsoft port is an abandoned network-facing server, and Memurai works but **is not Redis**, so shipping it under that name would tell a user they installed something they did not | An official native Windows build appears, **or** this project adopts WSL/containers as a supported shape. Owner's instruction, 2026-08-02: *defer until we see a solution, keep it on the list, return to it after the updates* |
 | **Apache** — CR-41 | The Apache Software Foundation ships no Windows binaries. Apache Lounge publishes an adequate digest document, but **does not retain prior builds** — the exact artifact XAMPP was built from is already gone, so a pinned catalog entry rots on someone else's schedule — and a missing file there answers **HTTP 200 with HTML**, which would surface as a digest mismatch that reads like tampering | Apache Lounge archives prior builds · a distributor with an organisational security process appears · the ASF resumes Windows binaries. **Not** this project accepting a bundle-scoped digest |
-| **MySQL installability** — CR-31 | Oracle publishes MD5 and a PGP signature, and **no SHA-256 anywhere** (`.sha256` and `.sha1` both 404, verified). MD5 is not an adequate trust root for an executable download, and a locally computed digest is same-origin and verifies nothing (C45) | Oracle publishes a SHA-256 document · **or** this project implements PGP signature verification, which now buys **only** MySQL since nginx and Apache Lounge no longer need it |
 
-**All three are shipped in the honest state rather than hidden:** Apache and MySQL appear in
-the catalog, configure, declare their services, and refuse to install with
+**Both are shipped in the honest state rather than hidden:** Apache appears in the catalog,
+configures, declares its service, and refuses to install with
 `repository.integrity_entry_placeholder`. Redis is not declared at all, and CR-33 requires the
 catalog to carry one visible line saying why — a developer who finds nothing concludes the
-application is unfinished; one who finds a sentence has learned something true.
+application is unfinished; one who finds a sentence has learned something true. **MySQL behaves
+the same way in the catalog** — declared, visible, refusing at retrieval — but that is CR-31's
+open answer, not a deferral, so it is not counted here.
 
 ---
 
