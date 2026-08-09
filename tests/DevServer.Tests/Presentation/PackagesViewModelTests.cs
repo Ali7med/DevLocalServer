@@ -581,6 +581,40 @@ public sealed class PackagesViewModelTests
     }
 
     [Fact]
+    public async Task A_typed_search_term_narrows_the_list_to_matching_packages()
+    {
+        var screen = Screen(new FakeRepositoryOperations
+        {
+            Found = [Found("php"), Found("git", "Git"), Found("node", "Node.js")],
+        });
+
+        screen.SearchTerm = "git";
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        var row = Assert.Single(screen.Packages);
+        Assert.Equal(Id("git"), row.PackageId);
+    }
+
+    [Fact]
+    public async Task An_empty_search_term_lists_every_package_again()
+    {
+        var screen = Screen(new FakeRepositoryOperations
+        {
+            Found = [Found("php"), Found("git", "Git")],
+        });
+
+        screen.SearchTerm = "git";
+        await screen.LoadCommand.ExecuteAsync(null);
+        Assert.Single(screen.Packages);
+
+        screen.SearchTerm = string.Empty;
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, screen.Packages.Count);
+    }
+
+    [Fact]
     public async Task Choosing_a_package_chooses_a_version_of_that_package_and_nothing_else()
     {
         // A version number means nothing outside the Package that declares it. Carrying the

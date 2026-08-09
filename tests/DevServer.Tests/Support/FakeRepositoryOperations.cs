@@ -79,15 +79,33 @@ internal sealed class FakeRepositoryOperations : IRepositoryOperations
     /// <summary>Every Package whose versions were asked for, in order.</summary>
     public List<PackageId> VersionQueries { get; } = [];
 
+    /// <summary>
+    /// Filters <see cref="Found"/> the way <c>SearchWorkflow.Matches</c> does at the Core
+    /// layer (T-402): ordinal, case-insensitive, identifier-or-name, empty term matches
+    /// everything. A double that ignored <see cref="SearchRequest.Term"/> would let a
+    /// presentation-layer test asserting a typed term narrows the list pass on a screen
+    /// that never actually narrowed anything.
+    /// </summary>
     public Task<SearchOutcome> SearchAsync(
         SearchRequest request,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(new SearchOutcome
+        CancellationToken cancellationToken = default)
+    {
+        var term = request.Term.Trim();
+
+        var matched = Found.Where(found =>
+            (request.Type is not { } type || found.Type == type) &&
+            (term.Length == 0 ||
+             found.PackageId.Value.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+             found.Name.Contains(term, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+        return Task.FromResult(new SearchOutcome
         {
-            Found = Found,
+            Found = matched,
             Repositories = [],
             Problems = SearchProblems,
         });
+    }
 
     public Task<VersionListing> VersionsAsync(
         PackageId packageId,

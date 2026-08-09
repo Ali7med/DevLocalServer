@@ -1516,24 +1516,26 @@ public static class ProblemCodes
     /// </remarks>
     public const string DiagnosticProjectSystemUnavailable = "DiagnosticProjectSystemUnavailable";
 
-    /// <summary>The health check does not consult the Service Manager, so it reports nothing
-    /// about services.</summary>
+    /// <summary>
+    /// A service this application started (CR-16) is no longer running.
+    /// </summary>
     /// <remarks>
-    /// <para>
-    /// An unassessed reason, not a finding, and the reason it stays one has changed. It was
-    /// "the Service Manager arrives in Phase 3"; the module exists now (CR-3), and what does
-    /// not exist is the edge from the Health Manager into it. `02` permits that edge and no
-    /// task has drawn it — an edge declared before the work that needs it is an edge with no
-    /// consumer (Rule 8).
-    /// </para>
-    /// <para>
-    /// The alternative would be worse than the gap: a declared service that is not running is
-    /// the expected state of nearly every installation, because nothing starts implicitly
-    /// (CR-16), so reporting it as a fault would fill the report with findings that mean
-    /// nothing is wrong.
-    /// </para>
+    /// Read straight off <c>ServiceReport.TerminatedUnexpectedly</c> — the one fact in that
+    /// report the Service Control Manager itself cannot supply, because it knows a service
+    /// stopped and does not know anybody expected otherwise. No repair: restarting a service
+    /// is not an action this build declares.
     /// </remarks>
-    public const string DiagnosticServiceManagerUnavailable = "DiagnosticServiceManagerUnavailable";
+    public const string DiagnosticServiceTerminatedUnexpectedly = "DiagnosticServiceTerminatedUnexpectedly";
+
+    /// <summary>
+    /// A service is running while a service its Package requires is not (CR-40 consequence 1).
+    /// </summary>
+    /// <remarks>
+    /// A warning, not an error: the developer has started half of what they need, which is
+    /// progress rather than damage. Answerable only from the batch status read — the fact
+    /// describes two installations at once and neither report can carry it alone.
+    /// </remarks>
+    public const string DiagnosticServiceRequirementNotRunning = "DiagnosticServiceRequirementNotRunning";
 
     /// <summary>A diagnostic run completed and could not be recorded.</summary>
     /// <remarks>

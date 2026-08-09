@@ -1,5 +1,6 @@
 using DevServer.Core.Abstractions;
 using DevServer.Core.Modules.HealthManager;
+using DevServer.Core.Modules.ServiceManager;
 using DevServer.Core.Results;
 using Microsoft.Extensions.Logging;
 
@@ -32,6 +33,7 @@ public sealed class HealthManagerModule : IHealthMonitor
         IPackageConfigurationStore configuration,
         IServiceEndpointSource endpoints,
         IPortProbe ports,
+        IServiceOperations services,
         IClock clock,
         ILogger<HealthManagerModule> log)
     {
@@ -49,9 +51,7 @@ public sealed class HealthManagerModule : IHealthMonitor
             new UnavailableSubjectRule(
                 DiagnosticCategory.MissingProjectDependency,
                 ProblemCodes.DiagnosticProjectSystemUnavailable),
-            new UnavailableSubjectRule(
-                DiagnosticCategory.UnavailableService,
-                ProblemCodes.DiagnosticServiceManagerUnavailable),
+            new UnavailableServiceRule(installed, configuration, services),
         ];
     }
 

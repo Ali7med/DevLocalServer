@@ -534,6 +534,33 @@
                     AutomationProperties.Name="{x:Static res:Strings.Packages_Refresh}"/>
 
             <!--
+                T-402. Term-only, matching what `06` actually asks for ("search for
+                supported Packages available") — the type filter SearchRequest also
+                carries has no stated requirement behind it, so no control was built for
+                it (Working Rule 4). Explicit Search button rather than live-as-you-type:
+                every other read on this screen is triggered by a deliberate action, and
+                a full catalog re-read on every keystroke would be the one exception.
+            -->
+            <Button DockPanel.Dock="Right"
+                    Style="{StaticResource SecondaryButton}"
+                    Content="{x:Static res:Strings.Packages_Search}"
+                    Command="{Binding LoadCommand}"
+                    VerticalAlignment="Top"
+                    Margin="8,0,0,0"
+                    AutomationProperties.Name="{x:Static res:Strings.Packages_Search}"/>
+            <TextBox DockPanel.Dock="Right"
+                     Text="{Binding SearchTerm, UpdateSourceTrigger=PropertyChanged}"
+                     Style="{StaticResource ValueInput}"
+                     Width="220"
+                     VerticalAlignment="Top"
+                     Margin="16,0,0,0"
+                     AutomationProperties.Name="{x:Static res:Strings.Packages_SearchTerm_Placeholder}">
+                <TextBox.InputBindings>
+                    <KeyBinding Key="Return" Command="{Binding LoadCommand}"/>
+                </TextBox.InputBindings>
+            </TextBox>
+
+            <!--
                 The whole catalog, by category. An icon because it sits beside a labelled
                 button and two words competing for the same corner is how a toolbar starts
                 being read as a sentence — and named for assistive technology and for the

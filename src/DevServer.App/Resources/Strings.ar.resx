@@ -764,8 +764,11 @@
   <data name="Problem_DiagnosticProjectSystemUnavailable" xml:space="preserve">
     <value>فحوص المشاريع غير متوفرة في هذا الإصدار، فلم يُفحص شيء بخصوصها.</value>
   </data>
-  <data name="Problem_DiagnosticServiceManagerUnavailable" xml:space="preserve">
-    <value>فحوص الخدمات غير متوفرة في هذا الإصدار، فلم يُفحص شيء بخصوصها.</value>
+  <data name="Problem_DiagnosticServiceTerminatedUnexpectedly" xml:space="preserve">
+    <value>هذا التطبيق شغّل هذه الخدمة، وقد توقّفت عن العمل من تلقاء نفسها.</value>
+  </data>
+  <data name="Problem_DiagnosticServiceRequirementNotRunning" xml:space="preserve">
+    <value>هذه الخدمة تعمل، لكن خدمة أخرى تحتاجها لا تعمل.</value>
   </data>
   <data name="Problem_DiagnosticHistoryWriteFailed" xml:space="preserve">
     <value>النتائج معروضة أعلاه لكن تعذّر حفظها في السجل.</value>
@@ -915,6 +918,12 @@
   </data>
   <data name="Packages_Refresh" xml:space="preserve">
     <value>أعد القراءة</value>
+  </data>
+  <data name="Packages_Search" xml:space="preserve">
+    <value>بحث</value>
+  </data>
+  <data name="Packages_SearchTerm_Placeholder" xml:space="preserve">
+    <value>ابحث بالاسم أو المعرّف</value>
   </data>
   <data name="Packages_CancelLoad" xml:space="preserve">
     <value>إيقاف</value>
@@ -1534,6 +1543,66 @@
   </data>
   <data name="Nav_Environments" xml:space="preserve">
     <value>البيئات</value>
+  </data>
+  <data name="Nav_Diagnostics" xml:space="preserve">
+    <value>التشخيص</value>
+  </data>
+  <data name="Diagnostics_Title" xml:space="preserve">
+    <value>التشخيص</value>
+  </data>
+  <data name="Diagnostics_Description" xml:space="preserve">
+    <value>يفحص الحزم المثبَّتة وإعداداتها والمنافذ التي تحتاجها خدماتها والخدمات نفسها — ويصلح ما يستطيع، بموافقتك أولاً.</value>
+  </data>
+  <data name="Diagnostics_Run" xml:space="preserve">
+    <value>تشغيل التشخيص</value>
+  </data>
+  <data name="Diagnostics_RunFailed" xml:space="preserve">
+    <value>تعذّر تشغيل التشخيص.</value>
+  </data>
+  <data name="Diagnostics_Clean" xml:space="preserve">
+    <value>لم يُعثر على شيء. كل ما فحصه هذا التشغيل يبدو سليماً.</value>
+  </data>
+  <data name="Diagnostics_Repair" xml:space="preserve">
+    <value>إصلاح</value>
+  </data>
+  <data name="Diagnostics_Repair_Refused" xml:space="preserve">
+    <value>لم تتم الموافقة على الإصلاح. لم يتغيّر شيء.</value>
+  </data>
+  <data name="Diagnostics_Repair_Failed" xml:space="preserve">
+    <value>لم يكتمل الإصلاح.</value>
+  </data>
+  <data name="Diagnostics_Repair_RolledBack" xml:space="preserve">
+    <value>فشل الإصلاح وأعاد هذا التطبيق الأمور إلى ما كانت عليه.</value>
+  </data>
+  <data name="Diagnostics_Repair_Succeeded" xml:space="preserve">
+    <value>تم الإصلاح، وتأكّد ذلك بإعادة الفحص.</value>
+  </data>
+  <data name="Diagnostics_NotAssessed_Heading" xml:space="preserve">
+    <value>لم يُفحص هذا التشغيل</value>
+  </data>
+  <data name="Diagnostics_RecentRuns_Heading" xml:space="preserve">
+    <value>التشغيلات الأخيرة</value>
+  </data>
+  <data name="Diagnostics_RecentRuns_Findings" xml:space="preserve">
+    <value>ملاحظة(ملاحظات)،</value>
+  </data>
+  <data name="Diagnostics_RecentRuns_NotAssessed" xml:space="preserve">
+    <value>غير مفحوصة</value>
+  </data>
+  <data name="Diagnostics_Category_MissingPackage" xml:space="preserve">
+    <value>حزمة مفقودة</value>
+  </data>
+  <data name="Diagnostics_Category_InvalidConfiguration" xml:space="preserve">
+    <value>إعداد غير صالح</value>
+  </data>
+  <data name="Diagnostics_Category_PortConflict" xml:space="preserve">
+    <value>تعارض منفذ</value>
+  </data>
+  <data name="Diagnostics_Category_MissingProjectDependency" xml:space="preserve">
+    <value>اعتمادية مشروع مفقودة</value>
+  </data>
+  <data name="Diagnostics_Category_UnavailableService" xml:space="preserve">
+    <value>خدمة غير متوفرة</value>
   </data>
   <data name="Projects_Title" xml:space="preserve">
     <value>المشاريع</value>

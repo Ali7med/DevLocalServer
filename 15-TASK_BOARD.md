@@ -60,12 +60,12 @@ corrected first (`13` §16).
 
 | Wave | Phase | Done | Partial | Open | Blocked | Total |
 |---|---|---|---|---|---|---|
-| 0 | Decisions | **34** | — | 5 | 4 | 43 |
+| 0 | Decisions | **34** | — | 6 | 4 | 44 |
 | 1 | Foundation | **16** | 0 | 0 | 0 | 16 |
 | 2 | Package Management | 8 | **7** | 0 | 0 | 15 |
 | 3 | Project Management | **7** | 3 | 0 | 1 | 11 |
-| 4 | Repository | 1 | **4** | 0 | 0 | 5 |
-| 5 | Diagnostics and Repair | 0 | **3** | 0 | 0 | 3 |
+| 4 | Repository | **5** | 0 | 0 | 0 | 5 |
+| 5 | Diagnostics and Repair | **2** | 1 | 0 | 0 | 3 |
 | 6 | Stabilization | 0 | 0 | 5 | 3 | 8 |
 
 **Build clean at 0 warnings (`--no-incremental`), 1341 tests passing** — 2026-08-06. Read,
@@ -318,6 +318,7 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-35** | **How PHP is bound to a web server** | Wave 3 | ✅ **Raised and answered 2026-08-01 — a configuration file, as XAMPP does it.** Task #17 had recorded this coupling as unraised and refused to invent it. The binding is **data, not code**: a template beside the declaration (L2), rendered into the web server's own configuration, consuming `{port}` and the document root over CR-29(b)'s supplied-value channel. It belongs to the **web server's** declaration — that package owns the file, PHP is what it points at. **One half open:** whether a template may name another package's installed path, which `fastcgi_pass` needs and which is a fact about an installation, not a constant |
 | CR-21 | Development Profiles — owner and definition | Wave 3 | ⛔ Open — gates T-311 |
 | **CR-26** | **Project type identification — markers and catalog** | Wave 3 | ⛔ **Open — raised 2026-07-31 while building T-303.** `04` says "using their standard project structure" and "Examples include", and names no marker and no catalog. Automatic identification is refused; the manual fallback is built |
+| **CR-44** | **Health Manager has no edge into the Project Manager** | Wave 5 | ⛔ **Open — raised 2026-08-09 while building T-501's fifth category.** Unlike Unavailable Service (closed the same day — the edge was already granted, only unused), no edge licenses the Health Manager to ask the Project Manager anything, so Missing Project Dependency stays `NotAssessed` by design rather than by oversight. Wave 3's `VerifyRequirementsAsync` now supplies exactly the fact this category needs. **Recommended:** a narrow, read-only query edge, same shape as the one just drawn for Service Manager. Full reasoning in `14` §21 CR-44 |
 | **CR-29** | **Two facts an operation plan asks for that nothing can establish** | Wave 2 | ✅ **Answered and built 2026-08-01.** (a) `IDeclaredRequirementSource` (L2 projection) + `IVersionManager.DependantsAsync`; the screen's standing "cannot list what this breaks" notice is gone, replaced by the real answer. (b) `IAppPaths.PackageDataDirectory` + `IVersionManager.DataRoot`, keyed by Package and never by version. **One half still open:** the planner member reporting which placeholders an operation requires — until it exists an install needing `{port}` fails during resolution rather than being refused before approval |
 | **CR-30** | **Package placement — `shared` versus `managed`** | Wave 2 + 3 | ✅ **Answered and built 2026-08-01; the CR-13 refusal was confirmed by the owner.** Declared field on `17` §3.1, closed to two values. `node`, `composer`, `git` are `Shared`: one user-scope program directory (`%LOCALAPPDATA%\Programs\DevServer`), no version component in the path, previous version forgotten only after the new one is in place, registered on the user's `PATH` under `HKCU` only. `Managed` is unchanged and `03`'s isolation still holds for it. **⛔ An install under `C:\Program Files\…` is reported, never modified and never duplicated** — writing there needs elevation. **Not built:** `Shared` update extracts over the old directory rather than installing to a temporary root and swapping, so files only the old version had survive |
 | **CR-32** | **The user's `PATH` loses to a machine-wide installation** | Wave 2 | ✅ **Answered and built 2026-08-01 — raised from a user report, and it contradicted CR-30.** Windows composes the search path as the machine block *then* the user block, so an entry this application writes can never outrank `C:\Program Files\…` or `C:\ProgramData\…`. CR-30 claimed the registered version "is the one that resolves"; that holds only where no machine-wide copy exists. Verified on the reporting machine. **Two of the three ways out were taken together, and the owner chose the second:** the shadowing is reported on the package panel, *and* CR-13 was reopened — revision 2 ships an elevated helper that writes the machine block, which is what `TakePrecedenceCommand` calls. The claim was not withdrawn; it was made true. Two smaller defects found with it were **fixed**: a removal no longer leaves its `PATH` entry behind, and `composer` still needs a rendered `.bat` because a bare `.phar` is not runnable by name |
@@ -689,13 +690,26 @@ name rather than being loosened.
 | ID | Task | Cat | Slice | Gate | Status |
 |---|---|---|---|---|---|
 | T-401 | Repository definitions and selection | `INF` | 4.1 | CR-6 ✅ | ✅ |
-| T-402 | Search across repositories | `DOM` | 4.2 | — | 🟡 |
-| T-403 | Version listing | `DOM` | 4.3 | — | 🟡 |
-| T-404 | Retrieval, trust chain, caching, failure isolation | `INF` | 4.4 | CR-6 ✅ | 🟡 |
-| T-405 | Package update, preserving Projects and configuration | `DOM` | 4.5 | CR-25 ✅ | 🟡 |
+| T-402 | Search across repositories | `DOM` | 4.2 | — | ✅ |
+| T-403 | Version listing | `DOM` | 4.3 | — | ✅ |
+| T-404 | Retrieval, trust chain, caching, failure isolation | `INF` | 4.4 | CR-6 ✅ | ✅ |
+| T-405 | Package update, preserving Projects and configuration | `DOM` | 4.5 | CR-25 ✅ | ✅ |
 
-**Wave 4 is complete — 5 of 5.** Both rows were 🟡 for a stated reason and both reasons
-are now gone.
+**~~Wave 4 is complete — 5 of 5. Both rows were 🟡 for a stated reason and both reasons
+are now gone.~~ Corrected 2026-08-09 — that line was wrong the day it was written, and
+stood uncorrected for a week.** It described closing two rows and named only T-404 and
+T-405 below; T-402 and T-403 were never mentioned again, and the table above kept all
+four at 🟡 regardless. Read against the running application rather than carried forward
+(Rule 7): **T-403 was in fact already closed** — `VersionsAsync` is called from
+`PackagesViewModel.ReadAsync`, its results are shown, and the version is selectable and
+feeds `InstallAsync` directly, which is exactly what slice 4.3 asks for. It was simply
+never marked, a side effect of building the Packages screen that nobody went back and
+credited. **T-402 was not closed and still is not**: `SearchAsync` is called from both
+`PackagesViewModel` and `PackageBrowserViewModel`, but both call sites construct
+`new SearchRequest()` and nothing in either ViewModel or its view ever sets `Term` or
+`Type` — the "list everything" case rides on the same method as real search, and real
+search (filter by term, filter by kind) has no path a user can reach. Still 🟡, and this
+time for the reason actually stated.
 
 **T-404 — one consultation path, guarded once.** Definitions, catalog and every cache
 probe are consulted through a single type; a throw becomes `repository.unavailable`
@@ -752,9 +766,9 @@ The second was real, and is recorded against T-208 below.
 
 | ID | Task | Cat | Slice | Gate | Status |
 |---|---|---|---|---|---|
-| T-501 | Diagnostics across the five categories of `07` | `DOM` | 5.1 | — | 🟡 |
-| T-502 | Diagnostics history | `INF` | 5.2 | — | 🟡 |
-| T-503 | Environment repair: approve, capture, repair, verify, restore | `DOM` | 5.3 | — | 🟡 |
+| T-501 | Diagnostics across the five categories of `07` | `DOM` | 5.1 | **CR-44** | 🟡 |
+| T-502 | Diagnostics history | `INF` | 5.2 | — | ✅ |
+| T-503 | Environment repair: approve, capture, repair, verify, restore | `DOM` | 5.3 | — | ✅ |
 
 **⚠️ This wave was built without the board being updated, and the board is catching up
 rather than reporting.** Working Rule 5 says the board changes in the same change as the
@@ -764,23 +778,43 @@ were registered and were under test. A board that lags is a board nobody can pla
 
 **🟡 rather than ✅, and each for its own reason:**
 
-- **T-501** — five categories are wired, but only **three can detect anything**:
-  missing package, invalid configuration, port conflict. The other two —
-  `MissingProjectDependency` and `UnavailableService` — are `UnavailableSubjectRule`,
-  which reports that the subject system does not exist yet. That is the honest shape
-  while Wave 3 is unbuilt, and it is *not* the same as the category working.
-- **T-502** — the store is now tested (23 cases, real SQLite, migration 4 doing the
-  work), and the row stays 🟡 for a different reason discovered while testing it:
-  **`PruneAsync` is never called by the application.** Startup stage 9a prunes
-  `IOperationHistory` alone, so diagnostics history grows without bound — which `14`
-  §16.3 rule 4 makes a defect, and which the store's own remarks contradict by saying
-  "pruning happens at startup". Pruning itself is fully tested (count bound, age bound,
-  both, empty, cascade); it is the *call* that is missing. **It is not a one-line fix:**
-  unlike `OperationHistoryRetention`, `DiagnosticsRetention` declares no default bound,
-  so the number is a decision before it is a line of code.
+- **~~T-501 — five categories are wired, but only three can detect anything.~~
+  Corrected 2026-08-09 — four now can.** `UnavailableServiceRule` replaces the
+  `UnavailableSubjectRule` stand-in: `02`/`14` §6.7 named the Health Manager's edge into
+  the Service Manager from the start, alongside Configuration Manager and Package
+  Manager, and it had simply never been drawn (Rule 8) — the same shape T-304's
+  Environment Manager edge was in before it was drawn. Reads the batch
+  `IServiceOperations.StatusAsync`, the same two booleans the tray icon's health watcher
+  already trusts (`TerminatedUnexpectedly`, `RequirementNotRunning` on a *running*
+  service), and stays silent about a declared service that is simply not running — CR-16
+  makes that the ordinary state of nearly every installation, not a fault. **Only
+  `MissingProjectDependency` is left, and it is a genuine gap rather than an unused
+  grant**: no edge licenses the Health Manager to ask the Project Manager anything, in
+  the diagram or in `ModuleEdgeTests`. **CR-44**, raised rather than worked around.
+  **~~Slice 5.1 also asks for the findings to be *shown*, and nothing shows them yet.~~
+  Closed the same day** — see the Diagnostics screen below, which closes this and T-503
+  together.
+- **~~T-502 — `PruneAsync` is never called by the application, and `DiagnosticsRetention`
+  declares no default bound.~~ Corrected 2026-08-09.** Both halves of that claim were
+  false the moment they were written: `git blame` puts `DiagnosticsRetention.Default`
+  (1000 runs, `IDiagnosticsHistory.cs`), `HistoryPruning.PruneDiagnosticsHistoryAsync`,
+  and the `App.xaml.cs` stage-9a call site that invokes it in the **same commit**
+  (`bc5becb7`, 2026-08-02) as the board text that said none of the three existed — and
+  nothing has touched either file since. The store is tested (23 cases, real SQLite,
+  migration 4) and pruning runs at every startup exactly as its own remarks always said.
+  **What is still open, and it is smaller than the board implied:** 1000 was borrowed
+  wholesale from `OperationHistoryRetention` with no independent reasoning for
+  diagnostics specifically — worth the owner's confirmation, not a blocker.
 
-**✅ T-503 — all five properties of `05` and `07` are asserted, and none was softened.**
-18 tests, one block per property:
+**~~✅ T-503 — all five properties of `05` and `07` are asserted, and none was softened.~~
+That mark was never legitimate, and stood for three days before anyone checked (Rule 7).**
+The five properties below were genuinely true of the Core contract — `IRepairOperations`
+was real, tested and correct — but nothing in `DevServer.App` referenced
+`IHealthMonitor`/`IRepairOperations`/`DiagnosticFinding`/`RepairOutcome` anywhere: no
+ViewModel, no View, no navigation entry. `13` §5.3 rule 5 makes that exactly the same
+violation T-304 was caught in, one wave later and self-inflicted rather than found by a
+live run. **Closed 2026-08-09** — see the Diagnostics screen below. 18 tests, one block
+per property:
 
 | Property | The assertion that makes it real |
 |---|---|
@@ -800,6 +834,45 @@ recorded and does not say when, so this is a question, not a violation.
 
 `IRepairOperations` has been added to `CompositionTests` — it was the one module contract
 missing from that theory, which is exactly the hole that check exists to close.
+
+**✅ The Diagnostics screen, closing T-501's UI half and T-503 together — read live, not
+only under the suite.** One screen rather than two: a finding list satisfies slice 5.1's
+"show findings", and a Repair button per finding satisfies T-503's reachability, and
+splitting them would have been two screens asking the same question of the same list.
+`DiagnosticsViewModel`/`DiagnosticsView` run on navigation (detection changes nothing, so
+unlike every other screen there is nothing to withhold behind a manual load); a repair
+resolves through `IPackageOperationPlanner` exactly the way `PackagesViewModel`'s own
+repair button does (Rule 3 — a ViewModel never builds a declaration-derived request by
+hand), reading the installation's *current* configuration as the supplied values for a
+`RepairInstallation`, and refusing cleanly — before approval, nothing touched — when a
+`ResetPackageConfiguration` would need a value this screen has no form to collect. Every
+run, including the Repair Manager's own verification pass, is recorded through
+`IDiagnosticsHistory` and a "recent runs" list reads it back, which is what actually closes
+T-502's "reviewable after the fact" rather than only the pruning mechanism.
+
+Verified against the **real** machine, not a fake: the run found a genuine problem —
+Composer's configuration had gone missing between sessions — as `InvalidConfiguration`,
+`DiagnosticConfigurationUnreadable`, Error, with a `ResetPackageConfiguration` repair
+offered. Repair invoked: the log shows the real chain end to end — `Approval for
+ConfigurationReset on composer with 2 effects: Approved` → `Configuration for composer
+2.10.2 written` → a single-category verification run finding nothing → `Repair of composer
+resolved DiagnosticConfigurationUnreadable` → the screen's own full refresh, 0 findings, 1
+category not assessed (`MissingProjectDependency`, exactly CR-44's remaining gap) — and the
+rewritten file confirmed on disk with its declared defaults and the correct
+`declarationRevision`. Both diagnostic runs this pass produced were independently recorded
+to history. **One defect this live run found and the suite did not, the same class as
+every screen built so far**: the first version called the full `RunCommand` to refresh the
+list after a repair, and `RunCommand` clears `StatusMessage` unconditionally at its own
+top — silently erasing "Repaired, and confirmed by checking again" the instant the refresh
+it triggers completes. A unit test caught it before the live pass did this time (the
+refresh logic was split into a private `RefreshAsync` that `RunAsync` wraps and `RepairAsync`
+calls directly), which is the first time in this project that this exact bug class was
+caught by the suite rather than only by driving the running window — worth noting, since
+every prior instance was found live and never here.
+
+**T-402's search box was verified the same way**: typed "git" into the Packages screen's
+new search field, clicked Search, and the catalog narrowed to exactly the one match: `Git`.
+Cleared afterward so nothing about the pass is left in the screen's own state.
 
 ---
 

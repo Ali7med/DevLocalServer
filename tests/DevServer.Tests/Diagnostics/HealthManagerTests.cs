@@ -2,6 +2,7 @@ using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.HealthManager;
 using DevServer.Core.Modules.HealthManager.Workflow;
+using DevServer.Core.Modules.ServiceManager;
 using DevServer.Core.Results;
 using DevServer.Tests.Support;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -42,6 +43,22 @@ public sealed class HealthManagerTests
             DeclarationRevision = revision,
         };
 
+    /// <summary>The record <see cref="FakeInstalledPackageStore.With"/> builds for "alpha" 1.0.0.</summary>
+    /// <remarks>
+    /// Built directly rather than read back from the store: a <c>ServiceSubject</c> needs
+    /// the record itself, and reading it back through the store's own async contract for a
+    /// value this file already knows would only add an await with nothing to verify.
+    /// </remarks>
+    private static InstallationRecord Record() => new()
+    {
+        PackageId = Id("alpha"),
+        Version = "1.0.0",
+        InstallRoot = Root,
+        DeclarationRevision = RecordedRevision,
+        InstalledAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+        CreatedPaths = [],
+    };
+
     /// <summary>One installed Package whose configuration reads cleanly.</summary>
     private static (FakeInstalledPackageStore Installed, FakePackageConfigurationStore Configuration) Healthy()
     {
@@ -56,13 +73,15 @@ public sealed class HealthManagerTests
         FakeInstallationVerifier? verifier = null,
         IPackageConfigurationStore? configuration = null,
         FakeServiceEndpointSource? endpoints = null,
-        FakePortProbe? ports = null) =>
+        FakePortProbe? ports = null,
+        IServiceOperations? services = null) =>
         new HealthManagerModule(
             installed ?? new FakeInstalledPackageStore(),
             verifier ?? new FakeInstallationVerifier(),
             configuration ?? new FakePackageConfigurationStore(),
             endpoints ?? new FakeServiceEndpointSource(),
             ports ?? new FakePortProbe(),
+            services ?? new FakeServiceOperations(),
             new TestClock(),
             NullLogger<HealthManagerModule>.Instance);
 
@@ -73,28 +92,25 @@ public sealed class HealthManagerTests
     [Fact]
     public async Task A_run_with_nothing_installed_is_not_reported_as_clean()
     {
-        // The heart of §13.1 rule 3. Three categories genuinely found nothing; two were
-        // never looked at. Calling that "clean" would tell a developer their projects and
-        // services are healthy on the strength of nothing having examined either.
+        // The heart of §13.1 rule 3. Four categories genuinely found nothing — Unavailable
+        // Service among them now that it runs for real (T-501) — and one was never looked
+        // at. Calling that "clean" would tell a developer their projects are healthy on the
+        // strength of nothing having examined them.
         var report = await Monitor().RunAsync();
 
         Assert.Empty(report.Findings);
-        Assert.Equal(2, report.NotAssessed.Count);
+        Assert.Single(report.NotAssessed);
         Assert.False(report.IsClean);
     }
 
     [Fact]
-    public async Task The_categories_without_a_subject_name_why_they_were_not_assessed()
+    public async Task The_category_without_a_subject_names_why_it_was_not_assessed()
     {
         var report = await Monitor().RunAsync();
 
         Assert.Contains(report.NotAssessed, c =>
             c.Category == DiagnosticCategory.MissingProjectDependency &&
             c.ReasonCode == ProblemCodes.DiagnosticProjectSystemUnavailable);
-
-        Assert.Contains(report.NotAssessed, c =>
-            c.Category == DiagnosticCategory.UnavailableService &&
-            c.ReasonCode == ProblemCodes.DiagnosticServiceManagerUnavailable);
     }
 
     [Fact]
@@ -268,6 +284,74 @@ public sealed class HealthManagerTests
         var report = await Monitor(installed, configuration: configuration, ports: ports).RunAsync();
 
         Assert.DoesNotContain(report.Findings, f => f.Category == DiagnosticCategory.PortConflict);
+    }
+
+    // ---------------------------------------------------------------------------------
+    // Unavailable Service.
+    // ---------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_service_this_application_started_that_stopped_on_its_own_is_an_error_with_no_repair()
+    {
+        var installed = new FakeInstalledPackageStore().With("alpha", "1.0.0", Root);
+
+        var services = new FakeServiceOperations()
+            .Declaring(Record(), ServiceRunState.Stopped, terminatedUnexpectedly: true);
+
+        var report = await Monitor(installed, services: services).RunAsync();
+
+        var finding = Assert.Single(report.Findings, f => f.Category == DiagnosticCategory.UnavailableService);
+
+        Assert.Equal(ProblemCodes.DiagnosticServiceTerminatedUnexpectedly, finding.Code);
+        Assert.Equal(ProblemSeverity.Error, finding.Severity);
+        Assert.Equal("alpha", finding.Component);
+        Assert.Null(finding.Repair);
+    }
+
+    [Fact]
+    public async Task A_running_service_whose_requirement_is_not_running_is_a_warning()
+    {
+        // CR-40 consequence 1. Half of what a Project needs is up, which is progress, not
+        // damage — the reason this is a warning and not an error.
+        var installed = new FakeInstalledPackageStore().With("alpha", "1.0.0", Root);
+
+        var services = new FakeServiceOperations()
+            .Declaring(Record(), ServiceRunState.Running, requirementNotRunning: true);
+
+        var report = await Monitor(installed, services: services).RunAsync();
+
+        var finding = Assert.Single(report.Findings, f => f.Category == DiagnosticCategory.UnavailableService);
+
+        Assert.Equal(ProblemCodes.DiagnosticServiceRequirementNotRunning, finding.Code);
+        Assert.Equal(ProblemSeverity.Warning, finding.Severity);
+    }
+
+    [Fact]
+    public async Task A_service_that_is_simply_not_running_is_not_a_finding()
+    {
+        // CR-16: nothing starts implicitly, so a declared, registered, stopped service is
+        // the ordinary state of nearly every installation. Flagging it would fill the
+        // report with findings that mean nothing is wrong.
+        var installed = new FakeInstalledPackageStore().With("alpha", "1.0.0", Root);
+
+        var services = new FakeServiceOperations().Declaring(Record(), ServiceRunState.Stopped);
+
+        var report = await Monitor(installed, services: services).RunAsync();
+
+        Assert.DoesNotContain(report.Findings, f => f.Category == DiagnosticCategory.UnavailableService);
+    }
+
+    [Fact]
+    public async Task A_declared_service_that_was_never_registered_is_not_a_finding()
+    {
+        // A Package that declares a service but has never been started has an entry to
+        // make, not damage to repair — this build's own FakeServiceOperations default.
+        var installed = new FakeInstalledPackageStore().With("alpha", "1.0.0", Root);
+
+        var report = await Monitor(installed, services: new FakeServiceOperations()).RunAsync();
+
+        Assert.DoesNotContain(report.Findings, f => f.Category == DiagnosticCategory.UnavailableService);
+        Assert.DoesNotContain(report.NotAssessed, c => c.Category == DiagnosticCategory.UnavailableService);
     }
 
     // ---------------------------------------------------------------------------------

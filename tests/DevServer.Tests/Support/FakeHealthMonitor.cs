@@ -49,6 +49,9 @@ internal sealed class FakeHealthMonitor : IHealthMonitor
     /// </remarks>
     public IReadOnlyList<DiagnosticFinding> Findings { get; set; } = [];
 
+    /// <summary>Categories a whole-run report says it could not assess. Empty by default.</summary>
+    public IReadOnlyList<UnassessedCategory> NotAssessed { get; set; } = [];
+
     public Task<DiagnosticReport> RunAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(Report(null));
 
@@ -68,7 +71,11 @@ internal sealed class FakeHealthMonitor : IHealthMonitor
             Findings = category is { } one
                 ? [.. Findings.Where(f => f.Category == one)]
                 : [.. Findings],
-            NotAssessed = [],
+
+            // A single-category run is verification (`14` §13.4) — it answers for the one
+            // rule that raised the finding, never for categories a whole run would have
+            // skipped, so NotAssessed only ever attaches to a run over everything.
+            NotAssessed = category is null ? NotAssessed : [],
             Problems = [],
         };
     }

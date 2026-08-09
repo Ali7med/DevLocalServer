@@ -176,6 +176,18 @@ public sealed partial class PackagesViewModel : ObservableObject
     [ObservableProperty]
     private bool hasLoaded;
 
+    /// <summary>
+    /// Narrows <see cref="LoadCommand"/>'s read to Packages whose identifier or name
+    /// contains this term (T-402; `06`).
+    /// </summary>
+    /// <remarks>
+    /// An empty term matches everything, the same rule <c>SearchWorkflow.Matches</c>
+    /// applies at the Core layer — this property does not re-decide what "matches" means,
+    /// it only carries the term across the boundary that method already owns.
+    /// </remarks>
+    [ObservableProperty]
+    private string searchTerm = string.Empty;
+
     /// <summary>Whether the catalog was read and holds no Package.</summary>
     /// <remarks>
     /// A state of its own rather than "the list is short". It is false while loading and
@@ -1172,9 +1184,11 @@ public sealed partial class PackagesViewModel : ObservableObject
     private async Task ReadAsync(CancellationToken cancellationToken)
     {
         // An empty term matches everything, which is what a package list is: `06` says
-        // the first thing a user does with one is look at it.
+        // the first thing a user does with one is look at it. SearchTerm carries whatever
+        // the user has since typed (T-402) — SearchWorkflow.Matches is where "matches"
+        // is actually decided, never here.
         var outcome = await _repositories
-            .SearchAsync(new SearchRequest(), cancellationToken)
+            .SearchAsync(new SearchRequest { Term = SearchTerm }, cancellationToken)
             .ConfigureAwait(true);
 
         var rows = new List<PackageListItem>(outcome.Found.Count);

@@ -198,7 +198,7 @@ public sealed class DiagnosticsHistoryTests
                 new UnassessedCategory
                 {
                     Category = DiagnosticCategory.UnavailableService,
-                    ReasonCode = ProblemCodes.DiagnosticServiceManagerUnavailable,
+                    ReasonCode = ProblemCodes.DiagnosticProjectSystemUnavailable,
                 },
             ]);
 
@@ -286,7 +286,7 @@ public sealed class DiagnosticsHistoryTests
             new UnassessedCategory
             {
                 Category = DiagnosticCategory.UnavailableService,
-                ReasonCode = ProblemCodes.DiagnosticServiceManagerUnavailable,
+                ReasonCode = ProblemCodes.DiagnosticProjectSystemUnavailable,
             },
         ]));
 
@@ -296,7 +296,7 @@ public sealed class DiagnosticsHistoryTests
         Assert.Equal(2, stored.NotAssessed.Count);
         Assert.Contains(stored.NotAssessed, c =>
             c.Category == DiagnosticCategory.UnavailableService &&
-            c.ReasonCode == ProblemCodes.DiagnosticServiceManagerUnavailable);
+            c.ReasonCode == ProblemCodes.DiagnosticProjectSystemUnavailable);
     }
 
     [Fact]
@@ -620,7 +620,7 @@ public sealed class DiagnosticsHistoryTests
                 new UnassessedCategory
                 {
                     Category = DiagnosticCategory.UnavailableService,
-                    ReasonCode = ProblemCodes.DiagnosticServiceManagerUnavailable,
+                    ReasonCode = ProblemCodes.DiagnosticProjectSystemUnavailable,
                 },
             ]));
 

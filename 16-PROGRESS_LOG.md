@@ -3089,3 +3089,131 @@ package installation.
 - **The CR-43 numbering collision itself is unresolved** — a defect in `14` §21's own
   bookkeeping, not in either line of work that triggered it.
 - **The `CheckBox` role still has no design-system style**, unchanged from the prior entry.
+
+
+---
+
+# 2026-08-09 — Wave 4 closed; Wave 5's Diagnostics screen built, closing T-501's UI half and T-503; CR-44 raised
+
+**Files:** `PackagesViewModel.cs`, `PackagesView.xaml`, `FakeRepositoryOperations.cs`,
+`HealthManagerModule.cs`, `UnavailableServiceRule.cs` (new), `ProblemCodes.cs`,
+`HealthManagerTests.cs`, `FakeHealthMonitor.cs`, `DiagnosticsViewModel.cs` (new),
+`DiagnosticsView.xaml`/`.xaml.cs` (new), `DiagnosticText.cs` (new),
+`FakeRepairOperations.cs` (new), `DiagnosticsViewModelTests.cs` (new), `ShellViewModel.cs`,
+`ShellWindow.xaml`, `PresentationServiceRegistration.cs`, `Strings.resx`/`Strings.ar.resx`/
+`Strings.cs`, `14-SOLUTION_ARCHITECTURE.md`, `15-TASK_BOARD.md`, `16-PROGRESS_LOG.md`
+
+Asked what remained in the plan, the honest inventory was: two waves (4 and 5, eight
+task-board rows total) with no gate of their own — the same buildable-without-a-decision
+shape as the previous session's T-303/T-305/T-306, just never looked at because Wave 3 sat
+in front of them. This session's genuine surprise was how little of that inventory turned
+out to be missing code, and how much of it turned out to be a board that had stopped
+matching the repository weeks earlier.
+
+## The board was wrong about four rows before anything was built
+
+Read against the running application rather than carried forward (Rule 7), all before
+writing a line of new code:
+
+- **T-403, T-404, T-405** (Wave 4) were already fully built and reachable. T-403 in
+  particular had been closed as a side effect of building the Packages screen and simply
+  never credited — `VersionsAsync` feeds a selectable version list that `InstallAsync`
+  already consumes. The Wave 4 narrative claiming "complete — 5 of 5" was itself wrong: it
+  described closing two rows and named only T-404 and T-405, leaving T-402 and T-403 never
+  mentioned again while the table kept all four at 🟡.
+- **T-502** (Wave 5) was already closed. `git blame` puts `DiagnosticsRetention.Default`
+  (1000 runs) and the `App.xaml.cs` call to `PruneDiagnosticsHistoryAsync` in the *same
+  commit* as the board text claiming neither existed — a claim that was false the day it
+  was written and stood uncorrected for a week.
+- **T-503** carried an outright illegitimate ✅. `IRepairOperations` was real, tested (18
+  cases against all five properties of `07`/`14` §13), and completely unreachable — zero
+  references anywhere in `DevServer.App`. The same Kind-C violation T-304 was caught in one
+  wave earlier, this time self-inflicted rather than found by a live run.
+
+All four corrected in place with the board's own strikethrough convention rather than
+silently rewritten, per Working Rule 7.
+
+## What was actually missing, and what it cost to close
+
+**T-402 (search).** `SearchAsync` was called from two ViewModels, both with
+`new SearchRequest()` — the "list everything" default riding on the same method as real
+search, which had no path a user could reach at all. Added a `SearchTerm` property to
+`PackagesViewModel`, an explicit Search button and text box (not live-as-you-type — every
+other read on this screen is a deliberate action, and this is not the screen to be the one
+exception), and fixed `FakeRepositoryOperations.SearchAsync`, which had been ignoring
+`Term`/`Type` entirely — a double that would have let a test asserting the term narrows the
+list pass against a screen that never actually narrowed anything.
+
+**T-501's `UnavailableService` category.** The research here mattered more than the code:
+`02`/`14` §6.7 named the Health Manager's edge into the Service Manager **from the start**,
+alongside Configuration Manager and Package Manager — it had simply never been drawn
+(Rule 8), exactly the shape T-304's Environment Manager edge was in before that session drew
+it. Zero CR needed. `UnavailableServiceRule` reads the batch `IServiceOperations.StatusAsync`
+— the same two booleans `ServiceHealthWatcher` (the tray icon, built in the concurrent
+session) already trusts, `TerminatedUnexpectedly` and `RequirementNotRunning` on a
+*running* service — and stays silent about a declared service that is simply not running,
+because CR-16 makes that the ordinary state of nearly every installation rather than a
+fault. `MissingProjectDependency` is the opposite case: genuinely no edge, in the diagram or
+in `ModuleEdgeTests`. **CR-44** raised rather than worked around, recommending the same
+narrow read-only edge shape just proven out for Service Manager.
+
+**T-501's "show findings" and T-503's reachability, closed together, one screen.**
+`DiagnosticsViewModel`/`DiagnosticsView`: runs on navigation rather than behind a manual
+load (detection changes nothing, per `IHealthMonitor`'s own contract — the one screen in
+this application with nothing to withhold), lists findings and what could not be assessed,
+and offers a Repair button wherever `DiagnosticFinding.Repair` is not null. Repair resolves
+through `IPackageOperationPlanner` exactly the way `PackagesViewModel`'s own repair button
+does (Rule 3): the installation's *current* configuration is read and passed as
+`SuppliedValues` for a `RepairInstallation` — a repair preserves what is already configured
+rather than asking again — and a `ResetPackageConfiguration` is refused cleanly, before
+approval and before anything is touched, when the declaration needs a value this screen has
+no form to collect (the same CR-29(b) refusal shape the Packages screen already uses, not a
+new invention). Every run — including the Repair Manager's own verification pass — is
+recorded through `IDiagnosticsHistory`, and a "recent runs" list reads it back, which is
+what actually closes T-502's "reviewable after the fact" half rather than only the pruning
+mechanism closing it.
+
+## What the live run found that the suite did not — again, and caught earlier this time
+
+The first version of `RepairAsync` refreshed the list after a repair by calling the public
+`RunCommand`, which clears `StatusMessage` unconditionally at its own top — silently erasing
+"Repaired, and confirmed by checking again" the instant the refresh it triggers completes.
+**A unit test caught this one before the live pass did** — the first time in this project
+that this exact class of screen-only defect was caught by the suite rather than only by
+driving the running window (T-304, T-305/T-306 and T-306 again were each found live and
+never here). Fixed by splitting the shared work into a private `RefreshAsync` that
+`RunAsync` wraps and `RepairAsync` calls directly, leaving `StatusMessage` alone unless the
+refreshed run itself reports a problem.
+
+## Read live, not only under the suite
+
+`dotnet build --no-incremental`: 0 warnings, 0 errors. `dotnet test`: **1365 → 1382
+passing** (one unrelated pre-existing flake in `ServiceHealthWatcherTests`, confirmed by
+re-running it alone — 8/8 green — nothing this session touched).
+
+Launched, navigated to the new Diagnostics screen via Windows UI Automation, and it found a
+**genuine** problem on the machine: Composer's configuration had gone missing since the
+previous session's own cleanup — `InvalidConfiguration` /
+`DiagnosticConfigurationUnreadable`, Error, `ResetPackageConfiguration` offered. Repair
+clicked; the log shows the real chain end to end: `Approval for ConfigurationReset on
+composer with 2 effects: Approved` → `Configuration for composer 2.10.2 written` → a
+single-category verification run finding nothing → `Repair of composer resolved
+DiagnosticConfigurationUnreadable` → the screen's own full refresh, 0 findings, 1 category
+not assessed (`MissingProjectDependency`, exactly CR-44's remaining gap, nothing else) —
+confirmed independently by reading `devserver.config.json` off disk: declared defaults,
+correct `declarationRevision`. Both runs recorded to history. T-402's search box was
+verified the same way: typed "git", clicked Search, the catalog narrowed to exactly `Git`,
+cleared afterward. This repair left the machine in a *better* state than before this pass
+started — the missing file was real damage from the prior session's own cleanup step, not
+something manufactured to test with — so no cleanup was needed afterward for once.
+
+## Still not done, and named
+
+- **T-501 stays 🟡, for exactly one reason now.** `MissingProjectDependency` is
+  `NotAssessed` until **CR-44** grants the edge; everything else about the category is
+  built and shown.
+- **T-303 stays 🟡** (CR-26, unchanged) and **T-308's Project half stays unbuilt** (CR-43,
+  unchanged, including the still-unreconciled numbering collision) — both carried forward
+  from the prior entry.
+- **Wave 4 and Wave 5 are otherwise fully closed** — 5/5 and 2/3 (the third gated on
+  CR-44), the first waves in this project to reach that state.

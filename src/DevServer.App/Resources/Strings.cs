@@ -52,6 +52,29 @@ public static class Strings
     public static string Nav_Services => Get(nameof(Nav_Services));
     public static string Nav_Projects => Get(nameof(Nav_Projects));
     public static string Nav_Environments => Get(nameof(Nav_Environments));
+    public static string Nav_Diagnostics => Get(nameof(Nav_Diagnostics));
+    public static string Diagnostics_Title => Get(nameof(Diagnostics_Title));
+    public static string Diagnostics_Description => Get(nameof(Diagnostics_Description));
+    public static string Diagnostics_Run => Get(nameof(Diagnostics_Run));
+    public static string Diagnostics_RunFailed => Get(nameof(Diagnostics_RunFailed));
+    public static string Diagnostics_Clean => Get(nameof(Diagnostics_Clean));
+    public static string Diagnostics_Repair => Get(nameof(Diagnostics_Repair));
+    public static string Diagnostics_Repair_Refused => Get(nameof(Diagnostics_Repair_Refused));
+    public static string Diagnostics_Repair_Failed => Get(nameof(Diagnostics_Repair_Failed));
+    public static string Diagnostics_Repair_RolledBack => Get(nameof(Diagnostics_Repair_RolledBack));
+    public static string Diagnostics_Repair_Succeeded => Get(nameof(Diagnostics_Repair_Succeeded));
+    public static string Diagnostics_NotAssessed_Heading => Get(nameof(Diagnostics_NotAssessed_Heading));
+    public static string Diagnostics_RecentRuns_Heading => Get(nameof(Diagnostics_RecentRuns_Heading));
+    public static string Diagnostics_RecentRuns_Findings => Get(nameof(Diagnostics_RecentRuns_Findings));
+    public static string Diagnostics_RecentRuns_NotAssessed => Get(nameof(Diagnostics_RecentRuns_NotAssessed));
+    public static string Diagnostics_Category_MissingPackage => Get(nameof(Diagnostics_Category_MissingPackage));
+    public static string Diagnostics_Category_InvalidConfiguration =>
+        Get(nameof(Diagnostics_Category_InvalidConfiguration));
+    public static string Diagnostics_Category_PortConflict => Get(nameof(Diagnostics_Category_PortConflict));
+    public static string Diagnostics_Category_MissingProjectDependency =>
+        Get(nameof(Diagnostics_Category_MissingProjectDependency));
+    public static string Diagnostics_Category_UnavailableService =>
+        Get(nameof(Diagnostics_Category_UnavailableService));
 
     public static string Home_Title => Get(nameof(Home_Title));
     public static string Home_Description => Get(nameof(Home_Description));
@@ -150,6 +173,8 @@ public static class Strings
     public static string Packages_LoadFailed => Get(nameof(Packages_LoadFailed));
     public static string Packages_Notices_Heading => Get(nameof(Packages_Notices_Heading));
     public static string Packages_Refresh => Get(nameof(Packages_Refresh));
+    public static string Packages_Search => Get(nameof(Packages_Search));
+    public static string Packages_SearchTerm_Placeholder => Get(nameof(Packages_SearchTerm_Placeholder));
     public static string Packages_CancelLoad => Get(nameof(Packages_CancelLoad));
     public static string Packages_NoSelection => Get(nameof(Packages_NoSelection));
     public static string Packages_Field_Type => Get(nameof(Packages_Field_Type));
