@@ -3297,3 +3297,97 @@ limitation reported here rather than a live pass fabricated to close the row.
 - The Wave-0 CR narrative's stale prose (counts and "answered and built" claims that
   contradict the CR register table beneath them) was found but left uncorrected here — flagged
   for a separate pass rather than folded into this one's scope.
+
+---
+
+# 2026-08-13 — the stale-pointer pass: a withdrawal reversed, and CR-46 raised
+
+**No behaviour changed today.** Every edit below moves a document, a comment or an identifier
+onto the code that was already there. That is the whole of the work, and it is worth an entry
+because the defect it corrects is the one this project is most exposed to: a **status that
+points at something answered**, which is worse than a status pointing at nothing, since a reader
+follows the pointer, finds a closed decision, and cannot tell whether the row is stale or the
+answer is.
+
+## The withdrawal that was itself the error
+
+The previous entry closed by flagging the Wave-0 CR narrative's "stale prose … for a separate
+pass". This is that pass, and the finding is the opposite of the one that was expected.
+
+Commit `0077dde` had met a conflict — a narrative saying **CR-36, CR-37, CR-39 and CR-42 were
+answered and built on 2026-08-02**, and four register rows in `15` still reading *"not blocking
+— raised"* — and resolved it by rewriting the narrative to match the rows, restoring the counts
+to `30 answered / 10 open`. **It reconciled downward, and the rows were the stale side.** Three
+independent records say so and the code is the fourth:
+
+- `14` §21 marks all four **ANSWERED by the owner 2026-08-02** — and §21's own stated convention
+  is that the register table *retains each request's original wording* and answers are **never
+  restated in the table**, so a row that still reads as raised is not evidence of anything.
+- `16`'s entry of that date logs the build at **`1288 → 1313 passing`**.
+- The answers are on disk: `JobObject.cs` (CR-37's `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`),
+  `InstallRootAccess.cs` (CR-36), `defineService`'s `environment` map in `php.json` (CR-42),
+  `DeclaredRuntimeAddressSource.cs` (CR-39).
+
+Corrected in the direction the code supports: the four rows are now ✅ in the board's own
+*"Original request follows. ⬜ **Was:** …"* convention, the Status Summary is back to **34
+answered**, and the paragraph explaining it now says plainly that the withdrawal was the error
+rather than leaving a future reader to re-derive it. The same commit's **CR-31 reclassification
+was checked independently and is correct** — it stays.
+
+`14` §21's own **"Answered so far"** list was stale in the same direction and had been for
+longer: it omitted **CR-32, CR-33, CR-36, CR-37, CR-39, CR-41 and CR-42**, all answered in the
+sections above it. Since the convention makes that list the *only* index of what is settled, it
+was reading 27 where the truth is 34. Fixed, with a sentence stating the convention explicitly
+so the next reader does not have to infer it from a row's appearance.
+
+## CR-46: the gap that had been standing under an answered request's number
+
+**T-309's Gate column read `CR-2 ✅, **CR-3**` — and CR-3 was answered on 2026-08-01.** The
+refusal it explains is *correct*; `IEnvironmentOperations.ActivateAsync` and `DeactivateAsync`
+still return `environment.activation_unavailable`, and they should. But the reason on the board
+had been wrong for twelve days, and the Wave 3 preamble was worse: *"CR-3 remains the wide one …
+four rows below wait on it"*, in a wave whose own T-308 row has read `CR-3 ✅` the whole time.
+
+The contract's remarks had **already** been corrected to the true reason and simply had no
+number to cite. It is now **CR-46**: an Environment supplies *several* Packages
+(`DevelopmentEnvironment.Supplies`), so activation is an ordered start of several services, and
+nothing states **the order** (`SuppliedPackage` carries no rank), **what is reported when the
+third of four fails** — `05`'s five states are closed and none of them says "partly running" —
+or **whether the two that started are stopped again**. Raised, not answered: choosing any of the
+three here would be Rule 10's *added on assumption*, in the module least able to report what it
+had done.
+
+**CR-46 is not CR-43 in different words**, and the register says so in both places. CR-43 asks
+*which module may obtain* the `InstallationRecord` and configuration a `ServiceSubject` needs;
+CR-46 asks *what the workflow does with them*. Answering either alone leaves T-309 unbuildable.
+
+Renamed with it, so no identifier outlives its reason: `RefuseWhileCR3IsOpen` →
+`RefuseWhileCR46IsOpen`, `Activation_is_refused_while_CR3_is_open` →
+`…_while_CR46_is_open`, the `ProblemCodes.EnvironmentActivationUnavailable` doc comment (which
+still argued that "whether a service is a child process … is undecided" — decided, by CR-3), and
+`ProjectStatus`'s three *"Unreachable while CR-3 is open"* remarks, now naming CR-43 and CR-46.
+
+## One more row correcting itself
+
+**CR-43's board mark was ⬜ "not blocking" while its own final sentence read "Gates T-308's
+Project half"** and `14` §21's blocking column read *"Yes — Phase 3 (slice 3.8, Project half)"*.
+A row cannot gate a slice and block nothing. Marked ⛔ with the contradiction recorded inline;
+Wave 0 is now **seven blocking and five not**, of **46**.
+
+## Read live, not only under the suite
+
+`dotnet build --no-incremental`: **0 warnings, 0 errors**. `dotnet test`: **1408/1408 passing**,
+no skips — unchanged from the previous entry, which is the expected result when a pass renames
+identifiers and edits prose and nothing else. Live UI verification was not performed and is not
+claimed: nothing user-visible changed.
+
+## Still not done, and named
+
+- **CR-46 is open and blocking**, and so are CR-43, CR-8, CR-21, CR-26, CR-31 and CR-44. T-309
+  and T-308's Project half remain 🟡 for reasons that are now correctly numbered — which is the
+  only thing this pass improved about them.
+- **CR-38 remains the one *invented* value still open** — no other not-blocking decision is a
+  default an implementation chose in a document's silence.
+- The live UI-Automation confirmation carried forward from the previous two entries
+  (`computer-use` access denied) is **still outstanding**, carried forward again rather than
+  quietly dropped.

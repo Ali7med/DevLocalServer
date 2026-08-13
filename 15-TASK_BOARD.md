@@ -60,7 +60,7 @@ corrected first (`13` §16).
 
 | Wave | Phase | Done | Partial | Open | Blocked | Total |
 |---|---|---|---|---|---|---|
-| 0 | Decisions | **30** | — | 10 | 5 | 45 |
+| 0 | Decisions | **34** | — | 5 | 7 | 46 |
 | 1 | Foundation | **16** | 0 | 0 | 0 | 16 |
 | 2 | Package Management | **15** | 0 | 0 | 0 | 15 |
 | 3 | Project Management | **7** | 3 | 0 | 1 | 11 |
@@ -238,23 +238,35 @@ fail, each on an open decision rather than on missing work.
 # Wave 0 — Decisions
 
 `DEC` · Not code. These are the questions `14` §21 records, ordered by the wave they
-release. **Thirty of the forty-five are answered, and every one of the fifteen that remain is
-here** — five blocking and ten not. Counted from the table, not carried forward. **CR-40 was answered and built on 2026-08-02**, and
-**CR-33 was answered the same day**; **CR-42 joined this list out of the CR-40 work**, and
-blocks nothing.
+release. **Thirty-four of the forty-six are answered, and every one of the twelve that remain is
+here** — seven blocking and five not. Counted from the table, not carried forward. **CR-40 was answered and built on 2026-08-02**, and
+**CR-33 was answered the same day**; **CR-42 joined this list out of the CR-40 work**, blocked
+nothing, and was answered and built the same day it was raised. **CR-46 joined it on 2026-08-13**
+and did not add a gap — it named one that had been standing since 2026-08-01 under an answered
+request's number (see T-309).
 
-The five blocking, and what each holds: **CR-21** holds T-311; **CR-26** holds automatic
+The seven blocking, and what each holds: **CR-21** holds T-311; **CR-26** holds automatic
 project-type identification; **CR-8** holds T-604 to T-606 — **and now also the service host,
 which is a binary this project signs rather than verifies** (the deliverable and signing posture
 are decided; only which certificate remains); **CR-31** holds MySQL's installability; **CR-44**
 holds T-501's fifth health category, Missing Project Dependency, which stays `NotAssessed`
-until the Health Manager has an edge into the Project Manager. The ten that block nothing are
-CR-10, CR-19, CR-27, CR-36, CR-37, **CR-38**, CR-39, CR-42, CR-43 and CR-45.
+until the Health Manager has an edge into the Project Manager; **CR-43** and **CR-46**
+together hold T-308's Project half, and CR-46 alone holds T-309 — CR-43 asks which module may
+obtain a `ServiceSubject`'s facts, CR-46 asks what the workflow does with them, and answering
+either leaves the other standing. The five that block nothing are CR-10, CR-19, CR-27,
+**CR-38** and CR-45.
 
-**CR-36, CR-37, CR-39 and CR-42 are still open and not-blocking** — the earlier claim that all
-four were answered and built on 2026-08-02 was itself stale, and is withdrawn here; the table
-has carried them as open the whole time. CR-38 remains the only *invented* value still open:
-no other not-blocking decision is a default an implementation chose in a document's silence.
+**CR-36, CR-37, CR-39 and CR-42 were answered and built on 2026-08-02**, leaving six
+not-blocking decisions where there were ten. **A round of this file withdrew that claim as
+"stale" and it was the withdrawal that was wrong** — `14` §21 records all four as *ANSWERED by
+the owner 2026-08-02*, `16` logs the build at `1288 → 1313 passing`, and the code carries each
+answer: `JobObject.cs`, `InstallRootAccess.cs`, `defineService`'s `environment` map in
+`php.json`, `DeclaredRuntimeAddressSource.cs`. What was actually stale were **the four rows
+below**, which still read "not blocking — raised" months after the answers shipped — the same
+"rows behind itself" defect this section warns about, and the reason a narrative must never be
+reconciled *downward* to a row it contradicts. Both are corrected here, in the direction the
+code supports. CR-38 remains the only *invented* value still open: no other not-blocking
+decision is a default an implementation chose in a document's silence.
 
 **Not one blocking decision now stands between this project and buildable work.** CR-21 and
 CR-26 gate features nobody has started; CR-8 gates delivery; CR-31 gates one catalog entry
@@ -273,11 +285,13 @@ existed in `14` §21 and in the code, and none of them was here. The sentence be
 about exactly this twice; the failure this time was not the count but the rows, which is worse,
 because a missing row is invisible while a stale number is merely wrong.
 
-**The three that block nothing are all from one day, and none of them is cosmetic.** CR-36 is
-a privileged service running an image a standard user can replace. CR-37 is a screen that
+**The three that blocked nothing were all from one day, and none of them was cosmetic.** CR-36
+was a privileged service running an image a standard user can replace. CR-37 was a screen that
 would be truthful and misleading at the same time. CR-38 is a port number an implementation
-chose because no document had. They block nothing because the code refuses, reports, or
-works either way — not because they do not matter.
+chose because no document had. They blocked nothing because the code refused, reported, or
+worked either way — not because they did not matter, and **two of the three were answered and
+built on 2026-08-02**, which is what "not blocking" is supposed to lead to rather than replace.
+CR-38 is the one still open.
 
 **The Service Manager is no longer blocked by anything.** CR-3, CR-16 and CR-34 all closed
 on 2026-08-01, in that order and each because the one before it moved.
@@ -331,16 +345,17 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-32** | **The user's `PATH` loses to a machine-wide installation** | Wave 2 | ✅ **Answered and built 2026-08-01 — raised from a user report, and it contradicted CR-30.** Windows composes the search path as the machine block *then* the user block, so an entry this application writes can never outrank `C:\Program Files\…` or `C:\ProgramData\…`. CR-30 claimed the registered version "is the one that resolves"; that holds only where no machine-wide copy exists. Verified on the reporting machine. **Two of the three ways out were taken together, and the owner chose the second:** the shadowing is reported on the package panel, *and* CR-13 was reopened — revision 2 ships an elevated helper that writes the machine block, which is what `TakePrecedenceCommand` calls. The claim was not withdrawn; it was made true. Two smaller defects found with it were **fixed**: a removal no longer leaves its `PATH` entry behind, and `composer` still needs a rendered `.bat` because a bare `.phar` is not runnable by name |
 | **CR-31** | **MySQL has no digest this build can use** | Wave 2 | ⛔ **Open — raised 2026-08-01.** Oracle publishes MD5 on the download page and no SHA-256 anywhere readable; retrieval implements SHA-256 and refuses every other algorithm by name; a locally computed digest is same-origin and verifies nothing (C45). So `mysql` is declared, appears in the catalog, and **refuses at retrieval by design**. Three ways out: implement MD5, implement signature verification against Oracle's published key, or leave it declarable and uninstallable |
 | **CR-28** | **Does repairing a Package retrieve its artifact?** | Wave 2 | ✅ **Answered 2026-08-01 — yes, by the same path an installation uses, under one approval that names the retrieval.** Raised because **no shipped Package was repairable**: all three declare a repair step that acts on the artifact (`extractArchive` ×2, `runInstaller` ×1) and repair retrieved nothing. Cache-first and verification are inherited from Rule 6 rather than re-decided; a second consent prompt was rejected under C23 |
-| **CR-36** | **A privileged service running an image the user can replace** | Wave 3 | ⬜ **Not blocking — raised 2026-08-01 while building T-308.** CR-3 registers a Windows service, CR-34 makes it one generic host image, and CR-5 and CR-13 put that image, the tool it launches and the data directory under the user's own profile. A `LocalSystem` service running out of a directory its own user can write is a local elevation of privilege at the next start or the next boot. **No mitigation is free:** `LocalService` and `NetworkService` cannot read the data directory, a named account needs a password this application will not handle, and moving the root under `C:\Program Files` reopens CR-13. Shipped with `localSystem` and the exposure written down. **Recommended:** have the elevated helper tighten the access control on the installed root at registration — the only option that changes neither CR-5 nor CR-13 |
+| **CR-36** | **A privileged service running an image the user can replace** | Wave 3 | ✅ **Answered and built 2026-08-02 — the third way out: the elevated helper tightens the access control on the installed root at registration** (`InstallRootAccess.cs`; `service-register` removes the interactive user's write on the root and `service-deregister` puts it back, so an unelevated removal still works). It changes neither CR-5 nor CR-13, and is confined to the verb that already runs elevated. Full reasoning in `14` §21 CR-36. Original request follows. ⬜ **Was: not blocking — raised 2026-08-01 while building T-308.** CR-3 registers a Windows service, CR-34 makes it one generic host image, and CR-5 and CR-13 put that image, the tool it launches and the data directory under the user's own profile. A `LocalSystem` service running out of a directory its own user can write is a local elevation of privilege at the next start or the next boot. **No mitigation is free:** `LocalService` and `NetworkService` cannot read the data directory, a named account needs a password this application will not handle, and moving the root under `C:\Program Files` reopens CR-13. Shipped with `localSystem` and the exposure written down. **Recommended:** have the elevated helper tighten the access control on the installed root at registration — the only option that changes neither CR-5 nor CR-13 |
 | **CR-8** | **Distribution, signing, self-update** | Wave 6 | ⛔ **Open — narrowed 2026-08-02, still the owner's to decide.** The deliverable is an **installer** (MSIX eliminated for this app); there is **no free trusted signing path** because the project is **closed source** (owner, 2026-08-02), so SignPath Foundation is out — leaving a paid OV certificate or shipping unsigned now; **self-update is deferred from V1**. Which paid route, or ship unsigned, is the owner's call. Full reasoning in `14` §21 CR-8. Still gates T-604, T-605, T-606 |
 | **CR-41** | **Who is the vendor for Apache on Windows** | Wave 3 | ✅ **Answered 2026-08-01 — deferred, by the owner's own test rather than by a vote.** Asked to choose, the owner set a test instead: *find where XAMPP gets its Apache, take that or newer — if there is a problem, defer.* **XAMPP does not compile Apache on Windows**; `ApacheFriends/xampp-build` downloads Apache Lounge's prebuilt zip, and its other path is a 302 to the same host — so the test converged on the vendor `apache.json` already declares, and strengthened it (the builder is an ASF committer). Then the second half fired, and **the decisive fact was mechanical, not governance**: Apache Lounge does not retain prior builds — the exact artifact XAMPP 8.2.12 was built from is gone, and so is the version its build repo currently targets, so **XAMPP's own build system could not rebuild XAMPP today**. For a catalog that pins versions that means entries rot on someone else's schedule; a missing file there answers **HTTP 200 with HTML**, so the rot would surface as a digest mismatch that reads like tampering. Also: XAMPP is ten releases and 52 CVEs behind, and the PGP signature is over SHA-1. **Nothing had to be undone — what shipped already was the deferred state**: Apache appears, configures, declares its service and refuses to install |
 | **CR-40** | **Nothing starts `php-cgi`, so both web servers answer 502** | Wave 3 | ✅ **Answered 2026-08-02 and built the same day — PHP declares its own `php-cgi` service, and every boundary stays where it was.** **Built:** the step is in `php.json`'s three operations with a suggested port; the bind switch was read from PHP's own manual rather than recalled; consequence 1 is `service.requirement_not_running` on `ServiceReport`, answered only by the batch status member because the fact is about two installations at once, shown as a warning-coloured `Impaired` light and a sentence above the fold on both screens; consequence 4 is a theory over every shipped declaration that declares a service; consequence 2 is asserted over the catalog and **CR-39 was not closed to get there**. `1216 → 1234 passing, 0 warnings`. **CR-42 was raised out of it** — the tool reads an environment variable this format cannot express. One PHP process serves every web server. **What decided it was not elegance:** the two alternatives each bought one start button and each paid by making PHP *invisible* — not on the Services screen, not startable, not diagnosable when a page fails — and one of them reproduced a defect this project knows by name, a service defined by nginx **inside PHP's folder** surviving PHP's removal and retried by Windows every boot. **Five consequences:** two services must be started, so the screen must say when a server is running without PHP — 502 is the tool's answer, not this application's · the port must agree across two packages, which makes **CR-39** load-bearing · one `php-cgi` means one PHP version for every site · removing PHP removes its service, which CR-3(a) already required · PHP becomes a package that *runs*, usable without any web server. **Recorded so it is never fixed in the wrong place:** Windows has no PHP-FPM, `php-cgi` serves one request at a time per process, and if that is ever solved it is solved in a declaration, never by teaching the Core what a worker pool is. Original request follows. ⛔ **Was: open — raised 2026-08-01 while declaring the web servers, and it is the first thing a real user meets.** `17` §3.5 rule 1 confines `defineService` to the declaring package's own root, so a web server cannot register a service for PHP — and `php.json` declares no service of its own. Both servers therefore start, serve static files, and fail every dynamic page. Three ways out, each touching something already decided: **PHP declares its own `php-cgi` service** (the standard deployment — one process serves both servers — but the address must then agree across two packages, which is CR-39) · a declaration may define a service in **another package's root** (weakens the boundary rule) · the **host runs `php-cgi` as a second child** (the host supervises exactly one child by design, and a second would reintroduce per-tool variation). **Recommended: the first.** Gates task #22 |
-| **CR-42** | **A service configured by an environment variable, which `defineService` cannot carry** | Wave 3 | ⬜ **Not blocking — raised 2026-08-02 while building CR-40's answer, and raised rather than settled inside it.** `php-cgi` decides how many requests one process serves before it exits from an **environment variable** — PHP's own IIS instructions set it explicitly rather than trusting the built-in value, and `ini.core` documents two `fastcgi.*` directives and nothing that substitutes for it. `defineService` carries an executable, arguments, a readiness probe and CR-34's four registration fields, and **`17` cannot express an environment variable for a service**; the generic host passes on its own environment and no declaration reaches it. A user would meet a listener that stops on its own after some number of requests, the host following its child out, and `service.terminated_unexpectedly` beside a `Stopped` row — correct, and pointing at nothing they can act on. **Three ways out:** an `environment` map on `defineService`, reviewed on the seventh-step-kind terms · declared variables passed as host arguments, which is the same field in a different file · **or establish what the built-in value actually is on the shipped builds and decide it is acceptable** — the only free one, and the one nobody has done because it needs a machine rather than a document. **Not blocking:** before CR-40 there was no service at all |
-| **CR-43** | **Which module resolves a Project's supplied Packages into startable services** | Wave 3 | ⬜ **Raised 2026-08-06 while closing T-304's gap, and raised rather than worked around.** `ProjectEnvironmentAssigner` (CR-24) now stores which Environment a Project needs — the field `14` §6.10 named as "a gap in `13`, not a decision" — but starting one of that Environment's supplied Packages needs an `InstallationRecord` (Version Manager) and resolved configuration (Configuration Manager) to build the `ServiceSubject` `IServiceOperations.StartAsync` already accepts, and §6.11 grants the Project Manager neither edge: only Package Manager, Service Manager and now Environment Manager. `ServicesViewModel.ReadSubjectsAsync` proves the shape works today from the presentation layer, where both are reachable — this is a module-boundary question, not a missing feature. **Three ways out:** two more Project Manager edges · a Package Manager member that resolves both facts at once, the shape T-307's own edge already takes · **or** a Category-A capability contract belonging to no module, the shape `IDeclaredServiceSource` already uses. **Recommended: the third.** Gates T-308's Project half |
-| **CR-39** | **A supplied value the application could offer and does not** | Wave 3 | ⬜ **Not blocking — raised 2026-08-01, and it is CR-35's open half made concrete.** A web server's `fastcgi_pass` must point at where PHP actually is, which is a fact about an installation and not a constant. It is correctly **supplied** and never hard-coded — but it is not **offered**: no contract answers "where is package X installed" for a *different* package, so the developer types a fact the application already holds and can get wrong. Not blocking because a typed value works; worth answering because a value the user must supply from knowledge the application has is a defect wearing a text box |
-| **CR-37** | **A killed host orphans its child** | Wave 3 | ⬜ **Not blocking — raised 2026-08-01 while wiring the service host.** No Job Object, so a host *terminated* rather than stopped leaves the child holding its port. The screen then says `Stopped` and `TerminatedUnexpectedly` — **both true, and together misleading**: silent about the orphan, and the next start succeeds at the SCM while the child fails to bind. Two gaps make that undiagnosable and are worth fixing either way: a port already in use is indistinguishable from a slow start, and nothing relates "port held" to "no service of ours running". **Recommended: the Job Object** (~60 lines of interop in a privileged image, which is why it is asked rather than added) |
+| **CR-42** | **A service configured by an environment variable, which `defineService` cannot carry** | Wave 3 | ✅ **Answered and built 2026-08-02 — the first way out, not the cheapest: `defineService` gains an `environment` map** and `php.json` declares `PHP_FCGI_MAX_REQUESTS=0` on all three operations (`DefineServiceStep.Environment`, `ServiceEnvironmentTests`). The third option — establishing the built-in value and calling it acceptable — was rejected because it documents the symptom instead of removing it. Full reasoning in `14` §21 CR-42. Original request follows. ⬜ **Was: not blocking — raised 2026-08-02 while building CR-40's answer, and raised rather than settled inside it.** `php-cgi` decides how many requests one process serves before it exits from an **environment variable** — PHP's own IIS instructions set it explicitly rather than trusting the built-in value, and `ini.core` documents two `fastcgi.*` directives and nothing that substitutes for it. `defineService` carries an executable, arguments, a readiness probe and CR-34's four registration fields, and **`17` cannot express an environment variable for a service**; the generic host passes on its own environment and no declaration reaches it. A user would meet a listener that stops on its own after some number of requests, the host following its child out, and `service.terminated_unexpectedly` beside a `Stopped` row — correct, and pointing at nothing they can act on. **Three ways out:** an `environment` map on `defineService`, reviewed on the seventh-step-kind terms · declared variables passed as host arguments, which is the same field in a different file · **or establish what the built-in value actually is on the shipped builds and decide it is acceptable** — the only free one, and the one nobody has done because it needs a machine rather than a document. **Not blocking:** before CR-40 there was no service at all |
+| **CR-43** | **Which module resolves a Project's supplied Packages into startable services** | Wave 3 | ⛔ **Blocking — raised 2026-08-06 while closing T-304's gap, and raised rather than worked around.** *(Mark corrected 2026-08-13: this row read ⬜ while its own last sentence and `14` §21's blocking column — "Yes — Phase 3 (slice 3.8, Project half)" — both said it gates work. A row cannot gate a slice and block nothing.)* `ProjectEnvironmentAssigner` (CR-24) now stores which Environment a Project needs — the field `14` §6.10 named as "a gap in `13`, not a decision" — but starting one of that Environment's supplied Packages needs an `InstallationRecord` (Version Manager) and resolved configuration (Configuration Manager) to build the `ServiceSubject` `IServiceOperations.StartAsync` already accepts, and §6.11 grants the Project Manager neither edge: only Package Manager, Service Manager and now Environment Manager. `ServicesViewModel.ReadSubjectsAsync` proves the shape works today from the presentation layer, where both are reachable — this is a module-boundary question, not a missing feature. **Three ways out:** two more Project Manager edges · a Package Manager member that resolves both facts at once, the shape T-307's own edge already takes · **or** a Category-A capability contract belonging to no module, the shape `IDeclaredServiceSource` already uses. **Recommended: the third.** Gates T-308's Project half |
+| **CR-39** | **A supplied value the application could offer and does not** | Wave 3 | ✅ **Answered and built 2026-08-02 — the first option: a member answers an installed Package's service address, and the configuration screen proposes it** (`DeclaredRuntimeAddressSource`, `DeclaredRuntimeAddressTests`); the invented `runtimeAddress` defaults were removed with it, leaving the supplied placeholder alone. The alternative — declaring that a cross-package value is typed by hand — was rejected under Rule 12, which exists for the application asking the user for something it already knows. Full reasoning in `14` §21 CR-39. Original request follows. ⬜ **Was: not blocking — raised 2026-08-01, and it is CR-35's open half made concrete.** A web server's `fastcgi_pass` must point at where PHP actually is, which is a fact about an installation and not a constant. It is correctly **supplied** and never hard-coded — but it is not **offered**: no contract answers "where is package X installed" for a *different* package, so the developer types a fact the application already holds and can get wrong. Not blocking because a typed value works; worth answering because a value the user must supply from knowledge the application has is a defect wearing a text box |
+| **CR-37** | **A killed host orphans its child** | Wave 3 | ✅ **Answered and built 2026-08-02 — the Job Object.** The service host creates one with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and assigns its child to it (`JobObject.cs`, driven by a real kill test), so a host that is *killed* rather than stopped takes its child down instead of orphaning a process that keeps the port — the orphan becomes impossible rather than merely reported, which neither other option could reach. The two diagnosability gaps were fixed alongside it. Full reasoning in `14` §21 CR-37. Original request follows. ⬜ **Was: not blocking — raised 2026-08-01 while wiring the service host.** No Job Object, so a host *terminated* rather than stopped leaves the child holding its port. The screen then says `Stopped` and `TerminatedUnexpectedly` — **both true, and together misleading**: silent about the orphan, and the next start succeeds at the SCM while the child fails to bind. Two gaps make that undiagnosable and are worth fixing either way: a port already in use is indistinguishable from a slow start, and nothing relates "port held" to "no service of ours running". **Recommended: the Job Object** (~60 lines of interop in a privileged image, which is why it is asked rather than added) |
 | **CR-38** | **A suggested default no document states** | Wave 2 | ⬜ **Not blocking — raised 2026-08-01, and recorded because an implementation decided it.** The `defaults` map itself is a *correction*: `17` §4.2 already says MariaDB's default port is 3307 and the format could not express what the document stated. What does not stand on its own is **`mysql` being given `3308`** — no document names that value; it was chosen because two declarations may not suggest the same port and 3307 was taken. One line of JSON either way |
 | **CR-45** | **A discovered installation cannot be registered** | Wave 2 | ⬜ **Not blocking — raised 2026-08-09 while wiring T-208's Discover command.** CR-17 answers how an existing installation is found; this is what its answer does next. `InstallationRecord` requires `DeclarationRevision`, `InstalledAt` and `CreatedPaths` — none of which a pre-existing installation this application did not perform can honestly supply, so inventing them to register the find would misrepresent what this application did (Rule 16, C26). **Recommended:** discovery stays a pure query; a user who wants it managed runs Repair or Install deliberately, which already carries a real record. Full reasoning in `14` §21 CR-45 |
+| **CR-46** | **What activating an Environment means — order, failure, rollback** | Wave 3 | ⛔ **Blocking — raised 2026-08-13 while auditing Wave 3's remaining rows.** T-309's refusal had named **CR-3** as its reason since 2026-08-01, the day CR-3 was answered. A service *is* decided — a registered Windows service the Service Manager can start. What is not is that an Environment supplies **several** Packages: nothing states the start order (`SuppliedPackage` carries no rank), what an activation reports when the third of four fails (`05`'s five states are closed and none says "partly running"), or whether the two that started are stopped again. **Not CR-43 restated** — CR-43 asks which module may obtain a `ServiceSubject`'s facts, this asks what the workflow does with them; both gate T-309 and neither answers the other. Full reasoning in `14` §21 CR-46 |
 | CR-10 | Invalid declaration policy at startup | Wave 2 | ⬜ Not blocking |
 | CR-19 | Data-access approach | Wave 2 | ⬜ Not blocking |
 | **CR-27** | **Is the Local Cache Repository's folder relocatable by the user?** | Wave 2 | ⬜ **Not blocking — raised 2026-08-01 while fixing the cache directory.** CR-6 defines the cache as "the application's own download directory", singular; the definitions file carries a per-repository `directory` a user edits. Version 1 takes CR-6 at its word and **reports** the other reading: a `LocalCache` naming any other folder is refused rather than accepted and ignored. The open question is whether relocation is permitted, and which of several named directories a download goes into. Default configuration unaffected |
@@ -543,10 +558,16 @@ before the row, per this board's own rule that a status is read from the code.
 
 # Wave 3 — Project Management
 
-**Phase 3.** CR-2 ✅, CR-15 ✅ and CR-24 ✅ answered with the Environment slice. **CR-3 remains
-the wide one**: whether a service is a child process this application owns or a registered
-Windows service decides start, stop, status, crash detection and elevation — and four rows
-below wait on it.
+**Phase 3.** CR-2 ✅, CR-15 ✅ and CR-24 ✅ answered with the Environment slice.
+
+**~~CR-3 remains the wide one: whether a service is a child process this application owns or a
+registered Windows service decides start, stop, status, crash detection and elevation — and
+four rows below wait on it.~~ Corrected 2026-08-13.** CR-3 was answered on 2026-08-01 — a
+registered Windows service — and was answered *before* most of this wave was built; T-308's own
+Gate column has read `CR-3 ✅` since. No row waits on it. What still holds this wave's last two
+🟡 rows is narrower and was raised under CR-3's number until it got its own: **CR-43** (which
+module may obtain a `ServiceSubject`'s facts) and **CR-46** (what an activation does with them —
+order, failure, rollback). **CR-26** holds T-303's automatic half and **CR-21** holds T-311.
 
 | ID | Task | Cat | Slice | Gate | Status |
 |---|---|---|---|---|---|
@@ -558,7 +579,7 @@ below wait on it.
 | T-306 | Package Configuration, isolated per Package | `DOM` | 3.6 | CR-5 ✅ | ✅ |
 | T-307 | Required-package verification before start | `DOM` | 3.7 | — | ✅ |
 | T-308 | Start, stop, restart through the Service Manager | `DOM` | 3.8 | CR-3 ✅, CR-4 ✅, CR-16 ✅, CR-34 ✅ | 🟡 |
-| T-309 | Environment activation, running and stopped states | `DOM` | 3.9 | CR-2 ✅, **CR-3** | 🟡 |
+| T-309 | Environment activation, running and stopped states | `DOM` | 3.9 | CR-2 ✅, CR-3 ✅, **CR-46** | 🟡 |
 | T-310 | Project removal without deleting user files | `DOM` | 3.10 | — | ✅ |
 | T-311 | Development Profiles | `DOM` | 3.11 | CR-21 | ⛔ |
 
@@ -692,7 +713,9 @@ the same way.
 
 **What is still 🟡 and exactly why:**
 - **T-303** — see above; closed except for CR-26 itself.
-- **T-308, T-309** — unchanged; see below and CR-43.
+- **T-308, T-309** — unchanged in behaviour; see below, CR-43 and **CR-46**. T-309's stated
+  reason changed on 2026-08-13 without its status changing: it had named CR-3, which was
+  answered, and now names CR-46, which is not.
 
 **🟡 T-308 — the Service Manager is built, and the two halves it has no caller for are
 named.** A controllable service is a registered Windows service (CR-3). The module starts,
@@ -733,10 +756,27 @@ recorded, because every low-privilege alternative breaks something already decid
 
 **🟡 T-309 — activation is refused, deliberately and visibly.** The status model, the
 five states of `05`, and the derivation from service states are built. *Activate* and
-*Deactivate* are not: both mean starting and stopping services, and **CR-3** decides
-what a service is. They return a stable refusal code and a test asserts it — the
-pattern the operation pipeline used for update, repair and remove while CR-23 was
+*Deactivate* are not, and they return a stable refusal code with a test asserting it —
+the pattern the operation pipeline used for update, repair and remove while CR-23 was
 open. A refusal is visible; an assumption is not.
+
+**~~and **CR-3** decides what a service is~~ Corrected 2026-08-13 — the refusal is right
+and this reason was not.** CR-3 was answered 2026-08-01: a service is a registered Windows
+service, and `IServiceOperations.StartAsync` starts one. The Gate column and this paragraph
+went on naming CR-3 for twelve days, which is worse than naming nothing — a reader follows
+the pointer, finds an answered request, and cannot tell whether the row is stale or the
+answer is. The reason activation is still refused is that an Environment supplies
+*several* Packages, so activation is an ordered start of several services and nothing
+states **the order**, **what an activation reports when the third of four fails** — `05`'s
+five states are closed and none of them says "partly running" — or **whether the two that
+started are then stopped again**. That gap had never been given a number; it is now
+**CR-46** (`14` §21). The contract's own remarks (`IEnvironmentOperations.ActivateAsync`)
+already carried this reasoning before the CR existed, which is why the code needed no
+behaviour change here — only the identifiers that still said `CR3`.
+
+**CR-46 is not CR-43 restated.** CR-43 asks which module may reach the `InstallationRecord`
+and resolved configuration a `ServiceSubject` needs; CR-46 asks what the workflow does with
+them. Answering either alone leaves T-309 unbuildable, and they can be answered separately.
 
 Service states arrive as an **argument**, so this module has no edge to a Service Manager
 that does not exist and no opinion about a mechanism nobody has chosen.
@@ -1078,8 +1118,10 @@ configures, declares its service, and refuses to install with
 `repository.integrity_entry_placeholder`. Redis is not declared at all, and CR-33 requires the
 catalog to carry one visible line saying why — a developer who finds nothing concludes the
 application is unfinished; one who finds a sentence has learned something true. **MySQL behaves
-the same way in the catalog** — declared, visible, refusing at retrieval — but that is CR-31's
-open answer, not a deferral, so it is not counted here.
+the same way in the catalog** — declared, visible, and refusing to install with the same
+`repository.integrity_entry_placeholder` Apache answers with, since `ShippedIntegrityIndex` tests
+an entry's `status` before it ever looks at an algorithm — but that is CR-31's open answer, not a
+deferral, so it is not counted here.
 
 ---
 

@@ -44,11 +44,11 @@ public enum ProjectStatus
     /// </remarks>
     Registered = 0,
 
-    /// <summary>Its components are running. <b>Unreachable while CR-3 is open.</b></summary>
+    /// <summary>Its components are running. <b>Unreachable while CR-43 and CR-46 are open.</b></summary>
     Running = 1,
 
     /// <summary>
-    /// It was running and has been stopped. <b>Unreachable while CR-3 is open.</b>
+    /// It was running and has been stopped. <b>Unreachable while CR-43 and CR-46 are open.</b>
     /// </summary>
     /// <remarks>
     /// Distinct from <see cref="Registered"/> because they are reached differently: this
@@ -59,7 +59,7 @@ public enum ProjectStatus
     Stopped = 2,
 
     /// <summary>
-    /// An operation on it did not complete. <b>Unreachable while CR-3 is open.</b>
+    /// An operation on it did not complete. <b>Unreachable while CR-43 and CR-46 are open.</b>
     /// </summary>
     /// <remarks>
     /// `04` lists the state and does not say what enters it or what leaves it. Nothing here

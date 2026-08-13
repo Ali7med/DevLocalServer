@@ -621,16 +621,23 @@ public static class ProblemCodes
     /// </remarks>
     public const string EnvironmentPackageVersionUnavailable = "environment.package_version_unavailable";
 
-    /// <summary>Activation and deactivation are refused while CR-3 is open.</summary>
+    /// <summary>Activation and deactivation are refused while CR-46 is open.</summary>
     /// <remarks>
-    /// Both mean starting and stopping the services an Environment's Packages expose, and
-    /// whether a service is a child process this application owns or a registered Windows
-    /// service is undecided — the two produce materially different designs for start, stop,
-    /// status and crash detection. Guessing would put a mechanism on disk that the answer
-    /// then has to be reconciled with; refusing costs one message. §6.10, and the same shape
-    /// the operation pipeline used for update, repair and remove while CR-23 was open: a
-    /// refusal is visible, an assumption is not. Nothing failed and nothing is to be retried,
-    /// which is what separates it from every other code in this area.
+    /// <para>
+    /// Both mean starting and stopping the services an Environment's Packages expose. The
+    /// <em>mechanism</em> is decided — CR-3 answered it on 2026-08-01, a registered Windows
+    /// service, and <c>IServiceOperations.StartAsync</c> starts one. What is undecided is that
+    /// an Environment supplies <em>several</em> Packages: nothing states the start order, what
+    /// an activation reports when the third of four fails, or whether the two that started are
+    /// stopped again. That is CR-46.
+    /// </para>
+    /// <para>
+    /// Guessing would put a workflow on disk that the answer then has to be reconciled with;
+    /// refusing costs one message. §6.10, and the same shape the operation pipeline used for
+    /// update, repair and remove while CR-23 was open: a refusal is visible, an assumption is
+    /// not. Nothing failed and nothing is to be retried, which is what separates it from every
+    /// other code in this area.
+    /// </para>
     /// </remarks>
     public const string EnvironmentActivationUnavailable = "environment.activation_unavailable";
 

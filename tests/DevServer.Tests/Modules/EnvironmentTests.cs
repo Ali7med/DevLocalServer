@@ -14,7 +14,7 @@ namespace DevServer.Tests.Modules;
 
 /// <summary>
 /// The Environment Manager (T-304, T-309): what an Environment's status is, what a Project
-/// may be assigned to, and what is refused while CR-3 is open.
+/// may be assigned to, and what is refused while CR-46 is open.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -568,17 +568,18 @@ public sealed class EnvironmentTests
         Assert.Equal(dependencies.Unmet[0].InstalledVersions, compatibility.Unmet[0].InstalledVersions);
     }
 
-    // ---- activation, refused while CR-3 is open (T-309) ----
+    // ---- activation, refused while CR-46 is open (T-309) ----
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Activation_is_refused_while_CR3_is_open(bool activate)
+    public async Task Activation_is_refused_while_CR46_is_open(bool activate)
     {
-        // A refusal is visible; an assumption is not. Whether a service is a child process
-        // this application owns or a registered Windows service is undecided, and the two
-        // produce different designs for start, stop, status and crash detection — so this is
-        // the shape the operation pipeline used while CR-23 was open.
+        // A refusal is visible; an assumption is not. The mechanism is decided — CR-3 answered
+        // it, a registered Windows service — but an Environment supplies several Packages and
+        // nothing states the start order, what is reported when the third of four fails, or
+        // whether the two that started are stopped again. That is CR-46, and this is the shape
+        // the operation pipeline used while CR-23 was open.
         var installed = new FakeInstalledPackageStore().With("acme-runtime", "8.3.0");
         var (environments, _) = Build(installed);
 

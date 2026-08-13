@@ -207,13 +207,13 @@ public sealed class EnvironmentManagerModule : IEnvironmentOperations
     public Task<OperationResult> ActivateAsync(
         EnvironmentId environmentId,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult(RefuseWhileCR3IsOpen("activate"));
+        Task.FromResult(RefuseWhileCR46IsOpen("activate"));
 
     /// <inheritdoc />
     public Task<OperationResult> DeactivateAsync(
         EnvironmentId environmentId,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult(RefuseWhileCR3IsOpen("deactivate"));
+        Task.FromResult(RefuseWhileCR46IsOpen("deactivate"));
 
     /// <summary>The refusal both activation operations return.</summary>
     /// <remarks>
@@ -231,14 +231,16 @@ public sealed class EnvironmentManagerModule : IEnvironmentOperations
     /// third fails, and whether the two that started are then stopped again. Those are the
     /// questions that make activation a workflow rather than a loop, and inventing them here
     /// would be Rule 10's "added on assumption" in the module least able to report what it had
-    /// done.
+    /// done. <b>That reason is CR-46 as of 2026-08-13</b>; until then it had no number of its
+    /// own and this method's name still said <c>CR3</c>, which sent a reader to an answered
+    /// request.
     /// </para>
     /// <para>
     /// This is the shape the operation pipeline used for update, repair and remove while CR-23
     /// was open: the refusal costs one message and is visible, which an assumption is not.
     /// </para>
     /// </remarks>
-    private static OperationResult RefuseWhileCR3IsOpen(string operation) =>
+    private static OperationResult RefuseWhileCR46IsOpen(string operation) =>
         OperationResult.Failure(Problem.Error(
             ProblemCodes.EnvironmentActivationUnavailable,
             component: Component,
