@@ -22,7 +22,7 @@
 
     <UserControl.Resources>
 
-        <Style x:Key="WhileLoading" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+        <Style x:Key="WhileLoading" TargetType="TextBlock" BasedOn="{StaticResource EmptyState}">
             <Setter Property="Visibility" Value="Collapsed"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsLoading}" Value="True">
@@ -35,9 +35,8 @@
             "Nothing here provides a service" is only shown once that has actually been
             established — never while loading, and never after a read that failed.
         -->
-        <Style x:Key="WhenEmpty" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+        <Style x:Key="WhenEmpty" TargetType="TextBlock" BasedOn="{StaticResource EmptyState}">
             <Setter Property="Visibility" Value="Collapsed"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsEmpty}" Value="True">
                     <Setter Property="Visibility" Value="Visible"/>
@@ -45,7 +44,8 @@
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="WhenNotices" TargetType="TextBlock" BasedOn="{StaticResource FieldLabel}">
+        <Style x:Key="WhenNotices" TargetType="TextBlock" BasedOn="{StaticResource SubtitleText}">
+            <Setter Property="Margin" Value="{StaticResource Space.GroupGap}"/>
             <Setter Property="Visibility" Value="Collapsed"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding HasNotices}" Value="True">
@@ -65,6 +65,7 @@
             what is withdrawn is the colour that invites a user to stop reading there.
         -->
         <Style x:Key="ServiceState" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Setter Property="Margin" Value="{StaticResource Space.TightGap}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsRunning}" Value="True">
                     <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
@@ -88,6 +89,9 @@
             <Setter Property="Visibility" Value="Collapsed"/>
             <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="MaxWidth" Value="420"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Margin" Value="{StaticResource Space.TightGap}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding RequirementNotRunning}" Value="True">
                     <Setter Property="Visibility" Value="Visible"/>
@@ -95,34 +99,28 @@
             </Style.Triggers>
         </Style>
 
+        <!--
+            One service, as a row: what it is, which version, and what it is doing. The row
+            surface and its selected state come from SelectionList; this only decides what
+            is written on it.
+        -->
         <DataTemplate x:Key="ServiceRow" DataType="{x:Type vm:ServiceListItem}">
-            <StackPanel Margin="0,6,0,6">
+            <StackPanel>
                 <TextBlock Text="{Binding PackageName}" Style="{StaticResource BodyText}"/>
                 <TextBlock Text="{Binding Version}" Style="{StaticResource PathText}"/>
-                <TextBlock Text="{Binding State}"
-                           Style="{StaticResource ServiceState}"
-                           Margin="0,4,0,0"/>
+                <TextBlock Text="{Binding State}" Style="{StaticResource ServiceState}"/>
                 <TextBlock Text="{x:Static res:Strings.Services_RequirementNotRunning}"
-                           Style="{StaticResource WhenRequirementNotRunning}"
-                           MaxWidth="420"
-                           HorizontalAlignment="Left"
-                           Margin="0,4,0,0"/>
+                           Style="{StaticResource WhenRequirementNotRunning}"/>
             </StackPanel>
         </DataTemplate>
 
     </UserControl.Resources>
 
     <ScrollViewer Style="{StaticResource PageScroll}">
-        <StackPanel MaxWidth="{StaticResource Size.ContentMaxWidth}" HorizontalAlignment="Left">
+        <StackPanel Style="{StaticResource PageStack}">
 
-            <TextBlock Text="{Binding Title}" Style="{StaticResource DisplayText}"/>
-            <TextBlock Text="{Binding Description}"
-                       Style="{StaticResource BodyText}"
-                       Foreground="{DynamicResource TextSecondaryBrush}"
-                       Margin="0,8,0,0"
-                       MaxWidth="620"
-                       TextWrapping="Wrap"
-                       HorizontalAlignment="Left"/>
+            <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{Binding Description}" Style="{StaticResource PageDescription}"/>
 
             <!--
                 Said once, above the list. That a registered service outlives the
@@ -130,68 +128,62 @@
                 (CR-4 revision 2), and repeating it per row would turn it into decoration.
             -->
             <TextBlock Text="{Binding Standing}"
-                       Style="{StaticResource CaptionText}"
-                       Margin="0,12,0,0"
+                       Style="{StaticResource HeadingCaption}"
                        MaxWidth="620"
-                       TextWrapping="Wrap"
                        HorizontalAlignment="Left"/>
 
-            <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
-                <Button Content="{x:Static res:Strings.Services_Refresh}"
-                        Command="{Binding LoadCommand}"
-                        Style="{StaticResource SecondaryButton}"/>
+            <StackPanel Style="{StaticResource ActionRow}">
                 <Button Content="{x:Static res:Strings.Services_Start}"
                         Command="{Binding StartCommand}"
-                        Style="{StaticResource PrimaryButton}"
-                        Margin="8,0,0,0"/>
+                        Style="{StaticResource PrimaryButton}"/>
                 <Button Content="{x:Static res:Strings.Services_Stop}"
                         Command="{Binding StopCommand}"
                         Style="{StaticResource SecondaryButton}"
-                        Margin="8,0,0,0"/>
+                        Margin="{StaticResource Space.InlineGap}"/>
                 <Button Content="{x:Static res:Strings.Services_Restart}"
                         Command="{Binding RestartCommand}"
                         Style="{StaticResource SecondaryButton}"
-                        Margin="8,0,0,0"/>
+                        Margin="{StaticResource Space.InlineGap}"/>
+                <Button Content="{x:Static res:Strings.Services_Refresh}"
+                        Command="{Binding LoadCommand}"
+                        Style="{StaticResource SubtleButton}"
+                        Margin="{StaticResource Space.InlineGap}"/>
             </StackPanel>
 
             <TextBlock Text="{x:Static res:Strings.Services_Loading}"
-                       Style="{StaticResource WhileLoading}"
-                       Margin="0,20,0,0"/>
+                       Style="{StaticResource WhileLoading}"/>
 
             <TextBlock Text="{x:Static res:Strings.Services_Empty}"
-                       Style="{StaticResource WhenEmpty}"
-                       Margin="0,20,0,0"/>
+                       Style="{StaticResource WhenEmpty}"/>
 
             <TextBlock Text="{Binding StatusMessage}"
-                       Style="{StaticResource BodyText}"
-                       Foreground="{DynamicResource WarningBrush}"
-                       Margin="0,20,0,0"
-                       TextWrapping="Wrap"/>
+                       Style="{StaticResource StatusLine}"
+                       Foreground="{DynamicResource WarningBrush}"/>
 
-            <Border Style="{StaticResource Card}" Margin="0,20,0,0">
+            <Border Style="{StaticResource SectionCard}">
                 <StackPanel>
                     <TextBlock Text="{x:Static res:Strings.Services_List_Heading}"
-                               Style="{StaticResource SubtitleText}"/>
+                               Style="{StaticResource CardHeading}"/>
 
                     <ListBox ItemsSource="{Binding Services}"
                              SelectedItem="{Binding Selected, Mode=TwoWay}"
                              ItemTemplate="{StaticResource ServiceRow}"
                              Style="{StaticResource SelectionList}"
-                             Margin="0,12,0,0"/>
+                             Margin="{StaticResource Space.BlockGap}"/>
                 </StackPanel>
             </Border>
 
             <!-- Whichever service is chosen, in full. -->
-            <Border Style="{StaticResource Card}" Margin="0,16,0,0" DataContext="{Binding Selected}">
+            <Border Style="{StaticResource SectionCard}" DataContext="{Binding Selected}">
                 <StackPanel>
 
                     <TextBlock Text="{x:Static res:Strings.Services_Field_State}"
-                               Style="{StaticResource FieldLabel}"/>
+                               Style="{StaticResource FieldLabel}"
+                               Margin="{StaticResource Space.RowGapTight}"/>
                     <TextBlock Text="{Binding State}" Style="{StaticResource FieldValue}"/>
 
                     <TextBlock Text="{x:Static res:Strings.Services_Field_StartType}"
-                               Style="{StaticResource FieldLabel}"
-                               Margin="0,12,0,0"/>
+                               Style="{StaticResource FieldLabel}"/>
                     <TextBlock Text="{Binding StartType}" Style="{StaticResource FieldValue}"/>
 
                     <!--
@@ -201,26 +193,25 @@
                         them.
                     -->
                     <TextBlock Text="{x:Static res:Strings.Services_Field_Name}"
-                               Style="{StaticResource FieldLabel}"
-                               Margin="0,12,0,0"/>
+                               Style="{StaticResource FieldLabel}"/>
                     <TextBlock Text="{Binding ServiceName}" Style="{StaticResource PathText}"/>
 
                     <TextBlock Text="{Binding StartedBy}"
                                Style="{StaticResource CaptionText}"
-                               Margin="0,12,0,0"
+                               Margin="{StaticResource Space.BlockGap}"
                                TextWrapping="Wrap"/>
 
                     <TextBlock Text="{x:Static res:Strings.Services_Notices_Heading}"
-                               Style="{StaticResource WhenNotices}"
-                               Margin="0,16,0,0"/>
+                               Style="{StaticResource WhenNotices}"/>
 
-                    <ItemsControl ItemsSource="{Binding Notices}" Margin="0,4,0,0">
+                    <ItemsControl ItemsSource="{Binding Notices}"
+                                  Margin="{StaticResource Space.StackGap}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding}"
                                            Style="{StaticResource BodyText}"
                                            TextWrapping="Wrap"
-                                           Margin="0,0,0,6"/>
+                                           Margin="{StaticResource Space.RowGap}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

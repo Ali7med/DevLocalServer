@@ -1,0 +1,76 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        UI glyphs: the pictures the chrome draws.
+
+        Geometry rather than an icon font. Segoe Fluent Icons is the obvious alternative and
+        it is wrong here for one reason: it ships with Windows 11 and not with Windows 10,
+        where the same code points live in Segoe MDL2 Assets and a few of them do not match.
+        A missing glyph is a hollow box in the navigation rail, and a font fallback chain
+        cannot be tested from this side of it. Drawn geometry is the same picture on every
+        machine, takes its colour from the theme, and stays sharp at 125–150% scaling.
+
+        All authored on a 16x16 field and drawn with Stretch="Uniform", so a single set
+        serves the 16px inline size and the 18px rail size without a second copy.
+
+        One visual weight throughout — flat filled silhouettes at a thin optical weight, no
+        outlines mixed with fills. That consistency is most of what makes a set of icons read
+        as a set (`14`, and the Fluent language generally).
+
+        Package and application identity marks are not here: PackageIcons.xaml carries the
+        first and StatusIcons.xaml the second, because those change for reasons that have
+        nothing to do with the chrome.
+    -->
+
+    <!-- ===================== Chrome ===================== -->
+
+    <!-- A magnifier: type to narrow what is on the screen. -->
+    <StreamGeometry x:Key="Icon.Search">M6.75,1 A5.75,5.75,0,1,1,3.2,11.32 L1.53,12.99 A0.75,0.75,0,0,1,0.47,11.93 L2.14,10.26 A5.73,5.73,0,0,1,1,6.75 A5.75,5.75,0,0,1,6.75,1 Z M6.75,2.5 A4.25,4.25,0,1,0,11,6.75 A4.25,4.25,0,0,0,6.75,2.5 Z</StreamGeometry>
+
+    <!-- A tick: this is on, this succeeded. -->
+    <StreamGeometry x:Key="Icon.Check">M14.3,3.8 A0.9,0.9,0,0,1,14.3,5.07 L6.5,12.87 A0.9,0.9,0,0,1,5.23,12.87 L1.7,9.34 A0.9,0.9,0,0,1,2.97,8.07 L5.87,10.96 L13.03,3.8 A0.9,0.9,0,0,1,14.3,3.8 Z</StreamGeometry>
+
+    <!-- A chevron: there is a list behind this. -->
+    <StreamGeometry x:Key="Icon.ChevronDown">M2.7,5.3 A0.9,0.9,0,0,1,3.97,5.3 L8,9.33 L12.03,5.3 A0.9,0.9,0,0,1,13.3,6.57 L8.64,11.24 A0.9,0.9,0,0,1,7.36,11.24 L2.7,6.57 A0.9,0.9,0,0,1,2.7,5.3 Z</StreamGeometry>
+
+    <!--
+        Four panes: the glyph for "show me all of this, arranged by kind".
+    -->
+    <StreamGeometry x:Key="Icon.Categories">M0,0 H7 V7 H0 Z M9,0 H16 V7 H9 Z M0,9 H7 V16 H0 Z M9,9 H16 V16 H9 Z</StreamGeometry>
+
+    <!-- ===================== Destinations ===================== -->
+    <!--
+        One per entry in the navigation rail. Mapped to a destination by ShellWindow, not by
+        a view model: which picture stands for Diagnostics is a decision about this window's
+        chrome, and a view model that carried it would be carrying a design token.
+    -->
+
+    <!-- A house: the overview. -->
+    <StreamGeometry x:Key="Icon.Nav.Home">M7.43,1.28 A0.9,0.9,0,0,1,8.57,1.28 L14.72,6.31 A0.9,0.9,0,0,1,15.05,7 V14 A0.95,0.95,0,0,1,14.1,14.95 H10.4 A0.5,0.5,0,0,1,9.9,14.45 V10.6 A0.6,0.6,0,0,0,9.3,10 H6.7 A0.6,0.6,0,0,0,6.1,10.6 V14.45 A0.5,0.5,0,0,1,5.6,14.95 H1.9 A0.95,0.95,0,0,1,0.95,14 V7 A0.9,0.9,0,0,1,1.28,6.31 Z</StreamGeometry>
+
+    <!--
+        A box, drawn as its three visible faces with a hairline between them. Three separate
+        subpaths that do not overlap, so the even-odd fill rule fills all three rather than
+        punching the later ones out of the first — which is the trap in every multi-part
+        glyph here, and the reason the ones that DO want a hole (the server's lights, the
+        clipboard's tick) are drawn deliberately overlapping.
+    -->
+    <StreamGeometry x:Key="Icon.Nav.Packages">M8,0.9 L14.6,4.4 L8,7.9 L1.4,4.4 Z M0.9,5.35 L7.4,8.8 V15.1 L0.9,11.65 Z M15.1,5.35 V11.65 L8.6,15.1 V8.8 Z</StreamGeometry>
+
+    <!-- Two stacked units: a machine running something. -->
+    <StreamGeometry x:Key="Icon.Nav.Services">M2,1.6 H14 A1,1,0,0,1,15,2.6 V6.4 A1,1,0,0,1,14,7.4 H2 A1,1,0,0,1,1,6.4 V2.6 A1,1,0,0,1,2,1.6 Z M3.3,3.6 A0.9,0.9,0,1,0,3.3,5.4 A0.9,0.9,0,0,0,3.3,3.6 Z M6,3.75 H12.3 V5.25 H6 Z M2,8.6 H14 A1,1,0,0,1,15,9.6 V13.4 A1,1,0,0,1,14,14.4 H2 A1,1,0,0,1,1,13.4 V9.6 A1,1,0,0,1,2,8.6 Z M3.3,10.6 A0.9,0.9,0,1,0,3.3,12.4 A0.9,0.9,0,0,0,3.3,10.6 Z M6,10.75 H12.3 V12.25 H6 Z</StreamGeometry>
+
+    <!-- Stacked layers: a set of versions to choose between. -->
+    <StreamGeometry x:Key="Icon.Nav.Environments">M8,0.6 L14.4,3.8 L8,7 L1.6,3.8 Z M3.3,7 L8,9.35 L12.7,7 L14.4,7.85 L8,11.05 L1.6,7.85 Z M3.3,10.2 L8,12.55 L12.7,10.2 L14.4,11.05 L8,14.25 L1.6,11.05 Z</StreamGeometry>
+
+    <!-- A folder: somewhere the user's own work lives. -->
+    <StreamGeometry x:Key="Icon.Nav.Projects">M1.9,2.2 H6.3 L7.9,3.9 H14.1 A1.1,1.1,0,0,1,15.2,5 V12.6 A1.1,1.1,0,0,1,14.1,13.7 H1.9 A1.1,1.1,0,0,1,0.8,12.6 V3.3 A1.1,1.1,0,0,1,1.9,2.2 Z</StreamGeometry>
+
+    <!-- A clipboard with a tick cut out of it: checks were run across everything at once. -->
+    <StreamGeometry x:Key="Icon.Nav.Diagnostics">M6.2,0.8 H9.8 A0.8,0.8,0,0,1,10.6,1.6 V2 H12.4 A1.1,1.1,0,0,1,13.5,3.1 V14.1 A1.1,1.1,0,0,1,12.4,15.2 H3.6 A1.1,1.1,0,0,1,2.5,14.1 V3.1 A1.1,1.1,0,0,1,3.6,2 H5.4 V1.6 A0.8,0.8,0,0,1,6.2,0.8 Z M11,6.2 L7.2,10 L5,7.8 L6,6.8 L7.2,8 L10,5.2 Z</StreamGeometry>
+
+    <!-- A gear: the application's own settings. -->
+    <StreamGeometry x:Key="Icon.Nav.Settings">M6.94,0.9 H9.06 L9.35,2.85 A5.3,5.3,0,0,1,10.72,3.65 L12.57,2.92 L13.63,4.76 L12.07,5.98 A5.3,5.3,0,0,1,12.07,7.55 L13.63,8.77 L12.57,10.61 L10.72,9.88 A5.3,5.3,0,0,1,9.35,10.68 L9.06,12.63 H6.94 L6.65,10.68 A5.3,5.3,0,0,1,5.28,9.88 L3.43,10.61 L2.37,8.77 L3.93,7.55 A5.3,5.3,0,0,1,3.93,5.98 L2.37,4.76 L3.43,2.92 L5.28,3.65 A5.3,5.3,0,0,1,6.65,2.85 Z M8,4.87 A1.9,1.9,0,1,0,8,8.67 A1.9,1.9,0,0,0,8,4.87 Z</StreamGeometry>
+
+</ResourceDictionary>

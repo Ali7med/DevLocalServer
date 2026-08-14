@@ -177,7 +177,7 @@
             <Border Style="{StaticResource StatusChip}"
                     Background="{DynamicResource SurfaceAltBrush}"
                     Padding="12"
-                    Margin="0,0,0,8"
+                    Margin="{StaticResource Space.RowGap}"
                     HorizontalAlignment="Stretch">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -195,7 +195,7 @@
 
                     <Border Grid.Row="0" Grid.Column="0"
                             Style="{StaticResource ServiceDot}"
-                            Margin="0,0,10,0"/>
+                            Margin="{StaticResource Space.InlineGapEnd}"/>
 
                     <TextBlock Grid.Row="0" Grid.Column="1"
                                Text="{Binding PackageName, Mode=OneTime}"
@@ -212,27 +212,27 @@
                             Content="{x:Static res:Strings.Home_Services_Info}"
                             Command="{Binding ToggleInfoCommand}"
                             Style="{StaticResource LinkButton}"
-                            Margin="12,0,0,0"/>
+                            Margin="{StaticResource Space.InlineGapWide}"/>
 
                     <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
                                 Orientation="Horizontal"
-                                Margin="0,4,0,0">
+                                Margin="{StaticResource Space.TightGap}">
                         <TextBlock Text="{Binding Version, Mode=OneTime}"
                                    Style="{StaticResource PathText}"/>
                         <TextBlock Text="{Binding State}"
                                    Style="{StaticResource ServiceStateText}"
-                                   Margin="12,0,0,0"/>
+                                   Margin="{StaticResource Space.InlineGapWide}"/>
                     </StackPanel>
 
                     <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
                                Text="{x:Static res:Strings.Home_Services_Terminated}"
                                Style="{StaticResource WhenTerminated}"
-                               Margin="0,4,0,0"/>
+                               Margin="{StaticResource Space.TightGap}"/>
 
                     <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2"
                                Text="{x:Static res:Strings.Home_Services_RequirementNotRunning}"
                                Style="{StaticResource WhenImpaired}"
-                               Margin="0,4,0,0"/>
+                               Margin="{StaticResource Space.TightGap}"/>
 
                     <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2"
                                 Style="{StaticResource WhenInfoOpen}">
@@ -248,7 +248,7 @@
 
                         <TextBlock Text="{Binding StartedBy}"
                                    Style="{StaticResource CaptionText}"
-                                   Margin="0,12,0,0"
+                                   Margin="{StaticResource Space.ItemGap}"
                                    TextWrapping="Wrap"/>
 
                         <TextBlock Text="{x:Static res:Strings.Services_Notices_Heading}"
@@ -260,7 +260,7 @@
                                     <TextBlock Text="{Binding}"
                                                Style="{StaticResource BodyText}"
                                                TextWrapping="Wrap"
-                                               Margin="0,0,0,6"/>
+                                               Margin="{StaticResource Space.RowGap}"/>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -357,7 +357,7 @@
             <Border Style="{StaticResource StatusChip}"
                     Background="{DynamicResource SurfaceAltBrush}"
                     Padding="12"
-                    Margin="0,0,0,8"
+                    Margin="{StaticResource Space.RowGap}"
                     HorizontalAlignment="Stretch">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -377,7 +377,7 @@
                     <Path Grid.Row="0" Grid.RowSpan="6" Grid.Column="0"
                           Style="{StaticResource PackageIcon}"
                           VerticalAlignment="Top"
-                          Margin="0,0,12,0"/>
+                          Margin="{StaticResource Space.InlineGapWideEnd}"/>
 
                     <TextBlock Grid.Row="0" Grid.Column="1"
                                Text="{Binding Name, Mode=OneTime}"
@@ -388,7 +388,7 @@
 
                     <Border Grid.Row="0" Grid.Column="2"
                             Style="{StaticResource ToolChip}"
-                            Margin="8,0,0,0">
+                            Margin="{StaticResource Space.InlineGap}">
                         <TextBlock Text="{Binding InstallStateText, Mode=OneTime}"
                                    Style="{StaticResource ToolChipText}"/>
                     </Border>
@@ -396,39 +396,39 @@
                     <!-- What is on the machine. -->
                     <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
                                 Orientation="Horizontal"
-                                Margin="0,6,0,0">
+                                Margin="{StaticResource Space.StackGap}">
                         <TextBlock Text="{x:Static res:Strings.Home_Tools_Installed}"
                                    Style="{StaticResource CaptionText}"/>
                         <TextBlock Text="{Binding InstalledVersion, Mode=OneTime}"
                                    Style="{StaticResource PathText}"
-                                   Margin="8,0,0,0"/>
+                                   Margin="{StaticResource Space.InlineGap}"/>
                     </StackPanel>
 
                     <!-- What the shell runs. The same question, and often a different answer. -->
                     <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
                                 Orientation="Horizontal"
                                 Style="{StaticResource WhenResolved}"
-                                Margin="0,4,0,0">
+                                Margin="{StaticResource Space.TightGap}">
                         <TextBlock Text="{x:Static res:Strings.Home_Tools_Resolved}"
                                    Style="{StaticResource CaptionText}"/>
                         <TextBlock Text="{Binding ResolvedVersion}"
                                    Style="{StaticResource PathText}"
-                                   Margin="8,0,0,0"/>
+                                   Margin="{StaticResource Space.InlineGap}"/>
                     </StackPanel>
 
                     <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2"
                                Text="{x:Static res:Strings.Home_Tools_ResolvedNone}"
                                Style="{StaticResource WhenNothingResolves}"
-                               Margin="0,4,0,0"/>
+                               Margin="{StaticResource Space.TightGap}"/>
 
                     <!-- CR-32: the sentence the owner's own environment needed. -->
                     <TextBlock Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2"
                                Text="{Binding ShadowNotice}"
                                Style="{StaticResource WhenShadowed}"
-                               Margin="0,8,0,0"/>
+                               Margin="{StaticResource Space.StackGap}"/>
 
                     <StackPanel Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2"
-                                Margin="0,10,0,0">
+                                Margin="{StaticResource Space.StackGap}">
 
                         <!-- Why an update is, or is not, available — always in words. -->
                         <StackPanel Orientation="Horizontal">
@@ -437,7 +437,7 @@
                                        TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding UpdateVersion, Mode=OneTime}"
                                        Style="{StaticResource WhenUpdateVersion}"
-                                       Margin="8,0,0,0"/>
+                                       Margin="{StaticResource Space.InlineGap}"/>
                         </StackPanel>
 
                         <TextBlock Text="{x:Static res:Strings.Home_Tools_Switch}"
@@ -463,7 +463,7 @@
                                                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                  CommandParameter="{Binding}"
                                                  AutomationProperties.Name="{Binding Version, Mode=OneTime}"
-                                                 Margin="0,0,8,8"/>
+                                                 Margin="{StaticResource Space.WrapItemGap}"/>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -550,38 +550,33 @@
     <ScrollViewer Style="{StaticResource PageScroll}">
         <StackPanel>
 
-            <TextBlock Text="{Binding Title}" Style="{StaticResource DisplayText}"/>
+            <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
             <TextBlock Text="{Binding Description}"
-                       Style="{StaticResource BodyText}"
-                       Foreground="{DynamicResource TextSecondaryBrush}"
-                       Margin="0,8,0,0"
-                       MaxWidth="620"
-                       TextWrapping="Wrap"
-                       HorizontalAlignment="Left"/>
+                       Style="{StaticResource PageDescription}"/>
 
-            <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+            <StackPanel Style="{StaticResource ActionRow}">
                 <Button Content="{x:Static res:Strings.Home_Refresh}"
                         Command="{Binding LoadCommand}"
                         Style="{StaticResource SecondaryButton}"/>
                 <Button Content="{x:Static res:Strings.Home_CancelLoad}"
                         Command="{Binding LoadCancelCommand}"
                         Style="{StaticResource SecondaryButton}"
-                        Margin="8,0,0,0"/>
+                        Margin="{StaticResource Space.InlineGap}"/>
             </StackPanel>
 
             <TextBlock Text="{x:Static res:Strings.Home_Loading}"
                        Style="{StaticResource WhileLoading}"
-                       Margin="0,16,0,0"/>
+                       Margin="{StaticResource Space.BlockGap}"/>
 
             <!-- Announced politely, so a screen-reader user hears an outcome they did not ask for. -->
             <TextBlock Text="{Binding StatusMessage}"
                        Style="{StaticResource BodyText}"
                        Foreground="{DynamicResource WarningBrush}"
-                       Margin="0,16,0,0"
+                       Margin="{StaticResource Space.BlockGap}"
                        TextWrapping="Wrap"
                        AutomationProperties.LiveSetting="Polite"/>
 
-            <Grid Margin="0,20,0,0">
+            <Grid Margin="{StaticResource Space.GroupGap}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -617,20 +612,20 @@
                                         Content="{x:Static res:Strings.Home_Services_StopAll}"
                                         Command="{Binding StopAllCommand}"
                                         Style="{StaticResource DangerButton}"
-                                        Margin="12,0,0,0"/>
+                                        Margin="{StaticResource Space.InlineGapWide}"/>
                             </Grid>
 
                             <TextBlock Text="{x:Static res:Strings.Home_Services_Empty}"
                                        Style="{StaticResource WhenNoServices}"
-                                       Margin="0,16,0,0"/>
+                                       Margin="{StaticResource Space.BlockGap}"/>
 
                             <ItemsControl ItemsSource="{Binding Services}"
                                           ItemTemplate="{StaticResource ServiceRow}"
-                                          Margin="0,16,0,-8"/>
+                                          Margin="{StaticResource Space.ListInset}"/>
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <Border Style="{StaticResource SectionCard}">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -647,32 +642,32 @@
                                         Content="{x:Static res:Strings.Home_Tools_Manage}"
                                         Command="{Binding OpenPackagesCommand}"
                                         Style="{StaticResource LinkButton}"
-                                        Margin="12,0,0,0"/>
+                                        Margin="{StaticResource Space.InlineGapWide}"/>
                             </Grid>
 
                             <TextBlock Text="{x:Static res:Strings.Home_Tools_Empty}"
                                        Style="{StaticResource WhenNoTools}"
-                                       Margin="0,16,0,0"/>
+                                       Margin="{StaticResource Space.BlockGap}"/>
 
                             <ItemsControl ItemsSource="{Binding Tools}"
                                           ItemTemplate="{StaticResource ToolRow}"
-                                          Margin="0,16,0,-8"/>
+                                          Margin="{StaticResource Space.ListInset}"/>
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource WhenNotices}" Margin="0,16,0,0">
+                    <Border Style="{StaticResource WhenNotices}" Margin="{StaticResource Space.BlockGap}">
                         <StackPanel>
                             <TextBlock Text="{x:Static res:Strings.Home_Notices_Heading}"
                                        Style="{StaticResource SubtitleText}"/>
 
-                            <ItemsControl ItemsSource="{Binding Notices}" Margin="0,12,0,0">
+                            <ItemsControl ItemsSource="{Binding Notices}" Margin="{StaticResource Space.ItemGap}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding}"
                                                    Style="{StaticResource BodyText}"
                                                    Foreground="{DynamicResource WarningBrush}"
                                                    TextWrapping="Wrap"
-                                                   Margin="0,0,0,8"/>
+                                                   Margin="{StaticResource Space.RowGap}"/>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -684,7 +679,7 @@
                 <!-- Trailing column: where to go, where things are, and how the application came up. -->
                 <StackPanel Grid.Column="1"
                             Width="{StaticResource Size.SidePanel}"
-                            Margin="16,0,0,0">
+                            Margin="{StaticResource Space.ColumnGap}">
 
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
@@ -694,23 +689,23 @@
                             <Button Content="{x:Static res:Strings.Home_Action_Packages}"
                                     Command="{Binding OpenPackagesCommand}"
                                     Style="{StaticResource ActionButton}"
-                                    Margin="0,16,0,0"/>
+                                    Margin="{StaticResource Space.BlockGap}"/>
                             <Button Content="{x:Static res:Strings.Home_Action_Catalog}"
                                     Command="{Binding OpenCatalogCommand}"
                                     Style="{StaticResource ActionButton}"
-                                    Margin="0,8,0,0"/>
+                                    Margin="{StaticResource Space.StackGap}"/>
                             <Button Content="{x:Static res:Strings.Home_Action_Services}"
                                     Command="{Binding OpenServicesCommand}"
                                     Style="{StaticResource ActionButton}"
-                                    Margin="0,8,0,0"/>
+                                    Margin="{StaticResource Space.StackGap}"/>
                             <Button Content="{x:Static res:Strings.Home_Action_Settings}"
                                     Command="{Binding OpenSettingsCommand}"
                                     Style="{StaticResource ActionButton}"
-                                    Margin="0,8,0,0"/>
+                                    Margin="{StaticResource Space.StackGap}"/>
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <Border Style="{StaticResource SectionCard}">
                         <StackPanel>
                             <TextBlock Text="{x:Static res:Strings.Home_Storage_Heading}"
                                        Style="{StaticResource SubtitleText}"/>
@@ -732,13 +727,12 @@
                                 trails, and the shell's FlowDirection decides which side
                                 that is (§7.2 rule 12).
                             -->
-                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.TightGap}">
                                 <TextBlock Text="{x:Static res:Strings.Home_Storage_Used}"
-                                           Style="{StaticResource CaptionText}"
-                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                           Style="{StaticResource CaptionText}"/>
                                 <TextBlock Text="{Binding PackagesUsage}"
                                            Style="{StaticResource CaptionText}"
-                                           Margin="8,0,0,0"/>
+                                           Margin="{StaticResource Space.InlineGap}"/>
                             </StackPanel>
 
                             <TextBlock Text="{x:Static res:Strings.Home_Location_Cache}"
@@ -747,13 +741,12 @@
                                        Style="{StaticResource PathText}"
                                        ToolTip="{Binding CacheDirectory, Mode=OneTime}"/>
 
-                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.TightGap}">
                                 <TextBlock Text="{x:Static res:Strings.Home_Storage_Used}"
-                                           Style="{StaticResource CaptionText}"
-                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                           Style="{StaticResource CaptionText}"/>
                                 <TextBlock Text="{Binding CacheUsage}"
                                            Style="{StaticResource CaptionText}"
-                                           Margin="8,0,0,0"/>
+                                           Margin="{StaticResource Space.InlineGap}"/>
                             </StackPanel>
 
                             <!--
@@ -762,7 +755,7 @@
                                 user does not connect to the number it is about.
                             -->
                             <ItemsControl ItemsSource="{Binding StorageNotices}"
-                                          Margin="0,12,0,0"
+                                          Margin="{StaticResource Space.ItemGap}"
                                           Style="{StaticResource WhenStorageNotices}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -770,7 +763,7 @@
                                                    Style="{StaticResource CaptionText}"
                                                    Foreground="{DynamicResource WarningBrush}"
                                                    TextWrapping="Wrap"
-                                                   Margin="0,0,0,4"/>
+                                                   Margin="{StaticResource Space.RowGapTight}"/>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -795,12 +788,12 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <Border Style="{StaticResource SectionCard}">
                         <StackPanel>
                             <TextBlock Text="{x:Static res:Strings.Home_Status_Heading}"
                                        Style="{StaticResource SubtitleText}"/>
 
-                            <Grid Margin="0,16,0,0">
+                            <Grid Margin="{StaticResource Space.BlockGap}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
@@ -814,10 +807,10 @@
                                 <TextBlock Grid.Row="0" Grid.Column="0"
                                            Text="{x:Static res:Strings.Home_Status_Configuration}"
                                            Style="{StaticResource BodyText}"
-                                           Margin="0,0,0,8"/>
+                                           Margin="{StaticResource Space.RowGap}"/>
                                 <TextBlock Grid.Row="0" Grid.Column="1"
                                            Text="{Binding ConfigurationStatus, Mode=OneTime}"
-                                           Margin="8,0,0,8">
+                                           Margin="{StaticResource Space.CellGap}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource FoundationState}">
                                             <Style.Triggers>
@@ -832,10 +825,10 @@
                                 <TextBlock Grid.Row="1" Grid.Column="0"
                                            Text="{x:Static res:Strings.Home_Status_Storage}"
                                            Style="{StaticResource BodyText}"
-                                           Margin="0,0,0,8"/>
+                                           Margin="{StaticResource Space.RowGap}"/>
                                 <TextBlock Grid.Row="1" Grid.Column="1"
                                            Text="{Binding StorageStatus, Mode=OneTime}"
-                                           Margin="8,0,0,8">
+                                           Margin="{StaticResource Space.CellGap}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource FoundationState}">
                                             <Style.Triggers>
@@ -852,7 +845,7 @@
                                            Style="{StaticResource BodyText}"/>
                                 <TextBlock Grid.Row="2" Grid.Column="1"
                                            Text="{Binding LoggingStatus, Mode=OneTime}"
-                                           Margin="8,0,0,0">
+                                           Margin="{StaticResource Space.InlineGap}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource FoundationState}">
                                             <Style.Triggers>
@@ -867,7 +860,7 @@
 
                             <TextBlock Text="{Binding SchemaVersion, Mode=OneTime}"
                                        Style="{StaticResource CaptionText}"
-                                       Margin="0,16,0,0"/>
+                                       Margin="{StaticResource Space.BlockGap}"/>
 
                             <TextBlock Text="{x:Static res:Strings.Home_StartupNotices_Heading}"
                                        Style="{StaticResource FieldLabel}"/>
@@ -882,7 +875,7 @@
                                                    Style="{StaticResource BodyText}"
                                                    Foreground="{DynamicResource WarningBrush}"
                                                    TextWrapping="Wrap"
-                                                   Margin="0,0,0,8"/>
+                                                   Margin="{StaticResource Space.RowGap}"/>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

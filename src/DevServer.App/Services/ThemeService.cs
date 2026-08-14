@@ -52,6 +52,16 @@ internal sealed class ThemeService : IThemeService
         }
 
         Current = theme;
+
+        // The caption bar is drawn by the desktop window manager, not from these
+        // dictionaries, so swapping them leaves it behind. Every window already open is
+        // brought across here; a window opened afterwards asks for itself, because this
+        // has no way to know about one that does not exist yet.
+        foreach (Window window in application.Windows)
+        {
+            WindowTitleBar.Apply(window, theme);
+        }
+
         _log.LogInformation("Theme set to {Theme}", theme);
     }
 }

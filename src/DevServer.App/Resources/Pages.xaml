@@ -1,0 +1,206 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        Page composition: the shape of a screen, rather than the controls on it.
+
+        The other dictionaries answer "what does a button look like". This one answers "what
+        does a page look like" — where its title sits, how far a section is from the section
+        above it, how wide a paragraph is allowed to get. Every screen in the application
+        had been answering that itself, in the same way, by hand: the same title block was
+        written out nine times, and the rhythm between its parts was carried by literal
+        margins that only agreed with each other for as long as nobody edited one.
+
+        So the rhythm moved into roles that carry their own margins. A view picks what a
+        piece of content *is* — the page's title, a section, a row of actions — and never
+        how far down it goes. Two screens then cannot drift apart, and changing the distance
+        between sections is one edit here rather than a search across nine files.
+    -->
+
+    <!-- ===================== The page itself ===================== -->
+    <!--
+        A reading page's single column: capped in width, and filling that width.
+
+        Stretch rather than Left, which is the correction. Aligned Left, a StackPanel takes
+        the width of its widest child — so every card on the page came out as wide as
+        whichever row of text happened to be longest, and a screen of cards ended up
+        narrower than the column it sits in and ragged down its trailing edge. Stretch gives
+        the column its measure and the cards fill it, which is what makes a stack of them
+        read as one page.
+
+        The cap stays, because a card stretched across a 4K monitor holds a line of prose
+        nobody finishes. Past the cap WPF centres the column in the space left over; up to
+        it — every window size this application is designed for — the column fills and stays
+        aligned with the rail. Mirrors with the shell for Arabic.
+    -->
+    <Style x:Key="PageStack" TargetType="StackPanel">
+        <Setter Property="MaxWidth" Value="{StaticResource Size.ContentMaxWidth}"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    </Style>
+
+    <!-- ===================== Header ===================== -->
+
+    <Style x:Key="PageTitle" TargetType="TextBlock" BasedOn="{StaticResource DisplayText}"/>
+
+    <!--
+        The sentence under the title, saying what the screen is for.
+
+        Narrower than the page's own column on purpose. Prose is comfortable at roughly 60–70
+        characters a line and the column is sized for content that is wider than prose —
+        tables, rows, a master and its detail — so the description takes its own measure
+        rather than the page's.
+    -->
+    <Style x:Key="PageDescription" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+        <Setter Property="Margin" Value="{StaticResource Space.StackGap}"/>
+        <Setter Property="MaxWidth" Value="620"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+
+    <!-- ===================== Sections ===================== -->
+
+    <!--
+        A heading for a run of content that is not in a card. Carries the section gap above
+        it, which is what separates it from whatever it follows.
+    -->
+    <Style x:Key="SectionHeading" TargetType="TextBlock" BasedOn="{StaticResource SubtitleText}">
+        <Setter Property="Margin" Value="{StaticResource Space.SectionGap}"/>
+    </Style>
+
+    <!--
+        A heading at the top of a card. No gap above it — the card's own padding is the gap,
+        and adding a margin here would push the title away from the surface it names.
+    -->
+    <Style x:Key="CardHeading" TargetType="TextBlock" BasedOn="{StaticResource SubtitleText}"/>
+
+    <!--
+        A card following something else down the page. Card, plus the block gap.
+
+        Its own role rather than a margin set at each use, because a page is usually a stack
+        of these and the distance between them is the page's rhythm: the first card written
+        with a different margin is the one that makes the screen look assembled rather than
+        designed.
+    -->
+    <Style x:Key="SectionCard" TargetType="Border" BasedOn="{StaticResource Card}">
+        <Setter Property="Margin" Value="{StaticResource Space.BlockGap}"/>
+    </Style>
+
+    <!--
+        A card that follows the page header. The larger gap, because the header is a
+        different kind of thing from the content under it and reads as one only if the space
+        after it is bigger than the space between the cards that follow.
+    -->
+    <Style x:Key="LeadCard" TargetType="Border" BasedOn="{StaticResource Card}">
+        <Setter Property="Margin" Value="{StaticResource Space.GroupGap}"/>
+    </Style>
+
+    <!--
+        A group of related controls inside a card, under the card's own heading.
+
+        Body size in SemiBold rather than a third heading size. A card that carries a
+        Subtitle heading and then Subtitle sub-headings has flattened its own hierarchy; the
+        weight is enough to mark a group when the size already says "this is inside
+        something".
+    -->
+    <Style x:Key="GroupHeading" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Margin" Value="{StaticResource Space.GroupGap}"/>
+    </Style>
+
+    <!--
+        A card that is one item of a repeater rather than one section of a page. Spaced
+        below itself rather than above, so the first card sits flush against whatever
+        introduced the list and the last one does not leave a double gap at the bottom.
+    -->
+    <Style x:Key="StackedCard" TargetType="Border" BasedOn="{StaticResource Card}">
+        <Setter Property="Margin" Value="{StaticResource Space.CardGap}"/>
+    </Style>
+
+    <!-- ===================== Content inside a section ===================== -->
+
+    <!-- The first thing under a heading. -->
+    <Style x:Key="HeadingBody" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+        <Setter Property="Margin" Value="{StaticResource Space.StackGap}"/>
+    </Style>
+
+    <Style x:Key="HeadingCaption" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+        <Setter Property="Margin" Value="{StaticResource Space.StackGap}"/>
+    </Style>
+
+    <!--
+        A label over the control it names. Above rather than beside: a side label has to be
+        given a column width that fits the longest translation of it, and Arabic and English
+        do not agree on which that is.
+    -->
+    <Style x:Key="ControlLabel" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+        <Setter Property="Margin" Value="0,20,0,8"/>
+    </Style>
+
+    <!-- A row of buttons under the content they act on. -->
+    <Style x:Key="ActionRow" TargetType="StackPanel">
+        <Setter Property="Orientation" Value="Horizontal"/>
+        <Setter Property="Margin" Value="{StaticResource Space.GroupGap}"/>
+    </Style>
+
+    <!-- The second and later control in such a row. -->
+    <Style x:Key="InlineControl" TargetType="FrameworkElement">
+        <Setter Property="Margin" Value="{StaticResource Space.InlineGap}"/>
+    </Style>
+
+    <!-- A list of rows, set off from whatever introduced it. -->
+    <Style x:Key="RowList" TargetType="ItemsControl">
+        <Setter Property="Margin" Value="{StaticResource Space.BlockGap}"/>
+    </Style>
+
+    <!-- One row in such a list: spaced from the row beneath it. -->
+    <Style x:Key="ListRow" TargetType="Border" BasedOn="{StaticResource Card}">
+        <Setter Property="Margin" Value="{StaticResource Space.RowGap}"/>
+        <Setter Property="Padding" Value="{StaticResource Space.L}"/>
+        <Setter Property="Effect" Value="{x:Null}"/>
+    </Style>
+
+    <!-- ===================== Feedback ===================== -->
+    <!--
+        What the screen says back after a command: what happened, or why nothing did.
+
+        Announced politely, so a screen-reader user is told the outcome rather than left to
+        discover it — an action whose only report is a line of text that appears silently is
+        an action that did not report to everyone (`11`).
+
+        Neutral by default. A view raises it to Warning or Danger by setting Foreground for
+        the cases that are actually a problem, so an ordinary confirmation is not printed in
+        the colour of a fault.
+    -->
+    <Style x:Key="StatusLine" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+        <Setter Property="Margin" Value="{StaticResource Space.BlockGap}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="AutomationProperties.LiveSetting" Value="Polite"/>
+        <Setter Property="Visibility" Value="Visible"/>
+        <Style.Triggers>
+            <!--
+                An empty status collapses rather than holding its space open. A gap that
+                appears and disappears under a button is the screen twitching; a gap that is
+                always there is a screen with a hole in it.
+            -->
+            <DataTrigger Binding="{Binding StatusMessage}" Value="">
+                <Setter Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding StatusMessage}" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!--
+        There is nothing here, and that is not a fault.
+
+        Its own role because the alternative is a blank panel, and a screen that shows
+        nothing without saying why reads as broken rather than as empty. Quiet: an empty
+        list is the normal state of a machine nobody has installed anything on yet.
+    -->
+    <Style x:Key="EmptyState" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+        <Setter Property="Margin" Value="{StaticResource Space.BlockGap}"/>
+        <Setter Property="MaxWidth" Value="520"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+
+</ResourceDictionary>

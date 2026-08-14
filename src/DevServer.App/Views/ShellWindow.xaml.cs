@@ -9,14 +9,24 @@ namespace DevServer.App.Views;
 /// <summary>The application shell window.</summary>
 public partial class ShellWindow : Window
 {
-    public ShellWindow(ShellViewModel viewModel, ILocalizationService localization)
+    public ShellWindow(
+        ShellViewModel viewModel,
+        ILocalizationService localization,
+        IThemeService theme)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(theme);
 
         InitializeComponent();
 
         DataContext = viewModel;
+
+        // The theme was applied before this window existed — it is applied during startup,
+        // so the user's stored choice is the first one ever rendered — and the caption bar
+        // is outside the resource dictionaries that carried it. So the window asks for its
+        // own; every later change comes from ThemeService, which walks the open windows.
+        WindowTitleBar.Apply(this, theme.Current);
 
         // Mirrors the whole visual tree for Arabic. Grid column order, docking, stack
         // order, alignment and margins all follow from this one value — which is why the

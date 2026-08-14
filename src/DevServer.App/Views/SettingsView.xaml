@@ -9,88 +9,72 @@
         validated, persisted and reported by the settings service — never applied straight
         to the UI. IsChecked is one-way: the selection shown is always what is actually in
         effect, not what was clicked.
+
+        Nothing here sets a margin, a size or a colour. The page picks roles from
+        Pages.xaml — title, description, card, label, action — and the rhythm between them
+        is the design system's decision rather than this file's.
     -->
 
     <!-- A reading page: it scrolls itself and constrains its own measure (ShellWindow.xaml). -->
     <ScrollViewer Style="{StaticResource PageScroll}">
-    <StackPanel MaxWidth="{StaticResource Size.ContentMaxWidth}" HorizontalAlignment="Left">
+        <StackPanel Style="{StaticResource PageStack}">
 
-        <TextBlock Text="{Binding Title}" Style="{StaticResource DisplayText}"/>
-        <TextBlock Text="{Binding Description}"
-                   Style="{StaticResource BodyText}"
-                   Foreground="{DynamicResource TextSecondaryBrush}"
-                   Margin="0,8,0,0"
-                   MaxWidth="620"
-                   HorizontalAlignment="Left"/>
+            <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{Binding Description}" Style="{StaticResource PageDescription}"/>
 
-        <Border Style="{StaticResource Card}" Margin="0,24,0,24">
-            <StackPanel>
-                <TextBlock Text="{x:Static res:Strings.Settings_Appearance_Heading}"
-                           Style="{StaticResource SubtitleText}"/>
+            <Border Style="{StaticResource LeadCard}">
+                <StackPanel>
+                    <TextBlock Text="{x:Static res:Strings.Settings_Appearance_Heading}"
+                               Style="{StaticResource CardHeading}"/>
 
-                <!-- Language -->
-                <TextBlock Text="{x:Static res:Strings.Settings_Language}"
-                           Style="{StaticResource BodyText}"
-                           Margin="0,20,0,8"/>
-                <StackPanel Orientation="Horizontal">
-                    <RadioButton Style="{StaticResource SegmentedOption}"
-                                 GroupName="Language"
-                                 Content="{x:Static res:Strings.Settings_Language_English}"
-                                 IsChecked="{Binding IsEnglishSelected, Mode=OneWay}"
-                                 Command="{Binding SetLanguageCommand}"
-                                 CommandParameter="{x:Static cfg:AppLanguage.English}"
-                                 AutomationProperties.Name="{x:Static res:Strings.Settings_Language_English}"/>
-                    <RadioButton Style="{StaticResource SegmentedOption}"
-                                 GroupName="Language"
-                                 Content="{x:Static res:Strings.Settings_Language_Arabic}"
-                                 IsChecked="{Binding IsArabicSelected, Mode=OneWay}"
-                                 Command="{Binding SetLanguageCommand}"
-                                 CommandParameter="{x:Static cfg:AppLanguage.Arabic}"
-                                 Margin="8,0,0,0"
-                                 AutomationProperties.Name="{x:Static res:Strings.Settings_Language_Arabic}"/>
+                    <!-- Language -->
+                    <TextBlock Text="{x:Static res:Strings.Settings_Language}"
+                               Style="{StaticResource ControlLabel}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource SegmentedOption}"
+                                     GroupName="Language"
+                                     Content="{x:Static res:Strings.Settings_Language_English}"
+                                     IsChecked="{Binding IsEnglishSelected, Mode=OneWay}"
+                                     Command="{Binding SetLanguageCommand}"
+                                     CommandParameter="{x:Static cfg:AppLanguage.English}"
+                                     AutomationProperties.Name="{x:Static res:Strings.Settings_Language_English}"/>
+                        <RadioButton Style="{StaticResource SegmentedOption}"
+                                     GroupName="Language"
+                                     Content="{x:Static res:Strings.Settings_Language_Arabic}"
+                                     IsChecked="{Binding IsArabicSelected, Mode=OneWay}"
+                                     Command="{Binding SetLanguageCommand}"
+                                     CommandParameter="{x:Static cfg:AppLanguage.Arabic}"
+                                     Margin="{StaticResource Space.InlineGap}"
+                                     AutomationProperties.Name="{x:Static res:Strings.Settings_Language_Arabic}"/>
+                    </StackPanel>
+
+                    <!-- Theme -->
+                    <TextBlock Text="{x:Static res:Strings.Settings_Theme}"
+                               Style="{StaticResource ControlLabel}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource SegmentedOption}"
+                                     GroupName="Theme"
+                                     Content="{x:Static res:Strings.Settings_Theme_Light}"
+                                     IsChecked="{Binding IsLightSelected, Mode=OneWay}"
+                                     Command="{Binding SetThemeCommand}"
+                                     CommandParameter="{x:Static cfg:AppTheme.Light}"
+                                     AutomationProperties.Name="{x:Static res:Strings.Settings_Theme_Light}"/>
+                        <RadioButton Style="{StaticResource SegmentedOption}"
+                                     GroupName="Theme"
+                                     Content="{x:Static res:Strings.Settings_Theme_Dark}"
+                                     IsChecked="{Binding IsDarkSelected, Mode=OneWay}"
+                                     Command="{Binding SetThemeCommand}"
+                                     CommandParameter="{x:Static cfg:AppTheme.Dark}"
+                                     Margin="{StaticResource Space.InlineGap}"
+                                     AutomationProperties.Name="{x:Static res:Strings.Settings_Theme_Dark}"/>
+                    </StackPanel>
+
+                    <!-- Feedback. Announced politely so a screen-reader user hears the result. -->
+                    <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource StatusLine}"/>
+
                 </StackPanel>
+            </Border>
 
-                <!-- Theme -->
-                <TextBlock Text="{x:Static res:Strings.Settings_Theme}"
-                           Style="{StaticResource BodyText}"
-                           Margin="0,20,0,8"/>
-                <StackPanel Orientation="Horizontal">
-                    <RadioButton Style="{StaticResource SegmentedOption}"
-                                 GroupName="Theme"
-                                 Content="{x:Static res:Strings.Settings_Theme_Light}"
-                                 IsChecked="{Binding IsLightSelected, Mode=OneWay}"
-                                 Command="{Binding SetThemeCommand}"
-                                 CommandParameter="{x:Static cfg:AppTheme.Light}"
-                                 AutomationProperties.Name="{x:Static res:Strings.Settings_Theme_Light}"/>
-                    <RadioButton Style="{StaticResource SegmentedOption}"
-                                 GroupName="Theme"
-                                 Content="{x:Static res:Strings.Settings_Theme_Dark}"
-                                 IsChecked="{Binding IsDarkSelected, Mode=OneWay}"
-                                 Command="{Binding SetThemeCommand}"
-                                 CommandParameter="{x:Static cfg:AppTheme.Dark}"
-                                 Margin="8,0,0,0"
-                                 AutomationProperties.Name="{x:Static res:Strings.Settings_Theme_Dark}"/>
-                </StackPanel>
-
-                <!-- Feedback. Announced politely so a screen-reader user hears the result. -->
-                <TextBlock Text="{Binding StatusMessage}"
-                           Margin="0,20,0,0"
-                           AutomationProperties.LiveSetting="Polite">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
-                            <Setter Property="Visibility" Value="Visible"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding StatusMessage}" Value="">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-
-            </StackPanel>
-        </Border>
-
-    </StackPanel>
+        </StackPanel>
     </ScrollViewer>
 </UserControl>

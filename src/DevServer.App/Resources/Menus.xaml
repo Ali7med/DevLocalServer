@@ -1,0 +1,217 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        Floating chrome: context menus and tooltips.
+
+        Implicit styles — no x:Key — because these are surfaces the framework raises on the
+        application's behalf. A menu opened from a tray icon or a tooltip shown after a
+        hover is never written into a view, so an opt-in style would be an opt-in nobody
+        remembers to take, and the one un-themed surface in the product would be the one
+        that appears over everything else.
+
+        Both sit at the popup level: lighter than a card, a 12px radius, the popup shadow,
+        and a hairline border. That combination is what reads as "above the window" rather
+        than "further along in it".
+    -->
+
+    <!-- ===================== Context menu ===================== -->
+
+    <Style TargetType="ContextMenu">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Family}"/>
+        <Setter Property="FontSize" Value="{StaticResource Font.Body}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="Padding" Value="{StaticResource Space.XS}"/>
+        <Setter Property="HasDropShadow" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContextMenu">
+                    <!--
+                        The margin is the room the shadow is drawn into. A popup clips to its
+                        own bounds, so an effect with nothing around it is an effect that is
+                        cut off at the edge it is meant to soften — which is also why the
+                        framework's own HasDropShadow is off: it draws a square Win32 shadow
+                        behind these rounded corners.
+                    -->
+                    <Border Margin="8"
+                            Background="{DynamicResource PopupBrush}"
+                            BorderBrush="{DynamicResource DividerBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource Radius.L}"
+                            Padding="{TemplateBinding Padding}"
+                            Effect="{StaticResource Elevation.Popup}"
+                            Grid.IsSharedSizeScope="True"
+                            SnapsToDevicePixels="True">
+                        <ItemsPresenter/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+        A command in a menu.
+
+        Two of the four MenuItem roles are templated here: the ordinary command and the
+        submenu header. The other two (top-level bar items) have no place in this
+        application — it has no menu bar — and templating roles nothing raises would be
+        chrome written for a screen that does not exist.
+
+        The icon column is reserved whether or not an item has an icon, so a menu where one
+        command has a glyph does not indent that command's label past the others'.
+    -->
+    <Style TargetType="MenuItem">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Family}"/>
+        <Setter Property="FontSize" Value="{StaticResource Font.Body}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="Padding" Value="12,7"/>
+        <Setter Property="Margin" Value="0,1"/>
+        <Setter Property="MinHeight" Value="{StaticResource Size.Control}"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <Border x:Name="Bd"
+                            Background="Transparent"
+                            CornerRadius="{StaticResource Radius.Control}"
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="MenuIcon"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <ContentPresenter Grid.Column="0"
+                                              x:Name="Icon"
+                                              ContentSource="Icon"
+                                              Margin="12,0,0,0"
+                                              Width="{StaticResource Size.Icon}"
+                                              Height="{StaticResource Size.Icon}"
+                                              VerticalAlignment="Center"/>
+
+                            <ContentPresenter Grid.Column="1"
+                                              ContentSource="Header"
+                                              Margin="{TemplateBinding Padding}"
+                                              VerticalAlignment="Center"
+                                              RecognizesAccessKey="True"/>
+
+                            <!-- The keyboard shortcut, quieter than the command it belongs
+                                 to: it is a reminder, not a second label. -->
+                            <TextBlock Grid.Column="2"
+                                       Text="{TemplateBinding InputGestureText}"
+                                       Margin="24,0,12,0"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       FontSize="{StaticResource Font.Caption}"/>
+
+                            <Path x:Name="Chevron"
+                                  Grid.Column="3"
+                                  Width="10" Height="10"
+                                  Margin="0,0,12,0"
+                                  VerticalAlignment="Center"
+                                  Stretch="Uniform"
+                                  Data="{StaticResource Icon.ChevronDown}"
+                                  Fill="{DynamicResource TextTertiaryBrush}"
+                                  Visibility="Collapsed">
+                                <Path.RenderTransform>
+                                    <RotateTransform Angle="-90" CenterX="5" CenterY="5"/>
+                                </Path.RenderTransform>
+                            </Path>
+
+                            <Popup x:Name="PART_Popup"
+                                   Placement="Right"
+                                   AllowsTransparency="True"
+                                   PopupAnimation="Fade"
+                                   Focusable="False"
+                                   IsOpen="{TemplateBinding IsSubmenuOpen}">
+                                <Border Margin="8"
+                                        Background="{DynamicResource PopupBrush}"
+                                        BorderBrush="{DynamicResource DividerBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="{StaticResource Radius.L}"
+                                        Padding="{StaticResource Space.XS}"
+                                        Effect="{StaticResource Elevation.Popup}"
+                                        SnapsToDevicePixels="True">
+                                    <ItemsPresenter Grid.IsSharedSizeScope="True"/>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </Border>
+
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Role" Value="SubmenuHeader">
+                            <Setter TargetName="Chevron" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="Icon" Value="{x:Null}">
+                            <Setter TargetName="Icon" Property="Visibility" Value="Hidden"/>
+                        </Trigger>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Bd" Property="Background"
+                                    Value="{DynamicResource SurfaceHoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background"
+                                    Value="{DynamicResource SurfacePressedBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+        The rule between groups of commands. Keyed to the framework's own separator key, so
+        a Separator placed inside a menu picks this up while a Separator on a page keeps the
+        page rule from Surfaces.xaml — the same element, two positions, two right answers.
+    -->
+    <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+        <Setter Property="Height" Value="1"/>
+        <Setter Property="Margin" Value="12,4"/>
+        <Setter Property="Background" Value="{DynamicResource DividerBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Separator">
+                    <Border Height="{TemplateBinding Height}"
+                            Background="{TemplateBinding Background}"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================== Tooltip ===================== -->
+    <!--
+        A tooltip complements a label; it never replaces one. Anything only a tooltip says
+        is something a keyboard user is never told (`11`) — so this is styled to be quiet
+        and small on purpose, because a tooltip large enough to carry real content is a
+        tooltip carrying content that belongs on the screen.
+    -->
+    <Style TargetType="ToolTip">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Family}"/>
+        <Setter Property="FontSize" Value="{StaticResource Font.Caption}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="HasDropShadow" Value="False"/>
+        <Setter Property="MaxWidth" Value="320"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToolTip">
+                    <Border Margin="6"
+                            Background="{DynamicResource PopupBrush}"
+                            BorderBrush="{DynamicResource DividerBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource Radius.M}"
+                            Padding="10,6"
+                            Effect="{StaticResource Elevation.Popup}"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

@@ -1,0 +1,308 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        Lists: the rail that says where you can go, and the lists of things a screen works
+        on. Both answer a click, so both share one interaction language — hover, selected,
+        visible focus — because two lists in one product that answer a click differently
+        teach the user nothing.
+
+        What they do not share is their measure, which is why they are two roles rather than
+        one reused. The rail's rows are one line at a fixed width; a content row wraps and
+        carries several lines, and the day the rail changes its padding every content list
+        in the application would follow it for no reason.
+    -->
+
+    <!-- ===================== Navigation rail ===================== -->
+    <!--
+        A destination.
+
+        Quiet by design. The selected state is a slightly brighter surface plus a short
+        accent bar on the leading edge — not an accent fill, which would make the rail the
+        loudest thing in a window whose content is the point. The bar is the only place in
+        this application where accent is used as a shape rather than as a colour on
+        something, and it is 3px wide so that it reads as a marker rather than as a border.
+
+        The bar is aligned Left and mirrors on its own in an Arabic shell, because the whole
+        tree's FlowDirection is set once on the window — nothing here names a side that a
+        right-to-left reader would find on the wrong edge.
+    -->
+    <Style x:Key="NavigationList" TargetType="ListBox">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="{StaticResource Space.XS}"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Margin" Value="0,2"/>
+                    <Setter Property="Padding" Value="12,0"/>
+                    <Setter Property="MinHeight" Value="{StaticResource Size.NavItem}"/>
+                    <Setter Property="Cursor" Value="Hand"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <Grid>
+                                    <Border x:Name="Bd"
+                                            Background="Transparent"
+                                            CornerRadius="{StaticResource Radius.Control}"
+                                            SnapsToDevicePixels="True">
+                                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                                          HorizontalAlignment="Stretch"
+                                                          VerticalAlignment="Center"/>
+                                    </Border>
+
+                                    <Border x:Name="Indicator"
+                                            Width="{StaticResource Size.NavIndicator}"
+                                            Height="{StaticResource Size.NavIndicatorLength}"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Center"
+                                            Background="{DynamicResource AccentBrush}"
+                                            CornerRadius="{StaticResource Radius.Round}"
+                                            IsHitTestVisible="False"
+                                            Opacity="0"/>
+
+                                    <Border x:Name="FocusRing"
+                                            BorderBrush="Transparent"
+                                            BorderThickness="2"
+                                            CornerRadius="{StaticResource Radius.Control}"
+                                            IsHitTestVisible="False"/>
+                                </Grid>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background"
+                                                Value="{DynamicResource SurfaceHoverBrush}"/>
+                                    </Trigger>
+                                    <!--
+                                        A setter, not an animation. Which destination is
+                                        current is the one thing the rail has to be right
+                                        about, and the rail's first selection is made before
+                                        the window is shown: an animated indicator depends on
+                                        a clock that has not started yet at that moment, so
+                                        the marker would be missing on the screen the user
+                                        first sees. The hover surface can afford to fade in
+                                        because being late by a frame costs nothing; this
+                                        cannot.
+                                    -->
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="Bd" Property="Background"
+                                                Value="{DynamicResource SurfaceSelectedBrush}"/>
+                                        <Setter TargetName="Indicator" Property="Opacity" Value="1"/>
+                                    </Trigger>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Setter TargetName="FocusRing" Property="BorderBrush"
+                                                Value="{DynamicResource FocusBrush}"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+        The glyph beside a destination's name, and the name itself. Two roles rather than
+        values set on the rail's own DataTemplate, so the gap between a picture and the word
+        it introduces is decided once for the application.
+    -->
+    <Style x:Key="NavigationIcon" TargetType="Path">
+        <Setter Property="Width" Value="{StaticResource Size.IconNav}"/>
+        <Setter Property="Height" Value="{StaticResource Size.IconNav}"/>
+        <Setter Property="Stretch" Value="Uniform"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Fill" Value="{DynamicResource TextSecondaryBrush}"/>
+    </Style>
+
+    <Style x:Key="NavigationLabel" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+        <Setter Property="Margin" Value="12,0,0,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="TextWrapping" Value="NoWrap"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+
+    <!-- ===================== Selection list ===================== -->
+    <!--
+        A list whose rows are content rather than destinations: several lines each, chosen
+        to show a detail beside them.
+
+        A row is a surface inside a card, so it takes the alternate fill and no shadow — a
+        list of thirty shadowed rows is thirty render layers and a screen that looks like it
+        is coming apart. Selection is the accent tint plus an accent border, which is one
+        step louder than the rail's marker because here the selection decides what the panel
+        beside it is showing.
+    -->
+    <Style x:Key="SelectionList" TargetType="ListBox">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        <!-- Rows are recycled: a catalog is not three Packages forever. -->
+        <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
+        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Margin" Value="0,0,0,4"/>
+                    <Setter Property="Padding" Value="12,12"/>
+                    <Setter Property="MinHeight" Value="{StaticResource Size.Row}"/>
+                    <Setter Property="Cursor" Value="Hand"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <Grid>
+                                    <Border x:Name="Bd"
+                                            Background="{DynamicResource SurfaceAltBrush}"
+                                            BorderBrush="{DynamicResource DividerBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="{StaticResource Radius.Control}"
+                                            SnapsToDevicePixels="True">
+                                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                                          HorizontalAlignment="Stretch"
+                                                          VerticalAlignment="Center"/>
+                                    </Border>
+                                    <Border x:Name="FocusRing"
+                                            BorderBrush="Transparent"
+                                            BorderThickness="2"
+                                            CornerRadius="{StaticResource Radius.Control}"
+                                            IsHitTestVisible="False"/>
+                                </Grid>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background"
+                                                Value="{DynamicResource SurfaceHoverBrush}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="Bd" Property="Background"
+                                                Value="{DynamicResource AccentMutedBrush}"/>
+                                        <Setter TargetName="Bd" Property="BorderBrush"
+                                                Value="{DynamicResource AccentBrush}"/>
+                                    </Trigger>
+                                    <!-- Focus must stay visible: a keyboard user has nothing else to go on. -->
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Setter TargetName="FocusRing" Property="BorderBrush"
+                                                Value="{DynamicResource FocusBrush}"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================== Tabs ===================== -->
+    <!--
+        Two or three views of the same thing, switched in place.
+
+        Text with an accent underline, no box and no filled pill. A tab strip drawn as a row
+        of boxes is a row of buttons that happens to sit above a panel — the underline is
+        what says that the strip and the panel below it are one surface.
+
+        The underline is drawn at a constant thickness on a constant baseline, so switching
+        tabs moves nothing: a selected tab that grows a border pushes the label a pixel up
+        and the whole strip jitters as the user moves along it.
+    -->
+    <Style x:Key="FluentTabItem" TargetType="TabItem">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Family}"/>
+        <Setter Property="FontSize" Value="{StaticResource Font.Body}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+        <Setter Property="Padding" Value="4,8"/>
+        <Setter Property="Margin" Value="0,0,24,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Grid Background="Transparent">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <ContentPresenter Grid.Row="0"
+                                          ContentSource="Header"
+                                          Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          RecognizesAccessKey="True"/>
+
+                        <Border x:Name="Underline"
+                                Grid.Row="1"
+                                Height="2"
+                                Background="{DynamicResource AccentBrush}"
+                                CornerRadius="{StaticResource Radius.Round}"
+                                Opacity="0"/>
+
+                        <Border x:Name="FocusRing"
+                                Grid.RowSpan="2"
+                                BorderBrush="Transparent"
+                                BorderThickness="2"
+                                CornerRadius="{StaticResource Radius.Control}"
+                                IsHitTestVisible="False"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                            <Setter TargetName="Underline" Property="Opacity" Value="1"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusRing" Property="BorderBrush"
+                                    Value="{DynamicResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="FluentTabControl" TargetType="TabControl">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource FluentTabItem}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabControl">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <!--
+                            A StackPanel, not the TabPanel the stock template uses. TabPanel
+                            exists to wrap tabs onto several rows and to stretch them to fill
+                            a width, and both behaviours are wrong here: it truncates a header
+                            rather than letting the strip be as wide as its labels, and this
+                            strip is three or four words that should sit at their natural
+                            width and stop.
+                        -->
+                        <StackPanel Grid.Row="0"
+                                    IsItemsHost="True"
+                                    Orientation="Horizontal"
+                                    Panel.ZIndex="1"
+                                    Margin="0,0,0,16"/>
+
+                        <ContentPresenter Grid.Row="1"
+                                          ContentSource="SelectedContent"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

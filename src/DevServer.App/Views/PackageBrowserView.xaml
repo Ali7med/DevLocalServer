@@ -38,10 +38,10 @@
                     <CheckBox Grid.Column="0"
                               IsChecked="{Binding IsChosen, Mode=TwoWay}"
                               VerticalAlignment="Center"
-                              Margin="0,0,12,0"
+                              Margin="{StaticResource Space.InlineGapWideEnd}"
                               AutomationProperties.Name="{x:Static res:Strings.Browse_Show}">
                         <CheckBox.Style>
-                            <Style TargetType="CheckBox">
+                            <Style TargetType="CheckBox" BasedOn="{StaticResource FluentCheckBox}">
                                 <Setter Property="IsEnabled" Value="True"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsLocked, Mode=OneTime}" Value="True">
@@ -63,14 +63,12 @@
                             has scrolled away — would otherwise carry no kind at all.
                         -->
                         <TextBlock Text="{Binding CategoryText, Mode=OneTime}"
-                                   Style="{StaticResource CaptionText}"
-                                   Margin="0,2,0,0"/>
+                                   Style="{StaticResource CaptionText}"/>
 
-                        <TextBlock Text="{Binding Description, Mode=OneTime}"
-                                   Margin="0,6,0,0">
+                        <TextBlock Text="{Binding Description, Mode=OneTime}">
                             <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
-                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                                    <Setter Property="Margin" Value="{StaticResource Space.TightGap}"/>
                                     <Setter Property="Visibility" Value="Visible"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding HasDescription, Mode=OneTime}" Value="False">
@@ -89,7 +87,7 @@
                     -->
                     <Border Grid.Column="2"
                             Style="{StaticResource StatusChip}"
-                            Margin="12,0,0,0"
+                            Margin="{StaticResource Space.InlineGapWide}"
                             VerticalAlignment="Top">
                         <TextBlock Text="{Binding InstallStateText, Mode=OneTime}"
                                    Style="{StaticResource StatusChipText}"/>
@@ -100,21 +98,21 @@
 
         <!-- One category: the declared kind, how many are in it, and its Packages. -->
         <DataTemplate x:Key="CategoryCard" DataType="{x:Type vm:PackageCategoryGroup}">
-            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+            <Border Style="{StaticResource StackedCard}">
                 <StackPanel>
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Right"
                                    Text="{Binding CountText, Mode=OneTime}"
                                    Style="{StaticResource CaptionText}"
                                    VerticalAlignment="Center"
-                                   Margin="12,0,0,0"/>
+                                   Margin="{StaticResource Space.InlineGapWide}"/>
                         <TextBlock Text="{Binding Title, Mode=OneTime}"
-                                   Style="{StaticResource SubtitleText}"/>
+                                   Style="{StaticResource CardHeading}"/>
                     </DockPanel>
 
                     <ItemsControl ItemsSource="{Binding Entries, Mode=OneTime}"
                                   ItemTemplate="{StaticResource CatalogEntryRow}"
-                                  Margin="0,8,0,0"
+                                  Margin="{StaticResource Space.StackGap}"
                                   AutomationProperties.Name="{Binding Title, Mode=OneTime}"/>
                 </StackPanel>
             </Border>
@@ -124,7 +122,7 @@
 
     <!-- A reading page: it scrolls itself and constrains its own measure (ShellWindow.xaml). -->
     <ScrollViewer Style="{StaticResource PageScroll}">
-        <StackPanel MaxWidth="{StaticResource Size.ContentMaxWidth}" HorizontalAlignment="Left">
+        <StackPanel Style="{StaticResource PageStack}">
 
             <!-- Heading, with the way back to the list this page was opened from. -->
             <DockPanel>
@@ -133,23 +131,18 @@
                         Content="{x:Static res:Strings.Browse_Back}"
                         Command="{Binding GoBackCommand}"
                         VerticalAlignment="Top"
-                        Margin="16,0,0,0"
+                        Margin="{StaticResource Space.InlineGapWide}"
                         AutomationProperties.Name="{x:Static res:Strings.Browse_Back}"/>
                 <StackPanel>
-                    <TextBlock Text="{Binding Title}" Style="{StaticResource DisplayText}"/>
-                    <TextBlock Text="{Binding Description}"
-                               Style="{StaticResource BodyText}"
-                               Foreground="{DynamicResource TextSecondaryBrush}"
-                               Margin="0,8,0,0"
-                               MaxWidth="620"
-                               HorizontalAlignment="Left"/>
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="{Binding Description}" Style="{StaticResource PageDescription}"/>
                 </StackPanel>
             </DockPanel>
 
             <!-- Reading. It offers the way out of itself, which is the only wait on this page. -->
-            <Border Margin="0,24,0,0">
+            <Border>
                 <Border.Style>
-                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                    <Style TargetType="Border" BasedOn="{StaticResource LeadCard}">
                         <Setter Property="Visibility" Value="Collapsed"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsLoading}" Value="True">
@@ -176,9 +169,9 @@
                 went to the log, because a path or an exception must never reach a screen
                 (`11`).
             -->
-            <Border Margin="0,16,0,0">
+            <Border>
                 <Border.Style>
-                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                    <Style TargetType="Border" BasedOn="{StaticResource SectionCard}">
                         <Setter Property="Visibility" Value="Visible"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding StatusMessage}" Value="">
@@ -190,6 +183,7 @@
                 <TextBlock Text="{Binding StatusMessage}"
                            Style="{StaticResource BodyText}"
                            Foreground="{DynamicResource DangerBrush}"
+                           TextWrapping="Wrap"
                            AutomationProperties.LiveSetting="Polite"/>
             </Border>
 
@@ -198,9 +192,9 @@
                 instead of them: a repository that could not answer is the reason a Package
                 the user knows exists may be missing here (`06`).
             -->
-            <Border Margin="0,16,0,0">
+            <Border>
                 <Border.Style>
-                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                    <Style TargetType="Border" BasedOn="{StaticResource SectionCard}">
                         <Setter Property="Visibility" Value="Collapsed"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding HasNotices}" Value="True">
@@ -211,14 +205,16 @@
                 </Border.Style>
                 <StackPanel>
                     <TextBlock Text="{x:Static res:Strings.Browse_Notices_Heading}"
-                               Style="{StaticResource SubtitleText}"/>
-                    <ItemsControl ItemsSource="{Binding Notices}" Margin="0,12,0,0">
+                               Style="{StaticResource CardHeading}"/>
+                    <ItemsControl ItemsSource="{Binding Notices}"
+                                  Margin="{StaticResource Space.BlockGap}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding Mode=OneTime}"
                                            Style="{StaticResource BodyText}"
                                            Foreground="{DynamicResource WarningBrush}"
-                                           Margin="0,0,0,8"/>
+                                           TextWrapping="Wrap"
+                                           Margin="{StaticResource Space.RowGap}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -229,9 +225,9 @@
                 Read, and the catalog declares nothing. A state of its own: an empty catalog
                 and a catalog that has not loaded look identical and mean opposite things.
             -->
-            <Border Margin="0,16,0,0">
+            <Border>
                 <Border.Style>
-                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                    <Style TargetType="Border" BasedOn="{StaticResource SectionCard}">
                         <Setter Property="Visibility" Value="Collapsed"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsEmpty}" Value="True">
@@ -241,14 +237,13 @@
                     </Style>
                 </Border.Style>
                 <TextBlock Text="{x:Static res:Strings.Browse_Empty}"
-                           Style="{StaticResource BodyText}"
-                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                           Style="{StaticResource SecondaryText}"/>
             </Border>
 
             <!-- The catalog itself, one card per declared kind. -->
             <ItemsControl ItemsSource="{Binding Categories}"
                           ItemTemplate="{StaticResource CategoryCard}"
-                          Margin="0,24,0,0"
+                          Margin="{StaticResource Space.GroupGap}"
                           AutomationProperties.Name="{x:Static res:Strings.Browse_Title}"/>
 
             <!--
@@ -268,20 +263,19 @@
                 a decision that disappeared when the catalog failed to load would be missing
                 on exactly the screen a confused developer is looking at.
             -->
-            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+            <Border Style="{StaticResource StackedCard}">
                 <StackPanel>
                     <TextBlock Text="{x:Static res:Strings.Browse_Absent_Heading}"
-                               Style="{StaticResource SubtitleText}"/>
+                               Style="{StaticResource CardHeading}"/>
                     <TextBlock Text="{x:Static res:Strings.Browse_Absent_Redis}"
-                               Style="{StaticResource BodyText}"
-                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Style="{StaticResource SecondaryText}"
                                TextWrapping="Wrap"
-                               Margin="0,8,0,0"/>
+                               Margin="{StaticResource Space.StackGap}"/>
                 </StackPanel>
             </Border>
 
             <!-- What the ticks do, and the one control that commits them. -->
-            <Border Margin="0,0,0,24">
+            <Border>
                 <!--
                     Absent until there is something to apply it to. A Save button over an
                     empty page would store "nothing is chosen" from a read that failed.
@@ -298,24 +292,23 @@
                 </Border.Style>
                 <StackPanel>
                     <TextBlock Text="{x:Static res:Strings.Browse_Choose_Heading}"
-                               Style="{StaticResource SubtitleText}"/>
+                               Style="{StaticResource CardHeading}"/>
                     <TextBlock Text="{x:Static res:Strings.Browse_Choose_Explanation}"
-                               Style="{StaticResource BodyText}"
-                               Foreground="{DynamicResource TextSecondaryBrush}"
-                               Margin="0,8,0,0"/>
+                               Style="{StaticResource SecondaryText}"
+                               TextWrapping="Wrap"
+                               Margin="{StaticResource Space.StackGap}"/>
                     <TextBlock Text="{x:Static res:Strings.Browse_Choose_Installed}"
-                               Style="{StaticResource CaptionText}"
-                               Margin="0,8,0,0"/>
+                               Style="{StaticResource HeadingCaption}"/>
 
                     <Button Style="{StaticResource PrimaryButton}"
                             Content="{x:Static res:Strings.Browse_Apply}"
                             Command="{Binding ApplyChoicesCommand}"
                             HorizontalAlignment="Left"
-                            Margin="0,16,0,0"
+                            Margin="{StaticResource Space.BlockGap}"
                             AutomationProperties.Name="{x:Static res:Strings.Browse_Apply}"/>
 
                     <!-- What the save came to. Announced politely so it is heard, not only seen. -->
-                    <StackPanel Margin="0,16,0,0"
+                    <StackPanel Margin="{StaticResource Space.BlockGap}"
                                 AutomationProperties.LiveSetting="Polite">
                         <StackPanel.Style>
                             <Style TargetType="StackPanel">
@@ -328,7 +321,7 @@
                             </Style>
                         </StackPanel.Style>
 
-                        <TextBlock Text="{Binding ChoicesMessage}">
+                        <TextBlock Text="{Binding ChoicesMessage}" TextWrapping="Wrap">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
                                     <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
@@ -341,13 +334,15 @@
                             </TextBlock.Style>
                         </TextBlock>
 
-                        <ItemsControl ItemsSource="{Binding ChoicesReasons}" Margin="0,8,0,0">
+                        <ItemsControl ItemsSource="{Binding ChoicesReasons}"
+                                      Margin="{StaticResource Space.StackGap}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding Mode=OneTime}"
                                                Style="{StaticResource BodyText}"
                                                Foreground="{DynamicResource WarningBrush}"
-                                               Margin="0,0,0,8"/>
+                                               TextWrapping="Wrap"
+                                               Margin="{StaticResource Space.RowGap}"/>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

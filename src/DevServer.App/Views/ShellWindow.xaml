@@ -59,31 +59,104 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- Navigation rail -->
+        <!--
+            Navigation rail.
+
+            Its own surface level, one step off the window's ground, and no dividing line:
+            the step between the two colours is what separates the rail from the content,
+            which is how Windows 11 separates a permanent surface from a scrolling one. A
+            1px rule down the seam draws a border around the content instead — the same
+            separation, said twice, and louder than either destination in the list.
+        -->
         <Border Grid.Column="0"
                 Width="{StaticResource Size.NavRail}"
-                Background="{DynamicResource SurfaceBrush}"
-                BorderBrush="{DynamicResource DividerBrush}"
-                BorderThickness="0,0,1,0">
+                Background="{DynamicResource NavBrush}">
             <DockPanel Margin="{StaticResource Space.M}">
 
-                <StackPanel DockPanel.Dock="Top" Margin="{StaticResource Space.S}">
+                <StackPanel DockPanel.Dock="Top" Margin="{StaticResource Space.RailHeader}">
                     <TextBlock Text="{Binding Title}"
                                Style="{StaticResource TitleText}"/>
                     <TextBlock Text="{Binding Subtitle}"
                                Style="{StaticResource CaptionText}"
-                               Margin="0,4,0,0"/>
+                               Margin="{StaticResource Space.TightGap}"/>
                 </StackPanel>
 
                 <ListBox ItemsSource="{Binding NavigationItems}"
                          SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
                          Style="{StaticResource NavigationList}"
-                         Margin="0,16,0,0"
+                         Margin="{StaticResource Space.GroupGap}"
                          VerticalAlignment="Top">
                     <ListBox.ItemTemplate>
+                        <!--
+                            The glyph for a destination is decided here rather than carried
+                            on the item, because it is a fact about this window's chrome and
+                            not about the destination: a view model holding a picture is a
+                            view model holding a design token, and the rail is the only thing
+                            in the application that draws these.
+
+                            Triggered off the destination's type rather than its title. The
+                            titles are localized — matching on one would put every glyph in
+                            the rail one language change away from disappearing.
+                        -->
                         <DataTemplate DataType="{x:Type vm:NavigationItem}">
-                            <TextBlock Text="{Binding Title, Mode=OneTime}"
-                                       Style="{StaticResource BodyText}"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Path x:Name="Glyph" Style="{StaticResource NavigationIcon}"/>
+                                <TextBlock Text="{Binding Title, Mode=OneTime}"
+                                           Style="{StaticResource NavigationLabel}"/>
+                            </StackPanel>
+
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
+                                             Value="{x:Type vm:HomeViewModel}">
+                                    <Setter TargetName="Glyph" Property="Data"
+                                            Value="{StaticResource Icon.Nav.Home}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
+                                             Value="{x:Type vm:PackagesViewModel}">
+                                    <Setter TargetName="Glyph" Property="Data"
+                                            Value="{StaticResource Icon.Nav.Packages}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
+                                             Value="{x:Type vm:ServicesViewModel}">
+                                    <Setter TargetName="Glyph" Property="Data"
+                                            Value="{StaticResource Icon.Nav.Services}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
+                                             Value="{x:Type vm:EnvironmentsViewModel}">
+                                    <Setter TargetName="Glyph" Property="Data"
+                                            Value="{StaticResource Icon.Nav.Environments}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
+                                             Value="{x:Type vm:ProjectsViewModel}">
+                                    <Setter TargetName="Glyph" Property="Data"
+                                            Value="{StaticResource Icon.Nav.Projects}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
+                                             Value="{x:Type vm:DiagnosticsViewModel}">
+                                    <Setter TargetName="Glyph" Property="Data"
+                                            Value="{StaticResource Icon.Nav.Diagnostics}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
+                                             Value="{x:Type vm:SettingsViewModel}">
+                                    <Setter TargetName="Glyph" Property="Data"
+                                            Value="{StaticResource Icon.Nav.Settings}"/>
+                                </DataTrigger>
+
+                                <!--
+                                    The selected destination's glyph goes to full strength
+                                    with its label. `11` forbids meaning carried by colour
+                                    alone and this does not carry any: the surface, the accent
+                                    bar and the selection state itself already say which one
+                                    is current. It only stops the picture from staying quiet
+                                    while the word beside it does not.
+                                -->
+                                <DataTrigger Value="True"
+                                             Binding="{Binding IsSelected, Mode=OneWay,
+                                                       RelativeSource={RelativeSource AncestorType=ListBoxItem}}">
+                                    <Setter TargetName="Glyph" Property="Fill"
+                                            Value="{DynamicResource TextPrimaryBrush}"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>

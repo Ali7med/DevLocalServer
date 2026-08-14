@@ -2,27 +2,62 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!--
-        Light theme. Must define exactly the same keys as Dark.xaml.
+        Light theme. Must define exactly the same keys as Dark.xaml, in the same order and
+        for the same roles — see that file for what each role means and why.
+
         Text colours are chosen to clear 4.5:1 contrast against their own surfaces
         (11-NON_FUNCTIONAL_REQUIREMENTS.md, Usability).
+
+        The surface hierarchy inverts rather than mirrors. In dark, each level up is
+        lighter; here the card is the lightest thing on the screen and every state below it
+        steps *down* — a hover that brightened white would have nowhere to go.
     -->
 
-    <SolidColorBrush x:Key="WindowBrush" Color="#FFF6F6F6"/>
+    <!-- ===================== Surfaces ===================== -->
+
+    <SolidColorBrush x:Key="WindowBrush" Color="#FFF3F3F3"/>
+    <SolidColorBrush x:Key="NavBrush" Color="#FFF9F9F9"/>
+
     <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFFFF"/>
-    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#FFF0F0F0"/>
-    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#FFE8E8E8"/>
+    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#FFF6F6F6"/>
+
+    <SolidColorBrush x:Key="InputBrush" Color="#FFFBFBFB"/>
+    <SolidColorBrush x:Key="InputHoverBrush" Color="#FFF5F5F5"/>
+
+    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#FFF0F0F0"/>
+    <SolidColorBrush x:Key="SurfacePressedBrush" Color="#FFE6E6E6"/>
+    <SolidColorBrush x:Key="SurfaceSelectedBrush" Color="#FFEDEDED"/>
+
+    <SolidColorBrush x:Key="PopupBrush" Color="#FFF9F9F9"/>
+    <SolidColorBrush x:Key="DialogBrush" Color="#FFFFFFFF"/>
+
+    <!-- ===================== Text ===================== -->
 
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FF1A1A1A"/>
-    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FF5F5F5F"/>
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FF3B3A3E"/>
+    <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FF5F5E63"/>
+    <SolidColorBrush x:Key="TextDisabledBrush" Color="#FF9A9A9E"/>
+
     <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FFFFFFFF"/>
 
+    <!-- ===================== Accent ===================== -->
+    <!--
+        The deep Windows blue, carrying white text. The hover step is *lighter* here and
+        darker in Dark.xaml: hover moves the accent toward the surface it sits on in both,
+        which is what makes the two themes feel like one control rather than two.
+    -->
     <SolidColorBrush x:Key="AccentBrush" Color="#FF0067C0"/>
     <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF0078D4"/>
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#FF00559B"/>
+
     <SolidColorBrush x:Key="AccentMutedBrush" Color="#220067C0"/>
 
-    <SolidColorBrush x:Key="SuccessBrush" Color="#FF107C10"/>
+    <!-- ===================== Semantic ===================== -->
+
+    <SolidColorBrush x:Key="SuccessBrush" Color="#FF0F7B0F"/>
     <SolidColorBrush x:Key="WarningBrush" Color="#FF9D5D00"/>
     <SolidColorBrush x:Key="DangerBrush" Color="#FFC42B1C"/>
+    <SolidColorBrush x:Key="InfoBrush" Color="#FF005FB8"/>
 
     <!--
         Muted fills for status chips: the same role colour at low opacity, so a chip reads
@@ -30,10 +65,30 @@
         full-strength brush stays for the chip's own text and border, which is what keeps
         the label above 4.5:1 against the tint.
     -->
-    <SolidColorBrush x:Key="SuccessMutedBrush" Color="#22107C10"/>
+    <SolidColorBrush x:Key="SuccessMutedBrush" Color="#220F7B0F"/>
     <SolidColorBrush x:Key="WarningMutedBrush" Color="#229D5D00"/>
+    <SolidColorBrush x:Key="DangerMutedBrush" Color="#22C42B1C"/>
+    <SolidColorBrush x:Key="InfoMutedBrush" Color="#22005FB8"/>
 
-    <SolidColorBrush x:Key="DividerBrush" Color="#FFDCDCDC"/>
+    <!-- ===================== Interaction overlays ===================== -->
+    <!--
+        See Dark.xaml for what these are and why they are a layer rather than a fill.
+
+        Both are black here. A white wash over a white card is invisible, so in this theme
+        hover darkens and pressed darkens further — the direction inverts, the mechanism and
+        the ranking (pressed reads deeper than hover) do not.
+    -->
+    <SolidColorBrush x:Key="OverlayHoverBrush" Color="#0A000000"/>
+    <SolidColorBrush x:Key="OverlayPressedBrush" Color="#16000000"/>
+
+    <!-- ===================== Lines ===================== -->
+
+    <SolidColorBrush x:Key="DividerBrush" Color="#FFE3E3E5"/>
+    <SolidColorBrush x:Key="BorderStrongBrush" Color="#FFCECED2"/>
+
     <SolidColorBrush x:Key="FocusBrush" Color="#FF0067C0"/>
+
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#FFB2B2B6"/>
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#FF86868A"/>
 
 </ResourceDictionary>

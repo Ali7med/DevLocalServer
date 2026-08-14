@@ -1,0 +1,234 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        Buttons: one shape, five roles.
+
+        Every button in the application shares BaseButton's template — the same radius, the
+        same height, the same hover wash, the same focus ring — and differs only in the fill
+        and the line its role gives it. That is the whole reason a screen with a primary
+        action, an outlined action and a link on it reads as one toolbar rather than as
+        three controls that happen to be adjacent.
+
+        No 3D, no gradient, no inner highlight, no drop shadow. A Fluent button is a flat
+        rounded rectangle that changes tone when the pointer is over it; everything else is
+        the aesthetic of a decade ago.
+    -->
+
+    <!-- ===================== Base ===================== -->
+    <!--
+        The shape and every state, once.
+
+        Hover and pressed are an overlay faded in over the fill rather than a second fill
+        swapped in. The fill comes from a shared frozen brush and cannot be animated; the
+        overlay's Opacity can, which is what buys the ~100ms transition without a brush
+        clone per button. It also means a role only has to declare its resting colours —
+        the two interaction states follow from them for free.
+
+        The focus ring is a sibling drawn over the button's own edge, not a thickening of
+        that edge. A border that grows on focus re-runs layout and nudges everything beside
+        it by a pixel, which is visible as a twitch when tabbing along a row of buttons.
+    -->
+    <Style x:Key="BaseButton" TargetType="Button">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Family}"/>
+        <Setter Property="FontSize" Value="{StaticResource Font.Body}"/>
+        <Setter Property="Padding" Value="16,6"/>
+        <Setter Property="MinWidth" Value="88"/>
+        <Setter Property="MinHeight" Value="{StaticResource Size.Control}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+
+        <!-- The template draws its own, and WPF's dotted rectangle belongs to no theme. -->
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{StaticResource Radius.Control}"
+                                SnapsToDevicePixels="True">
+                            <Grid>
+                                <Border x:Name="Overlay"
+                                        Background="{DynamicResource OverlayHoverBrush}"
+                                        CornerRadius="{StaticResource Radius.Control}"
+                                        Opacity="0"/>
+                                <ContentPresenter Margin="{TemplateBinding Padding}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                  SnapsToDevicePixels="True"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Focus must stay visible: a keyboard user has nothing else to go on. -->
+                        <Border x:Name="FocusRing"
+                                BorderBrush="Transparent"
+                                BorderThickness="2"
+                                CornerRadius="{StaticResource Radius.Control}"
+                                IsHitTestVisible="False"/>
+                    </Grid>
+
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Overlay"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="1"
+                                                         Duration="{StaticResource Motion.Hover}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Overlay"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="0"
+                                                         Duration="{StaticResource Motion.Hover}"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+
+                        <!--
+                            Pressed swaps the wash rather than fading a second one in. The
+                            press has to register on the frame the mouse goes down, and an
+                            animation that takes even a tenth of a second to arrive reads as
+                            a button that did not accept the click.
+                        -->
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Overlay" Property="Background"
+                                    Value="{DynamicResource OverlayPressedBrush}"/>
+                            <Setter TargetName="Overlay" Property="Opacity" Value="1"/>
+                        </Trigger>
+
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusRing" Property="BorderBrush"
+                                    Value="{DynamicResource FocusBrush}"/>
+                        </Trigger>
+
+                        <!--
+                            Disabled keeps the button's structure and drops its contrast, so
+                            the label still says what the action would have been. Opacity
+                            rather than a disabled fill: it dims the border and the text with
+                            the surface, which no single brush swap does.
+                        -->
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===================== Roles ===================== -->
+
+    <!--
+        The action the user came to the screen to perform. One per screen: a second filled
+        accent button does not make the first louder, it makes both quiet.
+    -->
+    <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+
+    <!--
+        Everything else with a word on it. Outlined rather than filled, which is what leaves
+        the primary action the only filled thing in the row.
+    -->
+    <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+        <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}"/>
+    </Style>
+
+    <!--
+        The role for an action that removes something the user has.
+
+        Outlined rather than filled: a destructive action should be legible as destructive
+        and should not be the loudest thing on the screen, because the loudest thing is what
+        gets clicked by accident. The approval dialog is what actually protects it — this
+        only has to make sure nobody presses it thinking it is Install.
+    -->
+    <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+    </Style>
+
+    <!--
+        No fill and no line until the pointer arrives — the Fluent "subtle" role. For an
+        action that lives in a toolbar or beside content it acts on, where a row of outlined
+        buttons would draw more attention to the chrome than to the thing being worked on.
+    -->
+    <Style x:Key="SubtleButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+
+    <!--
+        The role for an action whose label is a picture.
+
+        Subtle rather than outlined: an icon inside a box reads as a physical button, and a
+        toolbar of them reads as a machine panel. What also changes is the measure —
+        BaseButton reserves 88px for a word, which around a 16px glyph is a button that looks
+        broken. Square instead, at the shared control height, so it lines up with the
+        labelled buttons it stands next to.
+
+        A view using this MUST set AutomationProperties.Name. There is no text to fall back
+        on, so without it the control is unreachable by name to a screen reader — which is
+        the whole cost of choosing a picture over a word.
+    -->
+    <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource SubtleButton}">
+        <Setter Property="MinWidth" Value="{StaticResource Size.Control}"/>
+        <Setter Property="Width" Value="{StaticResource Size.Control}"/>
+        <Setter Property="Height" Value="{StaticResource Size.Control}"/>
+        <Setter Property="Padding" Value="0"/>
+    </Style>
+
+    <!--
+        The role for "there is more about this somewhere else".
+
+        A button rather than a Hyperlink, because what it does is raise a command and the
+        destination is the navigation service's decision — a Hyperlink invites a URI, and
+        nothing in this application navigates to one. No border and no fill, so it reads as
+        a link and does not compete with the actions around it; the accent colour is not the
+        only carrier, because the label is a sentence that says where it goes.
+    -->
+    <Style x:Key="LinkButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="0,4"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    </Style>
+
+    <!--
+        The role for a quick action in a side column: a full-width row the user reads down.
+
+        SecondaryButton's measure is wrong for it — a column of centred labels at 88px
+        minimum reads as a keypad rather than as a list of places to go — so this stretches
+        and aligns its label to the leading edge, which mirrors with the shell.
+    -->
+    <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="MinHeight" Value="{StaticResource Size.ControlLarge}"/>
+        <Setter Property="Padding" Value="12,8"/>
+    </Style>
+
+</ResourceDictionary>

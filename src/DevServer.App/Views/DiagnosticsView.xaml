@@ -17,6 +17,11 @@
 
     <UserControl.Resources>
 
+        <!--
+            A finding's severity, in the colour of what it means — and in the word too. The
+            text is the Severity itself, so the colour is a second channel over a label that
+            already says it (`11`), never the only one.
+        -->
         <Style x:Key="SeverityText" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Severity}" Value="Warning">
@@ -31,8 +36,13 @@
             </Style.Triggers>
         </Style>
 
+        <!--
+            One finding. A row rather than a card: these arrive as a list of several, and a
+            list of shadowed cards is a screen coming apart — ListRow is the card's surface
+            without the elevation, which is what a surface inside another surface should be.
+        -->
         <DataTemplate x:Key="FindingRow" DataType="{x:Type vm:DiagnosticFindingItem}">
-            <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+            <Border Style="{StaticResource ListRow}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -40,10 +50,9 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0">
-                        <TextBlock Text="{Binding CategoryLabel}" Style="{StaticResource FieldLabel}"/>
+                        <TextBlock Text="{Binding CategoryLabel}" Style="{StaticResource CaptionText}"/>
                         <TextBlock Text="{Binding Description}"
-                                   Style="{StaticResource BodyText}"
-                                   TextWrapping="Wrap"/>
+                                   Style="{StaticResource HeadingBody}"/>
                         <TextBlock Text="{Binding Component}" Style="{StaticResource PathText}"/>
                         <TextBlock Text="{Binding Severity}" Style="{StaticResource SeverityText}"/>
                     </StackPanel>
@@ -51,6 +60,7 @@
                     <Button Grid.Column="1"
                             Content="{x:Static res:Strings.Diagnostics_Repair}"
                             VerticalAlignment="Top"
+                            Margin="{StaticResource Space.InlineGapWide}"
                             Command="{Binding DataContext.RepairCommand,
                                       RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                             CommandParameter="{Binding}">
@@ -69,27 +79,28 @@
             </Border>
         </DataTemplate>
 
+        <!--
+            A category that could not be assessed. Deliberately not a row: it is not a
+            finding, and drawing it on the same surface would make "we could not look" read
+            as "we looked and found this".
+        -->
         <DataTemplate x:Key="NotAssessedRow" DataType="{x:Type vm:UnassessedCategoryItem}">
-            <StackPanel Margin="0,0,0,8">
-                <TextBlock Text="{Binding CategoryLabel}" Style="{StaticResource FieldLabel}"/>
-                <TextBlock Text="{Binding Reason}"
-                           Style="{StaticResource CaptionText}"
-                           Foreground="{DynamicResource TextSecondaryBrush}"
-                           TextWrapping="Wrap"/>
+            <StackPanel Margin="{StaticResource Space.RowGap}">
+                <TextBlock Text="{Binding CategoryLabel}" Style="{StaticResource BodyText}"/>
+                <TextBlock Text="{Binding Reason}" Style="{StaticResource CaptionText}"/>
             </StackPanel>
         </DataTemplate>
 
         <DataTemplate x:Key="RunRow" DataType="{x:Type vm:DiagnosticRunSummaryItem}">
-            <Grid Margin="0,0,0,4">
+            <Grid Margin="{StaticResource Space.RowGapTight}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Text="{Binding CompletedAt}" Style="{StaticResource CaptionText}"/>
                 <TextBlock Grid.Column="1"
-                           Margin="12,0,0,0"
-                           Style="{StaticResource CaptionText}"
-                           Foreground="{DynamicResource TextSecondaryBrush}">
+                           Margin="{StaticResource Space.InlineGapWide}"
+                           Style="{StaticResource CaptionText}">
                     <Run Text="{Binding FindingCount, Mode=OneWay}"/>
                     <Run Text="{x:Static res:Strings.Diagnostics_RecentRuns_Findings}"/>
                     <Run Text="{Binding NotAssessedCount, Mode=OneWay}"/>
@@ -101,33 +112,30 @@
     </UserControl.Resources>
 
     <ScrollViewer Style="{StaticResource PageScroll}">
-        <StackPanel MaxWidth="{StaticResource Size.ContentMaxWidth}" HorizontalAlignment="Left">
+        <StackPanel Style="{StaticResource PageStack}">
 
-            <TextBlock Text="{Binding Title}" Style="{StaticResource DisplayText}"/>
-            <TextBlock Text="{Binding Description}"
-                       Style="{StaticResource BodyText}"
-                       Foreground="{DynamicResource TextSecondaryBrush}"
-                       Margin="0,8,0,0"
-                       MaxWidth="620"
-                       HorizontalAlignment="Left"/>
+            <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{Binding Description}" Style="{StaticResource PageDescription}"/>
 
-            <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+            <StackPanel Style="{StaticResource ActionRow}">
                 <Button Content="{x:Static res:Strings.Diagnostics_Run}"
                         Command="{Binding RunCommand}"
                         Style="{StaticResource PrimaryButton}"/>
             </StackPanel>
 
+            <!-- Why a run did not happen, or did not finish. A fault, so it is coloured. -->
             <TextBlock Text="{Binding StatusMessage}"
-                       Style="{StaticResource BodyText}"
-                       Foreground="{DynamicResource WarningBrush}"
-                       Margin="0,12,0,0"
-                       TextWrapping="Wrap"/>
+                       Style="{StaticResource StatusLine}"
+                       Foreground="{DynamicResource WarningBrush}"/>
 
+            <!--
+                Nothing was found. Said in words, because a screen that reports a clean run
+                by showing an empty space is indistinguishable from one that failed to run.
+            -->
             <TextBlock Text="{x:Static res:Strings.Diagnostics_Clean}"
-                       Foreground="{DynamicResource SuccessBrush}"
-                       Margin="0,20,0,0">
+                       Foreground="{DynamicResource SuccessBrush}">
                 <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyState}">
                         <Setter Property="Visibility" Value="Collapsed"/>
                         <Style.Triggers>
                             <MultiDataTrigger>
@@ -143,11 +151,10 @@
             </TextBlock>
 
             <!-- Findings. -->
-            <ItemsControl Margin="0,20,0,0"
-                          ItemsSource="{Binding Findings}"
+            <ItemsControl ItemsSource="{Binding Findings}"
                           ItemTemplate="{StaticResource FindingRow}">
                 <ItemsControl.Style>
-                    <Style TargetType="ItemsControl">
+                    <Style TargetType="ItemsControl" BasedOn="{StaticResource RowList}">
                         <Setter Property="Visibility" Value="Collapsed"/>
                         <Style.Triggers>
                             <Trigger Property="HasItems" Value="True">
@@ -159,10 +166,10 @@
             </ItemsControl>
 
             <!-- Not assessed. -->
-            <StackPanel Margin="0,12,0,0">
+            <StackPanel>
                 <StackPanel.Style>
                     <Style TargetType="StackPanel">
-                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Setter Property="Visibility" Value="Visible"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding NotAssessed.Count}" Value="0">
                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -171,17 +178,17 @@
                     </Style>
                 </StackPanel.Style>
                 <TextBlock Text="{x:Static res:Strings.Diagnostics_NotAssessed_Heading}"
-                           Style="{StaticResource SubtitleText}"/>
+                           Style="{StaticResource SectionHeading}"/>
                 <ItemsControl ItemsSource="{Binding NotAssessed}"
                               ItemTemplate="{StaticResource NotAssessedRow}"
-                              Margin="0,8,0,0"/>
+                              Margin="{StaticResource Space.StackGap}"/>
             </StackPanel>
 
             <!-- Recent runs (T-502). -->
-            <Border Margin="0,24,0,0">
+            <Border>
                 <Border.Style>
-                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
-                        <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style TargetType="Border" BasedOn="{StaticResource SectionCard}">
+                        <Setter Property="Visibility" Value="Visible"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding RecentRuns.Count}" Value="0">
                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -191,10 +198,10 @@
                 </Border.Style>
                 <StackPanel>
                     <TextBlock Text="{x:Static res:Strings.Diagnostics_RecentRuns_Heading}"
-                               Style="{StaticResource SubtitleText}"/>
+                               Style="{StaticResource CardHeading}"/>
                     <ItemsControl ItemsSource="{Binding RecentRuns}"
                                   ItemTemplate="{StaticResource RunRow}"
-                                  Margin="0,8,0,0"/>
+                                  Margin="{StaticResource Space.StackGap}"/>
                 </StackPanel>
             </Border>
 

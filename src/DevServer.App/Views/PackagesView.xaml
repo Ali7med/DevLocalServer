@@ -40,7 +40,7 @@
     <UserControl.Resources>
 
         <DataTemplate x:Key="ConfigurationValueRow" DataType="{x:Type vm:ConfigurationValueItem}">
-            <Grid Margin="0,0,0,6">
+            <Grid Margin="{StaticResource Space.RowGap}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -152,7 +152,7 @@
                 <Path Grid.Row="0" Grid.RowSpan="4" Grid.Column="0"
                       Style="{StaticResource PackageIcon}"
                       VerticalAlignment="Top"
-                      Margin="0,0,12,0"/>
+                      Margin="{StaticResource Space.InlineGapWideEnd}"/>
 
                 <TextBlock Grid.Row="0" Grid.Column="1"
                            Text="{Binding Name, Mode=OneTime}"
@@ -162,7 +162,7 @@
 
                 <Border Grid.Row="0" Grid.Column="2"
                         Style="{StaticResource PackageChip}"
-                        Margin="8,0,0,0">
+                        Margin="{StaticResource Space.InlineGap}">
                     <TextBlock Text="{Binding InstallStateText, Mode=OneTime}"
                                Style="{StaticResource PackageChipText}"/>
                 </Border>
@@ -170,7 +170,7 @@
                 <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
                            Text="{Binding TypeText, Mode=OneTime}"
                            Style="{StaticResource CaptionText}"
-                           Margin="0,2,0,0"/>
+                           Margin="{StaticResource Space.TightGap}"/>
 
                 <!--
                     Progress, on the row itself. An operation runs against the selected
@@ -188,7 +188,7 @@
                     own caption — the text appeared struck out. Stacking them is the fix and
                     the shape: a bar with a line under it is one thing read top to bottom.
                 -->
-                <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,10,0,2">
+                <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="{StaticResource Space.StackGap}">
                     <StackPanel.Style>
                         <Style TargetType="StackPanel">
                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -215,9 +215,8 @@
 
                     <TextBlock Text="{Binding DataContext.OperationProgress.Text, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"
                                Style="{StaticResource CaptionText}"
-                               Foreground="{DynamicResource TextSecondaryBrush}"
                                TextTrimming="CharacterEllipsis"
-                               Margin="0,6,0,0"/>
+                               Margin="{StaticResource Space.StackGap}"/>
                 </StackPanel>
 
                 <!--
@@ -227,17 +226,17 @@
                 -->
                 <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
                             Orientation="Horizontal"
-                            Margin="0,8,0,0">
+                            Margin="{StaticResource Space.StackGap}">
 
                     <StackPanel Orientation="Horizontal"
                                 Style="{StaticResource WhenInstalled}"
-                                Margin="0,0,16,0">
+                                Margin="{StaticResource Space.InlineGapWideEnd}">
                         <TextBlock Text="{x:Static res:Strings.Packages_Field_InstalledVersion}"
                                    Style="{StaticResource CaptionText}"/>
                         <TextBlock Text="{Binding InstalledVersion, Mode=OneTime}"
                                    Style="{StaticResource PathText}"
                                    Foreground="{DynamicResource TextPrimaryBrush}"
-                                   Margin="6,0,0,0"/>
+                                   Margin="{StaticResource Space.InlineGap}"/>
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal">
@@ -255,7 +254,7 @@
                                    Style="{StaticResource CaptionText}"/>
                         <TextBlock Text="{Binding LatestVersion, Mode=OneTime}"
                                    Style="{StaticResource PathText}"
-                                   Margin="6,0,0,0"/>
+                                   Margin="{StaticResource Space.InlineGap}"/>
                     </StackPanel>
 
                 </StackPanel>
@@ -280,14 +279,14 @@
                     <Border DockPanel.Dock="Right"
                             Style="{StaticResource PackageChip}"
                             VerticalAlignment="Top"
-                            Margin="16,4,0,0">
+                            Margin="{StaticResource Space.ColumnGap}">
                         <TextBlock Text="{Binding InstallStateText, Mode=OneTime}"
                                    Style="{StaticResource PackageChipText}"/>
                     </Border>
                     <TextBlock Text="{Binding Name, Mode=OneTime}" Style="{StaticResource TitleText}"/>
                 </DockPanel>
 
-                <TextBlock Text="{Binding Description, Mode=OneTime}" Margin="0,8,0,0">
+                <TextBlock Text="{Binding Description, Mode=OneTime}" Margin="{StaticResource Space.StackGap}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
                             <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
@@ -307,7 +306,7 @@
                     are the first thing under the name because they are what the four
                     operations below act on.
                 -->
-                <Grid Margin="0,20,0,0">
+                <Grid Margin="{StaticResource Space.GroupGap}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="*"/>
@@ -317,7 +316,7 @@
                         <TextBlock Text="{x:Static res:Strings.Packages_Field_InstalledVersion}"
                                    Style="{StaticResource CaptionText}"/>
                         <TextBlock Text="{x:Static res:Strings.Packages_NotInstalled}"
-                                   Margin="0,4,0,0">
+                                   Margin="{StaticResource Space.TightGap}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
                                     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
@@ -330,7 +329,7 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
-                        <TextBlock Text="{Binding InstalledVersion, Mode=OneTime}" Margin="0,4,0,0">
+                        <TextBlock Text="{Binding InstalledVersion, Mode=OneTime}" Margin="{StaticResource Space.TightGap}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource PathText}">
                                     <Setter Property="FontSize" Value="{StaticResource Font.Subtitle}"/>
@@ -351,7 +350,7 @@
                                    Style="{StaticResource CaptionText}"
                                    ToolTip="{x:Static res:Strings.Packages_LatestNote}"/>
                         <TextBlock Text="{x:Static res:Strings.Packages_None}"
-                                   Margin="0,4,0,0">
+                                   Margin="{StaticResource Space.TightGap}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
                                     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
@@ -364,7 +363,7 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
-                        <TextBlock Text="{Binding LatestVersion, Mode=OneTime}" Margin="0,4,0,0">
+                        <TextBlock Text="{Binding LatestVersion, Mode=OneTime}" Margin="{StaticResource Space.TightGap}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource PathText}">
                                     <Setter Property="FontSize" Value="{StaticResource Font.Subtitle}"/>
@@ -400,7 +399,7 @@
                     </TextBlock.Style>
                 </TextBlock>
 
-                <StackPanel Margin="0,8,0,0">
+                <StackPanel Margin="{StaticResource Space.StackGap}">
                     <StackPanel.Style>
                         <Style TargetType="StackPanel">
                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -415,12 +414,12 @@
                                Style="{StaticResource CaptionText}"/>
                     <TextBlock Text="{Binding UpdateVersion, Mode=OneTime}"
                                Style="{StaticResource PathText}"
-                               Margin="0,4,0,0"/>
+                               Margin="{StaticResource Space.TightGap}"/>
                 </StackPanel>
 
                 <!-- Kind and lifecycle state. Below the versions: they describe the
                      Package, while the versions describe this machine. -->
-                <Grid Margin="0,16,0,0">
+                <Grid Margin="{StaticResource Space.BlockGap}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="*"/>
@@ -431,7 +430,7 @@
                                    Style="{StaticResource CaptionText}"/>
                         <TextBlock Text="{Binding TypeText, Mode=OneTime}"
                                    Style="{StaticResource FieldValue}"
-                                   Margin="0,4,0,0"/>
+                                   Margin="{StaticResource Space.TightGap}"/>
                     </StackPanel>
 
                     <!-- State — `13` slice 2.12, observable in the application. -->
@@ -440,7 +439,7 @@
                                    Style="{StaticResource CaptionText}"/>
                         <TextBlock Text="{Binding StateText, Mode=OneTime}"
                                    Style="{StaticResource FieldValue}"
-                                   Margin="0,4,0,0"/>
+                                   Margin="{StaticResource Space.TightGap}"/>
                     </StackPanel>
                 </Grid>
 
@@ -482,7 +481,7 @@
                 <TextBlock Text="{Binding Version, Mode=OneTime}"
                            Style="{StaticResource PathText}"
                            Foreground="{DynamicResource TextPrimaryBrush}"/>
-                <TextBlock Text="{Binding AvailabilityText, Mode=OneTime}" Margin="0,2,0,0">
+                <TextBlock Text="{Binding AvailabilityText, Mode=OneTime}" Margin="{StaticResource Space.TightGap}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
                             <!-- Warning, not danger: a version that cannot be had is a
@@ -496,7 +495,7 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
-                <TextBlock Text="{x:Static res:Strings.Packages_Cached}" Margin="0,2,0,0">
+                <TextBlock Text="{x:Static res:Strings.Packages_Cached}" Margin="{StaticResource Space.TightGap}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -530,7 +529,7 @@
                     Content="{x:Static res:Strings.Packages_Refresh}"
                     Command="{Binding LoadCommand}"
                     VerticalAlignment="Top"
-                    Margin="16,0,0,0"
+                    Margin="{StaticResource Space.ColumnGap}"
                     AutomationProperties.Name="{x:Static res:Strings.Packages_Refresh}"/>
 
             <!--
@@ -546,14 +545,14 @@
                     Content="{x:Static res:Strings.Packages_Search}"
                     Command="{Binding LoadCommand}"
                     VerticalAlignment="Top"
-                    Margin="8,0,0,0"
+                    Margin="{StaticResource Space.InlineGap}"
                     AutomationProperties.Name="{x:Static res:Strings.Packages_Search}"/>
             <TextBox DockPanel.Dock="Right"
                      Text="{Binding SearchTerm, UpdateSourceTrigger=PropertyChanged}"
                      Style="{StaticResource ValueInput}"
                      Width="220"
                      VerticalAlignment="Top"
-                     Margin="16,0,0,0"
+                     Margin="{StaticResource Space.ColumnGap}"
                      AutomationProperties.Name="{x:Static res:Strings.Packages_SearchTerm_Placeholder}">
                 <TextBox.InputBindings>
                     <KeyBinding Key="Return" Command="{Binding LoadCommand}"/>
@@ -576,7 +575,7 @@
                     Style="{StaticResource IconButton}"
                     Command="{Binding BrowseCatalogCommand}"
                     VerticalAlignment="Top"
-                    Margin="16,0,0,0"
+                    Margin="{StaticResource Space.ColumnGap}"
                     ToolTip="{x:Static res:Strings.Packages_Browse}"
                     AutomationProperties.Name="{x:Static res:Strings.Packages_Browse}">
                 <Path Data="{StaticResource Icon.Categories}"
@@ -586,20 +585,16 @@
                       Stretch="Uniform"/>
             </Button>
             <StackPanel>
-                <TextBlock Text="{Binding Title}" Style="{StaticResource DisplayText}"/>
+                <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
                 <TextBlock Text="{Binding Description}"
-                           Style="{StaticResource BodyText}"
-                           Foreground="{DynamicResource TextSecondaryBrush}"
-                           Margin="0,8,0,0"
-                           MaxWidth="620"
-                           HorizontalAlignment="Left"/>
+                           Style="{StaticResource PageDescription}"/>
             </StackPanel>
         </DockPanel>
 
         <StackPanel Grid.Row="1">
 
             <!-- Reading. It offers the way out of itself, which is the only wait on this screen. -->
-            <Border Margin="0,24,0,0">
+            <Border Margin="{StaticResource Space.GroupGap}">
                 <Border.Style>
                     <Style TargetType="Border" BasedOn="{StaticResource Card}">
                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -628,7 +623,7 @@
                 went to the log, because a path or an exception must never reach a screen
                 (`11`).
             -->
-            <Border Margin="0,16,0,0">
+            <Border Margin="{StaticResource Space.BlockGap}">
                 <Border.Style>
                     <Style TargetType="Border" BasedOn="{StaticResource Card}">
                         <Setter Property="Visibility" Value="Visible"/>
@@ -651,7 +646,7 @@
                 knows exists may be missing, and the rest of the catalog is still worth
                 showing (`06`).
             -->
-            <Border Margin="0,16,0,0">
+            <Border Margin="{StaticResource Space.BlockGap}">
                 <Border.Style>
                     <Style TargetType="Border" BasedOn="{StaticResource Card}">
                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -665,13 +660,13 @@
                 <StackPanel>
                     <TextBlock Text="{x:Static res:Strings.Packages_Notices_Heading}"
                                Style="{StaticResource SubtitleText}"/>
-                    <ItemsControl ItemsSource="{Binding Notices}" Margin="0,12,0,0">
+                    <ItemsControl ItemsSource="{Binding Notices}" Margin="{StaticResource Space.ItemGap}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding Mode=OneTime}"
                                            Style="{StaticResource BodyText}"
                                            Foreground="{DynamicResource WarningBrush}"
-                                           Margin="0,0,0,8"/>
+                                           Margin="{StaticResource Space.RowGap}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -682,7 +677,7 @@
                 Read, and the catalog holds nothing. A state of its own: an empty list and a
                 list that has not loaded look identical and mean opposite things.
             -->
-            <Border Margin="0,16,0,0">
+            <Border Margin="{StaticResource Space.BlockGap}">
                 <Border.Style>
                     <Style TargetType="Border" BasedOn="{StaticResource Card}">
                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -694,8 +689,7 @@
                     </Style>
                 </Border.Style>
                 <TextBlock Text="{x:Static res:Strings.Packages_Empty}"
-                           Style="{StaticResource BodyText}"
-                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                           Style="{StaticResource SecondaryText}"/>
             </Border>
 
         </StackPanel>
@@ -706,7 +700,7 @@
             catalog does not push the operations off the window and a long detail does not
             scroll the list out of reach.
         -->
-        <Grid Grid.Row="2" Margin="0,16,0,0">
+        <Grid Grid.Row="2" Margin="{StaticResource Space.BlockGap}">
             <Grid.Style>
                 <Style TargetType="Grid">
                     <Setter Property="Visibility" Value="Visible"/>
@@ -733,7 +727,7 @@
                 <TextBlock DockPanel.Dock="Top"
                            Text="{x:Static res:Strings.Packages_List_Heading}"
                            Style="{StaticResource SubtitleText}"
-                           Margin="0,0,0,12"/>
+                           Margin="{StaticResource Space.CardGap}"/>
 
                 <!--
                     Which Packages the list shows. Docked under the list rather than behind a
@@ -742,8 +736,8 @@
                 -->
                 <Expander DockPanel.Dock="Bottom"
                           Header="{x:Static res:Strings.Packages_Choose_Heading}"
-                          Margin="0,12,0,0">
-                    <StackPanel Margin="0,8,0,0">
+                          Margin="{StaticResource Space.ItemGap}">
+                    <StackPanel Margin="{StaticResource Space.StackGap}">
                         <ItemsControl ItemsSource="{Binding CatalogChoices}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -755,7 +749,7 @@
                                     -->
                                     <CheckBox Content="{Binding Name, Mode=OneTime}"
                                               IsChecked="{Binding IsChosen, Mode=TwoWay}"
-                                              Margin="0,0,0,6">
+                                              Margin="{StaticResource Space.RowGap}">
                                         <CheckBox.Style>
                                             <Style TargetType="CheckBox">
                                                 <Setter Property="IsEnabled" Value="True"/>
@@ -773,9 +767,8 @@
 
                         <TextBlock Text="{x:Static res:Strings.Packages_Choose_Installed}"
                                    Style="{StaticResource CaptionText}"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                    TextWrapping="Wrap"
-                                   Margin="0,4,0,8"/>
+                                   Margin="{StaticResource Space.TightGap}"/>
 
                         <Button Style="{StaticResource SecondaryButton}"
                                 Content="{x:Static res:Strings.Packages_Choose_Apply}"
@@ -798,7 +791,7 @@
                           VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled"
                           Focusable="False"
-                          Margin="16,0,0,0"
+                          Margin="{StaticResource Space.ColumnGap}"
                           pres:PanelScrolling.OwnsWheel="True">
                 <Border Style="{StaticResource Card}" VerticalAlignment="Top">
                     <StackPanel>
@@ -826,7 +819,7 @@
                             to reach a command, and the choice would be lost every time the
                             row was rebuilt.
                         -->
-                        <StackPanel Margin="0,24,0,0">
+                        <StackPanel Margin="{StaticResource Space.GroupGap}">
                             <StackPanel.Style>
                                 <Style TargetType="StackPanel">
                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -840,7 +833,7 @@
 
                             <Border Background="{DynamicResource DividerBrush}"
                                     Height="1"
-                                    Margin="0,0,0,20"/>
+                                    Margin="{StaticResource Space.CardGap}"/>
 
                             <TextBlock Text="{x:Static res:Strings.Packages_Actions_Heading}"
                                        Style="{StaticResource SubtitleText}"/>
@@ -860,7 +853,7 @@
                                 would invite the user to look for a control that is not
                                 there.
                             -->
-                            <StackPanel Margin="0,20,0,0">
+                            <StackPanel Margin="{StaticResource Space.GroupGap}">
                                 <StackPanel.Style>
                                     <Style TargetType="StackPanel">
                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -876,12 +869,12 @@
                                            Style="{StaticResource FieldLabel}"/>
                                 <TextBlock Text="{x:Static res:Strings.Packages_Values_Note}"
                                            Style="{StaticResource CaptionText}"
-                                           Margin="0,0,0,8"/>
+                                           Margin="{StaticResource Space.RowGap}"/>
 
                                 <ItemsControl ItemsSource="{Binding RequiredValues}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate DataType="{x:Type vm:PackageValue}">
-                                            <StackPanel Margin="0,0,0,12">
+                                            <StackPanel Margin="{StaticResource Space.CardGap}">
                                                 <!--
                                                     The label is prose and follows the
                                                     shell's direction; the field is a
@@ -890,7 +883,7 @@
                                                 -->
                                                 <TextBlock Text="{Binding Label}"
                                                            Style="{StaticResource FieldValue}"
-                                                           Margin="0,0,0,4"/>
+                                                           Margin="{StaticResource Space.RowGapTight}"/>
                                                 <!--
                                                     Updated on every keystroke rather than
                                                     on losing focus, because the buttons
@@ -913,7 +906,7 @@
                                     cause the user can act on without leaving the screen.
                                 -->
                                 <TextBlock Text="{x:Static res:Strings.Packages_Values_Incomplete}"
-                                           Margin="0,0,0,4">
+                                           Margin="{StaticResource Space.RowGapTight}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
                                             <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
@@ -937,7 +930,7 @@
                             <Button Content="{x:Static res:Strings.Packages_Discover}"
                                     Command="{Binding DiscoverCommand}"
                                     HorizontalAlignment="Left"
-                                    Margin="0,0,0,12"
+                                    Margin="{StaticResource Space.CardGap}"
                                     Style="{StaticResource SecondaryButton}"
                                     AutomationProperties.Name="{x:Static res:Strings.Packages_Discover}"/>
 
@@ -959,8 +952,8 @@
                                        Style="{StaticResource FieldLabel}"/>
                             <TextBlock Text="{Binding SelectedPackage.ObtainabilitySummary}"
                                        Style="{StaticResource CaptionText}"
-                                       Margin="0,0,0,8"/>
-                            <TextBlock Text="{x:Static res:Strings.Packages_Versions_None}" Margin="0,0,0,8">
+                                       Margin="{StaticResource Space.RowGap}"/>
+                            <TextBlock Text="{x:Static res:Strings.Packages_Versions_None}" Margin="{StaticResource Space.RowGap}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
                                         <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
@@ -989,7 +982,7 @@
                             <Button Content="{x:Static res:Strings.Packages_Install}"
                                     Command="{Binding InstallCommand}"
                                     HorizontalAlignment="Left"
-                                    Margin="0,12,0,0"
+                                    Margin="{StaticResource Space.ItemGap}"
                                     AutomationProperties.Name="{x:Static res:Strings.Packages_Install}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
@@ -1013,7 +1006,7 @@
                             <Button Content="{x:Static res:Strings.Packages_Update}"
                                     Command="{Binding UpdateCommand}"
                                     HorizontalAlignment="Left"
-                                    Margin="0,8,0,0"
+                                    Margin="{StaticResource Space.StackGap}"
                                     AutomationProperties.Name="{x:Static res:Strings.Packages_Update}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
@@ -1034,8 +1027,8 @@
                             -->
                             <TextBlock Text="{x:Static res:Strings.Packages_Field_InstalledVersions}"
                                        Style="{StaticResource FieldLabel}"
-                                       Margin="0,24,0,4"/>
-                            <TextBlock Text="{x:Static res:Strings.Packages_NotInstalled}" Margin="0,0,0,8">
+                                       Margin="{StaticResource Space.GroupGap}"/>
+                            <TextBlock Text="{x:Static res:Strings.Packages_NotInstalled}" Margin="{StaticResource Space.RowGap}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
                                         <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
@@ -1070,7 +1063,7 @@
                                 path any more. The whole block hides when there is nothing to
                                 report, rather than showing an empty value beside a label.
                             -->
-                            <StackPanel Margin="0,12,0,0">
+                            <StackPanel Margin="{StaticResource Space.ItemGap}">
                                 <StackPanel.Style>
                                     <Style TargetType="StackPanel">
                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -1084,10 +1077,9 @@
 
                                 <TextBlock Text="{x:Static res:Strings.Packages_Field_InstallPath}"
                                            Style="{StaticResource FieldLabel}"
-                                           Margin="0,0,0,4"/>
+                                           Margin="{StaticResource Space.RowGapTight}"/>
                                 <TextBlock Text="{Binding InstallPath}"
                                            Style="{StaticResource PathText}"
-                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                            TextWrapping="Wrap"
                                            ToolTip="{Binding InstallPath}"/>
                             </StackPanel>
@@ -1098,7 +1090,7 @@
                                 Package the way `03` requires. Shown only once a version is
                                 selected, the same gate InstallPath uses.
                             -->
-                            <StackPanel Margin="0,16,0,0">
+                            <StackPanel Margin="{StaticResource Space.BlockGap}">
                                 <StackPanel.Style>
                                     <Style TargetType="StackPanel">
                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -1117,29 +1109,29 @@
                                            Style="{StaticResource CaptionText}"
                                            Foreground="{DynamicResource WarningBrush}"
                                            TextWrapping="Wrap"
-                                           Margin="0,0,0,4"/>
+                                           Margin="{StaticResource Space.RowGapTight}"/>
 
                                 <ItemsControl ItemsSource="{Binding PackageConfigurationValues}"
                                               ItemTemplate="{StaticResource ConfigurationValueRow}"/>
 
-                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.TightGap}">
                                     <TextBox Text="{Binding NewPackageConfigKey, UpdateSourceTrigger=PropertyChanged}"
                                              Style="{StaticResource ValueInput}"
                                              MinWidth="140"/>
                                     <TextBox Text="{Binding NewPackageConfigValue, UpdateSourceTrigger=PropertyChanged}"
                                              Style="{StaticResource ValueInput}"
                                              MinWidth="140"
-                                             Margin="8,0,0,0"/>
+                                             Margin="{StaticResource Space.InlineGap}"/>
                                     <Button Content="{x:Static res:Strings.Environments_AddSupply}"
                                             Command="{Binding AddPackageConfigurationValueCommand}"
                                             Style="{StaticResource SecondaryButton}"
-                                            Margin="8,0,0,0"/>
+                                            Margin="{StaticResource Space.InlineGap}"/>
                                 </StackPanel>
 
                                 <Button Content="{x:Static res:Strings.Packages_Configuration_Save}"
                                         Command="{Binding SavePackageConfigurationCommand}"
                                         Style="{StaticResource SecondaryButton}"
-                                        Margin="0,8,0,0"/>
+                                        Margin="{StaticResource Space.StackGap}"/>
                             </StackPanel>
 
                             <!--
@@ -1156,7 +1148,7 @@
                             <Button Content="{x:Static res:Strings.Packages_TakePrecedence}"
                                     Command="{Binding TakePrecedenceCommand}"
                                     HorizontalAlignment="Left"
-                                    Margin="0,10,0,0"
+                                    Margin="{StaticResource Space.StackGap}"
                                     AutomationProperties.Name="{x:Static res:Strings.Packages_TakePrecedence}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
@@ -1173,7 +1165,7 @@
                             <TextBlock Foreground="{DynamicResource WarningBrush}"
                                        Text="{Binding ShadowNotice}"
                                        TextWrapping="Wrap"
-                                       Margin="0,12,0,0">
+                                       Margin="{StaticResource Space.ItemGap}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -1193,7 +1185,7 @@
                                 dependants is to inform consent. Warning, not danger: the
                                 removal still goes ahead.
                             -->
-                            <TextBlock Text="{Binding RemovalNotice}" Margin="0,12,0,0">
+                            <TextBlock Text="{Binding RemovalNotice}" Margin="{StaticResource Space.ItemGap}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
                                         <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
@@ -1214,7 +1206,7 @@
                                 against nothing installed offered operations whose only
                                 possible outcome was a refusal.
                             -->
-                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.ItemGap}">
                                 <StackPanel.Style>
                                     <Style TargetType="StackPanel">
                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -1233,7 +1225,7 @@
                                 <Button Style="{StaticResource DangerButton}"
                                         Content="{x:Static res:Strings.Packages_Remove}"
                                         Command="{Binding RemoveCommand}"
-                                        Margin="8,0,0,0"
+                                        Margin="{StaticResource Space.InlineGap}"
                                         AutomationProperties.Name="{x:Static res:Strings.Packages_Remove}"/>
 
                                 <!--
@@ -1243,7 +1235,7 @@
                                 -->
                                 <Button Content="{x:Static res:Strings.Packages_MakeDefault}"
                                         Command="{Binding MakeDefaultCommand}"
-                                        Margin="8,0,0,0"
+                                        Margin="{StaticResource Space.InlineGap}"
                                         AutomationProperties.Name="{x:Static res:Strings.Packages_MakeDefault}">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
@@ -1266,7 +1258,7 @@
                             <TextBlock Text="{x:Static res:Strings.Packages_IsDefault}"
                                        Foreground="{DynamicResource SuccessBrush}"
                                        TextWrapping="Wrap"
-                                       Margin="0,8,0,0">
+                                       Margin="{StaticResource Space.StackGap}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -1286,7 +1278,7 @@
                                 as a hang. One stop button, because only one operation runs
                                 at a time.
                             -->
-                            <Border Margin="0,20,0,0">
+                            <Border Margin="{StaticResource Space.GroupGap}">
                                 <Border.Style>
                                     <Style TargetType="Border">
                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -1309,7 +1301,7 @@
                                                    VerticalAlignment="Center"
                                                    AutomationProperties.LiveSetting="Polite"/>
                                     </DockPanel>
-                                    <ProgressBar Margin="0,12,0,0"
+                                    <ProgressBar Margin="{StaticResource Space.ItemGap}"
                                                  Value="{Binding OperationProgress.Percent, Mode=OneWay}"
                                                  AutomationProperties.Name="{Binding OperationProgress.Text}">
                                         <ProgressBar.Style>
@@ -1338,7 +1330,7 @@
                                 published a checksum is the trust chain working, and styling
                                 it as a fault would teach them the application is broken.
                             -->
-                            <Border Margin="0,20,0,0">
+                            <Border Margin="{StaticResource Space.GroupGap}">
                                 <Border.Style>
                                     <Style TargetType="Border" BasedOn="{StaticResource Card}">
                                         <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
@@ -1354,7 +1346,7 @@
                                     <TextBlock Text="{x:Static res:Strings.Packages_Outcome_Heading}"
                                                Style="{StaticResource CaptionText}"/>
                                     <TextBlock Text="{Binding Outcome.Headline}"
-                                               Margin="0,8,0,0"
+                                               Margin="{StaticResource Space.StackGap}"
                                                AutomationProperties.LiveSetting="Assertive">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
@@ -1371,13 +1363,12 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                    <ItemsControl ItemsSource="{Binding Outcome.Details}" Margin="0,12,0,0">
+                                    <ItemsControl ItemsSource="{Binding Outcome.Details}" Margin="{StaticResource Space.ItemGap}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding Mode=OneTime}"
-                                                           Style="{StaticResource BodyText}"
-                                                           Foreground="{DynamicResource TextSecondaryBrush}"
-                                                           Margin="0,0,0,8"/>
+                                                           Style="{StaticResource SecondaryText}"
+                                                           Margin="{StaticResource Space.RowGap}"/>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>

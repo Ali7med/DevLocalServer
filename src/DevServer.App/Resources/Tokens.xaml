@@ -9,16 +9,113 @@
         Values here do NOT change between Light and Dark, so they are consumed with
         StaticResource. Anything that does change per theme lives in Themes/*.xaml and
         is consumed with DynamicResource.
+
+        The vocabulary is Fluent / Windows 11: a hierarchy of quiet surfaces separated by
+        colour and space rather than by outlines, small coherent radii, one restrained
+        accent. What follows is the measure half of that language — the colour half is in
+        Themes/, and the component half is in the sibling dictionaries this one is merged
+        ahead of.
     -->
 
-    <!-- Spacing — 4px grid. Prefer 8 / 12 / 16 / 24 / 32. -->
+    <!-- ===================== Spacing ===================== -->
+    <!--
+        4px grid. Prefer 8 / 12 / 16 / 24 / 32.
+
+        The scale is deliberately short. A system with a value for every gap is a system
+        nobody can hold in their head, and the second value that looks nearly right is the
+        one that gets picked at random.
+    -->
     <Thickness x:Key="Space.XS">4</Thickness>
     <Thickness x:Key="Space.S">8</Thickness>
     <Thickness x:Key="Space.M">12</Thickness>
     <Thickness x:Key="Space.L">16</Thickness>
     <Thickness x:Key="Space.XL">24</Thickness>
     <Thickness x:Key="Space.XXL">32</Thickness>
+
     <Thickness x:Key="Space.Page">32,24</Thickness>
+
+    <!-- ===================== Vertical rhythm ===================== -->
+    <!--
+        Directional gaps, ranked, for the space *between* things stacked down a page.
+
+        The uniform Space.* values above are for padding inside a thing. These are for the
+        gap after it, and they are separate tokens because grouping is read entirely from
+        the difference between them: a line 8px under its heading and a section 32px under
+        the last one are what tell the reader which lines belong together. There is no rule
+        drawn between sections, so if these four collapse toward each other the page loses
+        its structure and no border can put it back.
+
+        A page therefore never writes a margin. It picks the rank of the gap it means, and
+        the same rank is the same distance on every screen — which is the thing 253 literal
+        margins across nine views could not promise.
+
+        WPF mirrors a Thickness with the flow direction, so the leading-edge gap below sits
+        on the right in an Arabic shell without a second token.
+    -->
+    <!-- A line belonging to the line directly above it: a status under a name, a version
+         under a title. Tighter than the stack gap, which is what makes the two read as one
+         block rather than as two. -->
+    <Thickness x:Key="Space.TightGap">0,4,0,0</Thickness>
+
+    <Thickness x:Key="Space.StackGap">0,8,0,0</Thickness>
+
+    <!-- One item after another inside a group: two rows of a summary, a control under the
+         control before it. Between the stack gap and the block gap, because a group of
+         items and a group of groups need different distances or neither reads as a group. -->
+    <Thickness x:Key="Space.ItemGap">0,12,0,0</Thickness>
+
+    <Thickness x:Key="Space.BlockGap">0,16,0,0</Thickness>
+    <Thickness x:Key="Space.GroupGap">0,24,0,0</Thickness>
+    <Thickness x:Key="Space.SectionGap">0,32,0,0</Thickness>
+
+    <!-- A row in a list, spaced from the row beneath it rather than the one above, so the
+         first row sits flush against whatever introduced the list. -->
+    <Thickness x:Key="Space.RowGap">0,0,0,8</Thickness>
+
+    <!-- The same, for rows that are single lines rather than blocks — a list of reasons, a
+         list of paths. At 8px a run of one-line rows reads as a set of separate statements
+         rather than as a list. -->
+    <Thickness x:Key="Space.RowGapTight">0,0,0,4</Thickness>
+
+    <!-- The same, for a list whose items are whole cards rather than rows. -->
+    <Thickness x:Key="Space.CardGap">0,0,0,16</Thickness>
+
+    <!-- A control beside the one before it. -->
+    <Thickness x:Key="Space.InlineGap">8,0,0,0</Thickness>
+    <Thickness x:Key="Space.InlineGapWide">12,0,0,0</Thickness>
+
+    <!-- The same gap on the other side: an icon or a chip before the text it introduces,
+         rather than after it. Both mirror with the flow direction, so "before" stays before
+         in an Arabic shell. -->
+    <Thickness x:Key="Space.InlineGapEnd">0,0,8,0</Thickness>
+    <Thickness x:Key="Space.InlineGapWideEnd">0,0,12,0</Thickness>
+
+    <!-- The gap between two columns of a page: a main column and the panel beside it. -->
+    <Thickness x:Key="Space.ColumnGap">16,0,0,0</Thickness>
+
+    <!-- The rail's own heading block, inset from the rail's padding on three sides and
+         open at the bottom, where the destinations begin. -->
+    <Thickness x:Key="Space.RailHeader">12,12,12,0</Thickness>
+
+    <!--
+        An item in a wrapping run of them — chips, tags. Trailing and below rather than
+        leading and above, so a run that wraps onto a second line does not indent that line
+        by one gap against the first.
+    -->
+    <Thickness x:Key="Space.WrapItemGap">0,0,8,8</Thickness>
+
+    <!-- The value cell of a two-column label/value grid: clear of its label, clear of the
+         row beneath it. -->
+    <Thickness x:Key="Space.CellGap">8,0,0,8</Thickness>
+
+    <!--
+        A list of rows inside a card, where each row carries its own bottom gap.
+
+        The negative bottom pulls the last row's gap back, so the space under the list is the
+        card's padding rather than the card's padding plus one row gap. Named rather than
+        written out, because a bare "0,16,0,-8" in a view is a number nobody dares change.
+    -->
+    <Thickness x:Key="Space.ListInset">0,16,0,-8</Thickness>
 
     <!-- Bare numbers, for places that need a double rather than a Thickness. -->
     <sys:Double x:Key="Size.NavRail">220</sys:Double>
@@ -39,6 +136,46 @@
     -->
     <sys:Double x:Key="Size.StatusDot">10</sys:Double>
 
+    <!-- ===================== Control measures ===================== -->
+    <!--
+        Heights, not paddings, for the controls that sit in a row together.
+
+        A button, a drop-down and a search field beside one another have to share a
+        baseline, and padding alone does not give them one: each control's content measures
+        differently, so three controls padded identically come out three different heights.
+        MinHeight from a shared token is what keeps a toolbar looking like a toolbar.
+    -->
+    <sys:Double x:Key="Size.Control">32</sys:Double>
+    <sys:Double x:Key="Size.ControlLarge">40</sys:Double>
+
+    <!--
+        A destination in the rail. 40px is the Fluent measure: a comfortable target that
+        still lets seven destinations read as one list rather than as seven buttons.
+    -->
+    <sys:Double x:Key="Size.NavItem">40</sys:Double>
+
+    <!-- A row in a list of things, which carries two lines of text more often than one. -->
+    <sys:Double x:Key="Size.Row">44</sys:Double>
+
+    <!--
+        Icons. One size for anything inline with text, one for the rail.
+
+        Everything in this application is authored on a 16x16 field, so these are the two
+        sizes that field is drawn at — never a third picked to make one screen look right.
+    -->
+    <sys:Double x:Key="Size.Icon">16</sys:Double>
+    <sys:Double x:Key="Size.IconNav">18</sys:Double>
+
+    <!--
+        The accent bar beside the selected destination. A measure of its own because it is
+        the one place in the application where accent is used as a shape: 3px wide and
+        short of the item's full height, so it reads as a marker against the item rather
+        than as a border around it.
+    -->
+    <sys:Double x:Key="Size.NavIndicator">3</sys:Double>
+    <sys:Double x:Key="Size.NavIndicatorLength">16</sys:Double>
+
+    <!-- ===================== Typography ===================== -->
     <!--
         Typography scale.
         Arabic glyphs carry diacritics and descenders that clip in tight rows, so text
@@ -50,13 +187,50 @@
     <sys:Double x:Key="Font.Title">20</sys:Double>
     <sys:Double x:Key="Font.Display">28</sys:Double>
 
-    <!-- Segoe UI covers both Latin and Arabic on Windows 10/11. -->
-    <FontFamily x:Key="Font.Family">Segoe UI</FontFamily>
+    <!--
+        Segoe UI Variable is the Windows 11 face and Segoe UI is the Windows 10 one; both
+        cover Latin and Arabic. Listed as a fallback chain rather than chosen at runtime,
+        because WPF resolves the first family present on the machine and a machine without
+        the first has the second — which is exactly the decision that would otherwise need
+        a version check and a code path to go with it.
+    -->
+    <FontFamily x:Key="Font.Family">Segoe UI Variable Text, Segoe UI</FontFamily>
+
+    <!--
+        Large type has its own optical size in the Variable family: Display is drawn with
+        tighter spacing and thinner strokes than Text, which is what keeps a 28px heading
+        from looking heavy. Falls back to the same Segoe UI, so nothing is lost where the
+        Variable family is absent.
+    -->
+    <FontFamily x:Key="Font.FamilyDisplay">Segoe UI Variable Display, Segoe UI</FontFamily>
+
     <FontFamily x:Key="Font.Mono">Consolas, Courier New</FontFamily>
 
-    <!-- Corner radii -->
+    <!-- ===================== Corner radii ===================== -->
+    <!--
+        One system, four steps, applied by the size of the thing rather than by taste: the
+        smaller the surface, the smaller its radius, so a chip inside a card inside a dialog
+        reads as nested rather than as three unrelated shapes.
+    -->
+
+    <!-- Chips, status pills, anything at caption size. -->
     <CornerRadius x:Key="Radius.S">4</CornerRadius>
+
+    <!-- Buttons, inputs, list rows — everything the user points at. -->
+    <CornerRadius x:Key="Radius.Control">6</CornerRadius>
+
+    <!-- Cards and other content surfaces. -->
     <CornerRadius x:Key="Radius.M">8</CornerRadius>
+
+    <!-- Dialogs, popups, menus: a floating surface is rounder than a seated one. -->
+    <CornerRadius x:Key="Radius.L">12</CornerRadius>
+
+    <!--
+        Search. The one control in the application that is intentionally a capsule, because
+        that is how Windows draws the field that means "type to find anything" and a
+        rectangle in that position reads as an ordinary text box.
+    -->
+    <CornerRadius x:Key="Radius.Pill">20</CornerRadius>
 
     <!--
         Fully round. WPF clamps a corner radius to half the element, so one value gives a
@@ -65,7 +239,42 @@
     -->
     <CornerRadius x:Key="Radius.Round">999</CornerRadius>
 
-    <!-- Motion: fast enough that nobody waits for it. -->
+    <!-- ===================== Elevation ===================== -->
+    <!--
+        Depth, ranked: a card is almost flat, a popup floats, a dialog floats above the
+        popup. That ordering is the information — a shadow that does not say which surface
+        is on top of which is decoration, and Fluent has none of it.
+
+        Large blur, low opacity, small vertical offset. Black at low alpha reads as a
+        darkening of whatever is beneath it in both themes, which is why one set serves
+        both and these live here rather than in the theme dictionaries.
+
+        Shadows are effects, and an effect renders the whole subtree it is set on into an
+        intermediate surface. Set them on the outermost Border of a floating surface only —
+        never on an item inside a list, where the cost is paid per row.
+    -->
+    <DropShadowEffect x:Key="Elevation.Card"
+                      Color="#000000" Opacity="0.14"
+                      BlurRadius="8" ShadowDepth="1" Direction="270"
+                      RenderingBias="Quality"/>
+
+    <DropShadowEffect x:Key="Elevation.Popup"
+                      Color="#000000" Opacity="0.28"
+                      BlurRadius="20" ShadowDepth="4" Direction="270"
+                      RenderingBias="Quality"/>
+
+    <DropShadowEffect x:Key="Elevation.Dialog"
+                      Color="#000000" Opacity="0.36"
+                      BlurRadius="32" ShadowDepth="8" Direction="270"
+                      RenderingBias="Quality"/>
+
+    <!-- ===================== Motion ===================== -->
+    <!--
+        Fast enough that nobody waits for it. Hover is the shortest: it fires on every
+        pointer move across a list, and anything slower than a tenth of a second turns a
+        glance down a column into a trail of surfaces catching up.
+    -->
+    <Duration x:Key="Motion.Hover">0:0:0.1</Duration>
     <Duration x:Key="Motion.Fast">0:0:0.15</Duration>
     <Duration x:Key="Motion.Normal">0:0:0.25</Duration>
 

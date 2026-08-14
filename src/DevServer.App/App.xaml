@@ -13,9 +13,31 @@
 
     <Application.Resources>
         <ResourceDictionary>
+            <!--
+                Order is a dependency order, not a preference.
+
+                A StaticResource inside a merged dictionary resolves against what is already
+                in this collection, so every dictionary here may only reference keys declared
+                above it: Tokens holds the raw measures, Icons the geometry, and each style
+                dictionary builds on those and on the ones before it. Moving an entry up or
+                down this list is a functional change — a style that can no longer see the
+                token it consumes fails at load, taking the window with it.
+
+                The theme dictionary is not listed. ThemeService appends it at startup and
+                swaps it on every change, which is why every colour above is referenced with
+                DynamicResource and no colour is declared there.
+            -->
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Resources/Tokens.xaml"/>
-                <ResourceDictionary Source="Resources/Controls.xaml"/>
+                <ResourceDictionary Source="Resources/Icons.xaml"/>
+                <ResourceDictionary Source="Resources/Typography.xaml"/>
+                <ResourceDictionary Source="Resources/Surfaces.xaml"/>
+                <ResourceDictionary Source="Resources/Buttons.xaml"/>
+                <ResourceDictionary Source="Resources/Inputs.xaml"/>
+                <ResourceDictionary Source="Resources/Selection.xaml"/>
+                <ResourceDictionary Source="Resources/Navigation.xaml"/>
+                <ResourceDictionary Source="Resources/Menus.xaml"/>
+                <ResourceDictionary Source="Resources/Pages.xaml"/>
                 <ResourceDictionary Source="Resources/PackageIcons.xaml"/>
                 <ResourceDictionary Source="Resources/StatusIcons.xaml"/>
             </ResourceDictionary.MergedDictionaries>

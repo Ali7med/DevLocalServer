@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!--
-        Dark theme.
+        Dark theme — the primary one. Windows 11 / Fluent.
 
         Brushes are named by ROLE, never by colour, so a theme can change what "danger"
         looks like without any view being touched. Light.xaml defines exactly the same
@@ -10,34 +10,156 @@
         defect that shows up as a crash on theme switch.
 
         Raw colour values exist in this file and in Light.xaml only.
+
+        The palette is a hierarchy of surfaces rather than a set of colours. Each level is
+        a small step lighter than the one it sits on, and depth is read from those steps
+        plus spacing — not from outlines, which is why the border roles below are as quiet
+        as they are. The greys are warm (a trace of violet) rather than neutral: it is what
+        separates a Windows 11 window from a black dashboard, and it is the difference the
+        eye notices over a long session even though it cannot name it.
     -->
 
-    <SolidColorBrush x:Key="WindowBrush" Color="#FF191919"/>
-    <SolidColorBrush x:Key="SurfaceBrush" Color="#FF212121"/>
-    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#FF2C2C2C"/>
-    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#FF333333"/>
+    <!-- ===================== Surfaces ===================== -->
 
-    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF2F2F2"/>
-    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFA0A0A0"/>
+    <!-- Level 0 — the ground the window sits on. Never pure black: contrast that high is
+         fatiguing, and it leaves no room for a surface to sit *below* a card. -->
+    <SolidColorBrush x:Key="WindowBrush" Color="#FF1C1B1F"/>
+
+    <!-- Level 1 — the navigation rail. A hair above the ground, which is all it takes to
+         separate a permanent surface from the content that scrolls beside it. -->
+    <SolidColorBrush x:Key="NavBrush" Color="#FF201F23"/>
+
+    <!-- Level 3 — cards and panels: the surface content is actually written on. -->
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#FF2B2A2F"/>
+
+    <!-- Level 3b — a surface inside a card: nested rows, alternate bands, chip fills. -->
+    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#FF303035"/>
+
+    <!-- Level 4 — a field the user types into. Distinct from the card it sits on, because
+         "you may edit this" has to be visible before the pointer arrives. -->
+    <SolidColorBrush x:Key="InputBrush" Color="#FF302F34"/>
+    <SolidColorBrush x:Key="InputHoverBrush" Color="#FF35343A"/>
+
+    <!-- Level 5 — interaction states. Hover is brighter than its parent and pressed is
+         darker than hover, so the surface travels up under the pointer and back down under
+         the click; inverting that pair makes every button feel unresponsive. -->
+    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#FF35343A"/>
+    <SolidColorBrush x:Key="SurfacePressedBrush" Color="#FF2A292E"/>
+
+    <!-- Selection is a state the surface holds after the pointer leaves, so it is quieter
+         than hover rather than louder: the accent marker beside it is what says "here",
+         and a bright fill would say it twice. -->
+    <SolidColorBrush x:Key="SurfaceSelectedBrush" Color="#FF34333A"/>
+
+    <!-- Level 6 — floating surfaces. Lighter than a card and carrying a shadow, which is
+         the pair that reads as "above" rather than "further along". -->
+    <SolidColorBrush x:Key="PopupBrush" Color="#FF2C2B30"/>
+    <SolidColorBrush x:Key="DialogBrush" Color="#FF2B2A2F"/>
+
+    <!-- ===================== Text ===================== -->
+    <!--
+        Four steps, and no view invents a fifth. Never pure white: #FFFFFF against these
+        surfaces is the glare that makes a dark theme unreadable at night, which is the
+        session a dark theme exists for.
+    -->
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF5F5F5"/>
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFD0CDD2"/>
+    <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FFA9A6AB"/>
+
+    <!-- Disabled text stays legible on purpose. A control the user cannot use still has to
+         say what it would have done — `11` asks for the structure to survive, not for the
+         label to disappear. -->
+    <SolidColorBrush x:Key="TextDisabledBrush" Color="#FF6F6C72"/>
+
+    <!-- Text drawn on the accent fill. Dark, because the dark theme's accent is a light
+         blue — see below. -->
     <SolidColorBrush x:Key="TextOnAccentBrush" Color="#FF10222E"/>
 
+    <!-- ===================== Accent ===================== -->
+    <!--
+        Windows inverts its accent for dark: the light blue below is the same decision the
+        reference window makes, and the Windows blue used in Light.xaml would fail its
+        contrast requirement against these surfaces at body size. So the accent is a light
+        blue carrying dark text, and Light.xaml is the deep blue carrying white text.
+
+        Used sparingly — the selected destination, one primary action per screen, a link, a
+        focus ring, a progress bar. If everything is accent, nothing is.
+    -->
     <SolidColorBrush x:Key="AccentBrush" Color="#FF4CC2FF"/>
     <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF6FCFFF"/>
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#FF3FA9E0"/>
+
+    <!-- The accent as a tint rather than a fill: selection washes, subtle backgrounds. -->
     <SolidColorBrush x:Key="AccentMutedBrush" Color="#334CC2FF"/>
 
+    <!-- ===================== Semantic ===================== -->
+    <!--
+        Restrained on purpose (`11`, and the reference window's own habit): these colour an
+        icon, a chip's text, a thin border or a status word — never a whole panel. A screen
+        that floods a saturated colour behind a paragraph has spent the one signal it had.
+
+        The colour is never the only carrier. Everything using these prints the state in
+        words beside it.
+    -->
     <SolidColorBrush x:Key="SuccessBrush" Color="#FF6CCB5F"/>
-    <SolidColorBrush x:Key="WarningBrush" Color="#FFFCE100"/>
-    <SolidColorBrush x:Key="DangerBrush" Color="#FFFF6B6B"/>
+    <SolidColorBrush x:Key="WarningBrush" Color="#FFFFD264"/>
+    <SolidColorBrush x:Key="DangerBrush" Color="#FFFF99A4"/>
+    <SolidColorBrush x:Key="InfoBrush" Color="#FF60CDFF"/>
 
     <!--
         Muted fills for status chips. Same keys and same purpose as Light.xaml: the role
         colour at low opacity for the fill, full strength for the text and border on top
         of it.
-    -->
-    <SolidColorBrush x:Key="SuccessMutedBrush" Color="#336CCB5F"/>
-    <SolidColorBrush x:Key="WarningMutedBrush" Color="#33FCE100"/>
 
-    <SolidColorBrush x:Key="DividerBrush" Color="#FF3A3A3A"/>
+        Alpha 0x22, matching Light.xaml, and not a value picked by eye. These fills had
+        drifted to 0x33 here with no reason recorded, and at that strength the Success
+        pairing — `SuccessBrush` text on this fill, composited over `SurfaceAltBrush`, which
+        is the surface these chips actually sit on — computes to roughly 4.1:1 against `11`'s
+        4.5:1 floor. At 0x22 it is roughly 5.0:1. The chip carrying the palest text is the
+        one that decides this number, so all four move together rather than only the one that
+        failed: the next role added at 0x33 would fail the same way for the same reason.
+    -->
+    <SolidColorBrush x:Key="SuccessMutedBrush" Color="#226CCB5F"/>
+    <SolidColorBrush x:Key="WarningMutedBrush" Color="#22FFD264"/>
+    <SolidColorBrush x:Key="DangerMutedBrush" Color="#22FF99A4"/>
+    <SolidColorBrush x:Key="InfoMutedBrush" Color="#2260CDFF"/>
+
+    <!-- ===================== Interaction overlays ===================== -->
+    <!--
+        Hover and pressed, as a translucent layer rather than as a second set of fills.
+
+        One control template then serves every variant: a white wash lifts the accent fill,
+        the card fill and the transparent outlined button alike, and a black wash pushes all
+        three back down. The alternative is a hover and a pressed colour per button role per
+        theme — a dozen more values that all have to be kept in step with the fill they sit
+        on, and the first one to drift is the one nobody looks at.
+
+        Also the only form of this that can be animated. These wash over a fill supplied by
+        a shared frozen brush, and a frozen brush cannot be animated; an Opacity fade on the
+        layer above it can.
+    -->
+    <SolidColorBrush x:Key="OverlayHoverBrush" Color="#14FFFFFF"/>
+    <SolidColorBrush x:Key="OverlayPressedBrush" Color="#1F000000"/>
+
+    <!-- ===================== Lines ===================== -->
+    <!--
+        Two weights, both quiet. A card's edge is barely there because the surface step
+        already separates it; the stronger one is for a control that has to look like a
+        control before the pointer arrives — an input, an outlined button.
+    -->
+    <SolidColorBrush x:Key="DividerBrush" Color="#FF3A393E"/>
+    <SolidColorBrush x:Key="BorderStrongBrush" Color="#FF4A484F"/>
+
+    <!-- Keyboard focus. The accent, at full strength, and never removed: a keyboard user
+         has nothing else to go on. -->
     <SolidColorBrush x:Key="FocusBrush" Color="#FF4CC2FF"/>
+
+    <!--
+        The scroll bar's thumb. Its own role rather than a border reused: a divider is meant
+        to be nearly invisible and a thumb is meant to be findable, and the day the divider
+        gets quieter is the day every scroll bar in the application disappears with it.
+    -->
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#FF6F6C72"/>
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#FF9A979E"/>
 
 </ResourceDictionary>
