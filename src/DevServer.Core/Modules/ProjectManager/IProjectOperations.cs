@@ -27,18 +27,14 @@ namespace DevServer.Core.Modules.ProjectManager;
 /// published contract" is decidable by a test rather than asserted in a document.
 /// </para>
 /// <para>
-/// <b>What this build covers, and what it does not.</b> §6.13 gives this module "register,
-/// import, identify, configure, validate, start, stop, restart, report and remove". Built
-/// here: register, import, identify (with the manual fallback), configure, <b>validate</b>,
-/// report and remove. <b>Not built:</b> start, stop and restart, which are slice 3.8 and are
-/// blocked on <b>CR-3</b>:
-/// whether a local service is a child process this application owns or a registered Windows
-/// service is undecided, and the two produce materially different designs. They are absent
-/// from this interface rather than present and refused, because a method that has never
-/// existed cannot be called by mistake, and because their shape depends on the answer to
-/// CR-3 — an <c>IProgress</c>, a cancellation model, a returned handle. Activation was
-/// refused rather than omitted in <see cref="EnvironmentManager.IEnvironmentOperations"/>
-/// only because `05` had already fixed its shape as a bare verb over an identifier.
+/// <b>What this build covers.</b> §6.13 gives this module "register, import, identify,
+/// configure, validate, start, stop, restart, report and remove", and all ten are built here.
+/// Start, stop and restart were the last three: they were absent from this interface — rather
+/// than present and refused — for as long as CR-3 left it undecided whether a local service is
+/// a child process this application owns or a registered Windows service, because a method
+/// that has never existed cannot be called by mistake. CR-3 chose the registered service, and
+/// CR-43 and CR-46 settled how this module reaches one and in what order, so the three verbs
+/// are here now and their shape is a bare verb over an identifier.
 /// </para>
 /// <para>
 /// <b>The user's source tree is never written to.</b> That is the guarantee `04` states
@@ -51,24 +47,34 @@ namespace DevServer.Core.Modules.ProjectManager;
 /// user approves.
 /// </para>
 /// <para>
-/// <b>Two edges out, both of the two §6.11 permits for this build.</b> The Package Manager,
-/// for the only question this module cannot answer itself — is that Package installed at a
-/// version this Project can use; and, since CR-24 closed the gap `14` §6.10 recorded, the
+/// <b>Three edges out, and all three of the ones §6.11 permits.</b> The Package Manager, for
+/// the only question this module cannot answer itself — is that Package installed at a
+/// version this Project can use; since CR-24 closed the gap `14` §6.10 recorded, the
 /// Environment Manager, for whether an Environment meets a Project's requirements
 /// (<see cref="AssignEnvironmentAsync"/> reuses <c>CanAssignAsync</c> rather than
 /// re-deriving compatibility — one definition of "a usable version," not a second one kept
-/// here). <b>Still no edge to the Service Manager</b>, which exists since CR-3 but has no
-/// caller here yet: starting a Project through it is still slice 3.8's Project half, and
-/// what it would need beyond this module's two edges is CR-43.
+/// here); and, since CR-46 was answered, the Service Manager, which
+/// <see cref="StartAsync"/>, <see cref="StopAsync"/> and <see cref="RestartAsync"/> act
+/// through. That last one is not a convenience: it is the edge that records
+/// <c>ServiceRequester.ForProject</c> against every start this module makes, which is the
+/// fact CR-4 needs in order to stop only what this application started.
+/// </para>
+/// <para>
+/// <b>CR-43 was answered on 2026-08-13, and its answer is that the edge list never grows past
+/// those three.</b> A startable <c>ServiceSubject</c> needs an installation record the Version
+/// Manager holds and configuration values the Configuration Manager resolves, and neither of
+/// those modules is reachable from here. The owner chose a Category A capability contract —
+/// <c>IProjectServiceResolver</c>, belonging to no module — over widening the edge set, so the
+/// resolution arrives the way every other outward capability does and
+/// <c>ModuleEdgeTests.PermittedEdges</c> is unchanged by the three verbs built on top of it.
 /// </para>
 /// <para>
 /// <b>Verification is published as its own operation, and not folded into starting.</b>
 /// `04` says the application shall verify required Packages <em>before</em> starting the
-/// Project, and slice 3.7 is that verification while slice 3.8 is the start. Keeping them
-/// apart is what lets the answer exist at all today, with CR-3 open: a user can be told
-/// their Project cannot run and exactly what is missing, months before anything can run it.
-/// It also keeps the check callable when nobody is starting anything — which is what a
-/// screen listing Projects wants, and what a start that <em>contained</em> its own
+/// Project, and slice 3.7 is that verification while slice 3.8 is the start.
+/// <see cref="StartAsync"/> does run it first — a start that skipped it would be starting a
+/// Project this application had been told cannot run — but it stays callable on its own,
+/// which is what a screen listing Projects wants and what a start that <em>contained</em> its
 /// verification could never offer.
 /// </para>
 /// </remarks>
@@ -159,14 +165,37 @@ public interface IProjectOperations
     /// Reports a Project's status (`04`, Project Status Reporting).
     /// </summary>
     /// <remarks>
-    /// <b>Always <see cref="ProjectStatus.Registered"/> in this build, and deliberately so.</b>
-    /// The other three of `04`'s states describe what a Project's components are doing, and
-    /// nothing here starts, stops or observes one — that is slice 3.8, blocked on CR-3.
-    /// Reporting <see cref="ProjectStatus.Stopped"/> for a Project nobody has ever started
-    /// would assert something nothing had looked at, which is the mistake `14` §21 corrected
-    /// for the Environment's status. A Project that is not registered is a reported absence
-    /// rather than a state: `04`'s four states say nothing about a Project that does not
-    /// exist, and pressing one of them into that role would invent a meaning for it.
+    /// <para>
+    /// <b>Observed, not remembered.</b> A Project that has been assigned an Environment is
+    /// reported by asking the Service Manager what its services are doing right now:
+    /// <see cref="ProjectStatus.Running"/> when every one of them that declares a service is
+    /// running, <see cref="ProjectStatus.Stopped"/> when any of them is not. Nothing is stored
+    /// when a start succeeds, for the reason `14` §21 gives about the Environment's status —
+    /// a status this application wrote down is a status that is wrong as soon as anything else
+    /// touches the machine, and the Windows Services applet is something else.
+    /// </para>
+    /// <para>
+    /// <b><see cref="ProjectStatus.Registered"/> is still the answer for a Project with no
+    /// Environment</b>, and <see cref="ProjectStatus.Failed"/> is still unreachable. A Project
+    /// nobody has assigned an Environment to has no services to look at, and reporting it
+    /// <c>Stopped</c> would assert something nothing had looked at; <c>Failed</c> means a start
+    /// went wrong, which is a fact about an operation rather than about the machine, and this
+    /// build keeps no record of past operations to read it from. Inventing one — treating "not
+    /// running" as "failed" — would tell a user something broke when they simply had not
+    /// started it.
+    /// </para>
+    /// <para>
+    /// A Project whose services cannot be resolved at all — an Environment that has been
+    /// deleted, a supplied Package that is not installed — is also <c>Registered</c>, carrying
+    /// the reason as a reported condition. It is a Project that cannot run, which is what
+    /// <see cref="VerifyRequirementsAsync"/> answers in detail; none of `04`'s four states
+    /// says it, and <c>Failed</c> is the wrong one to borrow.
+    /// </para>
+    /// <para>
+    /// A Project that is not registered is a reported absence rather than a state: `04`'s four
+    /// states say nothing about a Project that does not exist, and pressing one of them into
+    /// that role would invent a meaning for it.
+    /// </para>
     /// </remarks>
     Task<OperationResult<ProjectReport>> StatusAsync(
         ProjectId projectId,
@@ -337,6 +366,92 @@ public interface IProjectOperations
         ProjectId projectId,
         EnvironmentId environmentId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Starts the Project (`04`, Project Operations) — every service its Environment supplies,
+    /// in the order they depend on.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Requirements are verified first, and an unmet one refuses the start.</b> `04`: "The
+    /// application shall verify required Packages before starting the Project." So this runs
+    /// <see cref="VerifyRequirementsAsync"/> and stops at
+    /// <see cref="ProblemCodes.ProjectRequirementsUnmet"/> with the unmet ones attached, rather
+    /// than starting what it can and leaving the user to discover the rest.
+    /// </para>
+    /// <para>
+    /// <b>A Project with no assigned Environment cannot start.</b> `04` requires a Project to
+    /// reference the Environment it runs in; without one there is nothing to start, and
+    /// reporting a start of nothing as a success would tell the user their Project is running.
+    /// </para>
+    /// <para>
+    /// <b>One failure ends one branch and nothing else</b> — CR-46(b), in the owner's words:
+    /// the failing service stops along with the services that depend on it, and the rest
+    /// carries on and starts. So the result is <c>OperationResult.Partial</c>
+    /// whenever some of it worked, naming both halves — Rule 13's requirement that a partly
+    /// completed operation says which part. Neither of the alternatives was chosen: rolling
+    /// back would stop services that are running correctly and that another Project sharing the
+    /// Environment may be using, and stopping at the first failure would leave the rest
+    /// unstarted for a reason unrelated to them.
+    /// </para>
+    /// <para>
+    /// <b>Every start is recorded as this Project's</b> (<c>ServiceRequester.ForProject</c>),
+    /// which is what lets CR-4's "stop only what this application started" be answered later by
+    /// something that knows who asked.
+    /// </para>
+    /// </remarks>
+    Task<OperationResult> StartAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stops the Project (`04`, Project Operations) — the same services, in the reverse order.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Reverse, and derived from the start order rather than from a second rule: a database
+    /// stopped before the runtime talking to it is the half-written state Rule 13 exists to
+    /// prevent.
+    /// </para>
+    /// <para>
+    /// <b>Nothing is contained and nothing is skipped.</b> A service that will not stop does
+    /// not prevent the next one — leaving the rest running because one would not stop is the
+    /// opposite of what the user asked for, and unlike a start there is no state a later stop
+    /// could corrupt.
+    /// </para>
+    /// <para>
+    /// <b>It stops the Environment's services, including ones another Project is using.</b>
+    /// CR-24 allows many Projects to share one Environment, so this is a real consequence and
+    /// it is done plainly rather than by quietly skipping things — a Stop that left services
+    /// running with no explanation is worse than one whose effect is visible. Whether it
+    /// <em>should</em> skip them is <b>CR-48</b>, raised rather than answered here.
+    /// </para>
+    /// </remarks>
+    Task<OperationResult> StopAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Restarts the Project (`04`, Project Operations): a whole stop, then a whole start.</summary>
+    /// <remarks>
+    /// <para>
+    /// Not a restart of each service where it stands. That would bring a database down while
+    /// the runtime talking to it is still up; the only ordering that avoids it is a stop in
+    /// reverse followed by a start in order, which is what the two halves already are.
+    /// </para>
+    /// <para>
+    /// <b>A service that would not stop did not restart</b>, whatever the start then reported —
+    /// it was still running when the start reached it, so the Service Manager said "running"
+    /// about something that never went down. It is reported as failed, because confirming a
+    /// restart this application did not perform is the one answer worse than no answer.
+    /// </para>
+    /// <para>
+    /// Requirements are verified first, on the same grounds as <see cref="StartAsync"/>: the
+    /// second half of a restart is a start.
+    /// </para>
+    /// </remarks>
+    Task<OperationResult> RestartAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>A request to replace the Packages a Project depends on.</summary>
@@ -486,7 +601,9 @@ public sealed record ProjectReport
 {
     public required ProjectId ProjectId { get; init; }
 
-    /// <summary>One of `04`'s four states. Always <see cref="ProjectStatus.Registered"/> here.</summary>
+    /// <summary>
+    /// One of `04`'s four states, observed. Never <see cref="ProjectStatus.Failed"/>.
+    /// </summary>
     public required ProjectStatus Status { get; init; }
 
     /// <summary>Conditions encountered while reporting.</summary>

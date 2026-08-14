@@ -2,6 +2,7 @@ using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Modules.PackageManager;
+using DevServer.Core.Modules.ServiceManager;
 using DevServer.Core.Results;
 using Microsoft.Extensions.Logging;
 
@@ -18,20 +19,31 @@ namespace DevServer.Core.Modules.ProjectManager.Workflow;
 /// suite fails the build if another module reaches past it.
 /// </para>
 /// <para>
-/// <b>One edge out of this module.</b> §6.11 permits two — Package Manager and Service
-/// Manager — and this build declares the first. It is required-package verification that
-/// needs it (slice 3.7): whether a Package is installed at a version this Project can use is
-/// the one question this module cannot answer from anything it owns. The Service Manager
-/// does not exist (CR-3) and is not reached for. Everything else injected here is an outward
-/// capability contract belonging to no module (§8.2 Category A).
+/// <b>Three edges out, and all three of the ones §6.11 permits.</b> The Package Manager, for
+/// required-package verification (slice 3.7) — whether a Package is installed at a version
+/// this Project can use is the one question this module cannot answer from anything it owns.
+/// The Environment Manager, for whether an Environment meets those requirements before it is
+/// assigned (CR-24). And, since CR-46 was answered, the Service Manager, which the start, stop
+/// and restart verbs act through. Everything else injected here is an outward capability
+/// contract belonging to no module (§8.2 Category A), including
+/// <see cref="IProjectServiceResolver"/> — CR-43's answer, and the reason the list stops at
+/// three rather than growing to include the Version and Configuration Managers.
 /// </para>
 /// <para>
-/// <b>The edge carries a question, not a command.</b> Of the Package Manager's nine
-/// operations this module uses exactly one, <see cref="IPackageOperations.StatusAsync"/>,
-/// and it is handed to a static workflow rather than held as a field — so nothing on any
-/// path here can install, update, repair or remove a Package. `04` asks for Packages to be
+/// <b>The Package Manager edge carries a question, not a command.</b> Of its nine operations
+/// this module uses exactly one, <see cref="IPackageOperations.StatusAsync"/>, and it is
+/// handed to a static workflow rather than held as a field — so nothing on any path here can
+/// install, update, repair or remove a Package. `04` asks for Packages to be
 /// <em>verified</em> before a Project starts, and a module that could also install them
-/// would eventually be asked to.
+/// would eventually be asked to. The Environment Manager edge is the same shape: one
+/// question, <c>CanAssignAsync</c>, handed to <see cref="ProjectEnvironmentAssigner"/>.
+/// </para>
+/// <para>
+/// <b>The Service Manager edge is the one that acts</b>, and it is held for a reason nothing
+/// else could serve: a start made through it records
+/// <c>ServiceRequester.ForProject</c>, which is the fact CR-4 needs. Resolving what to start
+/// is kept off it entirely — that is <see cref="IProjectServiceResolver"/>, which changes
+/// nothing and could not have recorded who asked.
 /// </para>
 /// <para>
 /// <b>The user's source tree is read and never written.</b> Of the contracts injected
@@ -52,18 +64,24 @@ public sealed class ProjectManagerModule : IProjectOperations
     private readonly IProjectConfigurationStore _configuration;
     private readonly IPackageOperations _packages;
     private readonly IEnvironmentOperations _environments;
+    private readonly IServiceOperations _services;
+    private readonly IProjectServiceResolver _resolver;
+    private readonly IDeclaredDependencySource _dependencies;
     private readonly ProjectRegistrar _registrar;
     private readonly ProjectRemover _remover;
     private readonly ILogger<ProjectManagerModule> _log;
 
     /// <summary>Creates the module over the stores it reads and the capabilities it uses.</summary>
     /// <remarks>
-    /// <paramref name="packages"/> and <paramref name="environments"/> are the two module
-    /// edges §6.11 permits, and both arrive as published contracts rather than as workflows
-    /// of the modules that realize them — §6.14 rule 5a, checked by the conformance suite.
-    /// <paramref name="packages"/> is used for one question and never for an operation;
-    /// <paramref name="environments"/> the same, through <c>ProjectEnvironmentAssigner</c>;
-    /// see the remarks on this type.
+    /// <paramref name="packages"/>, <paramref name="environments"/> and
+    /// <paramref name="services"/> are the three module edges §6.11 permits, and all three
+    /// arrive as published contracts rather than as workflows of the modules that realize them
+    /// — §6.14 rule 5a, checked by the conformance suite. The first two are used for one
+    /// question each and never for an operation; the third is the only one that acts, and it
+    /// acts only from the three verbs `04` names. Everything else is Category A:
+    /// <paramref name="resolver"/> answers what a Project's services are (CR-43) and
+    /// <paramref name="dependencies"/> what one Package requires, which is what CR-46(a)
+    /// orders by.
     /// </remarks>
     public ProjectManagerModule(
         IProjectStore store,
@@ -72,6 +90,9 @@ public sealed class ProjectManagerModule : IProjectOperations
         IProjectFileRemover files,
         IPackageOperations packages,
         IEnvironmentOperations environments,
+        IServiceOperations services,
+        IProjectServiceResolver resolver,
+        IDeclaredDependencySource dependencies,
         IApprovalService approval,
         IClock clock,
         ILogger<ProjectManagerModule> log)
@@ -80,6 +101,9 @@ public sealed class ProjectManagerModule : IProjectOperations
         _configuration = configuration;
         _packages = packages;
         _environments = environments;
+        _services = services;
+        _resolver = resolver;
+        _dependencies = dependencies;
         _log = log;
         _registrar = new ProjectRegistrar(store, inspector, clock, log);
         _remover = new ProjectRemover(store, configuration, files, approval, log);
@@ -182,14 +206,44 @@ public sealed class ProjectManagerModule : IProjectOperations
             return OperationResult<ProjectReport>.Failure(Carried(found.Problems));
         }
 
-        // Registered, always, and this is the honest answer rather than a placeholder. The
-        // other three states describe what a Project's components are doing; nothing in this
-        // build starts, stops or observes one (CR-3, slice 3.8). Reporting Stopped for a
-        // Project nobody has ever started would assert something nothing had looked at.
+        var resolved = await _resolver.ResolveAsync(projectId, cancellationToken).ConfigureAwait(false);
+
+        if (resolved is not { IsSuccess: true, Value: { } subjects })
+        {
+            // Registered, carrying why nothing could be looked at. A Project with no assigned
+            // Environment, or one whose Environment supplies something that is not installed,
+            // is a Project that cannot run — and none of `04`'s other three states says that.
+            // Failed would say a start went wrong, when no start was ever attempted.
+            return OperationResult<ProjectReport>.Success(new ProjectReport
+            {
+                ProjectId = projectId,
+                Status = ProjectStatus.Registered,
+                Problems = resolved.Problems,
+            });
+        }
+
+        var reports = await _services.StatusAsync(subjects, cancellationToken).ConfigureAwait(false);
+
+        // Observed, never remembered. `14` §21 settled this for the Environment's status and
+        // it holds here for the same reason: a status written down when a start succeeded is
+        // wrong the moment anything else touches the machine, and the Services applet is
+        // something else. A Package that declares no service is not counted — an Environment
+        // supplying a toolchain with nothing to run would otherwise hold every Project that
+        // uses it at Stopped forever.
+        var declared = reports.Where(report => report.IsDeclared).ToArray();
+
+        var status = declared.Length > 0 && declared.All(report => report.IsRunning)
+            ? ProjectStatus.Running
+            : ProjectStatus.Stopped;
+
         return OperationResult<ProjectReport>.Success(new ProjectReport
         {
             ProjectId = projectId,
-            Status = ProjectStatus.Registered,
+
+            // Nothing declared at all is Registered rather than Stopped: there is no service
+            // to be stopped, so saying so would describe a state this Project cannot be in.
+            Status = declared.Length == 0 ? ProjectStatus.Registered : status,
+            Problems = [.. resolved.Problems, .. declared.SelectMany(report => report.Problems)],
         });
     }
 
@@ -373,6 +427,113 @@ public sealed class ProjectManagerModule : IProjectOperations
             _store,
             _environments,
             cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<OperationResult> StartAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default)
+    {
+        var unmet = await Unmet(projectId, cancellationToken).ConfigureAwait(false);
+
+        if (unmet is not null)
+        {
+            return unmet;
+        }
+
+        var result = await ProjectStarter
+            .StartAsync(projectId, _resolver, _services, _dependencies, cancellationToken)
+            .ConfigureAwait(false);
+
+        _log.LogInformation(
+            "Project {Project} start: {Outcome}", projectId.Value, result.Status);
+
+        return result;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// No requirement check. Stopping is how a user recovers from a Project whose Packages are
+    /// half-removed, and refusing to stop it because something is missing would leave them with
+    /// services running and no way through this application to stop them.
+    /// </remarks>
+    public async Task<OperationResult> StopAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await ProjectStarter
+            .StopAsync(projectId, _resolver, _services, _dependencies, cancellationToken)
+            .ConfigureAwait(false);
+
+        _log.LogInformation(
+            "Project {Project} stop: {Outcome}", projectId.Value, result.Status);
+
+        return result;
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult> RestartAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default)
+    {
+        // Verified before the stop, not between the halves. A restart that stopped everything
+        // and then refused to start it again would leave the Project worse off than the
+        // request found it, over a fact that was already knowable.
+        var unmet = await Unmet(projectId, cancellationToken).ConfigureAwait(false);
+
+        if (unmet is not null)
+        {
+            return unmet;
+        }
+
+        var result = await ProjectStarter
+            .RestartAsync(projectId, _resolver, _services, _dependencies, cancellationToken)
+            .ConfigureAwait(false);
+
+        _log.LogInformation(
+            "Project {Project} restart: {Outcome}", projectId.Value, result.Status);
+
+        return result;
+    }
+
+    /// <summary>
+    /// `04`'s "verify required Packages before starting the Project", as a refusal or nothing.
+    /// </summary>
+    /// <remarks>
+    /// The same verification <see cref="VerifyRequirementsAsync"/> publishes, run through that
+    /// operation rather than beside it — a second call into
+    /// <see cref="ProjectRequirementVerifier"/> here would be a second answer to "can this
+    /// Project run", and the two would eventually differ. The unmet requirements themselves are
+    /// carried on the refusal, so a caller that starts without asking first still has what a
+    /// screen needs to show.
+    /// </remarks>
+    private async Task<OperationResult?> Unmet(ProjectId projectId, CancellationToken cancellationToken)
+    {
+        var verified = await VerifyRequirementsAsync(projectId, cancellationToken).ConfigureAwait(false);
+
+        if (verified is not { IsSuccess: true, Value: { } report })
+        {
+            return OperationResult.Failure(Carried(verified.Problems));
+        }
+
+        if (report.Unmet.Count == 0)
+        {
+            return null;
+        }
+
+        _log.LogWarning(
+            "Project {Project} was not started: {Unmet} requirement(s) unmet",
+            projectId.Value,
+            report.Unmet.Count);
+
+        return OperationResult.Failure(
+        [
+            Problem.Error(
+                ProblemCodes.ProjectRequirementsUnmet,
+                component: Component,
+                detail: projectId.Value),
+            .. report.Problems,
+        ]);
+    }
 
     /// <summary>What the store reported, or a stand-in when it reported nothing.</summary>
     /// <remarks>

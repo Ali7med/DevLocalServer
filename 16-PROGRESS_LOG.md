@@ -3391,3 +3391,270 @@ claimed: nothing user-visible changed.
 - The live UI-Automation confirmation carried forward from the previous two entries
   (`computer-use` access denied) is **still outstanding**, carried forward again rather than
   quietly dropped.
+
+# 2026-08-13 — CR-43 and CR-46 answered by the owner, and a four-day-old numbering collision closed
+
+## What the owner decided
+
+Both of Wave 3's blocking decisions were answered in one sitting, and the answers are recorded
+in `14` §21 above the register, where §21's own convention puts them.
+
+**CR-43 — which module resolves a Project's supplied Packages into startable services.** The
+third option, the one the request recommended: a **Category A capability contract belonging to
+no module**, `IProjectServiceResolver`, in the shape `IDeclaredServiceSource` already uses.
+`ModuleEdgeTests.PermittedEdges["ProjectManager"]` therefore stays at its three entries and
+§6.11 gains no line. The two rejected options were rejected for what they cost — two more edges
+turns the module `02` scoped narrowest into one of the widest, and a Package Manager member
+resolving both facts at once puts Configuration Manager knowledge inside the Package Manager in
+order to avoid drawing a line on a diagram.
+
+**CR-46 — what activating an Environment actually means.** Answered in three parts.
+
+1. **Order is derived, not declared.** Topological over the declared dependencies
+   `IDeclaredDependencySource` already reports — built for T-210 and already in use for the
+   pre-approval dependency check — with the Environment's own `Supplies` order settling ties.
+   `SuppliedPackage` gains no rank field: a number a user maintains goes stale the moment a
+   declaration changes, and lets a user state an order the declarations contradict.
+   Deactivation is the reverse of the same order.
+2. **A failure is contained to its dependency closure.** The failing service and everything
+   that depends on it stop; everything independent of it starts and stays started. This was
+   the owner's own formulation, not one of the three options offered — and it is the better
+   answer. A full rollback discards correct work at the moment the user least wants their
+   machine churned; a blind continue starts a web server against a database that is not there.
+3. **A partly activated Environment reports `Stopped`** — and this part needed no decision at
+   all, which is the next section.
+
+## The question I was about to raise, and why I did not
+
+Part 3 looked like it needed a fourth decision. `05`'s five states are closed —
+`Invalid · Incomplete · Ready · Running · Stopped` — and `Running` means *every* service is
+running while `Stopped` means *none* is, so a contained failure appeared to leave the
+Environment in a condition the model cannot name.
+
+It does not. `EnvironmentValidator.Observe` already decides that case, deliberately, with the
+reasoning written beside it: a partial observation reports **`Stopped`**, because that is *"the
+answer whose next action (activate) is the right one"*, and because reporting `Ready` would
+make "looked, and it is half up" indistinguishable from "nobody looked". So the owner's answer
+produces no unnameable state, and activating again is exactly the right next step — it retries
+what failed and leaves what is already running alone.
+
+**Recorded because the near-miss is the lesson**, not the outcome: the concern was real enough
+to stop on, and what dissolved it was reading the derivation rather than reasoning from the
+enumeration's doc comment. The five-state list says nothing about partial observations; the
+function that consumes it says everything.
+
+## The collision: two requests, one number, four days apart
+
+`14` §21 held a **CR-43** raised 2026-08-06 (which module resolves a Project's Packages) and,
+above the register, a section headed **CR-43** describing something entirely different — the
+Session 0 service-host defect found 2026-08-02 in a concurrent line of work. `16` recorded the
+clash the day it appeared and left it explicitly as *"a loose end for whoever reconciles the
+two"*. Answering CR-43 without resolving it would have written a decision against an ambiguous
+number.
+
+**The Session 0 defect moved, and is now CR-47.** Three independent facts pointed the same way:
+the register table held the 2026-08-06 request and never held the other; `15`, `ProjectStatus`
+and §6.10 all cite the 2026-08-06 request *by number*; and it is the one being answered, so
+moving it would invalidate a decision at the moment it was made. CR-47 gained the register row
+it never had, marked answered — the recommended option was taken and **built**, confirmed by
+reading `ChildProcessSupervisor` rather than recalling it: `ConsoleAllocationTimeout` is three
+seconds, the allocation runs on a pooled thread and is abandoned at the bound, and the stop
+relay degrades to the CR-37 Job Object's termination. Three `CR-43` references in that file
+were renumbered.
+
+**The register total went 46 → 47 without a question being asked.** A request that always
+existed is now counted. Answered went 34 → 37 (CR-43, CR-46, CR-47); blocking went 7 → 5.
+
+## Stale pointers this pass found in code, not in documents
+
+Answering a request makes every sentence calling it *open* wrong, and four places said so:
+
+- `ProjectStatus.cs` still explained its three unreachable members with *"whether a service is
+  a child process this application owns or a registered Windows service is **CR-3**, still
+  open"* — CR-3 was answered on 2026-08-01, twelve days earlier. Rewritten to what is actually
+  true: the members are unreachable because nothing in this build starts a Project's services,
+  and the reason is now code nobody has written rather than a question nobody has answered.
+- `EnvironmentManagerModule.RefuseWhileCR46IsOpen` → **`RefuseUntilCR46IsBuilt`**, with the
+  owner's three-part answer recorded on it. Renamed once, and the remark says plainly that it
+  will be deleted rather than reworded again.
+- `ProblemCodes.EnvironmentActivationUnavailable` carried the same "is open" claim.
+- `EnvironmentTests.Activation_is_refused_while_CR46_is_open` →
+  `Activation_is_refused_until_CR46_is_built`.
+
+`IProjectOperations` was the one that had it right — its "two edges out" paragraph now records
+that CR-43's answer is precisely that the list never grows.
+
+## What is still not done, and named
+
+**Nothing was built for either answer, and no row turned green.** T-308's Project half and T-309
+are **no longer blocked on a decision — they are unbuilt**, which is a different mark and a
+different kind of work; both stay 🟡. `ActivateAsync` still returns
+`environment.activation_unavailable` and the test asserting it still passes; no
+`IProjectServiceResolver` exists. What remains is the contract and its implementation, the
+topological ordering, the containment, the deactivation counterpart, and the UI reachability
+`13` §5.3 rule 5 requires before either slice can be called done.
+
+The live UI-Automation confirmation carried forward from the previous three entries
+(`computer-use` access denied) is **still outstanding**, carried forward again rather than
+quietly dropped.
+
+# 2026-08-13 (second entry) — both answers built, and Wave 3 closed
+
+The entry above ends *"Nothing was built for either answer, and no row turned green."* This one
+is the other half of the same day: **T-308's Project half and T-309 are now ✅**, built in the
+order the owner's answers had to be built in — the contract, its implementation and its
+registration; the topological order; the containment; the deactivation counterpart; then the UI
+reachability `13` §5.3 rule 5 requires before either could be called done.
+
+## Two capability contracts, and no new module edge
+
+CR-43's answer said the permitted-edge list never grows, so nothing here grows it.
+**`IProjectServiceResolver`** (`Core/Abstractions`) turns a Project's supplied Packages into the
+`ServiceSubject`s a start needs — the `InstallationRecord` from the Version Manager and the
+resolved values from the Configuration Manager — and belongs to no module, exactly as
+`IDeclaredServiceSource` does. **`ISuppliedServiceControl`** is the second, for the verb itself:
+start, stop, and *is it running*.
+
+`ModuleEdgeTests.PermittedEdges["ProjectManager"]` is unchanged at its three entries, and §6.11
+gained no line. That is not an accident of implementation — it is the decision, and the
+conformance test is what holds it.
+
+**Both readings are one type.** `ServiceOutcome` reads a `ServiceReport` into an
+`OperationResult` once, for the Project half and the Environment half alike. Two readings would
+look, to a user, like an Environment that activates cleanly and a Project that will not start
+over the same three services.
+
+## The order is derived, and it is public
+
+**`StartOrder`** (`Core/Domain`) is a topological sort over what `IDeclaredDependencySource`
+already reports — built for T-210's pre-approval check, reused rather than re-derived — with the
+Environment's own `Supplies` order settling ties, and the reverse of the same order used to stop.
+`SuppliedPackage` gained no rank field, per the answer's own reasoning.
+
+It is public and directly tested (`Domain/StartOrderTests.cs`, twelve cases) because the order is
+the part a reader most needs to be able to check: a cycle, a dependency on something the
+Environment does not supply, and a tie are three different situations and each has one right
+answer.
+
+## Containment, and the fifth outcome nobody had a word for
+
+`ServiceSweep` implements CR-46(b): the failing service and everything that depends on it stop;
+everything independent of it starts and stays started.
+
+Writing it surfaced **a defect in the reporting, not in the walking**. A dependent that is taken
+back down is a *warning* — the caller arranged it. But a take-down that is **refused** is the
+opposite fact, and the first version reported it as reversed anyway. That would have told the
+user a service is down while it is running against a dependency that never came up — the one
+state in the whole sweep that nothing else corrects, and the one they most need named.
+
+So the outcome has five lists rather than four. **`Stranded`** is separate from `Reversed`
+because they are opposite answers to the same attempt, and separate from `Failed` because
+nothing about that member's own *start* went wrong. It is reported as an **error**, with its own
+codes in both languages — `environment.activation_stranded` and `project.service_stranded` — and
+`ProjectServiceStopped`'s remarks were corrected along with it, because they had documented the
+bug as the intent (*"reported whether or not the stop itself succeeded"*).
+
+A stop sweep returns `Stranded = []` and says why in a comment: it attempts every member, so
+nothing is contained and a refusal there is simply failed.
+
+## What the screens do with a partial result
+
+`ProblemText` says what went wrong; it cannot say that four of six services are running and two
+are not. **`OperationText`** (new, `App/Presentation`) does, and names the Packages — `17` §3.1
+keeps identifiers out of prose *about a Package*, and this is not that: it is the list of which
+ones the user must now attend to.
+
+The Environments screen gained **Activate** and **Deactivate**; the Projects screen's Start, Stop
+and Restart now reach the real module. **An Environment reads as running only when the machine
+says its supplies are** — the screen asks `IsRunningAsync` per supply and hands the answers to
+`StatusAsync` as `EnvironmentStatusRequest.ServiceStates`, which is what that member was always
+for and why this needs no Service Manager edge either. **A supply whose state cannot be read is
+left out rather than counted as stopped**: "nothing observed" and "observed to be stopped" are
+different answers and only one of them would be true.
+
+## A second defect, found by a test that could not be written
+
+Both `ControlAsync` methods restored their status message after reloading, unconditionally. A
+control that succeeded therefore wrote an *empty* message over whatever the reload had reported
+— so a refresh that failed after a successful start left the user reading a stale list that
+looked freshly confirmed. Now the restore happens only when the control had something to say.
+
+It was found because a screen test could not be arranged, not because anything failed: four
+behaviours had no way to be set up in the doubles, and closing that gap is what exposed it.
+`FakeEnvironmentOperations` now records every `StatusRequest` and derives Running/Stopped from
+the states it was handed when no report is arranged — so a test can tell an *observation* from a
+remembered flag. `FakeSuppliedServiceControl` gained `Unreadable`, `FakeProjectOperations` gained
+`StopRefusal`, and a refused stop is now asserted to keep the row reading as running, which is
+CR-34 consequence 4 in one test.
+
+## Read live, not only under the suite
+
+`dotnet build --no-incremental`: **0 warnings, 0 errors**. `dotnet test`: **1477/1477 passing**,
+no skips — **69 more than the 1408** the previous entries reported, across `StartOrder`, the two
+capability suites, the module halves, and the two screens.
+
+**One test failed twice during this pass and it is recorded rather than averaged away.**
+`EnvironmentProbeTests.A_probe_that_exceeds_its_timeout_is_reported_not_thrown` failed with
+`UnauthorizedAccessException: Access to the path 'tool.exe' is denied` on two consecutive full
+runs, then passed. The sequence was: pass, pass, **fail, fail**, pass — and the two failures fell
+inside a window where the same `--no-incremental` build went from **11 seconds to 8m50s** and the
+same suite from **22 seconds to 4m27s**, a roughly twelvefold slowdown with nothing in the
+solution changed but Markdown. Run in isolation immediately afterwards the file's nineteen tests
+passed three times for three, in two to four seconds each.
+
+**What it is.** `CopyRunnableTool` copies a real `System32` executable into a fresh temporary
+directory and the probe then runs it. The denial is on the *copy*, into a directory created
+moments earlier by the same test, so it is not a leftover lock from a previous run — it is
+something outside this process holding a newly written `.exe`, which is what a real-time scanner
+does and what the concurrent slowdown independently points at.
+
+**Why it is written down anyway.** It is **Working Rule 12's exact shape** — machine state
+deciding a test outcome — in a suite that reaches the real filesystem and launches a real
+process. Nothing in this pass touched `Discovery` or the probe, so it is neither caused by nor
+evidence about the work above; the honest statement is that this test is not hermetic, has now
+been seen to fail for a reason that has nothing to do with the behaviour it asserts, and has not
+been fixed. Reporting five runs as "1477 passing" without this paragraph would be reporting the
+runs that agreed with the conclusion.
+
+**Fixed 2026-08-14, and what that word is worth here.** `CopyRunnableTool` is gone. A
+`RunnableTools` class fixture now copies each distinct `System32` component **once for the whole
+class** — two copies a run instead of eight, so six of the eight chances to meet a scanner
+holding a newly written `.exe` no longer exist — and the one remaining copy retries five times
+with a growing backoff, failing with *"This machine refused to place ping.exe…"* rather than
+surfacing a raw exception that reads like a defect in the probe. **What repeats is arrangement,
+never an assertion:** each test still runs the probe once and reads its answer once, so nothing
+here can turn failing behaviour into a passing test. The class doc's claim that nothing depends
+on the machine was corrected rather than left standing. Build `--no-incremental`: **0 warnings,
+0 errors**; suite **1477/1477**, no skips, and the count is unchanged because no test was added
+or removed. **One green run does not prove an intermittent failure gone** — the honest claim is
+narrower: the step that failed now happens a quarter as often and says whose fault it is when it
+does. It ran green inside the same slow window that produced the failures (the build still took
+7m27s), which is evidence, not proof.
+
+## What is still not done, and named
+
+- **CR-48 raised, not answered.** CR-24 permits several Projects to share one Environment, so
+  stopping one Project can take another's runtime down with it. Today Stop stops them plainly,
+  which is `08` Workflow 5's honest reading and what CR-4 already does at exit. Not blocking, not
+  a regression, and recorded rather than assumed either way.
+- **`ServiceSweep` does not observe the cancellation token.** It forwards it to the delegates and
+  never checks it, so with delegates that ignore it a cancelled activation still starts every
+  remaining service. Found while writing the sweep's tests; no test asserts behaviour that does
+  not exist, and it is named here rather than left in a comment.
+- **Both `ControlAsync` reloads pass `CancellationToken.None`**, so the generated cancel command
+  cannot stop them, and `IsBusy` clears before the reload begins — `IsIdle` is briefly true while
+  a refresh is pending.
+- ~~**`EnvironmentProbeTests` is not hermetic**, per the two failures above. Either the probe
+  tests get a stand-in executable this repository controls instead of a copied `System32`
+  binary, or the copy retries and the suite says plainly that it was the machine — but a test
+  that fails on antivirus timing is a test that will be re-run until it agrees, which is the
+  habit the flake note under Wave 5 already exists to prevent.~~ **Taken on 2026-08-14, by the
+  second of the two routes named** — the copy retries and says it was the machine, and it now
+  happens twice a class instead of eight times a run. See the correction above for what is and
+  is not being claimed. The first route — a stand-in executable this repository controls — is
+  still the stronger fix and is still not taken; it needs something buildable that this suite
+  can run, which is a bigger change than the failure justified.
+- **The live UI-Automation confirmation is still outstanding** (`computer-use` unavailable),
+  carried forward for a fourth entry rather than quietly dropped. T-308 and T-309 were marked ✅
+  on structural reachability — buttons bound to commands in views already in the navigation — the
+  build, and the suite. Not on a person clicking them.

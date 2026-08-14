@@ -339,6 +339,15 @@ public static class Strings
     public static string Projects_Configuration_Save => Get(nameof(Projects_Configuration_Save));
     public static string Projects_ConfigurationSaveFailed => Get(nameof(Projects_ConfigurationSaveFailed));
 
+    // Project Operations (T-308; `04`; CR-43, CR-46).
+    public static string Projects_Control_Heading => Get(nameof(Projects_Control_Heading));
+    public static string Projects_Start => Get(nameof(Projects_Start));
+    public static string Projects_Stop => Get(nameof(Projects_Stop));
+    public static string Projects_Restart => Get(nameof(Projects_Restart));
+    public static string Projects_StartFailed => Get(nameof(Projects_StartFailed));
+    public static string Projects_StopFailed => Get(nameof(Projects_StopFailed));
+    public static string Projects_RestartFailed => Get(nameof(Projects_RestartFailed));
+
     // The Environments screen (T-304; `05`; CR-2). EnvironmentStatus_* is keyed the same
     // way, resolved by DevServer.App.Presentation.EnvironmentText.
     public static string Environments_Title => Get(nameof(Environments_Title));
@@ -356,6 +365,19 @@ public static class Strings
     public static string Environments_List_Heading => Get(nameof(Environments_List_Heading));
     public static string Environments_Field_CreatedAt => Get(nameof(Environments_Field_CreatedAt));
     public static string Environments_Field_Status => Get(nameof(Environments_Field_Status));
+
+    // Activation (T-309; `05`; CR-46).
+    public static string Environments_Activate => Get(nameof(Environments_Activate));
+    public static string Environments_Deactivate => Get(nameof(Environments_Deactivate));
+    public static string Environments_ActivateFailed => Get(nameof(Environments_ActivateFailed));
+    public static string Environments_DeactivateFailed => Get(nameof(Environments_DeactivateFailed));
+
+    /// <summary>
+    /// The format an operation that partly took effect is reported in — <c>{0}</c> is what did
+    /// not complete, <c>{1}</c> is why. Resolved by
+    /// <see cref="DevServer.App.Presentation.OperationText"/>.
+    /// </summary>
+    public static string Operation_Partial => Get(nameof(Operation_Partial));
 
     public static string Common_Close => Get(nameof(Common_Close));
     public static string Common_Remove => Get(nameof(Common_Remove));

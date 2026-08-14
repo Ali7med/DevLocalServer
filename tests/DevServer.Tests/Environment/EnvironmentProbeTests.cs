@@ -31,10 +31,20 @@ namespace DevServer.Tests.Discovery;
 /// executable shares: exiting zero and printing its argument, exiting non-zero, and taking
 /// longer than it is given.
 /// </para>
+/// <para>
+/// <b>That copy is made once for the whole class, by <see cref="RunnableTools"/>.</b> Placing
+/// an executable on disk is the one step here that the machine can refuse for reasons having
+/// nothing to do with the probe, and it used to happen once per test — see that type for what
+/// went wrong and what it now does about it.
+/// </para>
 /// </remarks>
-public sealed class EnvironmentProbeTests
+public sealed class EnvironmentProbeTests : IClassFixture<EnvironmentProbeTests.RunnableTools>
 {
     private const string Role = "TestFolder";
+
+    private readonly RunnableTools _tools;
+
+    public EnvironmentProbeTests(RunnableTools tools) => _tools = tools;
 
     // ---------------------------------------------------------------------------------
     // Stage one — locating.
@@ -285,13 +295,12 @@ public sealed class EnvironmentProbeTests
     {
         using var directory = new TemporaryDirectory();
 
-        var executable = CopyRunnableTool(directory, "attrib.exe");
         var marker = Path.Combine(directory.Path, "tool-9.8.7.marker");
 
         await File.WriteAllTextAsync(marker, string.Empty);
 
         var version = await Probe(
-            Candidate(executable, directory.Path),
+            Candidate(_tools.Executable("attrib.exe"), _tools.Root("attrib.exe")),
             new VersionProbe
             {
                 Executable = "bin/tool.exe",
@@ -310,13 +319,12 @@ public sealed class EnvironmentProbeTests
         // cannot support, and the user would meet it as a defect inside their own project.
         using var directory = new TemporaryDirectory();
 
-        var executable = CopyRunnableTool(directory, "attrib.exe");
         var marker = Path.Combine(directory.Path, "tool-9.8.7.marker");
 
         await File.WriteAllTextAsync(marker, string.Empty);
 
         var version = await Probe(
-            Candidate(executable, directory.Path),
+            Candidate(_tools.Executable("attrib.exe"), _tools.Root("attrib.exe")),
             new VersionProbe
             {
                 Executable = "bin/tool.exe",
@@ -337,7 +345,7 @@ public sealed class EnvironmentProbeTests
         // a subdirectory would report "version unknown" on every machine.
         using var directory = new TemporaryDirectory();
 
-        var executable = CopyRunnableTool(directory, "attrib.exe");
+        var executable = _tools.Executable("attrib.exe");
         var marker = Path.Combine(directory.Path, "tool-4.5.6.marker");
 
         await File.WriteAllTextAsync(marker, string.Empty);
@@ -357,13 +365,10 @@ public sealed class EnvironmentProbeTests
     [Fact]
     public async Task A_probe_that_names_a_missing_executable_is_reported_not_thrown()
     {
-        using var directory = new TemporaryDirectory();
-
-        var executable = CopyRunnableTool(directory, "attrib.exe");
         var log = new RecordingLogger<WindowsEnvironmentProbe>();
 
         var version = await Probe(
-            Candidate(executable, directory.Path),
+            Candidate(_tools.Executable("attrib.exe"), _tools.Root("attrib.exe")),
             new VersionProbe
             {
                 Executable = "bin/absent.exe",
@@ -382,13 +387,10 @@ public sealed class EnvironmentProbeTests
         // Its output is deliberately not read. A tool that failed may still have printed a
         // version-looking string in a usage banner, and reporting that as the installed
         // version is the assertion §13.1 rule 3 calls worse than admitting uncertainty.
-        using var directory = new TemporaryDirectory();
-
-        var executable = CopyRunnableTool(directory, "ping.exe");
         var log = new RecordingLogger<WindowsEnvironmentProbe>();
 
         var version = await Probe(
-            Candidate(executable, directory.Path),
+            Candidate(_tools.Executable("ping.exe"), _tools.Root("ping.exe")),
             new VersionProbe
             {
                 Executable = "bin/tool.exe",
@@ -404,13 +406,10 @@ public sealed class EnvironmentProbeTests
     [Fact]
     public async Task A_probe_that_exceeds_its_timeout_is_reported_not_thrown()
     {
-        using var directory = new TemporaryDirectory();
-
-        var executable = CopyRunnableTool(directory, "ping.exe");
         var log = new RecordingLogger<WindowsEnvironmentProbe>();
 
         var version = await Probe(
-            Candidate(executable, directory.Path),
+            Candidate(_tools.Executable("ping.exe"), _tools.Root("ping.exe")),
             new VersionProbe
             {
                 Executable = "bin/tool.exe",
@@ -429,12 +428,8 @@ public sealed class EnvironmentProbeTests
     {
         // §15.3 rule 4: a non-positive bound is no bound. Running anyway would hand a tool
         // that never exits the rest of a session the user did not ask to spend on discovery.
-        using var directory = new TemporaryDirectory();
-
-        var executable = CopyRunnableTool(directory, "ping.exe");
-
         var version = await Probe(
-            Candidate(executable, directory.Path),
+            Candidate(_tools.Executable("ping.exe"), _tools.Root("ping.exe")),
             new VersionProbe
             {
                 Executable = "bin/tool.exe",
@@ -452,10 +447,8 @@ public sealed class EnvironmentProbeTests
         // The other half of "found, version unknown": locating already answered, and a
         // confirmation that fails must not retract it. The caller composes the two, and it
         // can only do so if the first one still stands.
-        using var directory = new TemporaryDirectory();
-
-        var executable = CopyRunnableTool(directory, "attrib.exe");
-        var facts = new FakeEnvironmentFacts { Folders = { [Role] = directory.Path } };
+        var executable = _tools.Executable("attrib.exe");
+        var facts = new FakeEnvironmentFacts { Folders = { [Role] = _tools.Root("attrib.exe") } };
         var probe = new WindowsEnvironmentProbe(facts, NullLogger<WindowsEnvironmentProbe>.Instance);
 
         var found = await probe.LocateAsync(new DiscoveryPlan { WellKnown = [(Role, "bin/tool.exe")] });
@@ -525,32 +518,113 @@ public sealed class EnvironmentProbeTests
     }
 
     /// <summary>
-    /// Places a program that really runs at <c>bin/tool.exe</c> inside the temporary root.
+    /// The programs that really run, placed once for the whole class rather than once per test.
     /// </summary>
     /// <remarks>
-    /// A copy of a Windows component, found through the system folder at run time rather
-    /// than written down, because no path belonging to one machine may appear in a source
-    /// file. It stands in for an installed tool only in the ways every executable is alike
-    /// — printing its argument, exiting, taking time — so nothing here depends on the
+    /// <para>
+    /// Each one is a copy of a Windows component, found through the system folder at run time
+    /// rather than written down, because no path belonging to one machine may appear in a
+    /// source file. It stands in for an installed tool only in the ways every executable is
+    /// alike — printing its argument, exiting, taking time — so nothing here depends on the
     /// component itself beyond its being present on Windows.
+    /// </para>
+    /// <para>
+    /// <b>Placed once, because placing it is the step the machine can refuse.</b> On
+    /// 2026-08-13 the timeout test failed twice in a row with <c>UnauthorizedAccessException</c>
+    /// on the copy — into a directory this suite had created moments earlier, so nothing left
+    /// over from a previous run — during a window in which the same unchanged build went from
+    /// eleven seconds to nearly nine minutes. That is a scanner holding a newly written
+    /// executable, not a defect in the probe. Eight copies a run were eight chances to meet
+    /// it; two are two, and they are two the whole class shares.
+    /// </para>
+    /// <para>
+    /// <b>And the copy is retried, which is not the same as retrying a test.</b> What repeats
+    /// is arrangement — getting a file onto disk — never an assertion. Each test still runs
+    /// the probe once and reads its answer once, so no failing behaviour can be turned into a
+    /// passing test here. When every attempt is refused the class fails saying the machine
+    /// refused it, rather than surfacing a raw exception that reads like a defect in the code
+    /// under test.
+    /// </para>
     /// </remarks>
-    /// <param name="directory">The temporary directory to build inside.</param>
-    /// <param name="component">The component to copy.</param>
-    /// <returns>The absolute path of the copy.</returns>
-    private static string CopyRunnableTool(TemporaryDirectory directory, string component)
+    public sealed class RunnableTools : IDisposable
     {
-        var source = Path.Combine(
-            System.Environment.GetFolderPath(System.Environment.SpecialFolder.System),
-            component);
+        /// <summary>How many times a refused copy is attempted before the class gives up.</summary>
+        private const int Attempts = 5;
 
-        Assert.True(File.Exists(source), $"{component} is expected on every Windows installation");
+        /// <summary>The wait after the first refusal; each further wait is a multiple of it.</summary>
+        private static readonly TimeSpan Backoff = TimeSpan.FromMilliseconds(200);
 
-        var target = Path.GetFullPath(Path.Combine(directory.Path, "bin", "tool.exe"));
+        private readonly TemporaryDirectory _directory = new();
+        private readonly Dictionary<string, string> _placed = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Lock _gate = new();
 
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        File.Copy(source, target);
+        /// <summary>The installed root holding <c>bin/tool.exe</c> for one component.</summary>
+        /// <param name="component">The Windows component to stand in for the tool.</param>
+        /// <returns>The absolute root path.</returns>
+        public string Root(string component)
+        {
+            lock (_gate)
+            {
+                if (_placed.TryGetValue(component, out var existing))
+                {
+                    return existing;
+                }
 
-        return target;
+                var root = Path.GetFullPath(Path.Combine(
+                    _directory.Path,
+                    Path.GetFileNameWithoutExtension(component)));
+
+                Place(component, Path.Combine(root, "bin", "tool.exe"));
+                _placed[component] = root;
+
+                return root;
+            }
+        }
+
+        /// <summary>The runnable stand-in itself, beneath <see cref="Root"/>.</summary>
+        /// <param name="component">The Windows component to stand in for the tool.</param>
+        /// <returns>The absolute executable path.</returns>
+        public string Executable(string component) =>
+            Path.GetFullPath(Path.Combine(Root(component), "bin", "tool.exe"));
+
+        /// <summary>Removes everything this fixture placed.</summary>
+        public void Dispose() => _directory.Dispose();
+
+        /// <summary>Copies one component into place, retrying a machine that refuses.</summary>
+        /// <param name="component">The component to copy.</param>
+        /// <param name="target">Where the copy belongs.</param>
+        private static void Place(string component, string target)
+        {
+            var source = Path.Combine(
+                System.Environment.GetFolderPath(System.Environment.SpecialFolder.System),
+                component);
+
+            Assert.True(File.Exists(source), $"{component} is expected on every Windows installation");
+
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    File.Copy(source, target, overwrite: true);
+                    return;
+                }
+                catch (Exception refused) when (refused is UnauthorizedAccessException or IOException)
+                {
+                    if (attempt == Attempts)
+                    {
+                        Assert.Fail(
+                            $"This machine refused to place {component} at {target} after " +
+                            $"{Attempts} attempts: {refused.Message} Nothing in the probe is " +
+                            "under test until that copy exists — a scanner holding a newly " +
+                            "written executable is the usual cause.");
+                    }
+
+                    Thread.Sleep(Backoff * attempt);
+                }
+            }
+        }
     }
 
     /// <summary>

@@ -83,7 +83,9 @@ public sealed class ChildProcessSupervisor : BackgroundService
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>CR-43. <see cref="ConsoleSignal.TryEnsureConsole"/> is not itself bounded, and on
+    /// <b>CR-47 — renumbered from CR-43 on 2026-08-13, because two requests were raised under
+    /// that number and the register held the other one (`14` §21).
+    /// <see cref="ConsoleSignal.TryEnsureConsole"/> is not itself bounded, and on
     /// one real machine it did not need to be — until the first real service start, run in
     /// Session 0, where every Windows service runs and where there is no interactive window
     /// station. <c>AllocConsole</c> called with none can block indefinitely rather than fail,
@@ -251,7 +253,7 @@ public sealed class ChildProcessSupervisor : BackgroundService
     {
         // Before the child, never after: the child inherits this console, and inheriting it
         // is what makes the stop event deliverable. See ConsoleSignal. Bounded rather than
-        // awaited outright — see ConsoleAllocationTimeout — because CR-43 is exactly this
+        // awaited outright — see ConsoleAllocationTimeout — because CR-47 is exactly this
         // call blocking the service start it sits on.
         _stopCanBeRequested = TryEnsureConsoleWithinTimeout();
 
@@ -352,7 +354,7 @@ public sealed class ChildProcessSupervisor : BackgroundService
 
     /// <summary>
     /// Attempts <see cref="ConsoleSignal.TryEnsureConsole"/> without letting it block the
-    /// service start it runs inside (CR-43).
+    /// service start it runs inside (CR-47).
     /// </summary>
     /// <remarks>
     /// The attempt runs on a pooled thread so that a call which never returns — the Session 0

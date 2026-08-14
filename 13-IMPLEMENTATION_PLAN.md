@@ -753,7 +753,11 @@ fraction of that and produces the answer CR-1 needs.
 **Roadmap objectives:** register existing projects, project configuration,
 project start, project stop.
 **Roadmap completion criteria:** projects can be managed independently.
-**Gates:** CR-2, CR-3, CR-4, CR-5, CR-15, CR-16, CR-21, CR-24 — all open.
+**Gates:** CR-2, CR-3, CR-4, CR-5, CR-15, CR-16, CR-21, CR-24 — ~~all open.~~
+**Corrected 2026-08-13 — all answered except CR-21**, per `14` §21, which is the
+register and not this line. CR-26 (project type identification, slice 3.3) and
+CR-43 and CR-46 (slices 3.8 and 3.9) were added to this phase's gate set after
+revision 1.1 was written; of those, only **CR-26** is still open.
 
 Slices. **Kind:** C = capability, F = foundation.
 
@@ -803,6 +807,44 @@ reference is persisted (migration 7). No new slice number, because this is 3.4's
 own stated scope finishing, not new work — 3.4 stays **C** and stays 🟡 on the
 board regardless, per `13` §5.3 rule 5: nothing here is reachable from a screen,
 because no Projects or Environments screen exists yet.
+
+**Correction, 2026-08-13 — slices 3.8 and 3.9 have their workflow halves built,
+and neither slice is complete.** Both were gated on decisions that are now
+answered: **CR-43** (which module resolves a Project's supplied Packages into
+startable services — answered as a Category A capability contract belonging to no
+module) and **CR-46** (the order supplied services start in, and what a failure
+takes with it — answered as topological order over the declared dependencies, with
+a failure contained to the failing service's dependency closure). Both were built
+the same day they were answered. Slice 3.8's Project half is `ProjectStarter` —
+start, stop and restart, restart being the two composed, exactly as the slice
+description says; slice 3.9's is `EnvironmentActivator` — activate and deactivate,
+with the running and stopped states that go with them. The order and the failure
+containment are one shared definition rather than two, so a Project's start and its
+Environment's activation cannot disagree about the same three services. The refusal
+these slices shipped behind, `environment.activation_unavailable`, is retired.
+
+**What that does *not* mean.** Both are Kind **C**, and §5.3 rule 5 is unambiguous:
+a capability slice is finished when the capability is reachable and observable in
+the running application. ~~The screens that reach these workflows are being wired
+as this note is written, so **both slices stay open** and stay 🟡 on the board —
+the same standing slice 3.4 was given above, for the same reason.~~ **Closed later
+the same day**: the Environments screen gained Activate and Deactivate, the
+Projects screen's Start, Stop and Restart now reach the module, and both rows are
+✅. A workflow with tests and stable codes is a workflow with tests and stable
+codes; it is not a capability a user has — which is why the mark waited for the
+screens rather than moving with the code. `14` §21 records the decisions and §6.1
+and §6.10 record what was built.
+
+**Reachability was read structurally, not clicked.** The commands are bound in
+views already in the shell's navigation, the build is clean and the suite passes;
+live UI-Automation confirmation is unavailable on this machine and is recorded as
+outstanding in `16` rather than claimed.
+
+**One new request came out of the work: CR-48**, raised in `14` §21 and not
+answered — whether a Project's Stop should skip services that another still-running
+Project shares, which CR-24's many-Projects-to-one-Environment cardinality makes
+unavoidable. It does not gate either slice: the current behaviour stops them
+plainly and visibly, and is complete.
 
 ## Phase 4 — Repository
 

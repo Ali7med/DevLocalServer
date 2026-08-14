@@ -242,6 +242,31 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
+                    <!-- Project Operations (T-308; `04`). Enabled whenever a Project is
+                         selected: a start with an unmet requirement or no Environment is
+                         refused with a reason, and a disabled button would say only that
+                         the application will not. -->
+                    <TextBlock Text="{x:Static res:Strings.Projects_Control_Heading}"
+                               Style="{StaticResource FieldLabel}"
+                               Margin="0,24,0,4"/>
+
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="{x:Static res:Strings.Projects_Start}"
+                                Command="{Binding DataContext.StartCommand,
+                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                Style="{StaticResource SecondaryButton}"/>
+                        <Button Content="{x:Static res:Strings.Projects_Stop}"
+                                Command="{Binding DataContext.StopCommand,
+                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="8,0,0,0"/>
+                        <Button Content="{x:Static res:Strings.Projects_Restart}"
+                                Command="{Binding DataContext.RestartCommand,
+                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="8,0,0,0"/>
+                    </StackPanel>
+
                     <TextBlock Text="{x:Static res:Strings.Projects_Configuration_Heading}"
                                Style="{StaticResource FieldLabel}"
                                Margin="0,24,0,4"/>

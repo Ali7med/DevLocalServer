@@ -716,12 +716,16 @@ requested.
 **Owner layer:** L4, on L3 concepts. Persistence and project inspection are L1.
 **Dependencies:** Package Manager, Service Manager, Environment Manager (per `02`, CR-2).
 
-**Edges declared in this build: two — the Package Manager and the Environment
-Manager.** `02` permits the first two named above; the third, to the Environment
-Manager, is CR-2's own (§6.10), drawn for the first time by
-`ProjectEnvironmentAssigner`. The Service Manager still does not have a caller here
-(**CR-3** answered the mechanism; nothing here starts one yet — see the paragraph
-below and **CR-43**). The Package Manager edge is what required-package
+**~~Edges declared in this build: two — the Package Manager and the Environment
+Manager.~~ Corrected 2026-08-13 — all three permitted edges are now drawn.** `02`
+permits the first two named above; the third, to the Environment Manager, is CR-2's
+own (§6.10), drawn for the first time by `ProjectEnvironmentAssigner`. The Service
+Manager edge was permitted from the start and had no caller until CR-43 was
+answered; `ProjectStarter` is now that caller, and it is deliberately the edge —
+not the capability contract — that starts and stops, because the edge is what
+carries `ServiceRequester.ForProject` on every start, the record CR-4 reads at exit
+to stop only what this application started. The edge list itself did not grow: that
+was the whole point of CR-43's answer (§21). The Package Manager edge is what required-package
 verification needs (slice 3.7), and it carries **a question, not a command**: of
 that module's nine operations this one uses `StatusAsync` alone, so nothing on any
 path here can install, update, repair or remove a Package. `04` asks for Packages
@@ -736,8 +740,8 @@ re-deriving it.
 |---|---|
 | Registration, import without modification, per-project configuration, **required-package verification**, **Environment assignment (CR-24)**, removal | Built |
 | **Project type identification** | **Refused** — **CR-26**. No document names the structure that identifies a type, or fixes the catalog of types. `04`'s manual fallback is built and is the whole of the path today. |
-| Start, stop, restart | Not built — slice 3.8's Project half. The Environment reference it needed is now stored; what is still missing is **CR-43** |
-| Status reporting | Answers `Registered` and nothing else while nothing here starts a service; the other three states describe services |
+| Start, stop, restart | **Workflow built 2026-08-13** — `ProjectStarter`, on CR-43's answer (`IProjectServiceResolver` resolves the Project's services) and CR-46's (`ServiceSweep` derives the order and contains a failure). What remains is not a decision and not a workflow: it is reachability from a screen, which is what `13` §5.3 rule 5 requires of a Kind C slice before 3.8 may be called finished |
+| Status reporting | **Three of `04`'s four states as of 2026-08-13.** `Registered`, `Running` and `Stopped` are answered, observed from the Service Manager rather than remembered from a start — a stored status is wrong the moment anything else touches the machine. `Failed` remains unreachable in this build, kept in the enumeration because `04` is locked, documented as unreachable, and asserted so by a test rather than left to be noticed |
 
 **Verification is published as its own operation rather than folded into starting.**
 `04` says required Packages are verified *before* the Project starts; slice 3.7 is
@@ -879,12 +883,15 @@ from all modules" from becoming a dependency cycle.
 (`05-ENVIRONMENT_SYSTEM.md`).
 **Responsibilities:** create and name an Environment; hold the Packages and versions
 it supplies; validate that those are installed and usable; report its status; decide
-whether a Project is compatible with it. Never installs, configures or starts
-anything.
+whether a Project is compatible with it; activate and deactivate it. ~~Never
+installs, configures or starts anything.~~ **Corrected 2026-08-13 — it never
+installs or configures anything, and it does start:** `05` always listed Activate
+and Deactivate, and CR-46's answer made them buildable (below).
 **Owner layer:** L4 contract; L1 storage.
 **Dependencies:** Package Manager, for the one question it cannot answer itself —
 whether a required Package is installed at a usable version. Used by the Project
-Manager.
+Manager. Starting and stopping go through a capability contract rather than a
+second edge — `ISuppliedServiceControl`, below.
 
 **CR-2 is answered: a tenth module, not a responsibility folded into the Project
 Manager.** The reason is CR-24's answer. An Environment is **shared** — several
@@ -898,26 +905,49 @@ section is the tenth, recorded here rather than by editing a locked document; `0
 needs a revision to match, and until it has one **this section is the authority for
 the Environment Manager's edges** and the conformance suite checks against it.
 
-**Activation is not implemented.** `05` lists Activate and Deactivate, and both mean
-starting and stopping the services the Environment's Packages expose. **CR-3 is
-answered and this is refused for a different reason than before:** the mechanism is
-decided — a registered Windows service — and the Service Manager exists and can
-start one, but an Environment supplies *several* Packages, so activation is an
-ordered start of several services, and nothing states the order, what happens when
-the third one fails, or whether the two that started are then stopped again. The
-status model, validation, assignment and compatibility are built; activation is
-refused rather than guessed, in the same way the operation pipeline refused update,
-repair and remove while CR-23 was open.
+**~~Activation is not implemented.~~ Corrected 2026-08-13 — CR-46 was answered and
+the workflow was built the same day.** `05` lists Activate and Deactivate, and both
+mean starting and stopping the services the Environment's Packages expose. What was
+missing was never the mechanism — CR-3 settled that, and the Service Manager can
+start a registered Windows service — but the three things an *ordered start of
+several* needs and no document stated. All three now have answers, and
+`EnvironmentActivator` is where they land: the order is derived topologically from
+the declared dependencies (CR-46(a)), a failure stops the failing service and its
+dependency closure while everything independent of it keeps running (CR-46(b)), and
+a partly activated Environment reports `Stopped` through the mapping
+`EnvironmentValidator.Observe` already made (CR-46(c)). The refusal code
+`environment.activation_unavailable` was **retired** with the answer, because it
+existed only to say this question was open; the outcome now carries codes that name
+what actually happened.
+
+**What activation cost this module, and what it deliberately did not.** §6.11 gives
+the Environment Manager exactly one edge — the Package Manager — and starting a
+service is not it. Rather than granting a second edge, activation acts through
+`ISuppliedServiceControl`, a Category A capability contract belonging to no module,
+taking the `PackageId` and version a `SuppliedPackage` already carries so that no
+Service Manager type appears in this module at all. That contract is a **disclosed
+consequence of CR-43's answer, not something the owner named** — it is recorded as
+such in §21. The alternative remains one line of `ModuleEdgeTests` away if the owner
+would rather draw the edge. The responsibilities above still hold: this module
+starts and stops what its Environment supplies, and installs and configures nothing.
 
 **~~A Project's requirements are stored, and a Project's Environment is not… it is
 a gap in `13`, not a decision.~~ Corrected 2026-08-06 — closed.** The reference now
 has a place to live: `RegisteredProject.EnvironmentId` (migration 7), written by
 `ProjectEnvironmentAssigner` (§6.1) through `CanAssignAsync` above — the same
 question this section already answered, kept to one definition rather than
-re-derived at the Project Manager. What is still open, and named rather than
-assumed, is **CR-43**: assigning is not starting, and starting a Project's
+re-derived at the Project Manager. What was still open, and named rather than
+assumed, was **CR-43**: assigning is not starting, and starting a Project's
 components through its Environment needs facts (an `InstallationRecord`, resolved
 configuration) that live behind edges §6.11 does not grant the Project Manager.
+**Answered 2026-08-13** — those facts arrive through a Category A capability
+contract, `IProjectServiceResolver`, belonging to no module, so §6.11 stays as
+drawn and the Project Manager gains nothing. ~~Unbuilt, and no longer undecided.~~
+**Corrected 2026-08-13 — built the same day**, in `ProjectStarter` (§6.1), which
+resolves through that contract and then acts through the Service Manager edge §6.11
+had always granted. The remaining distance to a finished slice is a screen, not a
+decision: `13` §5.3 rule 5 keeps slices 3.8 and 3.9 open until a user can reach
+this in the running application.
 
 
 **Unassigned is not unscheduled.** Not knowing *which* module owns these
@@ -1044,6 +1074,17 @@ path** (CR-30 — the user's own `PATH`, written under `HKEY_CURRENT_USER`),
 **machine search path** (CR-13 revision 2 and CR-32 — written through the elevated helper)
 and **service registry** (CR-3 — registering, deregistering, reading, starting and stopping
 a Windows service; the first two go through the elevated helper and nowhere else).
+
+**Two more were added 2026-08-13, both on CR-43's answer** (§21), and both registered by
+`AddCapabilities` alongside the rest: **project service resolution**
+(`IProjectServiceResolver` — given a Project, the services it runs on, in start order) and
+**supplied service control** (`ISuppliedServiceControl` — start or stop the service one
+supplied Package exposes, named by identity and version). They are listed here rather than
+among the modules above because they are deliberately not modules; reading them as an
+eleventh and twelfth is the misreading §6 is arranged to prevent. The second was **not named
+by the owner** — it is a disclosed consequence of the first, recorded as such in §21, because
+the Environment Manager has no Service Manager edge either and CR-46's activation must start
+what an Environment supplies.
 
 The service registry is a capability rather than the Service Manager's own contract, and the
 distinction is load-bearing rather than tidy. CR-3(a) requires a **removal** to deregister,
@@ -1317,6 +1358,18 @@ environment inspection, logging, and time.
 **Responsibility:** perform one external capability and report the outcome
 faithfully. They make no business decision, choose between no alternatives, and
 suppress no failure.
+
+**This category is also how a boundary is crossed without granting a module edge**,
+and CR-43's answer (§21, 2026-08-13) is the case that made the use explicit. A
+module edge licenses one module to ask another arbitrary questions for the life of
+the application; a capability contract states one question and answers only it, so
+the asking module never learns the answering one exists and the conformance suite
+still fails the build if it reaches further. `IDeclaredServiceSource` established
+the shape for the Package Definition layer; `IProjectServiceResolver` and
+`ISuppliedServiceControl` apply it between modules (§6.13). The test is whether the
+contract could be answered by something other than the module that happens to
+answer it today — if not, what is wanted is an edge, and it should be drawn and
+reviewed as one.
 
 ### Category B — Package definition services (L2)
 
@@ -3742,7 +3795,18 @@ is the whole of what this request is about. `8081` in particular exists only bec
 declarations may not suggest the same port and 8080 was taken, which is `3308`'s reasoning
 exactly one round later.
 
-## CR-43 — the service host never starts on a real machine: `AllocConsole` hangs in Session 0
+## CR-47 — the service host never starts on a real machine: `AllocConsole` hangs in Session 0
+
+**Renumbered from CR-43 to CR-47 on 2026-08-13, and this one moved rather than the other.**
+Two different requests were raised under the number 43 four days apart: this one on
+2026-08-02, in a concurrent line of work, and *"which module resolves a Project's supplied
+Packages into startable services"* on 2026-08-06. `16` recorded the collision the day it
+surfaced and left it explicitly as *"a loose end for whoever reconciles the two"*. This is
+the one that moves, for three reasons that all point the same way — the register table below
+held the 2026-08-06 request and never held this one; `15`, `ProjectStatus` and §6.10 all cite
+the 2026-08-06 request **by number**; and that request has just been answered by the owner, so
+moving it would invalidate a decision at the moment it was made. A number is an identifier,
+not a claim about when something was found.
 
 **Found 2026-08-02, by the first real service registration and start ever attempted on an
 actual machine**, not by review. A throwaway service (`ping.exe` as the child) was registered
@@ -3784,6 +3848,16 @@ being stated. Two directions, both compatible with CR-34's "no per-tool variatio
 and — critically — never again lets a startup-path console call be the reason a service fails to
 report running. This is now the blocking defect for every "unproven" item every prior round
 listed: no page has been served, because nothing has started.
+
+**Answered as (1), and built — confirmed by reading the code on 2026-08-13, not by recalling
+it.** `ChildProcessSupervisor.ConsoleAllocationTimeout` is three seconds; the allocation is
+attempted on a pooled thread and abandoned when the bound is reached, after which the child
+starts without a console and the stop relay degrades to the CR-37 Job Object's hard kill. The
+supervisor's own remarks state the mechanism and the accepted cost — the abandoned thread stays
+occupied for the life of the process, because `AllocConsole` offers nothing to cancel it with.
+Counted answered on the same basis CR-33 and CR-41 are: a decision is recorded, and here it is
+also built and its identifier now matches the register. If the owner prefers (2), the change is
+to this file first and `ConsoleSignal` second — the recommendation was taken, not ratified.
 
 ## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
 
@@ -4048,20 +4122,145 @@ declaring its own gateway service — "depends on CR-39, because the two Package
 value nothing can offer." That value can now be offered, so the agreement is the application's
 to propose rather than the developer's to reconcile.
 
+## CR-43 — answered: a capability contract at Category A, and the Project Manager gains no edge
+
+**ANSWERED by the owner 2026-08-13 — the third option, the one this request recommended. Built
+the same day** (`IProjectServiceResolver`, its implementation, and `ProjectStarter`, which is
+the first caller). A
+Project's supplied Packages are resolved into startable services by a new outward capability
+contract belonging to no module, in the shape `IDeclaredServiceSource` already uses. The other
+two were rejected for what they would have cost: granting the Project Manager edges to the
+Version Manager and the Configuration Manager makes the module `02` scoped to the fewest
+connections in the graph into one of the widest, and growing the Package Manager a member that
+resolves both facts at once puts Configuration Manager knowledge inside the Package Manager to
+avoid drawing a line on a diagram.
+
+**What this settles, precisely.** `ModuleEdgeTests.PermittedEdges["ProjectManager"]` stays at
+its three entries — Package Manager, Service Manager, Environment Manager — and §6.11 gains no
+line. The contract is `IProjectServiceResolver`: given a Project, it answers the
+`ServiceSubject` list that `IServiceOperations.StartAsync` already accepts. It is implemented
+where both facts are already reachable, and registered in composition like every other Category
+A contract. `ServicesViewModel.ReadSubjectsAsync` proved the shape works from the presentation
+layer; this moves that proof behind a contract the Core may hold, instead of leaving it as
+something only a ViewModel can do.
+
+**Why this is not a module edge wearing a different hat.** A module edge licenses one module to
+ask another arbitrary questions for the life of the application; a capability contract states
+one question and answers only it. The Project Manager does not learn that a Version Manager
+exists, cannot ask it anything else, and the conformance suite still fails the build if it
+tries. That is the same trade `IDeclaredServiceSource` made to keep declaration-reading in L2
+without giving every caller an edge into the Package Definition layer.
+
+### A second contract this answer required, which the owner did not name
+
+**Disclosed rather than folded in, because it is a consequence of the answer and not part of
+it.** Building CR-43's answer alongside CR-46's showed that the boundary the owner ruled on
+occurs twice, not once. `IProjectServiceResolver` lets the Project Manager reach facts it has
+no edge to — but the Environment Manager has **no Service Manager edge either** (§6.11 grants
+it exactly one, to the Package Manager), and CR-46's activation must *start* the services an
+Environment supplies. Nothing in CR-43's answer covers that, and the same three ways out apply
+to it: grant the edge, grow an existing one, or add a capability contract.
+
+**`ISuppliedServiceControl` was built as the third**, on the reasoning the owner had just
+accepted for the first, and it is recorded here as a consequence rather than an approval. It
+starts or stops one supplied Package's service, named by the `PackageId` and version a
+`SuppliedPackage` already carries, so no Service Manager type appears in the Environment
+Manager and the conformance suite sees no new edge. **The cheaper answer is still available**:
+if the owner would rather the Environment Manager simply held a Service Manager edge, the
+change is this contract, its implementation, and one entry in
+`ModuleEdgeTests.PermittedEdges`. Recording it here is what makes that a decision they can
+still take rather than one taken for them by whoever wrote the file.
+
+## CR-46 — answered: dependency order, and failure contained to what depends on it
+
+**ANSWERED by the owner 2026-08-13, in three parts, and built the same day** — `StartOrder`
+for (a) and (b)'s shared graph, `ServiceSweep` for the sweep both callers run,
+`EnvironmentActivator` for the Environment's half and `ProjectStarter` for the Project's. CR-46 asked what activating an
+Environment actually means — in what order its services start, what happens when one fails, and
+whether the ones that started are undone. All three now have answers.
+
+**(a) Order is derived, not declared.** Services start in topological order of the declared
+dependencies `IDeclaredDependencySource` already reports — built for T-210 and in use for the
+pre-approval dependency check. Ties, and Packages with no declared dependency either way, keep
+the order of the Environment's own `Supplies` list. **`SuppliedPackage` gains no rank field**,
+which was the alternative: a number a user would have to maintain, that would go stale the
+moment a declaration changed, and that would let a user state an order the declarations
+contradict. Deactivation is the reverse of the same order — a thing is stopped before what it
+depends on is taken away from it.
+
+**(b) A failure stops the failing service and everything that depends on it. Everything else
+continues.** Not a rollback, and not a blind continue. When a service fails to start, its
+dependency closure — the services that would have been started *after* it *because of* it — is
+not attempted, and any of them already running is stopped. Services that do not depend on it
+are neither skipped nor undone: they start, and they stay started. The two answers this
+rejects each destroy something real. A full rollback throws away work that succeeded and is
+correct, and does it at the moment the user least wants their machine churned. A blind continue
+starts a Project's web server against a database that is not there, which is the exact failure
+`EnvironmentValidator.Observe` was written to keep visible.
+
+**(c) A partly activated Environment reports `Stopped`, and nothing new is needed to say so.**
+This was checked against the code rather than assumed. `05`'s five states are closed —
+`Invalid · Incomplete · Ready · Running · Stopped` — and `Running` means *every* service is
+running while `Stopped` means *none* is, so a mixed outcome appears to fall between them. It
+does not: `EnvironmentValidator.Observe` already decides that a partial observation reports
+`Stopped`, deliberately and with the reasoning recorded beside it — *"the answer whose next
+action (activate) is the right one"*. So (b) produces no state this model cannot name, and
+activating again is both a meaningful and a correct next step: it retries what failed and
+leaves what is already running alone.
+
+**What this unblocks. ~~Until the code is written the refusal stands, because a recorded answer
+is not a built one.~~ Corrected 2026-08-13 — the code was written the same day.**
+`EnvironmentManagerModule.ActivateAsync` and `DeactivateAsync` no longer refuse, and
+`environment.activation_unavailable` was **retired** rather than left unused: it meant "this
+question is open", and a code that outlives its reason is one a user can still be shown. The
+codes that replaced it name outcomes instead — a service that failed, one skipped because
+what it depends on failed, and one stopped for the same reason (`17.4` and §13.2's rule that a
+report says what happened). T-309 and T-308's Project half are built as workflows.
+
+**What is not finished, stated because Working Rule 7 reads status from the code.** Slices 3.8
+and 3.9 are Kind **C**, and `13` §5.3 rule 5 does not let a capability slice close until a
+user can reach it in the running application. ~~The workflows, their stable codes and their
+tests exist; the screens that reach them are being wired. Neither slice is complete, and
+recording the workflow as "built" is not the same claim as recording the slice as done.~~
+**Corrected the same day** — the screens were wired: Activate and Deactivate on the
+Environments screen, and Start, Stop and Restart on the Projects screen reaching the module
+rather than a placeholder. Both slices are complete and both board rows are ✅. The
+distinction the struck text drew still stands and is the reason the marks moved second, not
+first: recording a workflow as built is not recording a slice as done.
+
+**One question this build raised rather than answered: CR-48**, below — whether a Project's
+Stop should skip services another still-running Project shares. It is not a defect in CR-46's
+answer; it is the question CR-24's cardinality makes unavoidable the first time two Projects
+share an Environment, and it was raised rather than settled inside the work that found it.
+
 **Answered so far:** CR-1, CR-2, **CR-3**, CR-4 (+ revision 2), CR-5, CR-6, CR-7, CR-9,
 CR-11, CR-12, CR-13 (+ revision 2), CR-14, CR-15, **CR-16**, CR-17, CR-18, CR-20, CR-22,
 CR-23, CR-24, CR-25, CR-28, CR-29, CR-30, CR-32, **CR-33**, **CR-34**, **CR-35**,
-**CR-36**, **CR-37**, **CR-39**, **CR-40**, **CR-41**, **CR-42** — thirty-four of the
-forty-six. The register below retains each request's
+**CR-36**, **CR-37**, **CR-39**, **CR-40**, **CR-41**, **CR-42**, **CR-43**, **CR-46**,
+**CR-47** — thirty-seven of the forty-eight. The register below retains each request's
 original wording — the answers
 are recorded above it, and are not restated in the table, so that there is one place a
 decision can be read and one place it can be changed. **A row that still reads as raised is
 therefore not evidence a decision is open**; the answer above it is.
 
-The remaining twelve requests are open, except that **CR-33 and CR-41 are answered as
+**The total moved from forty-six to forty-seven on 2026-08-13 without a new question being
+asked.** CR-47 is the Session 0 service-host defect, raised 2026-08-02 under the number 43 in a
+concurrent line of work and colliding with the CR-43 this register already held. Renumbering it
+gave it the row it never had; the count grew because a request that always existed is now
+counted, not because one was added.
+
+**It moved again the same day, to forty-eight, and this time a question genuinely was
+added.** CR-48 was raised while building CR-43's and CR-46's answers — the two are not the
+same event, and they are separated here so the register does not read as though renumbering
+and asking were the same kind of growth. The number 48 is used because 47 is taken by the
+defect above.
+
+The remaining eleven requests are open, except that **CR-33 and CR-41 are answered as
 deferrals** — each has a recorded decision (Redis is not declared; Apache ships without a
 pinned digest) and a named condition that would reopen it, which is why they are counted
-answered above rather than left waiting on the owner.
+answered above rather than left waiting on the owner. Of the eleven, **five block work** —
+CR-8, CR-21, CR-26, CR-31 and CR-44 — and six block nothing: CR-10, CR-19, CR-27, CR-38,
+CR-45 and CR-48.
 
 **This section is the single register of open decisions for the whole project.**
 It consolidates and supersedes the questions formerly numbered Q1–Q20 in
@@ -4122,6 +4321,8 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-44** | **Health Manager has no edge into the Project Manager, so Missing Project Dependency can never run.** Raised 2026-08-09 while building T-501's fifth category. `07`'s five diagnostic categories include a Project referencing a Package it does not have; §6.7/§13.1 rule 5 name the Health Manager's edges as exactly Configuration Manager, Service Manager and Package Manager, and `ModuleEdgeTests.PermittedEdges["HealthManager"]` encodes the same three — Project Manager is not among them, in the diagram or in the test. **The data this category needs now exists and did not before**: Wave 3 built `IProjectOperations.VerifyRequirementsAsync`, returning a `ProjectRequirementReport` naming exactly the unmet Package requirements a Project has. Unlike Unavailable Service — whose edge into the Service Manager was already granted by `02`/`14` and only needed drawing, closed the same day this CR was raised — this one is a genuine gap: no edge licenses the Health Manager to ask the Project Manager anything, so wiring it would be Working Rule 2's forbidden workaround, not a code task. **Recommended:** grant a narrow, read-only query edge, Health Manager → Project Manager, the same shape as the Service Manager one — a rule that calls `VerifyRequirementsAsync` per registered Project and nothing else, consistent with `14` §13.1 rule 1 (a rule never modifies). Until answered, the category is honestly reported `NotAssessed` with `ProblemCodes.DiagnosticProjectSystemUnavailable`, which is a stale reason code left over from before Projects existed and should be renamed if this CR is answered rather than reused for a condition it no longer describes. | Yes — Phase 5 (slice 5.1, one category) | new |
 | **CR-45** | **A discovered installation cannot be registered — `InstallationRecord` asks for facts discovery cannot honestly answer.** Raised 2026-08-09 while building T-208's Discover command. CR-17 answers *how* an existing installation is found; this is the question CR-17 left open — what happens to that answer. Today `DiscoverAsync` reports a `DiscoveredInstallation` (`Root`, `ExecutablePath`, `Source`, `Version?`) to the screen and nothing more: `DiscoverAsync` is read-only by design (`14`'s own remark on `RunAsync`'s `refreshAfter: false` — "discovery never mutates the machine"), and no workflow carries its answer into `IInstalledPackageStore.AddAsync`, so a Package this application finds already on the machine is found again on every subsequent load rather than becoming one this application knows it has. **The gap is not merely a missing method call.** `InstallationRecord` requires `DeclarationRevision` (the declaration in force when the install ran), `InstalledAt`, and `CreatedPaths` — "what removal deletes," per the record's own doc comment — and a pre-existing installation this application did not perform has none of the three: no revision was in force *for this application's install*, no install time is known, and which paths a foreign installer created is not discoverable by a probe that only confirms a version. Inventing values for any of them (an empty `CreatedPaths`, today's declaration revision, discovery time as `InstalledAt`) would be exactly the silent misrepresentation `InstallationRecord`'s doc comment warns against — a later repair or removal would act as though this application had created what it never touched, breaking Rule 16 and C26 on the first Package a user discovers rather than installs. **Two ways out, and neither is a small addition to the current type:** register a discovered installation as its own record shape — same identity fields, `CreatedPaths` absent or explicitly unknown, removal and repair refusing rather than guessing against it — or leave discovery as a pure answer with no registration at all, and require a user who wants this application to manage a found tool to run Repair (or Install) over it deliberately, which already carries a real `InstallationRecord`. **Recommended: the second** — it costs nothing new, and asking removal/repair to branch on a partial record is the kind of special case Rule 8 already argues against — but it is a product answer (does "discover" mean "adopt"), not this session's to assume. **Not blocking**: Discover is complete and honest as a query; nothing above is a regression. | No | new |
 | **CR-46** | **What activating an Environment actually means — order, failure, and whether a partial start is undone.** Raised 2026-08-13 while auditing Wave 3's remaining rows, and raised because the refusal it explains had been pointing at an answered request for twelve days. `IEnvironmentOperations.ActivateAsync` and `DeactivateAsync` refuse with `environment.activation_unavailable`, and the board still recorded the reason as **CR-3** — "CR-3 decides what a service is". CR-3 was answered 2026-08-01: a service is a registered Windows service, the Service Manager exists, and `IServiceOperations.StartAsync` starts one. **The refusal is still correct and the stated reason is not.** What no document settles is that an Environment supplies *several* Packages (`DevelopmentEnvironment.Supplies`), so activation is not one start but an ordered several, and three things are unstated: **the order** — a runtime's gateway before the web server that forwards to it is not the same as the reverse, and `SuppliedPackage` carries no rank and no declared dependency between the members of one Environment; **the failure semantics** — what an activation reports when the third of four services fails, given that `05`'s five states are closed and none of them says "partly running"; and **whether a partial start is rolled back** — stopping the two that came up is defensible and so is leaving them, but silently choosing either makes it this application's answer rather than the owner's, in the module least able to report what it did. **This is not CR-43 in different words.** CR-43 asks *which module may obtain* the `InstallationRecord` and resolved configuration a `ServiceSubject` needs; this asks *what the workflow does with them once it has them* — answering CR-43 alone leaves activation a loop with no stated order and no failure story, which is exactly the shape Rule 10 calls "added on assumption". Both must be answered before T-309 or T-308's Project half can be built, and they can be answered independently. **Shipped meanwhile as an honest refusal** with a stable code and a test, the shape the operation pipeline used for update, repair and remove while CR-23 was open; the contract's own remarks already carry this reasoning, so what this CR adds is the number that reasoning never had. | Yes — Phase 3 (slices 3.8 and 3.9) | new |
+| **CR-47** | **The service host never starts on a real machine: `AllocConsole` hangs in Session 0.** Found 2026-08-02 by the first real service registration and start ever attempted on an actual machine, not by review — and **raised then under the number 43**, colliding with the CR-43 this register already held; renumbered 2026-08-13, which is why this row is new while the request is not. A throwaway service registered cleanly through the elevated helper and appeared in `services.msc` exactly as declared, and **failed to start on every attempt**, with the Service Control Manager's own event 7009 — *"A timeout was reached (30000 milliseconds) while waiting for the … service to connect"* — preceded by no crash event and followed by nothing in the Application log, though the host writes there. `AllocConsole()` runs inside the hosted service's `StartAsync` so the CTRL_BREAK stop relay has a console to attach to; .NET's generic host does not report `SERVICE_RUNNING` until every `StartAsync` returns; and Session 0, where every Windows service runs, has no interactive window station, so the call can block indefinitely rather than fail cleanly. **No registered service could start at all, on any machine, for any tool** — it blocked every consequence of CR-3, CR-34, CR-36, CR-37, CR-40 and CR-42 that depends on a service actually running. Two ways out, both compatible with CR-34's "no per-tool variation": move console allocation off the startup-blocking path and degrade the stop relay to the CR-37 Job Object's termination when no console can be had; or replace the relay's dependence on a real console entirely, at the cost of it no longer being tool-agnostic by construction. **Recommended: the first.** | Yes — every service start, on every machine | new |
+| **CR-48** | **Should a Project's Stop skip services that another still-running Project shares?** Raised 2026-08-13 while building CR-43's and CR-46's answers, and raised rather than settled inside them. A Project owns no service of its own: starting it starts the services its assigned Environment supplies (`04`, `05`), and stopping it stops the same ones. **CR-24 permits several Projects to reference one Environment**, so the two facts compose into a case neither document addresses — two Projects share an Environment, both are running, and stopping one takes the other's runtime down with it. Today `ProjectStarter.StopAsync` **stops them plainly**, which is the honest reading of `08` Workflow 5 ("stop all components started for that Project — and only those": they *were* started for it) and is what CR-4 already does at exit. The alternative is not free either: a Stop that quietly skipped a shared service would report success while the Project's runtime is still up, which is a Stop whose effect the user cannot see — §17.4 rule 1 and Rule 12's exact shape, and worse than a visible consequence. **Two ways out, and both are product answers.** Either Stop keeps its current meaning and the *screen* warns before it acts, naming the other Projects it will affect — consent before the effect, the pattern removal already uses (CR-14 rule 5, CR-29a) — or Stop is redefined as reference-counted, stopping only what no other running Project needs, which makes a Project's Stop depend on other Projects' states and needs its own answer for what it reports when it stops nothing. **Not blocking**: the current behaviour is complete, tested and visible, and nothing here is a regression — this is a question about which behaviour is right, not a gap that refuses work. | No | new |
 | **CR-27** | **Whether the Local Cache Repository's directory is relocatable by the user.** CR-6 defines the Local Cache Repository as "the application's own download directory" — singular, and the application's — while the Repository Definitions format carries a per-repository `directory` that a user edits by hand, and `06` puts repository storage implementation out of scope. The two cannot both be taken at face value. If the directory is configurable then "the cache" is not one place: several `LocalCache` definitions may each name a different one, and nothing in the approved documents says which of them a *download* is written into — which the single `IArtifactCache` registration and §12.6's "one type decides the layout" both assume has an answer. If it is not configurable, the field exists only to state where artifacts are kept, and any other value is a configuration error. **Version 1 takes the second reading and reports the first**: a `LocalCache` definition naming any other folder is refused with `repository_definitions.cache_directory_unsupported`, because the previous behaviour — accepting the value and never reading it — was a setting the application honoured silently in the negative (§17.4 rule 1, Rule 12). What is needed is the product decision: may a user relocate the cache, and if so, which of several named directories receives a download. Not blocking: the reporting behaviour is complete and the default configuration is unaffected. | No | new |
 
 ---

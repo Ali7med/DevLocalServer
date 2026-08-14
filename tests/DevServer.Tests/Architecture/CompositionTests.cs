@@ -129,6 +129,34 @@ public sealed class CompositionTests
         Assert.Null(services.GetService(typeof(Core.Modules.VersionManager.Workflow.VersionManagerModule)));
     }
 
+    [Theory]
+    [InlineData(typeof(IProjectServiceResolver))]
+    [InlineData(typeof(ISuppliedServiceControl))]
+    public void The_capabilities_that_belong_to_no_module_resolve_too(Type contract)
+    {
+        // §8.2 Category A: an outward contract owned by nothing in §6. They are registered
+        // beside the modules and not among them, so nothing else in this file would notice if
+        // one were dropped — and the module that needs it would fail to resolve at startup,
+        // which is the failure `Compose` exists to catch before a user does.
+        using var directory = new TemporaryDirectory();
+        using var services = Compose(directory);
+
+        Assert.NotNull(services.GetRequiredService(contract));
+    }
+
+    [Fact]
+    public void A_capability_is_reachable_only_through_its_contract_as_well()
+    {
+        // The same rule the modules are held to. A resolvable implementation is how a module
+        // reaches past §6.11 without adding a reference the edge check can see — and these two
+        // exist precisely because those edges were not granted (CR-43, CR-46).
+        using var directory = new TemporaryDirectory();
+        using var services = Compose(directory);
+
+        Assert.Null(services.GetService(typeof(Core.Capabilities.ProjectServiceResolver)));
+        Assert.Null(services.GetService(typeof(Core.Capabilities.SuppliedServiceControl)));
+    }
+
     [Fact]
     public void A_module_resolved_twice_is_the_same_instance()
     {

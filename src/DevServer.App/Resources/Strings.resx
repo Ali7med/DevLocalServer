@@ -887,8 +887,41 @@
   <data name="Problem_EnvironmentPackageVersionUnavailable" xml:space="preserve">
     <value>This package is installed, but not the version this environment asks for. Add that version, or point the environment at a version you already have.</value>
   </data>
-  <data name="Problem_EnvironmentActivationUnavailable" xml:space="preserve">
-    <value>Starting and stopping an environment's services is not part of this version yet. Nothing went wrong, and there is nothing to try again — everything else about this environment still works.</value>
+  <data name="Problem_EnvironmentActivationFailed" xml:space="preserve">
+    <value>One of this environment's services would not start. What the service itself reported is listed below it.</value>
+  </data>
+  <data name="Problem_EnvironmentActivationSkipped" xml:space="preserve">
+    <value>This service was not started, because something it needs did not start. Nothing is wrong with it — fix the service that failed and start the environment again.</value>
+  </data>
+  <data name="Problem_EnvironmentActivationStopped" xml:space="preserve">
+    <value>This service started, and was then stopped again because something it needs failed. Everything unaffected by that failure is still running.</value>
+  </data>
+  <data name="Problem_EnvironmentActivationStranded" xml:space="preserve">
+    <value>This service started, then something it needs failed, and it would not stop when asked. It is still running — stop it yourself before activating this environment again.</value>
+  </data>
+  <data name="Problem_EnvironmentDeactivationFailed" xml:space="preserve">
+    <value>One of this environment's services would not stop. It was left running rather than forced, so nothing it was in the middle of was interrupted.</value>
+  </data>
+  <data name="Problem_ProjectEnvironmentUnassigned" xml:space="preserve">
+    <value>This project has no environment yet, so there is nothing to start. Assign it one, then try again.</value>
+  </data>
+  <data name="Problem_ProjectRequirementsUnmet" xml:space="preserve">
+    <value>This project was not started, because something it requires is missing. What is missing is listed below.</value>
+  </data>
+  <data name="Problem_ProjectServiceStartFailed" xml:space="preserve">
+    <value>One of this project's services would not start. What the service itself reported is listed below it.</value>
+  </data>
+  <data name="Problem_ProjectServiceStartSkipped" xml:space="preserve">
+    <value>This service was not started, because something it needs did not start. Nothing is wrong with it — fix the service that failed and start the project again.</value>
+  </data>
+  <data name="Problem_ProjectServiceStopFailed" xml:space="preserve">
+    <value>One of this project's services would not stop. It was left running rather than forced, so nothing it was in the middle of was interrupted.</value>
+  </data>
+  <data name="Problem_ProjectServiceStopped" xml:space="preserve">
+    <value>This service started, and was then stopped again because something it needs failed. Everything unaffected by that failure is still running.</value>
+  </data>
+  <data name="Problem_ProjectServiceStranded" xml:space="preserve">
+    <value>This service started, then something it needs failed, and it would not stop when asked. It is still running — stop it yourself before starting this project again.</value>
   </data>
   <data name="Problem_EnvironmentUnavailable" xml:space="preserve">
     <value>Environments cannot be reached right now. Restart the application and try again.</value>
@@ -1887,6 +1920,42 @@
   </data>
   <data name="Projects_ConfigurationSaveFailed" xml:space="preserve">
     <value>The configuration could not be saved.</value>
+  </data>
+  <data name="Projects_Control_Heading" xml:space="preserve">
+    <value>Run</value>
+  </data>
+  <data name="Projects_Start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="Projects_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Projects_Restart" xml:space="preserve">
+    <value>Restart</value>
+  </data>
+  <data name="Projects_StartFailed" xml:space="preserve">
+    <value>The project could not be started.</value>
+  </data>
+  <data name="Projects_StopFailed" xml:space="preserve">
+    <value>The project could not be stopped.</value>
+  </data>
+  <data name="Projects_RestartFailed" xml:space="preserve">
+    <value>The project could not be restarted.</value>
+  </data>
+  <data name="Environments_Activate" xml:space="preserve">
+    <value>Activate</value>
+  </data>
+  <data name="Environments_Deactivate" xml:space="preserve">
+    <value>Deactivate</value>
+  </data>
+  <data name="Environments_ActivateFailed" xml:space="preserve">
+    <value>The environment could not be activated.</value>
+  </data>
+  <data name="Environments_DeactivateFailed" xml:space="preserve">
+    <value>The environment could not be deactivated.</value>
+  </data>
+  <data name="Operation_Partial" xml:space="preserve">
+    <value>Part of it did not run — {0}. {1}</value>
   </data>
   <data name="Packages_Configuration_Heading" xml:space="preserve">
     <value>Configuration</value>

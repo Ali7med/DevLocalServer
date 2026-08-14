@@ -6,6 +6,7 @@ using DevServer.Core.Modules.EnvironmentManager.Workflow;
 using DevServer.Core.Modules.PackageManager;
 using DevServer.Core.Modules.ProjectManager;
 using DevServer.Core.Modules.ProjectManager.Workflow;
+using DevServer.Core.Modules.ServiceManager;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.Configuration;
 using DevServer.Infrastructure.Projects;
@@ -69,6 +70,41 @@ public sealed class ProjectTests
         return id.Value;
     }
 
+    /// <summary>
+    /// The installation <see cref="FakeProjectServiceResolver"/> hands out for one Package.
+    /// </summary>
+    /// <remarks>
+    /// Built the same way on both sides on purpose: the Service Manager double keys its reports
+    /// by identity and version, so a test arranging a report for a Package the resolver
+    /// resolves differently would arrange nothing at all and pass for the wrong reason.
+    /// </remarks>
+    private static InstallationRecord Installed(string packageId, string version = "1.0.0") =>
+        new()
+        {
+            PackageId = Package(packageId),
+            Version = version,
+            InstallRoot = Path.Combine(Path.GetTempPath(), packageId, version),
+            DeclarationRevision = "1",
+            InstalledAt = DateTimeOffset.UnixEpoch,
+            CreatedPaths = [],
+        };
+
+    /// <summary>A fixture whose Service Manager answers a start, with both doubles in hand.</summary>
+    /// <remarks>
+    /// The opt-in is deliberate and visible here rather than hidden in the fixture: every other
+    /// test in this file keeps <c>FakeServiceOperations</c>'s CR-16 guard, which throws if
+    /// anything reaches a start that no user asked for.
+    /// </remarks>
+    private static Fixture StartableFixture(
+        out FakeServiceOperations services,
+        out FakeProjectServiceResolver resolver)
+    {
+        services = new FakeServiceOperations { Startable = true };
+        resolver = new FakeProjectServiceResolver();
+
+        return Fixture.Create(services: services, resolver: resolver);
+    }
+
     /// <summary>The module, its doubles, and two separate directories on disk.</summary>
     private sealed class Fixture : IDisposable
     {
@@ -83,7 +119,9 @@ public sealed class ProjectTests
             FakeApprovalService approval,
             FakePackageOperations packages,
             IEnvironmentOperations environments,
-            FakeEnvironmentStore environmentStore)
+            FakeEnvironmentStore environmentStore,
+            FakeServiceOperations services,
+            FakeProjectServiceResolver resolver)
         {
             _application = application;
             _sources = sources;
@@ -93,7 +131,15 @@ public sealed class ProjectTests
             Packages = packages;
             Environments = environments;
             EnvironmentStore = environmentStore;
+            Services = services;
+            Resolver = resolver;
         }
+
+        /// <summary>The third edge §6.11 permits: what a start and a stop were actually asked.</summary>
+        public FakeServiceOperations Services { get; }
+
+        /// <summary>CR-43's capability: what this Project's Environment resolves to.</summary>
+        public FakeProjectServiceResolver Resolver { get; }
 
         public IProjectOperations Projects { get; }
 
@@ -117,7 +163,10 @@ public sealed class ProjectTests
             FakeProjectStore? store = null,
             FakeApprovalService? approval = null,
             FakePackageOperations? packages = null,
-            FakeEnvironmentStore? environmentStore = null)
+            FakeEnvironmentStore? environmentStore = null,
+            FakeServiceOperations? services = null,
+            FakeProjectServiceResolver? resolver = null,
+            FakeDeclaredDependencySource? dependencies = null)
         {
             var application = new TemporaryDirectory();
             var sources = new TemporaryDirectory();
@@ -143,8 +192,17 @@ public sealed class ProjectTests
             IEnvironmentOperations environments = new EnvironmentManagerModule(
                 environmentStore,
                 packages,
+                new FakeSuppliedServiceControl(),
+                new FakeDeclaredDependencySource(),
                 new TestClock(),
                 NullLogger<EnvironmentManagerModule>.Instance);
+
+            // The third edge §6.11 permits, and the capability CR-43 was answered with. Both
+            // default to doubles that answer nothing, so a test that is not about starting is
+            // unaffected by their presence; the start cases pass their own.
+            services ??= new FakeServiceOperations { Startable = true };
+            resolver ??= new FakeProjectServiceResolver();
+            dependencies ??= new FakeDeclaredDependencySource();
 
             // The shipping types, not doubles. What is under test here includes whether
             // anything writes into a directory it must not, and only the real ones can fail
@@ -161,6 +219,9 @@ public sealed class ProjectTests
                 new FileProjectFileRemover(NullLogger<FileProjectFileRemover>.Instance),
                 packages,
                 environments,
+                services,
+                resolver,
+                dependencies,
                 approval,
                 new TestClock(),
                 NullLogger<ProjectManagerModule>.Instance);
@@ -173,7 +234,9 @@ public sealed class ProjectTests
                 approval,
                 packages,
                 environments,
-                environmentStore);
+                environmentStore,
+                services,
+                resolver);
         }
 
         /// <summary>Creates a directory of files standing in for a user's project.</summary>
@@ -796,14 +859,12 @@ public sealed class ProjectTests
     }
 
     [Fact]
-    public async Task Nothing_in_this_build_can_report_a_running_stopped_or_failed_project()
+    public async Task A_project_with_nothing_to_run_stays_registered_rather_than_reporting_stopped()
     {
-        // The refusal that is easiest to lose. `04`'s other three states describe what a
-        // Project's components are doing, and nothing here starts, stops or observes one
-        // (CR-3, slice 3.8). Reporting Stopped for a Project nobody has ever started would
-        // assert something nothing had looked at — the mistake `14` §21 corrected for the
-        // Environment's status. If this ever fails, service control arrived without the
-        // question CR-3 asks being answered.
+        // Registered and Stopped are reached differently: one says the application knows about
+        // this Project, the other says it was looked at and something is not running. A Project
+        // with no Environment has nothing to look at, and reporting Stopped would assert
+        // something nothing observed — the mistake `14` §21 corrected for the Environment.
         using var fixture = Fixture.Create();
 
         var first = await RegisterAsync(fixture, fixture.CreateSourceTree("first"), "first");
@@ -813,10 +874,82 @@ public sealed class ProjectTests
         {
             var report = await fixture.Projects.StatusAsync(project.Id);
 
-            Assert.NotEqual(ProjectStatus.Running, report.Value!.Status);
-            Assert.NotEqual(ProjectStatus.Stopped, report.Value.Status);
-            Assert.NotEqual(ProjectStatus.Failed, report.Value.Status);
+            Assert.Equal(ProjectStatus.Registered, report.Value!.Status);
         }
+    }
+
+    [Fact]
+    public async Task A_project_whose_every_declared_service_is_running_reports_running()
+    {
+        // CR-43 and CR-46, built: the status is an observation through the Service Manager
+        // edge, not a memory of what a start once reported.
+        using var fixture = StartableFixture(out var services, out var resolver);
+
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+        resolver.Supplying(project.Id, Package("acme-database"));
+        services.Declaring(Installed("acme-database"), ServiceRunState.Running);
+
+        var report = await fixture.Projects.StatusAsync(project.Id);
+
+        Assert.True(report.IsSuccess);
+        Assert.Equal(ProjectStatus.Running, report.Value!.Status);
+    }
+
+    [Fact]
+    public async Task One_service_that_is_not_running_makes_the_whole_project_stopped()
+    {
+        // Every one, not most. A Project whose database is up and whose web server is not is
+        // not running, and reporting it as running would be this application telling the user
+        // their application is available when it is not.
+        using var fixture = StartableFixture(out var services, out var resolver);
+
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        resolver
+            .Supplying(project.Id, Package("acme-database"))
+            .Supplying(project.Id, Package("acme-web"));
+
+        services.Declaring(Installed("acme-database"), ServiceRunState.Running);
+        services.Declaring(Installed("acme-web"), ServiceRunState.Stopped);
+
+        var report = await fixture.Projects.StatusAsync(project.Id);
+
+        Assert.Equal(ProjectStatus.Stopped, report.Value!.Status);
+    }
+
+    [Fact]
+    public async Task A_project_whose_packages_declare_no_service_stays_registered()
+    {
+        // An Environment that supplies a compiler and nothing else is ordinary. Pinning every
+        // Project on it at Stopped would report a fault where there is nothing to run.
+        using var fixture = StartableFixture(out _, out var resolver);
+
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+        resolver.Supplying(project.Id, Package("acme-compiler"));
+
+        var report = await fixture.Projects.StatusAsync(project.Id);
+
+        Assert.Equal(ProjectStatus.Registered, report.Value!.Status);
+    }
+
+    [Fact]
+    public async Task Nothing_in_this_build_reports_a_failed_project()
+    {
+        // `04` lists the state and says nothing about what enters it. A start that half
+        // succeeded is reported as it happens, and nothing keeps that answer afterwards — so
+        // there is no record a later status could read it from. If this ever fails, something
+        // began remembering an outcome instead of observing a state.
+        using var fixture = StartableFixture(out var services, out var resolver);
+
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+        resolver.Supplying(project.Id, Package("acme-database"));
+        services.Declaring(Installed("acme-database"), ServiceRunState.Stopped);
+
+        await fixture.Projects.StartAsync(project.Id);
+
+        var report = await fixture.Projects.StatusAsync(project.Id);
+
+        Assert.NotEqual(ProjectStatus.Failed, report.Value!.Status);
     }
 
     [Fact]
@@ -1150,5 +1283,207 @@ public sealed class ProjectTests
 
         Assert.True(assigned.IsSuccess);
         Assert.Equal(Env("php-8-3"), assigned.Value);
+    }
+
+    // ---- start, stop and restart (T-308; CR-43, CR-46; `04` Project Operations) ----
+
+    /// <summary>Registers a Project whose Environment supplies a chained database and web server.</summary>
+    /// <remarks>
+    /// A chain rather than a set, for the reason <c>EnvironmentTests</c> gives: a set would
+    /// pass under any order at all and prove nothing about the one CR-46(a) derives.
+    /// </remarks>
+    private static async Task<Project> Chained(
+        Fixture fixture,
+        FakeServiceOperations services,
+        FakeProjectServiceResolver resolver,
+        FakeDeclaredDependencySource dependencies)
+    {
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        // Web first, so an order taken from this list rather than from the declarations would
+        // start the web server before the database it depends on.
+        resolver
+            .Supplying(project.Id, Package("acme-web"))
+            .Supplying(project.Id, Package("acme-database"));
+
+        dependencies
+            .Declaring(Package("acme-database"))
+            .Declaring(Package("acme-web"), [new PackageRequirement { PackageId = Package("acme-database") }]);
+
+        services.Declaring(Installed("acme-database"), ServiceRunState.Stopped);
+        services.Declaring(Installed("acme-web"), ServiceRunState.Stopped);
+
+        return project;
+    }
+
+    [Fact]
+    public async Task Starting_a_project_starts_its_environments_services_in_declared_order()
+    {
+        var services = new FakeServiceOperations { Startable = true };
+        var resolver = new FakeProjectServiceResolver();
+        var dependencies = new FakeDeclaredDependencySource();
+
+        using var fixture = Fixture.Create(
+            services: services, resolver: resolver, dependencies: dependencies);
+
+        var project = await Chained(fixture, services, resolver, dependencies);
+
+        var result = await fixture.Projects.StartAsync(project.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["start:acme-database", "start:acme-web"], services.Operations);
+    }
+
+    [Fact]
+    public async Task Every_service_a_project_starts_is_recorded_as_that_projects()
+    {
+        // CR-4 needs to know not merely that this application started something, but on whose
+        // behalf — which is why a Project starts through its own Service Manager edge rather
+        // than through the capability that resolved the services (CR-43).
+        using var fixture = StartableFixture(out var services, out var resolver);
+
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+        resolver.Supplying(project.Id, Package("acme-database"));
+        services.Declaring(Installed("acme-database"), ServiceRunState.Stopped);
+
+        await fixture.Projects.StartAsync(project.Id);
+
+        var request = Assert.Single(services.Starts);
+        Assert.Equal(ServiceRequester.ForProject(project.Id), request.RequestedBy);
+    }
+
+    [Fact]
+    public async Task Stopping_a_project_stops_its_services_in_the_reverse_of_that_order()
+    {
+        var services = new FakeServiceOperations { Startable = true };
+        var resolver = new FakeProjectServiceResolver();
+        var dependencies = new FakeDeclaredDependencySource();
+
+        using var fixture = Fixture.Create(
+            services: services, resolver: resolver, dependencies: dependencies);
+
+        var project = await Chained(fixture, services, resolver, dependencies);
+
+        var result = await fixture.Projects.StopAsync(project.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["stop:acme-web", "stop:acme-database"], services.Operations);
+    }
+
+    [Fact]
+    public async Task Restarting_a_project_stops_everything_before_starting_anything()
+    {
+        // Two whole sweeps, not one restart per service: restarting each where it stands would
+        // bring the database down while the web server talking to it is still up.
+        var services = new FakeServiceOperations { Startable = true };
+        var resolver = new FakeProjectServiceResolver();
+        var dependencies = new FakeDeclaredDependencySource();
+
+        using var fixture = Fixture.Create(
+            services: services, resolver: resolver, dependencies: dependencies);
+
+        var project = await Chained(fixture, services, resolver, dependencies);
+
+        var result = await fixture.Projects.RestartAsync(project.Id);
+
+        Assert.True(result.IsSuccess);
+
+        Assert.Equal(
+            ["stop:acme-web", "stop:acme-database", "start:acme-database", "start:acme-web"],
+            services.Operations);
+    }
+
+    [Fact]
+    public async Task A_service_that_fails_to_start_does_not_stop_the_ones_that_do_not_depend_on_it()
+    {
+        // CR-46(b), as the owner answered it: the failing service stops along with what depends
+        // on it, and everything else continues and starts. Here nothing depends on the web
+        // server, so the database it was going to talk to is still running when this returns.
+        var services = new FakeServiceOperations { Startable = true };
+        var resolver = new FakeProjectServiceResolver();
+        var dependencies = new FakeDeclaredDependencySource();
+
+        using var fixture = Fixture.Create(
+            services: services, resolver: resolver, dependencies: dependencies);
+
+        var project = await Chained(fixture, services, resolver, dependencies);
+        services.Unstartable.Add("acme-web");
+
+        var result = await fixture.Projects.StartAsync(project.Id);
+
+        Assert.False(result.IsSuccess);
+        Assert.DoesNotContain("stop:acme-database", services.Operations);
+        Assert.Contains(result.Problems, p => p.Code == ProblemCodes.ProjectServiceStartFailed);
+    }
+
+    [Fact]
+    public async Task A_start_refuses_before_touching_anything_when_a_requirement_is_unmet()
+    {
+        // `04`: "The application shall verify required Packages before starting the Project."
+        // Before, not alongside — starting the services of a Project whose requirements are
+        // unmet would fail at the point of use, after the user was told it had started.
+        using var fixture = StartableFixture(out var services, out var resolver);
+
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+        resolver.Supplying(project.Id, Package("acme-database"));
+
+        await fixture.Projects.SetRequirementsAsync(new SetProjectRequirementsRequest
+        {
+            ProjectId = project.Id,
+            Requires = [new PackageRequirement { PackageId = Package("acme-database") }],
+        });
+
+        var result = await fixture.Projects.StartAsync(project.Id);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains(result.Problems, p => p.Code == ProblemCodes.ProjectRequirementsUnmet);
+        Assert.Empty(services.Operations);
+    }
+
+    [Fact]
+    public async Task A_stop_runs_even_when_a_requirement_is_unmet()
+    {
+        // Deliberately not symmetrical with the start. Stopping is how a user recovers from a
+        // machine that has drifted, and refusing it because something is missing would leave
+        // them with services running and no way to stop them from this application.
+        using var fixture = StartableFixture(out var services, out var resolver);
+
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+        resolver.Supplying(project.Id, Package("acme-database"));
+        services.Declaring(Installed("acme-database"), ServiceRunState.Running);
+
+        await fixture.Projects.SetRequirementsAsync(new SetProjectRequirementsRequest
+        {
+            ProjectId = project.Id,
+            Requires = [new PackageRequirement { PackageId = Package("acme-database") }],
+        });
+
+        var result = await fixture.Projects.StopAsync(project.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["stop:acme-database"], services.Operations);
+    }
+
+    [Fact]
+    public async Task A_project_with_no_environment_is_told_so_rather_than_started_with_nothing()
+    {
+        // An empty list and "you have not said what this runs on" would both render as a start
+        // that did nothing, and only one of them has an action the user can take.
+        var services = new FakeServiceOperations { Startable = true };
+
+        var resolver = new FakeProjectServiceResolver
+        {
+            Refusal = Problem.Error(ProblemCodes.ProjectEnvironmentUnassigned),
+        };
+
+        using var fixture = Fixture.Create(services: services, resolver: resolver);
+
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        var result = await fixture.Projects.StartAsync(project.Id);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains(result.Problems, p => p.Code == ProblemCodes.ProjectEnvironmentUnassigned);
+        Assert.Empty(services.Operations);
     }
 }

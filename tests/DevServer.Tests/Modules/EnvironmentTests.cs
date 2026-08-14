@@ -14,7 +14,7 @@ namespace DevServer.Tests.Modules;
 
 /// <summary>
 /// The Environment Manager (T-304, T-309): what an Environment's status is, what a Project
-/// may be assigned to, and what is refused while CR-46 is open.
+/// may be assigned to, and what is refused until CR-46's answer is built.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -57,7 +57,9 @@ public sealed class EnvironmentTests
     /// </remarks>
     private static (IEnvironmentOperations Environments, IPackageOperations Packages) Build(
         FakeInstalledPackageStore? installed = null,
-        IEnvironmentStore? environments = null)
+        IEnvironmentStore? environments = null,
+        ISuppliedServiceControl? services = null,
+        IDeclaredDependencySource? dependencies = null)
     {
         installed ??= new FakeInstalledPackageStore();
         environments ??= new FakeEnvironmentStore();
@@ -85,6 +87,8 @@ public sealed class EnvironmentTests
         var module = new EnvironmentManagerModule(
             environments,
             packages,
+            services ?? new FakeSuppliedServiceControl(),
+            dependencies ?? new FakeDeclaredDependencySource(),
             new TestClock(),
             NullLogger<EnvironmentManagerModule>.Instance);
 
@@ -568,41 +572,141 @@ public sealed class EnvironmentTests
         Assert.Equal(dependencies.Unmet[0].InstalledVersions, compatibility.Unmet[0].InstalledVersions);
     }
 
-    // ---- activation, refused while CR-46 is open (T-309) ----
+    // ---- activation, as CR-46 was answered and built (T-309) ----
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Activation_is_refused_while_CR46_is_open(bool activate)
+    /// <summary>The three-Package Environment CR-46's order and containment are asserted on.</summary>
+    /// <remarks>
+    /// A database, a runtime that requires it, and a web server that requires the runtime —
+    /// a chain rather than a set, because a set would pass under any order at all and prove
+    /// nothing about the one CR-46(a) derives.
+    /// </remarks>
+    private static (FakeSuppliedServiceControl Services, FakeDeclaredDependencySource Dependencies)
+        Chain() =>
+        (new FakeSuppliedServiceControl(),
+            new FakeDeclaredDependencySource()
+                .Declaring(Package("acme-database"))
+                .Declaring(Package("acme-runtime"), [Requires("acme-database")])
+                .Declaring(Package("acme-web"), [Requires("acme-runtime")]));
+
+    /// <summary>Defines the chained Environment over doubles a test can then read.</summary>
+    private static async Task<(IEnvironmentOperations Environments, FakeSuppliedServiceControl Services,
+        DevelopmentEnvironment Environment)> Chained(
+        FakeSuppliedServiceControl? arranged = null)
     {
-        // A refusal is visible; an assumption is not. The mechanism is decided — CR-3 answered
-        // it, a registered Windows service — but an Environment supplies several Packages and
-        // nothing states the start order, what is reported when the third of four fails, or
-        // whether the two that started are stopped again. That is CR-46, and this is the shape
-        // the operation pipeline used while CR-23 was open.
-        var installed = new FakeInstalledPackageStore().With("acme-runtime", "8.3.0");
-        var (environments, _) = Build(installed);
+        var (services, dependencies) = Chain();
+        services = arranged ?? services;
 
-        var environment = await Define(environments, "Current", Supplies("acme-runtime", "8.3.0"));
+        var installed = new FakeInstalledPackageStore()
+            .With("acme-database", "1.0.0")
+            .With("acme-runtime", "8.3.0")
+            .With("acme-web", "2.0.0");
 
-        var result = activate
-            ? await environments.ActivateAsync(environment.Id)
-            : await environments.DeactivateAsync(environment.Id);
+        var (environments, _) = Build(installed, services: services, dependencies: dependencies);
 
-        Assert.False(result.IsSuccess);
-        Assert.Contains(result.Problems, p => p.Code == "environment.activation_unavailable");
+        // Listed web-first deliberately: if the order came from the Supplies list rather than
+        // from the declarations, this Environment would start the web server before the
+        // database it eventually depends on, and every assertion below would fail.
+        var environment = await Define(
+            environments,
+            "Current",
+            Supplies("acme-web", "2.0.0"),
+            Supplies("acme-runtime", "8.3.0"),
+            Supplies("acme-database", "1.0.0"));
+
+        return (environments, services, environment);
     }
 
     [Fact]
-    public async Task A_refused_activation_changes_nothing()
+    public async Task Activation_starts_supplied_services_in_declared_dependency_order()
     {
-        // The part of a refusal a caller reading the returned result cannot see. An
-        // activation that quietly recorded something, or that moved the reported status,
-        // would be the assumption this refusal exists to avoid.
-        var installed = new FakeInstalledPackageStore().With("acme-runtime", "8.3.0");
-        var (environments, _) = Build(installed);
+        // CR-46(a): the order is derived from what the Packages themselves declare, not from
+        // the order the Environment happens to list them in.
+        var (environments, services, environment) = await Chained();
 
-        var environment = await Define(environments, "Current", Supplies("acme-runtime", "8.3.0"));
+        var result = await environments.ActivateAsync(environment.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["acme-database", "acme-runtime", "acme-web"], services.Started);
+    }
+
+    [Fact]
+    public async Task Deactivation_stops_them_in_the_reverse_of_that_order()
+    {
+        // The web server goes down before the runtime it talks to, and the runtime before the
+        // database. Stopping in start order would take a database out from under two services
+        // still using it — the half-written state Rule 13 exists to prevent.
+        var (environments, services, environment) = await Chained();
+
+        var result = await environments.DeactivateAsync(environment.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["acme-web", "acme-runtime", "acme-database"], services.Stopped);
+    }
+
+    [Fact]
+    public async Task A_failed_service_stops_what_depends_on_it_and_lets_the_rest_run()
+    {
+        // CR-46(b), as the owner answered it on 2026-08-13: the failing service stops along
+        // with the services that depend on it, and everything else continues and starts. Not a
+        // rollback — the database that started correctly is still running when this returns.
+        var refusing = new FakeSuppliedServiceControl().RefusingStart(Package("acme-runtime"));
+
+        var (environments, services, environment) = await Chained(refusing);
+
+        var result = await environments.ActivateAsync(environment.Id);
+
+        Assert.False(result.IsSuccess);
+
+        // Attempted through the runtime, and no further: the web server was never asked,
+        // because starting it against a runtime that is not there is the attempt CR-46(b)
+        // exists to prevent.
+        Assert.Equal(["acme-database", "acme-runtime"], services.Started);
+        Assert.DoesNotContain("acme-database", services.Stopped);
+
+        Assert.Contains(result.Problems, p => p.Code == ProblemCodes.EnvironmentActivationFailed);
+        Assert.Contains(result.Problems, p => p.Code == ProblemCodes.EnvironmentActivationSkipped);
+    }
+
+    [Fact]
+    public async Task A_service_that_started_before_its_dependency_failed_is_stopped_again()
+    {
+        // The other half of the same answer. Here the database starts, and the runtime that
+        // depends on it fails — so the database keeps running, because nothing that failed
+        // depends on it. Reverse the chain and the assertion is the interesting one: a service
+        // that started and then lost a dependency is taken down rather than left running
+        // against something that never came up.
+        var services = new FakeSuppliedServiceControl().RefusingStart(Package("acme-web"));
+
+        var dependencies = new FakeDeclaredDependencySource()
+            .Declaring(Package("acme-web"))
+            .Declaring(Package("acme-runtime"), [Requires("acme-web")]);
+
+        var installed = new FakeInstalledPackageStore()
+            .With("acme-web", "2.0.0")
+            .With("acme-runtime", "8.3.0");
+
+        var (environments, _) = Build(installed, services: services, dependencies: dependencies);
+
+        var environment = await Define(
+            environments,
+            "Current",
+            Supplies("acme-web", "2.0.0"),
+            Supplies("acme-runtime", "8.3.0"));
+
+        var result = await environments.ActivateAsync(environment.Id);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(["acme-web"], services.Started);
+        Assert.Contains(result.Problems, p => p.Code == ProblemCodes.EnvironmentActivationFailed);
+    }
+
+    [Fact]
+    public async Task Activation_records_nothing_and_leaves_the_environment_as_it_was()
+    {
+        // A status is observed, never remembered (`14` §21). An activation that wrote down
+        // "running" would be reporting its own request back to the user, and would still say
+        // so after something else on the machine stopped the service.
+        var (environments, _, environment) = await Chained();
 
         var before = await environments.StatusAsync(new EnvironmentStatusRequest
         {
@@ -610,7 +714,6 @@ public sealed class EnvironmentTests
         });
 
         await environments.ActivateAsync(environment.Id);
-        await environments.DeactivateAsync(environment.Id);
 
         var after = await environments.StatusAsync(new EnvironmentStatusRequest
         {

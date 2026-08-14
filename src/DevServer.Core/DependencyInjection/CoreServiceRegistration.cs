@@ -1,3 +1,5 @@
+using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Modules.EnvironmentManager.Workflow;
 using DevServer.Core.Modules.HealthManager;
@@ -95,6 +97,40 @@ public static class CoreServiceRegistration
         // one is what verification is: the rule that raised the finding is re-run, instead
         // of the repair being asked whether it worked (`14` §13.4).
         services.TryAddSingleton<IRepairOperations, RepairManagerModule>();
+
+        return services.AddCapabilities();
+    }
+
+    /// <summary>Registers the capability contracts that belong to no module (§8.2 Category A).</summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Why they are registered here and not with the modules above.</b> Every line above
+    /// registers a module against its published contract; these two register something that is
+    /// deliberately not a module — CR-43's answer, and the same shape applied one operation
+    /// further along for CR-46. Listing them among the modules would make them look like an
+    /// eleventh and twelfth, which is exactly the reading `14` §6 is arranged to prevent.
+    /// </para>
+    /// <para>
+    /// It is called from <see cref="AddModules"/> rather than left for the composition root to
+    /// remember, because a module that depends on one of these will not resolve without it, and
+    /// "the container failed to build" is a worse way to learn that than not being able to
+    /// forget in the first place.
+    /// </para>
+    /// </remarks>
+    private static IServiceCollection AddCapabilities(this IServiceCollection services)
+    {
+        // CR-43's answer. It composes what the Project Manager cannot reach — the Version
+        // Manager, the package configuration store and the declared dependencies — into the
+        // subjects the Service Manager accepts, so that §6.11's permitted edges for that module
+        // stay at three. It starts nothing; the Project Manager acts through the Service Manager
+        // edge it already has, which is what records who asked (CR-4).
+        services.TryAddSingleton<IProjectServiceResolver, ProjectServiceResolver>();
+
+        // The same shape for CR-46's activation. The Environment Manager has one edge and none
+        // to the Service Manager (§6.11), so starting the services an Environment supplies
+        // happens through this instead of through an edge that would have to be granted. It is a
+        // contract the owner did not name, recorded as such in `14` §21.
+        services.TryAddSingleton<ISuppliedServiceControl, SuppliedServiceControl>();
 
         return services;
     }

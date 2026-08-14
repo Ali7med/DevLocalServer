@@ -12,8 +12,8 @@ using Xunit;
 namespace DevServer.Tests.Presentation;
 
 /// <summary>
-/// The Projects screen: register, import, assign an Environment, verify, remove
-/// (T-301–T-304, T-307, T-310).
+/// The Projects screen: register, import, assign an Environment, verify, start, stop, restart
+/// and remove (T-301–T-304, T-307, T-308, T-310).
 /// </summary>
 public sealed class ProjectsViewModelTests
 {
@@ -405,5 +405,124 @@ public sealed class ProjectsViewModelTests
 
         screen.Selected = screen.Projects.Single(p => p.Name == "second");
         Assert.Empty(screen.ProjectConfigurationValues);
+    }
+
+    // ---- Starting, stopping and restarting (T-308; `04`, CR-43, CR-46) ----
+
+    [Fact]
+    public async Task Starting_the_selected_project_asks_the_module_and_re_reads_the_row()
+    {
+        var project = SampleProject();
+        var projects = new FakeProjectOperations().With(project);
+
+        var screen = Screen(projects);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        screen.Selected = screen.Projects[0];
+
+        await screen.StartCommand.ExecuteAsync(null);
+
+        Assert.Equal($"start:{project.Id.Value}", Assert.Single(projects.Operations));
+
+        // Running because the Project was asked about again afterwards, not because the screen
+        // asked for a start and took its own request for the answer.
+        Assert.Equal(ProjectText.Status(ProjectStatus.Running), screen.Selected!.Status);
+    }
+
+    [Fact]
+    public async Task Stopping_the_selected_project_asks_the_module_and_the_row_stops_reading_as_running()
+    {
+        var project = SampleProject();
+        var projects = new FakeProjectOperations().With(project);
+
+        var screen = Screen(projects);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        screen.Selected = screen.Projects[0];
+
+        await screen.StartCommand.ExecuteAsync(null);
+        Assert.Equal(ProjectText.Status(ProjectStatus.Running), screen.Selected!.Status);
+
+        await screen.StopCommand.ExecuteAsync(null);
+
+        Assert.Equal([$"start:{project.Id.Value}", $"stop:{project.Id.Value}"], projects.Operations);
+        Assert.NotEqual(ProjectText.Status(ProjectStatus.Running), screen.Selected!.Status);
+    }
+
+    [Fact]
+    public async Task Restarting_asks_the_module_for_a_restart_rather_than_a_stop_and_a_start()
+    {
+        var project = SampleProject();
+        var projects = new FakeProjectOperations().With(project);
+
+        var screen = Screen(projects);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        screen.Selected = screen.Projects[0];
+
+        await screen.RestartCommand.ExecuteAsync(null);
+
+        Assert.Equal($"restart:{project.Id.Value}", Assert.Single(projects.Operations));
+    }
+
+    [Fact]
+    public async Task A_refused_start_reports_why_and_the_reason_survives_the_reload_that_follows_it()
+    {
+        var refusal = Problem.Error(ProblemCodes.ProjectServiceStartFailed, detail: "php");
+
+        var project = SampleProject();
+        var projects = new FakeProjectOperations { StartRefusal = refusal }.With(project);
+
+        var screen = Screen(projects);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        screen.Selected = screen.Projects[0];
+
+        // Registered meanwhile, so the second row can only appear if a refusal is still
+        // followed by a re-read — which is when the user most needs to see where things stand.
+        projects.With(SampleProject("blog"));
+
+        await screen.StartCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, screen.Projects.Count);
+
+        // LoadAsync clears the message before it reads. A refusal that vanished in the refresh
+        // meant to explain it would leave the user nothing to act on.
+        Assert.Equal(ProblemText.Describe(refusal), screen.StatusMessage);
+        Assert.NotEqual(ProjectText.Status(ProjectStatus.Running), screen.Selected!.Status);
+    }
+
+    [Fact]
+    public void Nothing_starts_stops_or_restarts_with_no_project_selected()
+    {
+        var screen = Screen(new FakeProjectOperations());
+
+        Assert.Null(screen.Selected);
+        Assert.False(screen.StartCommand.CanExecute(null));
+        Assert.False(screen.StopCommand.CanExecute(null));
+        Assert.False(screen.RestartCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task A_refused_stop_says_so_and_the_project_still_reads_as_running()
+    {
+        var project = SampleProject();
+        var refusal = Problem.Error(ProblemCodes.ProjectServiceStopFailed, detail: "mariadb");
+
+        var projects = new FakeProjectOperations { StopRefusal = refusal }.With(project);
+
+        var screen = Screen(projects);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        screen.Selected = screen.Projects[0];
+
+        await screen.StartCommand.ExecuteAsync(null);
+        await screen.StopCommand.ExecuteAsync(null);
+
+        // Both halves matter. A stop that was refused must say why, and the row must keep
+        // reading as running — a screen that showed it stopped anyway would be reporting what
+        // was asked for as what is, which is exactly what CR-34 consequence 4 forbids.
+        Assert.Equal(ProblemText.Describe(refusal), screen.StatusMessage);
+        Assert.Equal(ProjectText.Status(ProjectStatus.Running), screen.Selected!.Status);
     }
 }

@@ -60,18 +60,36 @@ corrected first (`13` §16).
 
 | Wave | Phase | Done | Partial | Open | Blocked | Total |
 |---|---|---|---|---|---|---|
-| 0 | Decisions | **34** | — | 5 | 7 | 46 |
+| 0 | Decisions | **37** | — | 6 | 5 | 48 |
 | 1 | Foundation | **16** | 0 | 0 | 0 | 16 |
 | 2 | Package Management | **15** | 0 | 0 | 0 | 15 |
-| 3 | Project Management | **7** | 3 | 0 | 1 | 11 |
+| 3 | Project Management | **9** | 1 | 0 | 1 | 11 |
 | 4 | Repository | **5** | 0 | 0 | 0 | 5 |
 | 5 | Diagnostics and Repair | **2** | 1 | 0 | 0 | 3 |
 | 6 | Stabilization | 0 | 0 | 5 | 3 | 8 |
 
-**Build clean at 0 warnings (`--no-incremental`), 1341 tests passing** — 2026-08-06. Read,
+**Build clean at 0 warnings (`--no-incremental`), 1477 tests passing** — 2026-08-13, read again
+on 2026-08-14 after the probe-test fix below with the same two numbers. Read,
 not predicted; a plain `dotnet build` skips up-to-date projects and has hidden warnings on
 this solution before, and the suite was until recently capable of failing at random (see
 the flake note under Wave 5).
+
+**~~Until recently~~ — one test failed twice on 2026-08-13 and it is named here rather than
+re-run until it agreed.** `EnvironmentProbeTests.A_probe_that_exceeds_its_timeout_is_reported_not_thrown`
+was denied access to the `tool.exe` it had just copied out of `System32`, on two consecutive
+full runs inside a window where the same build went from 11 seconds to 8m50s; it passed before,
+passed after, and passed three times for three in isolation. Nothing in that day's work touches
+the probe. ~~**The count above stands and the suite is not hermetic** — both are true, and `16`
+carries the reasoning and what would fix it.~~
+
+**Fixed 2026-08-14.** The copy of a `System32` executable now happens **once per test class**
+rather than once per test — two a run instead of eight — and retries with a backoff, failing
+with a sentence that names the machine instead of an exception that reads like a product defect.
+Build `--no-incremental` **0 warnings, 0 errors**; suite **1477/1477**, count unchanged because
+nothing was added or removed. **What is claimed is narrow:** an intermittent failure is not
+proven gone by one green run. The step that failed happens a quarter as often and now reports
+whose fault it is — and it ran green inside the same slow window that produced the failures.
+`16` carries the reasoning and the stronger fix that is still not taken.
 
 **The output-directory problem is resolved and the current build has been launched.** The
 earlier run went to an isolated artifacts path because a running `DevServer.exe` held
@@ -238,23 +256,36 @@ fail, each on an open decision rather than on missing work.
 # Wave 0 — Decisions
 
 `DEC` · Not code. These are the questions `14` §21 records, ordered by the wave they
-release. **Thirty-four of the forty-six are answered, and every one of the twelve that remain is
-here** — seven blocking and five not. Counted from the table, not carried forward. **CR-40 was answered and built on 2026-08-02**, and
+release. **Thirty-seven of the forty-eight are answered, and every one of the eleven that remain
+is here** — five blocking and six not. Counted from the table, not carried forward. **CR-40 was answered and built on 2026-08-02**, and
 **CR-33 was answered the same day**; **CR-42 joined this list out of the CR-40 work**, blocked
 nothing, and was answered and built the same day it was raised. **CR-46 joined it on 2026-08-13**
 and did not add a gap — it named one that had been standing since 2026-08-01 under an answered
-request's number (see T-309).
+request's number (see T-309). **CR-43 and CR-46 were both answered by the owner on 2026-08-13**,
+which is what took the blocking count from seven to five.
 
-The seven blocking, and what each holds: **CR-21** holds T-311; **CR-26** holds automatic
+**The total moved from forty-six to forty-seven the same day, and no new question was asked.**
+Two different requests had been raised under the number 43 — this board's CR-43 on 2026-08-06,
+and the Session 0 service-host defect on 2026-08-02, in a concurrent line of work. `16` recorded
+the collision when it appeared and left it as a loose end. It is resolved here: the Session 0
+defect is **CR-47**, it has the register row it never had, and it is answered and built. The
+count grew because a request that always existed is now counted.
+
+The five blocking, and what each holds: **CR-21** holds T-311; **CR-26** holds automatic
 project-type identification; **CR-8** holds T-604 to T-606 — **and now also the service host,
 which is a binary this project signs rather than verifies** (the deliverable and signing posture
 are decided; only which certificate remains); **CR-31** holds MySQL's installability; **CR-44**
 holds T-501's fifth health category, Missing Project Dependency, which stays `NotAssessed`
-until the Health Manager has an edge into the Project Manager; **CR-43** and **CR-46**
-together hold T-308's Project half, and CR-46 alone holds T-309 — CR-43 asks which module may
-obtain a `ServiceSubject`'s facts, CR-46 asks what the workflow does with them, and answering
-either leaves the other standing. The five that block nothing are CR-10, CR-19, CR-27,
-**CR-38** and CR-45.
+until the Health Manager has an edge into the Project Manager. ~~**CR-43** and **CR-46**
+together hold T-308's Project half, and CR-46 alone holds T-309.~~ **Both were answered on
+2026-08-13** — CR-43 as a Category A capability contract that grants the Project Manager no new
+edge, CR-46 as dependency-derived order with failure contained to the failing service's
+dependency closure. ~~**T-308's Project half and T-309 are no longer blocked on a decision; they
+are unbuilt**, which is a different row mark and a different kind of work.~~ **Both were built
+later the same day and both rows are ✅** — see T-308 and T-309. The six that block nothing are
+CR-10, CR-19, CR-27, **CR-38**, CR-45 and **CR-48**, the last raised out of building CR-43's and
+CR-46's answers: a Project's Stop takes down services a Project sharing its Environment is still
+using, and whether that should be warned about or reference-counted is a product answer.
 
 **CR-36, CR-37, CR-39 and CR-42 were answered and built on 2026-08-02**, leaving six
 not-blocking decisions where there were ten. **A round of this file withdrew that claim as
@@ -350,12 +381,14 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-41** | **Who is the vendor for Apache on Windows** | Wave 3 | ✅ **Answered 2026-08-01 — deferred, by the owner's own test rather than by a vote.** Asked to choose, the owner set a test instead: *find where XAMPP gets its Apache, take that or newer — if there is a problem, defer.* **XAMPP does not compile Apache on Windows**; `ApacheFriends/xampp-build` downloads Apache Lounge's prebuilt zip, and its other path is a 302 to the same host — so the test converged on the vendor `apache.json` already declares, and strengthened it (the builder is an ASF committer). Then the second half fired, and **the decisive fact was mechanical, not governance**: Apache Lounge does not retain prior builds — the exact artifact XAMPP 8.2.12 was built from is gone, and so is the version its build repo currently targets, so **XAMPP's own build system could not rebuild XAMPP today**. For a catalog that pins versions that means entries rot on someone else's schedule; a missing file there answers **HTTP 200 with HTML**, so the rot would surface as a digest mismatch that reads like tampering. Also: XAMPP is ten releases and 52 CVEs behind, and the PGP signature is over SHA-1. **Nothing had to be undone — what shipped already was the deferred state**: Apache appears, configures, declares its service and refuses to install |
 | **CR-40** | **Nothing starts `php-cgi`, so both web servers answer 502** | Wave 3 | ✅ **Answered 2026-08-02 and built the same day — PHP declares its own `php-cgi` service, and every boundary stays where it was.** **Built:** the step is in `php.json`'s three operations with a suggested port; the bind switch was read from PHP's own manual rather than recalled; consequence 1 is `service.requirement_not_running` on `ServiceReport`, answered only by the batch status member because the fact is about two installations at once, shown as a warning-coloured `Impaired` light and a sentence above the fold on both screens; consequence 4 is a theory over every shipped declaration that declares a service; consequence 2 is asserted over the catalog and **CR-39 was not closed to get there**. `1216 → 1234 passing, 0 warnings`. **CR-42 was raised out of it** — the tool reads an environment variable this format cannot express. One PHP process serves every web server. **What decided it was not elegance:** the two alternatives each bought one start button and each paid by making PHP *invisible* — not on the Services screen, not startable, not diagnosable when a page fails — and one of them reproduced a defect this project knows by name, a service defined by nginx **inside PHP's folder** surviving PHP's removal and retried by Windows every boot. **Five consequences:** two services must be started, so the screen must say when a server is running without PHP — 502 is the tool's answer, not this application's · the port must agree across two packages, which makes **CR-39** load-bearing · one `php-cgi` means one PHP version for every site · removing PHP removes its service, which CR-3(a) already required · PHP becomes a package that *runs*, usable without any web server. **Recorded so it is never fixed in the wrong place:** Windows has no PHP-FPM, `php-cgi` serves one request at a time per process, and if that is ever solved it is solved in a declaration, never by teaching the Core what a worker pool is. Original request follows. ⛔ **Was: open — raised 2026-08-01 while declaring the web servers, and it is the first thing a real user meets.** `17` §3.5 rule 1 confines `defineService` to the declaring package's own root, so a web server cannot register a service for PHP — and `php.json` declares no service of its own. Both servers therefore start, serve static files, and fail every dynamic page. Three ways out, each touching something already decided: **PHP declares its own `php-cgi` service** (the standard deployment — one process serves both servers — but the address must then agree across two packages, which is CR-39) · a declaration may define a service in **another package's root** (weakens the boundary rule) · the **host runs `php-cgi` as a second child** (the host supervises exactly one child by design, and a second would reintroduce per-tool variation). **Recommended: the first.** Gates task #22 |
 | **CR-42** | **A service configured by an environment variable, which `defineService` cannot carry** | Wave 3 | ✅ **Answered and built 2026-08-02 — the first way out, not the cheapest: `defineService` gains an `environment` map** and `php.json` declares `PHP_FCGI_MAX_REQUESTS=0` on all three operations (`DefineServiceStep.Environment`, `ServiceEnvironmentTests`). The third option — establishing the built-in value and calling it acceptable — was rejected because it documents the symptom instead of removing it. Full reasoning in `14` §21 CR-42. Original request follows. ⬜ **Was: not blocking — raised 2026-08-02 while building CR-40's answer, and raised rather than settled inside it.** `php-cgi` decides how many requests one process serves before it exits from an **environment variable** — PHP's own IIS instructions set it explicitly rather than trusting the built-in value, and `ini.core` documents two `fastcgi.*` directives and nothing that substitutes for it. `defineService` carries an executable, arguments, a readiness probe and CR-34's four registration fields, and **`17` cannot express an environment variable for a service**; the generic host passes on its own environment and no declaration reaches it. A user would meet a listener that stops on its own after some number of requests, the host following its child out, and `service.terminated_unexpectedly` beside a `Stopped` row — correct, and pointing at nothing they can act on. **Three ways out:** an `environment` map on `defineService`, reviewed on the seventh-step-kind terms · declared variables passed as host arguments, which is the same field in a different file · **or establish what the built-in value actually is on the shipped builds and decide it is acceptable** — the only free one, and the one nobody has done because it needs a machine rather than a document. **Not blocking:** before CR-40 there was no service at all |
-| **CR-43** | **Which module resolves a Project's supplied Packages into startable services** | Wave 3 | ⛔ **Blocking — raised 2026-08-06 while closing T-304's gap, and raised rather than worked around.** *(Mark corrected 2026-08-13: this row read ⬜ while its own last sentence and `14` §21's blocking column — "Yes — Phase 3 (slice 3.8, Project half)" — both said it gates work. A row cannot gate a slice and block nothing.)* `ProjectEnvironmentAssigner` (CR-24) now stores which Environment a Project needs — the field `14` §6.10 named as "a gap in `13`, not a decision" — but starting one of that Environment's supplied Packages needs an `InstallationRecord` (Version Manager) and resolved configuration (Configuration Manager) to build the `ServiceSubject` `IServiceOperations.StartAsync` already accepts, and §6.11 grants the Project Manager neither edge: only Package Manager, Service Manager and now Environment Manager. `ServicesViewModel.ReadSubjectsAsync` proves the shape works today from the presentation layer, where both are reachable — this is a module-boundary question, not a missing feature. **Three ways out:** two more Project Manager edges · a Package Manager member that resolves both facts at once, the shape T-307's own edge already takes · **or** a Category-A capability contract belonging to no module, the shape `IDeclaredServiceSource` already uses. **Recommended: the third.** Gates T-308's Project half |
+| **CR-43** | **Which module resolves a Project's supplied Packages into startable services** | Wave 3 | ✅ **Answered by the owner 2026-08-13 — the third option, the one the request recommended: a Category A capability contract belonging to no module.** `IProjectServiceResolver` answers a Project's `ServiceSubject` list; `ModuleEdgeTests.PermittedEdges["ProjectManager"]` stays at its three entries and §6.11 gains no line. The two rejected options were rejected for their cost: two more edges makes the module `02` scoped narrowest into one of the widest, and a Package Manager member resolving both facts puts Configuration Manager knowledge inside the Package Manager to avoid drawing a line on a diagram. Recorded in `14` §21. ~~**Answered is not built** — T-308's Project half is unblocked, not done.~~ **Built the same day**: `IProjectServiceResolver` and `ProjectServiceResolver` exist, `ProjectStarter` uses them, T-308 is ✅, and the permitted-edge list is unchanged — which is the decision, held by the conformance test. Original request follows. ⛔ **Was: Blocking — raised 2026-08-06 while closing T-304's gap, and raised rather than worked around.** *(Mark corrected 2026-08-13: this row read ⬜ while its own last sentence and `14` §21's blocking column — "Yes — Phase 3 (slice 3.8, Project half)" — both said it gates work. A row cannot gate a slice and block nothing.)* `ProjectEnvironmentAssigner` (CR-24) now stores which Environment a Project needs — the field `14` §6.10 named as "a gap in `13`, not a decision" — but starting one of that Environment's supplied Packages needs an `InstallationRecord` (Version Manager) and resolved configuration (Configuration Manager) to build the `ServiceSubject` `IServiceOperations.StartAsync` already accepts, and §6.11 grants the Project Manager neither edge: only Package Manager, Service Manager and now Environment Manager. `ServicesViewModel.ReadSubjectsAsync` proves the shape works today from the presentation layer, where both are reachable — this is a module-boundary question, not a missing feature. **Three ways out:** two more Project Manager edges · a Package Manager member that resolves both facts at once, the shape T-307's own edge already takes · **or** a Category-A capability contract belonging to no module, the shape `IDeclaredServiceSource` already uses. **Recommended: the third.** Gates T-308's Project half |
 | **CR-39** | **A supplied value the application could offer and does not** | Wave 3 | ✅ **Answered and built 2026-08-02 — the first option: a member answers an installed Package's service address, and the configuration screen proposes it** (`DeclaredRuntimeAddressSource`, `DeclaredRuntimeAddressTests`); the invented `runtimeAddress` defaults were removed with it, leaving the supplied placeholder alone. The alternative — declaring that a cross-package value is typed by hand — was rejected under Rule 12, which exists for the application asking the user for something it already knows. Full reasoning in `14` §21 CR-39. Original request follows. ⬜ **Was: not blocking — raised 2026-08-01, and it is CR-35's open half made concrete.** A web server's `fastcgi_pass` must point at where PHP actually is, which is a fact about an installation and not a constant. It is correctly **supplied** and never hard-coded — but it is not **offered**: no contract answers "where is package X installed" for a *different* package, so the developer types a fact the application already holds and can get wrong. Not blocking because a typed value works; worth answering because a value the user must supply from knowledge the application has is a defect wearing a text box |
 | **CR-37** | **A killed host orphans its child** | Wave 3 | ✅ **Answered and built 2026-08-02 — the Job Object.** The service host creates one with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and assigns its child to it (`JobObject.cs`, driven by a real kill test), so a host that is *killed* rather than stopped takes its child down instead of orphaning a process that keeps the port — the orphan becomes impossible rather than merely reported, which neither other option could reach. The two diagnosability gaps were fixed alongside it. Full reasoning in `14` §21 CR-37. Original request follows. ⬜ **Was: not blocking — raised 2026-08-01 while wiring the service host.** No Job Object, so a host *terminated* rather than stopped leaves the child holding its port. The screen then says `Stopped` and `TerminatedUnexpectedly` — **both true, and together misleading**: silent about the orphan, and the next start succeeds at the SCM while the child fails to bind. Two gaps make that undiagnosable and are worth fixing either way: a port already in use is indistinguishable from a slow start, and nothing relates "port held" to "no service of ours running". **Recommended: the Job Object** (~60 lines of interop in a privileged image, which is why it is asked rather than added) |
 | **CR-38** | **A suggested default no document states** | Wave 2 | ⬜ **Not blocking — raised 2026-08-01, and recorded because an implementation decided it.** The `defaults` map itself is a *correction*: `17` §4.2 already says MariaDB's default port is 3307 and the format could not express what the document stated. What does not stand on its own is **`mysql` being given `3308`** — no document names that value; it was chosen because two declarations may not suggest the same port and 3307 was taken. One line of JSON either way |
 | **CR-45** | **A discovered installation cannot be registered** | Wave 2 | ⬜ **Not blocking — raised 2026-08-09 while wiring T-208's Discover command.** CR-17 answers how an existing installation is found; this is what its answer does next. `InstallationRecord` requires `DeclarationRevision`, `InstalledAt` and `CreatedPaths` — none of which a pre-existing installation this application did not perform can honestly supply, so inventing them to register the find would misrepresent what this application did (Rule 16, C26). **Recommended:** discovery stays a pure query; a user who wants it managed runs Repair or Install deliberately, which already carries a real record. Full reasoning in `14` §21 CR-45 |
-| **CR-46** | **What activating an Environment means — order, failure, rollback** | Wave 3 | ⛔ **Blocking — raised 2026-08-13 while auditing Wave 3's remaining rows.** T-309's refusal had named **CR-3** as its reason since 2026-08-01, the day CR-3 was answered. A service *is* decided — a registered Windows service the Service Manager can start. What is not is that an Environment supplies **several** Packages: nothing states the start order (`SuppliedPackage` carries no rank), what an activation reports when the third of four fails (`05`'s five states are closed and none says "partly running"), or whether the two that started are stopped again. **Not CR-43 restated** — CR-43 asks which module may obtain a `ServiceSubject`'s facts, this asks what the workflow does with them; both gate T-309 and neither answers the other. Full reasoning in `14` §21 CR-46 |
+| **CR-46** | **What activating an Environment means — order, failure, rollback** | Wave 3 | ✅ **Answered by the owner 2026-08-13, in three parts.** **(a) Order is derived, not declared** — topological order over the declared dependencies `IDeclaredDependencySource` already reports (built for T-210), with the `Supplies` list order settling ties; `SuppliedPackage` gains no rank field, and deactivation is the reverse. **(b) A failure stops the failing service and its dependency closure; everything else continues** — not a rollback, which would discard correct work, and not a blind continue, which would start a web server against a database that is not there. **(c) A partly activated Environment reports `Stopped`, and no new state is needed** — checked against the code, not assumed: `EnvironmentValidator.Observe` already decides a partial observation reports `Stopped`, deliberately, because *"the answer whose next action (activate) is the right one"*. So activating again retries what failed and leaves what runs alone. Recorded in `14` §21. ~~**Answered is not built** — `ActivateAsync` still refuses under `environment.activation_unavailable` until the workflow exists.~~ **Built the same day**: `EnvironmentActivator` and `ServiceSweep` implement all three parts, `StartOrder` is the derived order, `environment.activation_unavailable` and the test asserting it are gone, and T-309 is ✅. Building (b) added a fifth outcome the answer did not have a word for — a take-down that is *refused* is not a take-down, and is reported as `environment.activation_stranded` rather than as reversed. Original request follows. ⛔ **Was: Blocking — raised 2026-08-13 while auditing Wave 3's remaining rows.** T-309's refusal had named **CR-3** as its reason since 2026-08-01, the day CR-3 was answered. A service *is* decided — a registered Windows service the Service Manager can start. What is not is that an Environment supplies **several** Packages: nothing states the start order (`SuppliedPackage` carries no rank), what an activation reports when the third of four fails (`05`'s five states are closed and none says "partly running"), or whether the two that started are stopped again. **Not CR-43 restated** — CR-43 asks which module may obtain a `ServiceSubject`'s facts, this asks what the workflow does with them; both gate T-309 and neither answers the other. Full reasoning in `14` §21 CR-46 |
+| **CR-47** | **The service host never starts on a real machine: `AllocConsole` hangs in Session 0** | Wave 1 | ✅ **Answered and built — and it is on this board for the first time on 2026-08-13, because until then it had no number of its own.** Found 2026-08-02 by the first real service registration ever attempted on a machine, in a concurrent line of work, and raised there **as CR-43** — colliding with this board's CR-43, raised 2026-08-06. `16` recorded the collision the day it appeared and left it as *"a loose end for whoever reconciles the two"*; this is that reconciliation, and **the Session 0 defect is what moved**, because the register held the other request and `15`, `ProjectStatus` and §6.10 all cite it by number. The defect: `AllocConsole()` ran inside the hosted service's `StartAsync`, the generic host reports `SERVICE_RUNNING` only after every `StartAsync` returns, and Session 0 has no interactive window station — so the call blocked, the SCM waited its full 30 s (event 7009) and killed the process. **No registered service could start, on any machine, for any tool.** Answered as the recommended option and built: `ChildProcessSupervisor.ConsoleAllocationTimeout` is 3 s, the attempt runs on a pooled thread and is abandoned at the bound, and the stop relay degrades to the CR-37 Job Object's termination. Verified by reading the code 2026-08-13, not recalled |
+| **CR-48** | **Should a Project's Stop skip services a still-running Project shares?** | Wave 3 | ⬜ **Not blocking — raised 2026-08-13 while building CR-43's and CR-46's answers, and raised rather than settled inside them.** A Project owns no service of its own: starting it starts what its Environment supplies, stopping it stops the same ones. **CR-24 permits several Projects to share one Environment**, so two running Projects share three services and stopping one takes the other's runtime down with it — a case neither `04` nor `08` addresses. Today `ProjectStarter.StopAsync` stops them plainly, which is `08` Workflow 5's honest reading (*"stop all components started for that Project"* — they were) and what CR-4 already does at exit. The alternative is not free: a Stop that quietly skipped a shared service would report success with the runtime still up, which is Rule 12's exact shape and worse than a visible consequence. **Two ways out, both product answers:** Stop keeps its meaning and the *screen* warns first, naming the Projects it will affect — consent before the effect, as removal already does (CR-14 rule 5) — **or** Stop becomes reference-counted and needs its own answer for what it reports when it stops nothing. **Not blocking**: the current behaviour is complete, tested and visible, and nothing here is a regression. Full reasoning in `14` §21 CR-48 |
 | CR-10 | Invalid declaration policy at startup | Wave 2 | ⬜ Not blocking |
 | CR-19 | Data-access approach | Wave 2 | ⬜ Not blocking |
 | **CR-27** | **Is the Local Cache Repository's folder relocatable by the user?** | Wave 2 | ⬜ **Not blocking — raised 2026-08-01 while fixing the cache directory.** CR-6 defines the cache as "the application's own download directory", singular; the definitions file carries a per-repository `directory` a user edits. Version 1 takes CR-6 at its word and **reports** the other reading: a `LocalCache` naming any other folder is refused rather than accepted and ignored. The open question is whether relocation is permitted, and which of several named directories a download goes into. Default configuration unaffected |
@@ -564,10 +597,13 @@ before the row, per this board's own rule that a status is read from the code.
 registered Windows service decides start, stop, status, crash detection and elevation — and
 four rows below wait on it.~~ Corrected 2026-08-13.** CR-3 was answered on 2026-08-01 — a
 registered Windows service — and was answered *before* most of this wave was built; T-308's own
-Gate column has read `CR-3 ✅` since. No row waits on it. What still holds this wave's last two
-🟡 rows is narrower and was raised under CR-3's number until it got its own: **CR-43** (which
+Gate column has read `CR-3 ✅` since. No row waits on it. What held this wave's last two
+🟡 rows was narrower and was raised under CR-3's number until it got its own: **CR-43** (which
 module may obtain a `ServiceSubject`'s facts) and **CR-46** (what an activation does with them —
-order, failure, rollback). **CR-26** holds T-303's automatic half and **CR-21** holds T-311.
+order, failure, rollback). **Both were answered by the owner on 2026-08-13, and both were built
+later the same day** — ~~they are waiting on the code, which is a different thing and marked
+differently~~ T-308 and T-309 are ✅, and the wave's only remaining marks are **CR-26** holding
+T-303's automatic half and **CR-21** holding T-311.
 
 | ID | Task | Cat | Slice | Gate | Status |
 |---|---|---|---|---|---|
@@ -578,8 +614,8 @@ order, failure, rollback). **CR-26** holds T-303's automatic half and **CR-21** 
 | T-305 | Per-project configuration | `DOM` | 3.5 | CR-5 ✅ | ✅ |
 | T-306 | Package Configuration, isolated per Package | `DOM` | 3.6 | CR-5 ✅ | ✅ |
 | T-307 | Required-package verification before start | `DOM` | 3.7 | — | ✅ |
-| T-308 | Start, stop, restart through the Service Manager | `DOM` | 3.8 | CR-3 ✅, CR-4 ✅, CR-16 ✅, CR-34 ✅ | 🟡 |
-| T-309 | Environment activation, running and stopped states | `DOM` | 3.9 | CR-2 ✅, CR-3 ✅, **CR-46** | 🟡 |
+| T-308 | Start, stop, restart through the Service Manager | `DOM` | 3.8 | CR-3 ✅, CR-4 ✅, CR-16 ✅, CR-34 ✅, CR-43 ✅, CR-46 ✅ | ✅ |
+| T-309 | Environment activation, running and stopped states | `DOM` | 3.9 | CR-2 ✅, CR-3 ✅, CR-46 ✅ | ✅ |
 | T-310 | Project removal without deleting user files | `DOM` | 3.10 | — | ✅ |
 | T-311 | Development Profiles | `DOM` | 3.11 | CR-21 | ⛔ |
 
@@ -673,9 +709,15 @@ and there is no Projects or Environments screen yet.~~ **✅ Closed the same day
 `EnvironmentsView`/`EnvironmentsViewModel` and `ProjectsView`/`ProjectsViewModel` now exist,
 and §5.3 rule 5's bar is met the way it is read everywhere else on this board: run the
 application and reach it. `VerifyRequirementsAsync` is unchanged and still checks a
-Project's requirements against the machine rather than against its assigned Environment,
-which remains a fair reading while nothing yet starts a Project through one (see T-308,
-CR-43).
+Project's requirements against the machine rather than against its assigned Environment.
+~~which remains a fair reading while nothing yet starts a Project through one (see T-308,
+CR-43).~~ **That reason expired on 2026-08-13**, when T-308 built the start and a Project
+does now run through its Environment. Checked rather than assumed, and the reading still
+holds for a different reason: **CR-15's compatibility check already ties the two together at
+the moment they are joined** — `CanAssignAsync` refuses an Environment whose package set does
+not satisfy the Project's requirements, so an assigned Environment is a compatible one by
+construction, and verifying against the machine is a weaker check than that rather than a
+contradicting one. No request is raised, because nothing here needs a decision.
 
 **✅ T-302, T-304, T-307, T-310 — reachable, and read from the running application rather
 than assumed from the code (Rule 7).** Verified live, not only under the suite: the app was
@@ -713,12 +755,20 @@ the same way.
 
 **What is still 🟡 and exactly why:**
 - **T-303** — see above; closed except for CR-26 itself.
-- **T-308, T-309** — unchanged in behaviour; see below, CR-43 and **CR-46**. T-309's stated
-  reason changed on 2026-08-13 without its status changing: it had named CR-3, which was
-  answered, and now names CR-46, which is not.
+- ~~**T-308, T-309** — unchanged in behaviour; see below.~~ **Both closed 2026-08-13, later
+  the same day.** Their reason had already changed twice that day without their status
+  changing once — first T-309's stale CR-3 pointer corrected to CR-46, then both CRs answered
+  by the owner — and the note recorded here said the mark would stay until the code was
+  written. It was written: `ServiceSweep`, `StartOrder`, `EnvironmentActivator`,
+  `ProjectStarter`, `IProjectServiceResolver` and `ISuppliedServiceControl`, reached from the
+  Projects and Environments screens. The mark moved when the code did, which is the only
+  reason a mark ever moves here.
 
-**🟡 T-308 — the Service Manager is built, and the two halves it has no caller for are
-named.** A controllable service is a registered Windows service (CR-3). The module starts,
+**✅ T-308 — the Service Manager is built, and both halves it had no caller for now have
+one.** *(Mark moved from 🟡 on 2026-08-13, when the Project half was built and reached from
+the Projects screen. The paragraphs below were written while it was 🟡 and are kept, because
+what they say about the Service Manager is still true; the closing paragraphs say what
+changed.)* A controllable service is a registered Windows service (CR-3). The module starts,
 stops, restarts and reports one; it **records who asked** for every start (CR-16), which is
 what makes "stop only what this started" a property of the module rather than a convention;
 and it **detects unexpected termination** by comparing what this application asked for
@@ -748,13 +798,47 @@ still refuse for their own, separate reason — an Environment starting several 
 order is a workflow nobody has specified. Both are edges `02` permits and neither has been
 drawn, for Rule 8's reason.
 
+**Answered 2026-08-13, and the answer draws no edge at all.** The owner took CR-43's third
+option: a Category A capability contract, `IProjectServiceResolver`, belonging to no module, in
+the shape `IDeclaredServiceSource` already uses to cross this kind of boundary.
+`ModuleEdgeTests.PermittedEdges["ProjectManager"]` therefore stays at Package Manager, Service
+Manager and Environment Manager, and §6.11 gains no line — so the sentence above about edges
+`02` permits is now the description of a road not taken. CR-46's answer settles the other half.
+~~**This row stays 🟡**: nothing named here is built yet.~~
+
+**Built the same day, and the row closed.** `IProjectServiceResolver` resolves a Project's
+supplied Packages into `ServiceSubject`s; `ProjectStarter` starts, stops and restarts them
+through `ServiceSweep`, which derives the order from the declared dependencies
+(`StartOrder`, CR-46(a)) and contains a failure to the closure that depends on it (CR-46(b)).
+**Every start records the Project that asked** — `ServiceRequester.ForProject` — which is what
+makes CR-4's "stop only what this started" a property of the code rather than a convention.
+Start, Stop and Restart are on the Projects screen, which is what `13` §5.3 rule 5 requires of
+a Kind C slice, and the buttons stay enabled while a Project is selected: a refused start
+reports a reason the user can act on, a disabled button reports only that the application will
+not. Covered by tests at both levels — eight against the real module, five against the screen.
+
+**Two defects were found and fixed while closing it, both by review rather than by a failing
+test.** `ServiceSweep` reported a take-down that had been *refused* as a successful reversal —
+a warning saying a service is down while it is in fact running against a dependency that never
+came up; it is now a fifth outcome, `Stranded`, reported as an error under
+`project.service_stranded` and `environment.activation_stranded`. And both screens' control
+helpers restored the pre-operation status message unconditionally after reloading, which erased
+the reason a *reload* failed whenever the control itself had succeeded.
+
+**One question raised rather than settled: CR-48.** CR-24 permits several Projects to share one
+Environment, so stopping one Project can take another's runtime down with it. Today Stop stops
+them plainly, which is `08` Workflow 5's honest reading and what CR-4 already does at exit. It
+is not blocking and not a regression — see the CR register.
+
 **And one thing found while building it, raised rather than filled: CR-36.** The service
 image, the tool it launches and the data directory are all under the user's own profile and
 the service runs as `LocalSystem` — a local elevation of privilege that follows from CR-3,
 CR-5, CR-13 and CR-34 together and that none of them states. Shipped with the exposure
 recorded, because every low-privilege alternative breaks something already decided.
 
-**🟡 T-309 — activation is refused, deliberately and visibly.** The status model, the
+**✅ T-309 — activation is built. It was refused, deliberately and visibly, until 2026-08-13.**
+*(Everything from here to the closing paragraphs was written while the refusal stood, and is
+kept: it is the record of why a refusal shipped rather than a guess.)* The status model, the
 five states of `05`, and the derivation from service states are built. *Activate* and
 *Deactivate* are not, and they return a stable refusal code with a test asserting it —
 the pattern the operation pipeline used for update, repair and remove while CR-23 was
@@ -777,6 +861,39 @@ behaviour change here — only the identifiers that still said `CR3`.
 **CR-46 is not CR-43 restated.** CR-43 asks which module may reach the `InstallationRecord`
 and resolved configuration a `ServiceSubject` needs; CR-46 asks what the workflow does with
 them. Answering either alone leaves T-309 unbuildable, and they can be answered separately.
+
+**Both were answered by the owner on 2026-08-13, and this row is still 🟡.** CR-43: a Category
+A capability contract, `IProjectServiceResolver`, belonging to no module — the Project Manager
+gains no edge. CR-46, in three parts: services start in topological order of the declared
+dependencies `IDeclaredDependencySource` already reports, ties settled by the `Supplies` list
+order and `SuppliedPackage` gaining no rank field; a failure stops the failing service and its
+dependency closure while everything independent of it continues; and a partly activated
+Environment reports **`Stopped`** — which needed no decision at all, because
+`EnvironmentValidator.Observe` already resolves a partial observation that way on purpose,
+*"the answer whose next action (activate) is the right one"*. That was checked against the code
+before the answer was recorded, not assumed from the state list. ~~**What has not changed is the
+behaviour**: `ActivateAsync` still returns `environment.activation_unavailable`, and the test
+asserting it still passes. A recorded answer is not a built one, and the mark reflects the code.~~
+
+**Built later the same day, and the mark moved with the code.** `EnvironmentActivator` starts
+and stops what an Environment supplies through `ISuppliedServiceControl` — a second Category A
+contract, for the same reason as the first: the Environment Manager has no Service Manager edge
+either, and CR-46's activation must start services. The order and the containment are
+`ServiceSweep`'s, shared with the Project half, so a Project started from one screen and an
+Environment activated from the other cannot come to disagree about what "started" means for the
+same three services. `environment.activation_unavailable` is gone, and so is the test that
+asserted it.
+
+**Running and stopped are observed, never remembered.** The screen asks
+`ISuppliedServiceControl.IsRunningAsync` for each supply and hands the answers to `StatusAsync`
+as `EnvironmentStatusRequest.ServiceStates` — which is what that member was always for, and why
+the Environment Manager still needs no Service Manager edge. **A supply whose state cannot be
+read is left out of the observation rather than reported as stopped**: "nothing observed" and
+"observed to be stopped" are different answers and only one of them would be true.
+
+**A contained failure is reported as one.** CR-46(b) makes `Partial` an ordinary outcome, so
+`OperationText` names the steps that did not complete alongside the reason — a user whose
+Environment mostly came up is not told the activation did nothing.
 
 Service states arrive as an **argument**, so this module has no edge to a Service Manager
 that does not exist and no opinion about a mechanism nobody has chosen.

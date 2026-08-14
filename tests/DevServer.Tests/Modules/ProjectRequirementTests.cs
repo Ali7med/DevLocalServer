@@ -129,6 +129,8 @@ public sealed class ProjectRequirementTests
             var environments = new EnvironmentManagerModule(
                 new FakeEnvironmentStore(),
                 packages,
+                new FakeSuppliedServiceControl(),
+                new FakeDeclaredDependencySource(),
                 new TestClock(),
                 NullLogger<EnvironmentManagerModule>.Instance);
 
@@ -142,6 +144,9 @@ public sealed class ProjectRequirementTests
                 new FileProjectFileRemover(NullLogger<FileProjectFileRemover>.Instance),
                 packages,
                 environments,
+                new FakeServiceOperations(),
+                new FakeProjectServiceResolver(),
+                new FakeDeclaredDependencySource(),
                 FakeApprovalService.Approving(),
                 new TestClock(),
                 NullLogger<ProjectManagerModule>.Instance);

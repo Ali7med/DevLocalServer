@@ -621,25 +621,66 @@ public static class ProblemCodes
     /// </remarks>
     public const string EnvironmentPackageVersionUnavailable = "environment.package_version_unavailable";
 
-    /// <summary>Activation and deactivation are refused while CR-46 is open.</summary>
+    /// <summary>One supplied Package's service did not start.</summary>
     /// <remarks>
     /// <para>
-    /// Both mean starting and stopping the services an Environment's Packages expose. The
-    /// <em>mechanism</em> is decided — CR-3 answered it on 2026-08-01, a registered Windows
-    /// service, and <c>IServiceOperations.StartAsync</c> starts one. What is undecided is that
-    /// an Environment supplies <em>several</em> Packages: nothing states the start order, what
-    /// an activation reports when the third of four fails, or whether the two that started are
-    /// stopped again. That is CR-46.
+    /// <b>This is what replaced <c>environment.activation_unavailable</c>.</b> That code meant
+    /// "nobody has decided what activation does"; CR-46 was answered on 2026-08-13 and the
+    /// workflow was built, so the refusal was deleted rather than reworded — a stable code that
+    /// outlives the condition it names is how a caller comes to handle a case that can no
+    /// longer occur.
     /// </para>
     /// <para>
-    /// Guessing would put a workflow on disk that the answer then has to be reconciled with;
-    /// refusing costs one message. §6.10, and the same shape the operation pipeline used for
-    /// update, repair and remove while CR-23 was open: a refusal is visible, an assumption is
-    /// not. Nothing failed and nothing is to be retried, which is what separates it from every
-    /// other code in this area.
+    /// The detail names the Package. What the Service Manager reported travels alongside, so
+    /// "the port is taken" and "the service is disabled" stay distinguishable — this code says
+    /// which member of the Environment failed, not why.
     /// </para>
     /// </remarks>
-    public const string EnvironmentActivationUnavailable = "environment.activation_unavailable";
+    public const string EnvironmentActivationFailed = "environment.activation_failed";
+
+    /// <summary>A supplied Package's service was not started, because something it requires failed.</summary>
+    /// <remarks>
+    /// CR-46(b)'s containment, reported rather than silent. This Package was going to be
+    /// started <em>after</em> the one that failed and <em>because of</em> it, so attempting it
+    /// would start a web server against a database that is not there. It is not a failure of
+    /// this Package and nothing about it needs fixing — which is why it is its own code and not
+    /// <see cref="EnvironmentActivationFailed"/> repeated: a user reading two identical codes
+    /// would go looking for two faults.
+    /// </remarks>
+    public const string EnvironmentActivationSkipped = "environment.activation_skipped";
+
+    /// <summary>
+    /// A supplied Package's service was started and then stopped again, because something it
+    /// requires failed later.
+    /// </summary>
+    /// <remarks>
+    /// The other half of CR-46(b), and the reason it is not a rollback: only the failure's
+    /// dependency closure is undone. Everything independent of the failure keeps running,
+    /// because throwing away work that succeeded and is correct is not something a user wants
+    /// at the moment their machine is already churning.
+    /// </remarks>
+    public const string EnvironmentActivationStopped = "environment.activation_stopped";
+
+    /// <summary>
+    /// A supplied Package's service should have been stopped again, and would not stop.
+    /// </summary>
+    /// <remarks>
+    /// An error where <see cref="EnvironmentActivationStopped"/> is a warning, and the
+    /// distinction is the whole point: that one says a service the activation gave up on is
+    /// down, this one says it is still running against a dependency that never came up. Nothing
+    /// later in the activation corrects it, so naming it as the same "taken down again" would
+    /// tell the user the one thing about this Environment that is not true.
+    /// </remarks>
+    public const string EnvironmentActivationStranded = "environment.activation_stranded";
+
+    /// <summary>One supplied Package's service did not stop.</summary>
+    /// <remarks>
+    /// Deactivation stops everything it can and reports what it could not, rather than
+    /// abandoning the rest at the first refusal: a half-stopped Environment nobody finished
+    /// stopping is worse than a fully attempted one with a named exception. Never forced —
+    /// a service that will not stop is reported and left alone (Rule 13, `14` §15.4).
+    /// </remarks>
+    public const string EnvironmentDeactivationFailed = "environment.deactivation_failed";
 
     /// <summary>The operational store has not been initialized, or refused without naming a reason.</summary>
     /// <remarks>
@@ -758,10 +799,11 @@ public static class ProblemCodes
     /// be checked first, with nothing on any screen to show that a choice was made.
     /// </para>
     /// <para>
-    /// So it is refused, and `04`'s manual selection is the path that works. The same shape
-    /// as <see cref="EnvironmentActivationUnavailable"/> and for the same reason: nothing
-    /// failed and nothing is to be retried, which is what separates both from every other
-    /// code in their area. A refusal is visible; an assumption is not.
+    /// So it is refused, and `04`'s manual selection is the path that works. Nothing failed
+    /// and nothing is to be retried, which is what separates this from every other code in
+    /// this area — and it is now the only code in the file of that shape, since
+    /// <c>environment.activation_unavailable</c> was retired when CR-46 was answered and
+    /// built. A refusal is visible; an assumption is not.
     /// </para>
     /// </remarks>
     public const string ProjectTypeIdentificationUnavailable = "project.type_identification_unavailable";
@@ -897,12 +939,90 @@ public static class ProblemCodes
     /// Raised by <c>ProjectEnvironmentAssigner</c> (CR-24) over the same
     /// <c>CompatibilityReport</c> the Environment Manager's <c>CanAssignAsync</c> already
     /// computed — this names the refusal at the point a Project asked to be assigned, the way
-    /// <see cref="EnvironmentActivationUnavailable"/> names a refusal at the point activation
-    /// was asked for. The detail of <em>which</em> requirement is unmet and why travels
-    /// alongside on the report's own <c>Unmet</c> list rather than being repeated in this
-    /// code's text — one meaning of "unmet," per <see cref="UnmetReason"/>.
+    /// <see cref="EnvironmentActivationFailed"/> names one at the point activation was asked
+    /// for. The detail of <em>which</em> requirement is unmet and why travels alongside on the
+    /// report's own <c>Unmet</c> list rather than being repeated in this code's text — one
+    /// meaning of "unmet," per <see cref="UnmetReason"/>.
     /// </remarks>
     public const string ProjectEnvironmentIncompatible = "project.environment_incompatible";
+
+    /// <summary>The Project has no Environment assigned, and something asked what it runs on.</summary>
+    /// <remarks>
+    /// <para>
+    /// `04` requires a Project to reference the Environment it runs in, and CR-24 settled the
+    /// direction. A Project that has never been assigned one has nothing to start: its services
+    /// <em>are</em> its Environment's supplied Packages, so there is no list to resolve rather
+    /// than an empty one.
+    /// </para>
+    /// <para>
+    /// Reported instead of answered with no services, because an empty list and "you have not
+    /// said what this runs on" would both render as a start that did nothing, and only one of
+    /// them has an action the user can take.
+    /// </para>
+    /// </remarks>
+    public const string ProjectEnvironmentUnassigned = "project.environment_unassigned";
+
+    /// <summary>One of the Project's services did not start.</summary>
+    /// <remarks>
+    /// The detail names the Package, and what the Service Manager reported travels alongside.
+    /// Distinct from <see cref="EnvironmentActivationFailed"/> by <em>who asked</em> rather
+    /// than by what happened: a Project's start records
+    /// <c>ServiceRequester.ForProject</c> against every service it starts, which is the fact
+    /// CR-4 needs to stop only what this application started and on whose behalf.
+    /// </remarks>
+    public const string ProjectServiceStartFailed = "project.service_start_failed";
+
+    /// <summary>One of the Project's services did not stop.</summary>
+    /// <remarks>
+    /// Reported and left alone, never forced — the same bound
+    /// <see cref="EnvironmentDeactivationFailed"/> observes, and for the same reason: a
+    /// database server killed to make a stop look tidy is the partly written state Rule 13
+    /// exists to prevent.
+    /// </remarks>
+    public const string ProjectServiceStopFailed = "project.service_stop_failed";
+
+    /// <summary>One of the Project's services was not started, because a dependency failed.</summary>
+    /// <remarks>
+    /// A warning rather than an error: nothing is wrong with this service. The error is the one
+    /// on the service that actually failed, and reporting the consequences as errors too would
+    /// tell the user four things are broken when one is. The same containment
+    /// <see cref="EnvironmentActivationSkipped"/> reports, applied to the same services because
+    /// a Project asked for them (CR-46(b)).
+    /// </remarks>
+    public const string ProjectServiceStartSkipped = "project.service_start_skipped";
+
+    /// <summary>One of the Project's services was stopped again, because a dependency failed.</summary>
+    /// <remarks>
+    /// It had started, and then something it depends on did not — so it was taken down rather
+    /// than left running against a dependency that never came up. Reported when the stop
+    /// succeeded; when it did not, <see cref="ProjectServiceStranded"/> says so instead.
+    /// </remarks>
+    public const string ProjectServiceStopped = "project.service_stopped";
+
+    /// <summary>One of the Project's services would not stop after a dependency failed.</summary>
+    /// <remarks>
+    /// The counterpart of <see cref="EnvironmentActivationStranded"/> for the Project that asked,
+    /// and distinct from <see cref="ProjectServiceStopFailed"/> by what was being attempted: this
+    /// is a service the start itself brought up and then could not take down again.
+    /// </remarks>
+    public const string ProjectServiceStranded = "project.service_stranded";
+
+    /// <summary>A Project was asked to start and something it requires is not installed.</summary>
+    /// <remarks>
+    /// <para>
+    /// `04`: "The application shall verify required Packages before starting the Project." The
+    /// verification is <c>VerifyRequirementsAsync</c> and it is published separately — a user
+    /// may ask what is missing without starting anything — but a start runs it too, and refuses
+    /// on it. Starting the services of a Project whose requirements are unmet would fail at the
+    /// point of use, after the user was told it had started.
+    /// </para>
+    /// <para>
+    /// Which requirement, and whether it is missing or at the wrong version, travels on the
+    /// report's own <c>Unmet</c> list — one meaning of "unmet" (<see cref="UnmetReason"/>),
+    /// rather than a second one restated in this code's text.
+    /// </para>
+    /// </remarks>
+    public const string ProjectRequirementsUnmet = "project.requirements_unmet";
 
     // ================================================================================
     // Codes whose value is PascalCase rather than `area.snake_case`.

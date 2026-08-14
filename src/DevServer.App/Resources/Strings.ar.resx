@@ -815,8 +815,41 @@
   <data name="Problem_EnvironmentPackageVersionUnavailable" xml:space="preserve">
     <value>هذه الحزمة مثبَّتة، لكن ليس بالإصدار الذي تطلبه هذه البيئة. أضِف ذلك الإصدار، أو وجّه البيئة إلى إصدار موجود لديك.</value>
   </data>
-  <data name="Problem_EnvironmentActivationUnavailable" xml:space="preserve">
-    <value>تشغيل خدمات البيئة وإيقافها ليسا جزءاً من هذا الإصدار بعد. لم يقع خطأ، ولا شيء يستدعي إعادة المحاولة — وبقية ما يخصّ هذه البيئة يعمل كما هو.</value>
+  <data name="Problem_EnvironmentActivationFailed" xml:space="preserve">
+    <value>تعذّر تشغيل إحدى خدمات هذه البيئة. ما أبلغت به الخدمة نفسها مذكور تحتها.</value>
+  </data>
+  <data name="Problem_EnvironmentActivationSkipped" xml:space="preserve">
+    <value>لم تُشغَّل هذه الخدمة لأنّ ما تحتاجه لم يعمل. لا خلل فيها — عالِج الخدمة التي فشلت ثم شغّل البيئة مجدداً.</value>
+  </data>
+  <data name="Problem_EnvironmentActivationStopped" xml:space="preserve">
+    <value>عملت هذه الخدمة ثم أُوقفت مجدداً لأنّ ما تحتاجه فشل. وكلّ ما لا علاقة له بذلك الفشل ما يزال يعمل.</value>
+  </data>
+  <data name="Problem_EnvironmentActivationStranded" xml:space="preserve">
+    <value>عملت هذه الخدمة، ثم فشل ما تحتاجه، ورفضت التوقّف حين طُلب منها ذلك. ما تزال تعمل — أوقفها بنفسك قبل تفعيل هذه البيئة مجدداً.</value>
+  </data>
+  <data name="Problem_EnvironmentDeactivationFailed" xml:space="preserve">
+    <value>تعذّر إيقاف إحدى خدمات هذه البيئة. تُركت تعمل بدل إجبارها على التوقّف، فلم يُقطع عمل كانت في منتصفه.</value>
+  </data>
+  <data name="Problem_ProjectEnvironmentUnassigned" xml:space="preserve">
+    <value>لا بيئة لهذا المشروع بعد، فليس هناك ما يُشغَّل. أسنِد إليه بيئة ثم حاول مجدداً.</value>
+  </data>
+  <data name="Problem_ProjectRequirementsUnmet" xml:space="preserve">
+    <value>لم يُشغَّل هذا المشروع لأنّ شيئاً يتطلّبه غير موجود. الناقص مذكور أدناه.</value>
+  </data>
+  <data name="Problem_ProjectServiceStartFailed" xml:space="preserve">
+    <value>تعذّر تشغيل إحدى خدمات هذا المشروع. ما أبلغت به الخدمة نفسها مذكور تحتها.</value>
+  </data>
+  <data name="Problem_ProjectServiceStartSkipped" xml:space="preserve">
+    <value>لم تُشغَّل هذه الخدمة لأنّ ما تحتاجه لم يعمل. لا خلل فيها — عالِج الخدمة التي فشلت ثم شغّل المشروع مجدداً.</value>
+  </data>
+  <data name="Problem_ProjectServiceStopFailed" xml:space="preserve">
+    <value>تعذّر إيقاف إحدى خدمات هذا المشروع. تُركت تعمل بدل إجبارها على التوقّف، فلم يُقطع عمل كانت في منتصفه.</value>
+  </data>
+  <data name="Problem_ProjectServiceStopped" xml:space="preserve">
+    <value>عملت هذه الخدمة ثم أُوقفت مجدداً لأنّ ما تحتاجه فشل. وكلّ ما لا علاقة له بذلك الفشل ما يزال يعمل.</value>
+  </data>
+  <data name="Problem_ProjectServiceStranded" xml:space="preserve">
+    <value>عملت هذه الخدمة، ثم فشل ما تحتاجه، ورفضت التوقّف حين طُلب منها ذلك. ما تزال تعمل — أوقفها بنفسك قبل تشغيل هذا المشروع مجدداً.</value>
   </data>
   <data name="Problem_EnvironmentUnavailable" xml:space="preserve">
     <value>تعذّر الوصول إلى البيئات الآن. أعد تشغيل التطبيق ثم حاول مجدداً.</value>
@@ -1801,6 +1834,42 @@
   </data>
   <data name="Projects_ConfigurationSaveFailed" xml:space="preserve">
     <value>تعذّر حفظ الإعدادات.</value>
+  </data>
+  <data name="Projects_Control_Heading" xml:space="preserve">
+    <value>التشغيل</value>
+  </data>
+  <data name="Projects_Start" xml:space="preserve">
+    <value>تشغيل</value>
+  </data>
+  <data name="Projects_Stop" xml:space="preserve">
+    <value>إيقاف</value>
+  </data>
+  <data name="Projects_Restart" xml:space="preserve">
+    <value>إعادة تشغيل</value>
+  </data>
+  <data name="Projects_StartFailed" xml:space="preserve">
+    <value>تعذّر تشغيل المشروع.</value>
+  </data>
+  <data name="Projects_StopFailed" xml:space="preserve">
+    <value>تعذّر إيقاف المشروع.</value>
+  </data>
+  <data name="Projects_RestartFailed" xml:space="preserve">
+    <value>تعذّرت إعادة تشغيل المشروع.</value>
+  </data>
+  <data name="Environments_Activate" xml:space="preserve">
+    <value>تفعيل</value>
+  </data>
+  <data name="Environments_Deactivate" xml:space="preserve">
+    <value>إلغاء التفعيل</value>
+  </data>
+  <data name="Environments_ActivateFailed" xml:space="preserve">
+    <value>تعذّر تفعيل البيئة.</value>
+  </data>
+  <data name="Environments_DeactivateFailed" xml:space="preserve">
+    <value>تعذّر إلغاء تفعيل البيئة.</value>
+  </data>
+  <data name="Operation_Partial" xml:space="preserve">
+    <value>لم يكتمل جزء منها — {0}. {1}</value>
   </data>
   <data name="Packages_Configuration_Heading" xml:space="preserve">
     <value>الإعدادات</value>

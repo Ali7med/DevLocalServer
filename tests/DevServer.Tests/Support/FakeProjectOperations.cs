@@ -19,6 +19,7 @@ internal sealed class FakeProjectOperations : IProjectOperations
     private readonly Dictionary<ProjectId, IReadOnlyList<PackageRequirement>> _requirements = [];
     private readonly Dictionary<ProjectId, EnvironmentId?> _assignedEnvironments = [];
     private readonly Dictionary<ProjectId, IReadOnlyDictionary<string, string>> _configurations = [];
+    private readonly HashSet<ProjectId> _running = [];
 
     public IReadOnlyList<Project> Registered => _projects;
 
@@ -106,8 +107,11 @@ internal sealed class FakeProjectOperations : IProjectOperations
     public Task<OperationResult<ProjectReport>> StatusAsync(
         ProjectId projectId,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult(OperationResult<ProjectReport>.Success(
-            new ProjectReport { ProjectId = projectId, Status = ProjectStatus.Registered }));
+        Task.FromResult(OperationResult<ProjectReport>.Success(new ProjectReport
+        {
+            ProjectId = projectId,
+            Status = _running.Contains(projectId) ? ProjectStatus.Running : ProjectStatus.Registered,
+        }));
 
     public Task<OperationResult<ProjectConfiguration>> GetConfigurationAsync(
         ProjectId projectId,
@@ -216,6 +220,71 @@ internal sealed class FakeProjectOperations : IProjectOperations
         }
 
         _assignedEnvironments[projectId] = environmentId;
+
+        return Task.FromResult(OperationResult.Success());
+    }
+
+    /// <summary>
+    /// Every start, stop and restart asked for, in order, as <c>"start:&lt;id&gt;"</c>.
+    /// </summary>
+    /// <remarks>
+    /// The verb and the identifier, because a screen's Restart button calling Stop then Start
+    /// and a screen's Restart button calling Restart are two different things and only one of
+    /// them is what the module was given.
+    /// </remarks>
+    public List<string> Operations { get; } = [];
+
+    /// <summary>When set, every start and restart refuses with it and nothing changes.</summary>
+    public Problem? StartRefusal { get; init; }
+
+    public Task<OperationResult> StartAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default) =>
+        Record("start", projectId, running: true);
+
+    /// <summary>When set, every stop refuses with it and the Project stays running.</summary>
+    /// <remarks>
+    /// Separate from <see cref="StartRefusal"/> rather than one field for both, because a stop
+    /// that will not stop is the case that leaves the machine in a state the user has to
+    /// resolve — the one refusal a screen most needs to report, and the one it would be
+    /// easiest to arrange away by reusing the start's.
+    /// </remarks>
+    public Problem? StopRefusal { get; init; }
+
+    public Task<OperationResult> StopAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default)
+    {
+        Operations.Add($"stop:{projectId.Value}");
+
+        if (StopRefusal is { } refusal)
+        {
+            return Task.FromResult(OperationResult.Failure(refusal));
+        }
+
+        _running.Remove(projectId);
+
+        return Task.FromResult(OperationResult.Success());
+    }
+
+    public Task<OperationResult> RestartAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default) =>
+        Record("restart", projectId, running: true);
+
+    private Task<OperationResult> Record(string verb, ProjectId projectId, bool running)
+    {
+        Operations.Add($"{verb}:{projectId.Value}");
+
+        if (StartRefusal is { } refusal)
+        {
+            return Task.FromResult(OperationResult.Failure(refusal));
+        }
+
+        if (running)
+        {
+            _running.Add(projectId);
+        }
 
         return Task.FromResult(OperationResult.Success());
     }

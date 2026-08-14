@@ -181,6 +181,22 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+
+                    <!-- Activation (T-309; CR-46). Both stay enabled while an Environment is
+                         selected: an Environment that does not validate is refused with a
+                         reason, and one that has become incomplete is precisely the one whose
+                         services someone still needs to stop. -->
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                        <Button Content="{x:Static res:Strings.Environments_Activate}"
+                                Command="{Binding DataContext.ActivateCommand,
+                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                Style="{StaticResource SecondaryButton}"/>
+                        <Button Content="{x:Static res:Strings.Environments_Deactivate}"
+                                Command="{Binding DataContext.DeactivateCommand,
+                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="8,0,0,0"/>
+                    </StackPanel>
                 </StackPanel>
             </Border>
 

@@ -15,16 +15,18 @@ namespace DevServer.Core.Modules.EnvironmentManager;
 /// behalf of one Project, something four others depend on.
 /// </para>
 /// <para>
-/// It <b>defines, validates and reports</b>. It never installs, configures or starts
+/// It <b>defines, validates, reports and activates</b>. It never installs or configures
 /// anything, and the enforcement is that there is no method here that could — the same way
 /// Section 12.1 draws the Repository System's boundary by capability rather than by
 /// discipline.
 /// </para>
 /// <para>
 /// One edge out: Package Manager, for the one question this module cannot answer itself —
-/// whether a Package is installed at a usable version. <b>No edge to the Service Manager</b>,
-/// which does not exist yet (CR-3): the states that depend on services arrive as an
-/// argument, the way resolved steps and resolved requirements already do.
+/// whether a Package is installed at a usable version. <b>Still no edge to the Service
+/// Manager</b>, now that CR-46 has made activation real: the module starts services through
+/// <c>ISuppliedServiceControl</c>, a capability contract belonging to no module, and the
+/// states that depend on services still arrive as an argument the way resolved steps and
+/// resolved requirements do.
 /// </para>
 /// </remarks>
 public interface IEnvironmentOperations
@@ -87,29 +89,45 @@ public interface IEnvironmentOperations
         IReadOnlyList<PackageRequirement> requirements,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Starts everything the Environment supplies. <b>Still refused.</b></summary>
+    /// <summary>Starts every service the Environment supplies, in the order they depend on.</summary>
     /// <remarks>
     /// <para>
-    /// <b>CR-3 is answered and this is still refused, for a different reason than before.</b>
-    /// The mechanism is decided — a registered Windows service — and the Service Manager
-    /// exists and can start one. What does not exist is the decision this operation actually
-    /// needs: an Environment supplies <em>several</em> Packages, so activation is an ordered
-    /// start of several services, and nothing states the order, what happens when the third
-    /// one fails, or whether the two that started are then stopped again.
+    /// <b>CR-46's answer, and each of its three parts is visible in what this returns.</b> The
+    /// order is derived from the declared dependencies, ties settled by the
+    /// <see cref="DevelopmentEnvironment.Supplies"/> order — nothing is stored, so an
+    /// Environment cannot carry an order that contradicts what its Packages declare.
     /// </para>
     /// <para>
-    /// Inventing that here would be Rule 10's "added on assumption", and it would be invented
-    /// in the module least able to report what it had done. So the refusal stands and its
-    /// reason is updated rather than left pointing at a closed request — a refusal explained
-    /// by a decision that has since been made is worse than no explanation, because a reader
-    /// goes and reads the answer and finds it does not apply.
+    /// <b>A failure is contained, not rolled back.</b> The service that fails stops along with
+    /// the services that depend on it; everything independent of it starts and keeps running.
+    /// That outcome is reported as <c>Partial</c>, listing what started and what did not —
+    /// rolling the whole activation back would stop services that are running correctly and
+    /// that other Projects sharing this Environment may be using.
+    /// </para>
+    /// <para>
+    /// <b>Refused unless the Environment validates as <see cref="EnvironmentStatus.Ready"/>.</b>
+    /// `05` requires validation before anything starts, and starting only the installed half of
+    /// an incomplete Environment would leave it half-running on exactly the Packages a Project
+    /// would then fail on.
+    /// </para>
+    /// <para>
+    /// Everything it starts is recorded as started by a person (CR-16). An Environment holds no
+    /// Project identifier (CR-24), so there is nothing else it could truthfully attribute a
+    /// start to — a Project starting its own services does so through the Project Manager,
+    /// which records itself.
     /// </para>
     /// </remarks>
     Task<OperationResult> ActivateAsync(
         EnvironmentId environmentId,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Stops everything the Environment supplies. <b>Still refused.</b></summary>
+    /// <summary>Stops every service the Environment supplies, in the reverse of that order.</summary>
+    /// <remarks>
+    /// Not validated first, unlike activation: an Environment that has become incomplete is
+    /// precisely one whose services someone still wants stopped, and refusing because it is no
+    /// longer Ready would leave them running with no way to stop them from here. A stop that
+    /// fails does not stop the sweep — it is reported and the next one is attempted.
+    /// </remarks>
     Task<OperationResult> DeactivateAsync(
         EnvironmentId environmentId,
         CancellationToken cancellationToken = default);
@@ -175,8 +193,8 @@ public sealed record EnvironmentStatusRequest
     /// The state of each service the Environment's Packages expose, resolved by the caller.
     /// </summary>
     /// <remarks>
-    /// An argument rather than something this module observes, so it needs no edge to the
-    /// Service Manager — a module that does not exist yet and whose mechanism is CR-3. Empty
+    /// An argument rather than something this module observes, so reporting a status needs no
+    /// edge to the Service Manager and does not depend on the capability activation uses. Empty
     /// means "nothing was observed", which yields a validation-only answer rather than
     /// <see cref="EnvironmentStatus.Stopped"/>: not knowing and knowing it is stopped are
     /// different, and only one of them should read as an Environment ready to be started.

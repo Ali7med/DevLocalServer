@@ -18,15 +18,19 @@ namespace DevServer.Core.Modules.EnvironmentManager.Workflow;
 /// </para>
 /// <para>
 /// One edge out: Package Manager, for the only question this module cannot answer itself —
-/// whether a Package is installed at a usable version (§6.10). <b>No edge to the Service
-/// Manager</b>: it does not exist (CR-3), and the states that depend on services arrive as an
-/// argument the way resolved steps and resolved requirements already do. That is what lets
-/// this module be finished before that one has been designed.
+/// whether a Package is installed at a usable version (§6.10). <b>Still no edge to the Service
+/// Manager</b>, now that CR-46 has made this module start things: what it holds is
+/// <see cref="ISuppliedServiceControl"/>, a capability contract belonging to no module (§8.2
+/// Category A) taking the two fields a <c>SuppliedPackage</c> already carries. The states that
+/// depend on services still arrive as an argument the way resolved steps and resolved
+/// requirements do, and §6.11's permitted-edge table is unchanged.
 /// </para>
 /// <para>
-/// It defines, validates and reports. It never installs, configures or starts anything, and
-/// the enforcement is that there is no method here that could — boundary by capability rather
-/// than by discipline.
+/// It defines, validates, reports — and, since CR-46 was answered, activates. It still never
+/// installs or configures anything, and the enforcement is that there is no method here that
+/// could: boundary by capability rather than by discipline. Activation is the one exception
+/// `05` always described, and what it may do is bounded by the two operations
+/// <see cref="ISuppliedServiceControl"/> offers rather than by this module's restraint.
 /// </para>
 /// <para>
 /// <b>Nothing here carries a Project identifier</b> (CR-24). An Environment several Projects
@@ -42,13 +46,24 @@ public sealed class EnvironmentManagerModule : IEnvironmentOperations
 
     private readonly IEnvironmentStore _store;
     private readonly EnvironmentValidator _validator;
+    private readonly EnvironmentActivator _activator;
     private readonly IClock _clock;
     private readonly ILogger<EnvironmentManagerModule> _log;
 
-    /// <summary>Creates the module over the store it reads and the module it asks.</summary>
+    /// <summary>Creates the module over the store it reads, the module it asks, and the two
+    /// capabilities activation needs.</summary>
+    /// <remarks>
+    /// <see cref="ISuppliedServiceControl"/> and <see cref="IDeclaredDependencySource"/> are
+    /// both contracts belonging to no module, and neither is a module edge: the first is how
+    /// this module starts a service without reaching into the Service Manager, the second is
+    /// how it learns the order without reading a declaration itself — Rule 3 leaves that to L2,
+    /// and this is the same projection T-210 built for the pre-approval dependency check.
+    /// </remarks>
     public EnvironmentManagerModule(
         IEnvironmentStore store,
         IPackageOperations packages,
+        ISuppliedServiceControl services,
+        IDeclaredDependencySource dependencies,
         IClock clock,
         ILogger<EnvironmentManagerModule> log)
     {
@@ -56,6 +71,7 @@ public sealed class EnvironmentManagerModule : IEnvironmentOperations
         _clock = clock;
         _log = log;
         _validator = new EnvironmentValidator(packages, log);
+        _activator = new EnvironmentActivator(services, dependencies, log);
     }
 
     /// <inheritdoc />
@@ -204,47 +220,64 @@ public sealed class EnvironmentManagerModule : IEnvironmentOperations
     }
 
     /// <inheritdoc />
-    public Task<OperationResult> ActivateAsync(
-        EnvironmentId environmentId,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(RefuseWhileCR46IsOpen("activate"));
-
-    /// <inheritdoc />
-    public Task<OperationResult> DeactivateAsync(
-        EnvironmentId environmentId,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(RefuseWhileCR46IsOpen("deactivate"));
-
-    /// <summary>The refusal both activation operations return.</summary>
     /// <remarks>
     /// <para>
-    /// Refused before the Environment is looked up, and the order is deliberate: the reason is
-    /// not anything about this Environment, so reporting "no such Environment" first would
-    /// suggest that a correct identifier would have started something. It also means these two
-    /// operations touch neither the store nor the machine, which is the only part of a refusal
-    /// that a caller reading the returned result cannot see.
+    /// <b>Validated first, and refused if it is not Ready.</b> `05` requires validation before
+    /// anything starts, and the alternative is worse than a refusal: starting the Packages that
+    /// happen to be installed would leave an Environment the user was told is incomplete
+    /// half-running, and the half that is missing is exactly the half a Project would then fail
+    /// on. What comes back says which Packages are unmet, which is the answer that leads
+    /// somewhere.
     /// </para>
     /// <para>
-    /// <b>CR-3 is answered and this still refuses, for a reason CR-3 never covered.</b> The
-    /// mechanism is decided and the Service Manager can start a service; what nothing states
-    /// is how an Environment starts <em>several</em> — in what order, what happens when the
-    /// third fails, and whether the two that started are then stopped again. Those are the
-    /// questions that make activation a workflow rather than a loop, and inventing them here
-    /// would be Rule 10's "added on assumption" in the module least able to report what it had
-    /// done. <b>That reason is CR-46 as of 2026-08-13</b>; until then it had no number of its
-    /// own and this method's name still said <c>CR3</c>, which sent a reader to an answered
-    /// request.
-    /// </para>
-    /// <para>
-    /// This is the shape the operation pipeline used for update, repair and remove while CR-23
-    /// was open: the refusal costs one message and is visible, which an assumption is not.
+    /// Everything after that is <see cref="EnvironmentActivator"/>: the order derived from the
+    /// declared dependencies, and CR-46(b)'s containment when one of them will not start.
     /// </para>
     /// </remarks>
-    private static OperationResult RefuseWhileCR46IsOpen(string operation) =>
-        OperationResult.Failure(Problem.Error(
-            ProblemCodes.EnvironmentActivationUnavailable,
-            component: Component,
-            detail: operation));
+    public async Task<OperationResult> ActivateAsync(
+        EnvironmentId environmentId,
+        CancellationToken cancellationToken = default)
+    {
+        var found = await _store.GetAsync(environmentId, cancellationToken).ConfigureAwait(false);
+
+        if (found is not { IsSuccess: true, Value: { } environment })
+        {
+            return OperationResult.Failure(Carried(found.Problems));
+        }
+
+        var validated = await _validator.ValidateAsync(environment, cancellationToken).ConfigureAwait(false);
+
+        if (validated.Status is not EnvironmentStatus.Ready)
+        {
+            _log.LogWarning(
+                "Environment {Environment} was not activated: it is {Status}",
+                environmentId.Value,
+                validated.Status);
+
+            return OperationResult.Failure(Carried(validated.Problems));
+        }
+
+        return await _activator.ActivateAsync(environment, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// <b>Not validated first, unlike activation.</b> An Environment that has become incomplete
+    /// — a Package uninstalled underneath it — is precisely one whose services someone still
+    /// wants stopped, and refusing on the grounds that it is no longer Ready would leave them
+    /// running with no way to stop them from here. What cannot be resolved is reported by the
+    /// sweep, one Package at a time.
+    /// </remarks>
+    public async Task<OperationResult> DeactivateAsync(
+        EnvironmentId environmentId,
+        CancellationToken cancellationToken = default)
+    {
+        var found = await _store.GetAsync(environmentId, cancellationToken).ConfigureAwait(false);
+
+        return found is { IsSuccess: true, Value: { } environment }
+            ? await _activator.DeactivateAsync(environment, cancellationToken).ConfigureAwait(false)
+            : OperationResult.Failure(Carried(found.Problems));
+    }
 
     /// <summary>The report returned when the identifier answers to nothing.</summary>
     /// <remarks>

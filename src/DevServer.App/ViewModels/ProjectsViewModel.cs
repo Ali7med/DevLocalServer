@@ -24,9 +24,15 @@ namespace DevServer.App.ViewModels;
 /// does not have — `04` gives four examples and no closed list, and CR-26 is still open.
 /// </para>
 /// <para>
-/// <b>Nothing here starts a Project.</b> `IProjectOperations` carries no such member — that
-/// is slice 3.8's Project half, blocked on CR-43 — so there is no button for it to be
-/// missing from; a method that does not exist cannot be half-built on this screen either.
+/// <b>Starting a Project is on this screen, and it was not before.</b> It used to be blocked
+/// on CR-43 — nothing could turn a Project's Environment into services the Service Manager
+/// would accept. CR-43 and CR-46 were answered on 2026-08-13 and built, and Start, Stop and
+/// Restart are `04`'s Project Operations reached the way `13` §5.3 rule 5 requires.
+/// </para>
+/// <para>
+/// <b>A Project's state is re-read after every control, never assumed.</b> A start that
+/// contains a failure (CR-46(b)) leaves some services running and some not, and the row is
+/// refreshed from the modules rather than set from what this screen asked for.
 /// </para>
 /// <para>
 /// <b>File deletion is never confirmed here.</b> Removing a Project with
@@ -74,6 +80,9 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(AssignEnvironmentCommand))]
     [NotifyCanExecuteChangedFor(nameof(VerifyCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveProjectConfigurationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StopCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     private bool isLoading;
 
     [ObservableProperty]
@@ -85,6 +94,9 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(AssignEnvironmentCommand))]
     [NotifyCanExecuteChangedFor(nameof(VerifyCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveProjectConfigurationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StopCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     private bool isBusy;
 
     [ObservableProperty]
@@ -101,6 +113,9 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(AssignEnvironmentCommand))]
     [NotifyCanExecuteChangedFor(nameof(VerifyCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveProjectConfigurationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StopCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     private ProjectListItem? selected;
 
     /// <summary>The selected Project's configuration values (T-305; `05`).</summary>
@@ -533,6 +548,93 @@ public sealed partial class ProjectsViewModel : ObservableObject
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    /// <summary>Starts everything the Project's Environment supplies (T-308; `04`).</summary>
+    /// <remarks>
+    /// Every service it starts is recorded as this Project's, which is what CR-4 needs in order
+    /// to stop later only what this application started. The screen does not supply that fact
+    /// and could not — it comes from the Project Manager, which is the only party that knows
+    /// which Project asked.
+    /// </remarks>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanActOnSelected))]
+    private Task StartAsync(CancellationToken cancellationToken) =>
+        ControlAsync(
+            (id, token) => _projects.StartAsync(id, token),
+            Strings.Projects_StartFailed,
+            cancellationToken);
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanActOnSelected))]
+    private Task StopAsync(CancellationToken cancellationToken) =>
+        ControlAsync(
+            (id, token) => _projects.StopAsync(id, token),
+            Strings.Projects_StopFailed,
+            cancellationToken);
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanActOnSelected))]
+    private Task RestartAsync(CancellationToken cancellationToken) =>
+        ControlAsync(
+            (id, token) => _projects.RestartAsync(id, token),
+            Strings.Projects_RestartFailed,
+            cancellationToken);
+
+    /// <summary>Runs one Project control and re-reads the list from the modules.</summary>
+    /// <remarks>
+    /// The three differ only in which member they call. The reload afterwards is what makes the
+    /// row's Running or Stopped true rather than assumed — and it runs after a refusal as well,
+    /// because a refusal is exactly when the user needs to see where the Project actually
+    /// stands.
+    /// </remarks>
+    private async Task ControlAsync(
+        Func<ProjectId, CancellationToken, Task<OperationResult>> control,
+        string fallback,
+        CancellationToken cancellationToken)
+    {
+        if (Selected is not { } project)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusMessage = string.Empty;
+
+        try
+        {
+            var result = await control(project.Id, cancellationToken).ConfigureAwait(true);
+
+            if (!result.IsSuccess)
+            {
+                StatusMessage = OperationText.Describe(result, fallback);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The user stopped it. Whatever had already started is still running; the reload
+            // below is what says which.
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "A project control did not complete for {Project}", project.Id.Value);
+            StatusMessage = fallback;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        var message = StatusMessage;
+
+        await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+
+        // LoadAsync clears the message before it reads. Put back what the control reported, or
+        // a refusal would vanish in the refresh that was meant to explain it — but only when it
+        // reported something. Restoring an empty message after a successful control would erase
+        // the reason the reload itself failed, and leave the user reading a stale list that
+        // looks freshly confirmed.
+        if (message.Length > 0)
+        {
+            StatusMessage = message;
         }
     }
 

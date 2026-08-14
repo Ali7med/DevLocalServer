@@ -54,6 +54,20 @@ public sealed partial class EnvironmentListItem : ObservableObject
     [ObservableProperty]
     private bool isInvalid;
 
+    /// <summary>At least one supplied service was observed running (T-309).</summary>
+    [ObservableProperty]
+    private bool isRunning;
+
+    /// <summary>Every supplied service was observed, and none of them was running.</summary>
+    /// <remarks>
+    /// Not <c>!IsRunning</c>. An Environment that is Ready and one that is Stopped differ by
+    /// whether anything was observed at all, and only the second is a statement about services
+    /// — which is the distinction <c>EnvironmentStatusRequest.ServiceStates</c> is written to
+    /// preserve, and it would be lost again by a screen that negated a flag.
+    /// </remarks>
+    [ObservableProperty]
+    private bool isStopped;
+
     [ObservableProperty]
     private IReadOnlyList<string> unmet = [];
 
@@ -61,7 +75,7 @@ public sealed partial class EnvironmentListItem : ObservableObject
     [ObservableProperty]
     private bool hasBeenValidated;
 
-    /// <summary>Applies a validation report. Never replaces the row.</summary>
+    /// <summary>Applies a validation or status report. Never replaces the row.</summary>
     public void Apply(EnvironmentReport report)
     {
         ArgumentNullException.ThrowIfNull(report);
@@ -70,6 +84,8 @@ public sealed partial class EnvironmentListItem : ObservableObject
         IsReady = report.Status is EnvironmentStatus.Ready or EnvironmentStatus.Running;
         IsIncomplete = report.Status == EnvironmentStatus.Incomplete;
         IsInvalid = report.Status == EnvironmentStatus.Invalid;
+        IsRunning = report.Status == EnvironmentStatus.Running;
+        IsStopped = report.Status == EnvironmentStatus.Stopped;
         Unmet = [.. report.Unmet.Select(UnmetText.Describe)];
         HasBeenValidated = true;
     }
