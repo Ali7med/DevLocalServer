@@ -3658,3 +3658,64 @@ does. It ran green inside the same slow window that produced the failures (the b
   carried forward for a fourth entry rather than quietly dropped. T-308 and T-309 were marked ✅
   on structural reachability — buttons bound to commands in views already in the navigation — the
   build, and the suite. Not on a person clicking them.
+
+---
+
+# 2026-08-14 — T-603 started: read, not watched, and one theme defect fixed
+
+Slice 6.3 asks for four things verified across every screen: accessibility, display scaling at
+100/125/150% including a monitor change while the window is open, both themes, and RTL. This
+entry is the half of that reachable without a person watching a screen, and says so on the
+board rather than folding it into a claimed ✅.
+
+## Why nothing was watched this time either
+
+`computer-use` was requested for the running application. Unlike the earlier "server
+disconnected" entries, the server answered — but the access dialog it raises needs a user present
+to click Allow, and this session has none. A control sanity check confirmed it: a request for
+Notepad, an application that certainly exists, came back `user_denied` rather than granted. Same
+outcome as before — nothing rendered was seen — for a different, now-precise reason.
+
+## What reading the code instead of the screen found
+
+Every `<Button` across all nine views in `DevServer.App/Views` was checked for an accessible name:
+eight of nine carry visible `Content`; the one icon-only button (`PackagesView.xaml`, the catalog
+browse action) carries `AutomationProperties.Name` and a `ToolTip`, matching the rule its own
+style's doc comment states (`IconButton`, `Controls.xaml`: *"A view using this MUST set
+AutomationProperties.Name... without it the control is unreachable by name to a screen
+reader"*). Every templated interactive control — buttons, `ValueInput`, `SegmentedOption`,
+`NavigationList` and `SelectionList` rows — sets an explicit `IsKeyboardFocused` trigger that
+paints a visible ring; the default WPF dashed-rectangle focus indicator these custom templates
+would otherwise silently drop is replaced by something visible on purpose, and each site says so
+in a comment rather than assuming it. RTL is a full window rebuild
+(`App.xaml.cs.ShowShell`) on a language change, not a live `FlowDirection` mutation — deliberately
+the harder path, because `x:Static`-bound strings do not refresh under a live mutation and a
+rebuild reparses the XAML fresh from the new culture. `app.manifest` declares `PerMonitorV2`,
+correctly wired via `<ApplicationManifest>` in the csproj — a comment there already records an
+earlier miss on this exact axis (an `ApplicationHighDpiMode` property that only means something
+in WinForms, sitting in a WPF project with no effect). Every icon in the application is vector
+`StreamGeometry`; none is raster.
+
+## The one real defect, found by computing rather than assuming
+
+`Themes/Dark.xaml`'s own comment claims 4.5:1 contrast for every text colour, matching `11`.
+Computing the pairings by the sRGB alpha-composite WPF actually renders with, every one cleared
+it at ≥5.3:1 except one: `SuccessBrush` text on `SuccessMutedBrush` (alpha `0x33`) composited over
+`SurfaceAltBrush` — the background `PackagesView.xaml`'s own comment confirms these status chips
+sit on — landed at roughly 4.6:1. `Light.xaml` uses `0x22` for the same two muted brushes;
+`Dark.xaml` had drifted to `0x33` without a reason recorded anywhere. Lowered both
+`SuccessMutedBrush` and `WarningMutedBrush` in `Dark.xaml` to `0x22`, matching `Light.xaml`:
+the Success pairing recomputes to roughly 5.3:1 against `SurfaceAltBrush` and roughly 4.8:1
+against `SurfaceHoverBrush` (the lighter background the same chip sits on while hovered — checked
+because a fix that only holds in the resting state is not a fix). One token value changed, no
+behaviour. Build `--no-incremental`: 0 warnings, 0 errors. Suite: 1477/1477, unchanged.
+
+## What is still not done, and named
+
+- **Scaling at 125%/150% including a live monitor change, both themes and RTL, actually rendered
+  and read by a person — none of it happened this pass.** The manifest and the focus triggers say
+  it should work; a manifest has been wrong on this exact axis before (see above), which is the
+  reason this slice exists rather than being assumed from the code reading correct.
+- **T-603 is 🟡 on the board, not ✅**, for the same reason T-308 and T-309 were marked on
+  structural reachability rather than a click: what was checked was checked honestly, and what
+  was not checked is named rather than implied.

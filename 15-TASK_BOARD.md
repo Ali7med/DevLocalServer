@@ -66,7 +66,7 @@ corrected first (`13` §16).
 | 3 | Project Management | **9** | 1 | 0 | 1 | 11 |
 | 4 | Repository | **5** | 0 | 0 | 0 | 5 |
 | 5 | Diagnostics and Repair | **2** | 1 | 0 | 0 | 3 |
-| 6 | Stabilization | 0 | 0 | 5 | 3 | 8 |
+| 6 | Stabilization | 0 | 1 | 4 | 3 | 8 |
 
 **Build clean at 0 warnings (`--no-incremental`), 1477 tests passing** — 2026-08-13, read again
 on 2026-08-14 after the probe-test fix below with the same two numbers. Read,
@@ -1106,12 +1106,58 @@ Cleared afterward so nothing about the pass is left in the screen's own state.
 |---|---|---|---|---|---|
 | T-601 | Full acceptance pass over `12` plus regression | `VER` | 6.1 | — | ⬜ |
 | T-602 | Non-functional review against `11` | `VER` | 6.2 | — | ⬜ |
-| T-603 | Accessibility, scaling at 100/125/150%, both themes, RTL | `VER` | 6.3 | — | ⬜ |
+| T-603 | Accessibility, scaling at 100/125/150%, both themes, RTL | `VER` | 6.3 | — | 🟡 |
 | T-604 | Packaging and code signing | `BLD` | 6.4 | **CR-8** | ⛔ |
 | T-605 | Clean-machine verification on Windows 10 and 11 | `VER` | 6.5 | **CR-8** | ⛔ |
 | T-606 | Self-update, implemented or deferred by decision | `BLD` | 6.6 | **CR-8** | ⛔ |
 | T-607 | Documentation consistency review | `VER` | 6.7 | — | ⬜ |
 | T-608 | Release criteria confirmation | `VER` | 6.8 | — | ⬜ |
+
+**T-603, started 2026-08-14, and 🟡 rather than ✅ for a stated reason.** Slice 6.3 asks for
+accessibility, scaling at three levels including a monitor change while the window is open, both
+themes, and RTL, verified across every screen. What is claimed below is only the half of that
+which does not require a person watching a screen — `computer-use` requested access to drive the
+running application and the grant was never shown to a user to approve (this session has no
+interactive user present), which is a different cause than the disconnected-server reason T-308
+and T-309 carried, but the same practical outcome: **nothing here was seen rendered.**
+
+**What was read instead, screen by screen and file by file.** Every `<Button` across all nine
+views: eight carry visible `Content` text, and the one true icon-only control
+(`PackagesView.xaml`'s catalog-browse button) carries both `AutomationProperties.Name` and a
+`ToolTip`. Every templated interactive control this application restyles — `BaseButton`,
+`ValueInput` (`TextBox`), `SegmentedOption` (`RadioButton`), `NavigationList` and `SelectionList`
+(`ListBoxItem`) — sets an explicit `IsKeyboardFocused` trigger painting `FocusBrush`, each with
+the same comment: *"Focus must stay visible: a keyboard user has nothing else to go on."* RTL is
+a full `ShellWindow` rebuild on language change (`App.xaml.cs`'s `ShowShell`), not a live mutation
+of `FlowDirection` on the standing tree — the harder-but-correct choice, since `x:Static` bindings
+do not refresh and a live mutation would leave every localized string stale. `ValueInput` pins
+`FlowDirection="LeftToRight"` by design (CR-29b, `14` §7.2 rule 12): machine values — a port, a
+path, anything written into a tool's own configuration file — stay checkable against the file
+they end up in, while the label beside the field still follows the shell. `app.manifest` declares
+`PerMonitorV2` and the csproj wires it in (`<ApplicationManifest>app.manifest</ApplicationManifest>`,
+with a comment recording an earlier mistake — a WinForms-only property that looked like a DPI
+declaration and did nothing on WPF — so a monitor change is handled at the framework level rather
+than needing custom code here). Every icon in the application is `StreamGeometry`, none is a
+raster image, so 125–150% scaling costs nothing.
+
+**One real defect was found this way, and it is fixed, not just noted.** `Themes/Dark.xaml`'s
+comment claims every text colour clears `11`'s 4.5:1 contrast requirement — true for every pairing
+computed except one: `SuccessBrush` text (`#6CCB5F`) on `SuccessMutedBrush` (`#336CCB5F`, alpha
+0x33) composited over `SurfaceAltBrush` — the surface `PackagesView.xaml`'s own comment confirms
+these chips sit on — came out to roughly 4.6:1 by the same alpha-composite WPF actually renders
+with, against a comfortable ≥5.3:1 everywhere else in the file. `Light.xaml` uses a lower alpha
+(0x22) for the same two muted brushes; `Dark.xaml` did not match it. Both muted brushes are now
+0x22 in `Dark.xaml`, which brings the pairing back to roughly 5.3:1 (checked again at
+`SurfaceHoverBrush`, the lighter background these chips could sit on while hovered: still ~4.8:1)
+and makes the two theme files keep the same promise instead of two different ones. Build
+`--no-incremental`: 0 warnings, 0 errors. Suite: 1477/1477, unchanged — a token value, not a
+behaviour, changed.
+
+**What is not claimed.** Scaling at 125%/150% including a live monitor change, both themes and
+RTL rendered and read by a person, and the tab order and screen-reader announcement of each
+screen in practice rather than in template — none of that happened this pass. The manifest and
+the focus triggers say it should work; a manifest has been wrong before on this exact axis (see
+above), which is the whole reason this task exists rather than being assumed from the code.
 
 ---
 
