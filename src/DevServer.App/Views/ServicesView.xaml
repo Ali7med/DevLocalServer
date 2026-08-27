@@ -130,7 +130,7 @@
             -->
             <TextBlock Text="{Binding Standing}"
                        Style="{StaticResource HeadingCaption}"
-                       MaxWidth="620"
+                       MaxWidth="{StaticResource Size.ProseWidth}"
                        HorizontalAlignment="Left"/>
 
             <StackPanel Style="{StaticResource ActionRow}">

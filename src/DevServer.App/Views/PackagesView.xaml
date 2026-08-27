@@ -542,10 +542,18 @@
                     VerticalAlignment="Top"
                     Margin="{StaticResource Space.InlineGap}"
                     AutomationProperties.Name="{x:Static res:Strings.Packages_Search}"/>
+            <!--
+                The search control the shell already has, rather than a plain box asked to
+                stand in for one. The pill shape and the magnifier inside it are what tell
+                the user this field searches before they have read a word of it, and the
+                name is still carried separately: the placeholder disappears the moment
+                anything is typed, so it can never be the field's only label (`11`).
+            -->
             <TextBox DockPanel.Dock="Right"
                      Text="{Binding SearchTerm, UpdateSourceTrigger=PropertyChanged}"
-                     Style="{StaticResource ValueInput}"
-                     Width="220"
+                     Style="{StaticResource SearchBox}"
+                     Tag="{x:Static res:Strings.Packages_SearchTerm_Placeholder}"
+                     Width="{StaticResource Size.SearchField}"
                      VerticalAlignment="Top"
                      Margin="{StaticResource Space.ColumnGap}"
                      AutomationProperties.Name="{x:Static res:Strings.Packages_SearchTerm_Placeholder}">
@@ -725,6 +733,7 @@
                     is one they will not find when the list first gets long.
                 -->
                 <Expander DockPanel.Dock="Bottom"
+                          Style="{StaticResource FluentExpander}"
                           Header="{x:Static res:Strings.Packages_Choose_Heading}"
                           Margin="{StaticResource Space.ItemGap}">
                     <StackPanel Margin="{StaticResource Space.StackGap}">
@@ -821,8 +830,7 @@
                                 </Style>
                             </StackPanel.Style>
 
-                            <Border Background="{DynamicResource DividerBrush}"
-                                    Height="1"
+                            <Border Style="{StaticResource Divider}"
                                     Margin="{StaticResource Space.CardGap}"/>
 
                             <TextBlock Text="{x:Static res:Strings.Packages_Actions_Heading}"
@@ -960,7 +968,7 @@
                                      SelectedItem="{Binding SelectedVersion, Mode=TwoWay}"
                                      ItemTemplate="{StaticResource DeclaredVersionRow}"
                                      Style="{StaticResource SelectionList}"
-                                     MaxHeight="180"
+                                     MaxHeight="{StaticResource Size.ListPeek}"
                                      AutomationProperties.Name="{x:Static res:Strings.Packages_Install_Choose}"/>
                             <!--
                                 Install. Hidden when the chosen version is the one already
@@ -1034,7 +1042,7 @@
                             <ListBox ItemsSource="{Binding SelectedPackage.InstalledVersions}"
                                      SelectedItem="{Binding SelectedInstalledVersion, Mode=TwoWay}"
                                      Style="{StaticResource SelectionList}"
-                                     MaxHeight="140"
+                                     MaxHeight="{StaticResource Size.ListPeek}"
                                      AutomationProperties.Name="{x:Static res:Strings.Packages_Installed_Choose}">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
@@ -1104,19 +1112,57 @@
                                 <ItemsControl ItemsSource="{Binding PackageConfigurationValues}"
                                               ItemTemplate="{StaticResource ConfigurationValueRow}"/>
 
-                                <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.TightGap}">
-                                    <TextBox Text="{Binding NewPackageConfigKey, UpdateSourceTrigger=PropertyChanged}"
-                                             Style="{StaticResource ValueInput}"
-                                             MinWidth="140"/>
-                                    <TextBox Text="{Binding NewPackageConfigValue, UpdateSourceTrigger=PropertyChanged}"
-                                             Style="{StaticResource ValueInput}"
-                                             MinWidth="140"
-                                             Margin="{StaticResource Space.InlineGap}"/>
-                                    <Button Content="{x:Static res:Strings.Environments_AddSupply}"
+                                <!--
+                                    A key and its value on one line, at the paired width,
+                                    with the control that commits them at the end of it. The
+                                    two boxes plus their gap come to the same measure as a
+                                    single field, so the row sits at the width the rest of
+                                    this pane is drawn to instead of stretching to whatever
+                                    the detail happens to be.
+                                -->
+                                <!--
+                                    Each box says what it is. Two unlabelled fields side by
+                                    side are a guess about which one is the key, and the
+                                    guess is wrong half the time; the labels also give each
+                                    field a name a screen reader can announce, which a
+                                    placeholder inside the box would not (`11`).
+                                -->
+                                <Grid Margin="{StaticResource Space.TightGap}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="0"
+                                               Text="{x:Static res:Strings.Projects_Configuration_Key}"
+                                               Style="{StaticResource CaptionText}"
+                                               Margin="{StaticResource Space.RowGapTight}"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="1"
+                                               Text="{x:Static res:Strings.Projects_Configuration_Value}"
+                                               Style="{StaticResource CaptionText}"
+                                               Margin="{StaticResource Space.PairedLabelGap}"/>
+
+                                    <TextBox Grid.Row="1" Grid.Column="0"
+                                             Text="{Binding NewPackageConfigKey, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource FormInputNarrow}"
+                                             AutomationProperties.Name="{x:Static res:Strings.Projects_Configuration_Key}"/>
+                                    <TextBox Grid.Row="1" Grid.Column="1"
+                                             Text="{Binding NewPackageConfigValue, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource FormInputNarrow}"
+                                             Margin="{StaticResource Space.InlineGap}"
+                                             AutomationProperties.Name="{x:Static res:Strings.Projects_Configuration_Value}"/>
+                                    <Button Grid.Row="1" Grid.Column="2"
+                                            Content="{x:Static res:Strings.Environments_AddSupply}"
+                                            pres:Glyph.Data="{StaticResource Icon.Add}"
                                             Command="{Binding AddPackageConfigurationValueCommand}"
                                             Style="{StaticResource SecondaryButton}"
                                             Margin="{StaticResource Space.InlineGap}"/>
-                                </StackPanel>
+                                </Grid>
 
                                 <Button Content="{x:Static res:Strings.Packages_Configuration_Save}" pres:Glyph.Data="{StaticResource Icon.Save}"
                                         Command="{Binding SavePackageConfigurationCommand}"

@@ -172,13 +172,17 @@
 
             Three columns: the light, everything there is to read, and the disclosure. The
             light is fixed width so it cannot push the text around as states change.
+
+            A row and not a chip. StatusChip is the role for one word about a row, and a row
+            built out of it had to override its padding, its fill and its measure to stop
+            being one — which is three chances for this list to drift away from every other
+            list in the application. ListRow is the surface a row inside a card should have,
+            and it carries the gap to the row beneath it that Space.ListInset then pulls back
+            at the end of the list. The alternate fill stays, because a container in the
+            card's own colour has no edge to be read against.
         -->
         <DataTemplate x:Key="ServiceRow" DataType="{x:Type vm:HomeServiceItem}">
-            <Border Style="{StaticResource StatusChip}"
-                    Background="{DynamicResource SurfaceAltBrush}"
-                    Padding="12"
-                    Margin="{StaticResource Space.RowGap}"
-                    HorizontalAlignment="Stretch">
+            <Border Style="{StaticResource NestedRow}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -354,11 +358,7 @@
             are installed — which is one, two or three of them, not a catalog.
         -->
         <DataTemplate x:Key="ToolRow" DataType="{x:Type vm:HomeToolItem}">
-            <Border Style="{StaticResource StatusChip}"
-                    Background="{DynamicResource SurfaceAltBrush}"
-                    Padding="12"
-                    Margin="{StaticResource Space.RowGap}"
-                    HorizontalAlignment="Stretch">
+            <Border Style="{StaticResource NestedRow}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -474,9 +474,8 @@
             </Border>
         </DataTemplate>
 
-        <Style x:Key="WhileLoading" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+        <Style x:Key="WhileLoading" TargetType="TextBlock" BasedOn="{StaticResource EmptyState}">
             <Setter Property="Visibility" Value="Collapsed"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsLoading}" Value="True">
                     <Setter Property="Visibility" Value="Visible"/>
@@ -488,10 +487,8 @@
             "Nothing here" is only ever said once this application established it — never
             while loading, and never after a read that failed.
         -->
-        <Style x:Key="WhenNoServices" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+        <Style x:Key="WhenNoServices" TargetType="TextBlock" BasedOn="{StaticResource EmptyState}">
             <Setter Property="Visibility" Value="Collapsed"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding NothingControllable}" Value="True">
                     <Setter Property="Visibility" Value="Visible"/>
@@ -499,10 +496,8 @@
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="WhenNoTools" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+        <Style x:Key="WhenNoTools" TargetType="TextBlock" BasedOn="{StaticResource EmptyState}">
             <Setter Property="Visibility" Value="Collapsed"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding NothingInstalled}" Value="True">
                     <Setter Property="Visibility" Value="Visible"/>
@@ -510,7 +505,7 @@
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="WhenNotices" TargetType="Border" BasedOn="{StaticResource Card}">
+        <Style x:Key="WhenNotices" TargetType="Border" BasedOn="{StaticResource SectionCard}">
             <Setter Property="Visibility" Value="Collapsed"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding HasNotices}" Value="True">
@@ -519,10 +514,8 @@
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="WhenStartupNotices" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+        <Style x:Key="WhenStartupNotices" TargetType="TextBlock" BasedOn="{StaticResource EmptyState}">
             <Setter Property="Visibility" Value="Visible"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding HasStartupNotices}" Value="True">
                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -531,7 +524,7 @@
         </Style>
 
         <!-- Shown only when a measurement was short or could not be taken at all. -->
-        <Style x:Key="WhenStorageNotices" TargetType="ItemsControl">
+        <Style x:Key="WhenStorageNotices" TargetType="ItemsControl" BasedOn="{StaticResource RowList}">
             <Setter Property="Visibility" Value="Collapsed"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding HasStorageNotices}" Value="True">
@@ -565,18 +558,23 @@
             </StackPanel>
 
             <TextBlock Text="{x:Static res:Strings.Home_Loading}"
-                       Style="{StaticResource WhileLoading}"
-                       Margin="{StaticResource Space.BlockGap}"/>
+                       Style="{StaticResource WhileLoading}"/>
 
             <!-- Announced politely, so a screen-reader user hears an outcome they did not ask for. -->
             <TextBlock Text="{Binding StatusMessage}"
-                       Style="{StaticResource BodyText}"
-                       Foreground="{DynamicResource WarningBrush}"
-                       Margin="{StaticResource Space.BlockGap}"
-                       TextWrapping="Wrap"
-                       AutomationProperties.LiveSetting="Polite"/>
+                       Style="{StaticResource StatusLine}"
+                       Foreground="{DynamicResource WarningBrush}"/>
 
-            <Grid Margin="{StaticResource Space.GroupGap}">
+            <!--
+                The two columns.
+
+                The gap under the page header is not set here: each column opens with a
+                LeadCard, which carries it. Set on this Grid it would have been one margin
+                standing in for the first card of both columns, and a column that later
+                begins with something other than a card would silently keep a gap that no
+                longer belongs to anything.
+            -->
+            <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -585,7 +583,7 @@
                 <!-- Leading column: what the machine is doing, and what is on it. -->
                 <StackPanel Grid.Column="0">
 
-                    <Border Style="{StaticResource Card}">
+                    <Border Style="{StaticResource LeadCard}">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -595,7 +593,7 @@
 
                                 <TextBlock Grid.Column="0"
                                            Text="{x:Static res:Strings.Home_Services_Heading}"
-                                           Style="{StaticResource SubtitleText}"
+                                           Style="{StaticResource CardHeading}"
                                            VerticalAlignment="Center"/>
 
                                 <!--
@@ -612,12 +610,12 @@
                                         Content="{x:Static res:Strings.Home_Services_StopAll}" pres:Glyph.Data="{StaticResource Icon.Stop}"
                                         Command="{Binding StopAllCommand}"
                                         Style="{StaticResource DangerButton}"
+                                        VerticalAlignment="Center"
                                         Margin="{StaticResource Space.InlineGapWide}"/>
                             </Grid>
 
                             <TextBlock Text="{x:Static res:Strings.Home_Services_Empty}"
-                                       Style="{StaticResource WhenNoServices}"
-                                       Margin="{StaticResource Space.BlockGap}"/>
+                                       Style="{StaticResource WhenNoServices}"/>
 
                             <ItemsControl ItemsSource="{Binding Services}"
                                           ItemTemplate="{StaticResource ServiceRow}"
@@ -635,19 +633,25 @@
 
                                 <TextBlock Grid.Column="0"
                                            Text="{x:Static res:Strings.Home_Tools_Heading}"
-                                           Style="{StaticResource SubtitleText}"
+                                           Style="{StaticResource CardHeading}"
                                            VerticalAlignment="Center"/>
 
+                                <!--
+                                    The same header shape as the section above, down to the
+                                    gap and the alignment; only the role of the action
+                                    differs, because stopping every service is destructive
+                                    and going to the packages screen is not.
+                                -->
                                 <Button Grid.Column="1"
                                         Content="{x:Static res:Strings.Home_Tools_Manage}"
                                         Command="{Binding OpenPackagesCommand}"
                                         Style="{StaticResource LinkButton}"
+                                        VerticalAlignment="Center"
                                         Margin="{StaticResource Space.InlineGapWide}"/>
                             </Grid>
 
                             <TextBlock Text="{x:Static res:Strings.Home_Tools_Empty}"
-                                       Style="{StaticResource WhenNoTools}"
-                                       Margin="{StaticResource Space.BlockGap}"/>
+                                       Style="{StaticResource WhenNoTools}"/>
 
                             <ItemsControl ItemsSource="{Binding Tools}"
                                           ItemTemplate="{StaticResource ToolRow}"
@@ -655,12 +659,13 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource WhenNotices}" Margin="{StaticResource Space.BlockGap}">
+                    <Border Style="{StaticResource WhenNotices}">
                         <StackPanel>
                             <TextBlock Text="{x:Static res:Strings.Home_Notices_Heading}"
-                                       Style="{StaticResource SubtitleText}"/>
+                                       Style="{StaticResource CardHeading}"/>
 
-                            <ItemsControl ItemsSource="{Binding Notices}" Margin="{StaticResource Space.ItemGap}">
+                            <ItemsControl ItemsSource="{Binding Notices}"
+                                          Style="{StaticResource RowList}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding}"
@@ -681,10 +686,10 @@
                             Width="{StaticResource Size.SidePanel}"
                             Margin="{StaticResource Space.ColumnGap}">
 
-                    <Border Style="{StaticResource Card}">
+                    <Border Style="{StaticResource LeadCard}">
                         <StackPanel>
                             <TextBlock Text="{x:Static res:Strings.Home_Actions_Heading}"
-                                       Style="{StaticResource SubtitleText}"/>
+                                       Style="{StaticResource CardHeading}"/>
 
                             <Button Content="{x:Static res:Strings.Home_Action_Packages}" pres:Glyph.Data="{StaticResource Icon.Nav.Packages}"
                                     Command="{Binding OpenPackagesCommand}"
@@ -708,7 +713,7 @@
                     <Border Style="{StaticResource SectionCard}">
                         <StackPanel>
                             <TextBlock Text="{x:Static res:Strings.Home_Storage_Heading}"
-                                       Style="{StaticResource SubtitleText}"/>
+                                       Style="{StaticResource CardHeading}"/>
 
                             <TextBlock Text="{x:Static res:Strings.Home_Location_Packages}"
                                        Style="{StaticResource FieldLabel}"/>
@@ -755,7 +760,6 @@
                                 user does not connect to the number it is about.
                             -->
                             <ItemsControl ItemsSource="{Binding StorageNotices}"
-                                          Margin="{StaticResource Space.ItemGap}"
                                           Style="{StaticResource WhenStorageNotices}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -791,8 +795,15 @@
                     <Border Style="{StaticResource SectionCard}">
                         <StackPanel>
                             <TextBlock Text="{x:Static res:Strings.Home_Status_Heading}"
-                                       Style="{StaticResource SubtitleText}"/>
+                                       Style="{StaticResource CardHeading}"/>
 
+                            <!--
+                                Three parts of the foundation, each read as a label and the
+                                value that trails it. All three pairs carry the same two
+                                gaps, the last one included: a row spared its bottom gap
+                                because nothing happens to follow it today is the row that
+                                stops matching its neighbours the moment something does.
+                            -->
                             <Grid Margin="{StaticResource Space.BlockGap}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -842,10 +853,11 @@
 
                                 <TextBlock Grid.Row="2" Grid.Column="0"
                                            Text="{x:Static res:Strings.Home_Status_Logging}"
-                                           Style="{StaticResource BodyText}"/>
+                                           Style="{StaticResource BodyText}"
+                                           Margin="{StaticResource Space.RowGap}"/>
                                 <TextBlock Grid.Row="2" Grid.Column="1"
                                            Text="{Binding LoggingStatus, Mode=OneTime}"
-                                           Margin="{StaticResource Space.InlineGap}">
+                                           Margin="{StaticResource Space.CellGap}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource FoundationState}">
                                             <Style.Triggers>
@@ -862,13 +874,20 @@
                                        Style="{StaticResource CaptionText}"
                                        Margin="{StaticResource Space.BlockGap}"/>
 
+                            <!--
+                                What came up badly is a sub-group of this card and not a
+                                field of it: the heading names a run of content with its own
+                                empty state and its own list, which is more than a label over
+                                one value.
+                            -->
                             <TextBlock Text="{x:Static res:Strings.Home_StartupNotices_Heading}"
-                                       Style="{StaticResource FieldLabel}"/>
+                                       Style="{StaticResource GroupHeading}"/>
 
                             <TextBlock Text="{x:Static res:Strings.Home_StartupNotices_None}"
                                        Style="{StaticResource WhenStartupNotices}"/>
 
-                            <ItemsControl ItemsSource="{Binding StartupNotices}">
+                            <ItemsControl ItemsSource="{Binding StartupNotices}"
+                                          Style="{StaticResource RowList}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Mode=OneTime}"

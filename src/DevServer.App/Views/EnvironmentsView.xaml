@@ -116,7 +116,7 @@
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="{StaticResource Size.GutterColumn}"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
@@ -125,13 +125,13 @@
                                  SelectedItem="{Binding SelectedSupplyPackage, Mode=TwoWay}"
                                  ItemTemplate="{StaticResource AvailablePackageRow}"
                                  Style="{StaticResource SelectionList}"
-                                 MaxHeight="160"/>
+                                 MaxHeight="{StaticResource Size.ListPeek}"/>
 
                         <ListBox Grid.Column="2"
                                  ItemsSource="{Binding SelectedSupplyPackage.Versions}"
                                  SelectedItem="{Binding SelectedSupplyVersion, Mode=TwoWay}"
                                  Style="{StaticResource SelectionList}"
-                                 MaxHeight="160"/>
+                                 MaxHeight="{StaticResource Size.ListPeek}"/>
                     </Grid>
 
                     <!-- Directly under the two lists it acts on, at the tighter gap: it

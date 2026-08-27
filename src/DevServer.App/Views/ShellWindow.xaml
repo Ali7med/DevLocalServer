@@ -69,6 +69,7 @@
             separation, said twice, and louder than either destination in the list.
         -->
         <Border Grid.Column="0"
+                x:Name="NavSurface"
                 Width="{StaticResource Size.NavRail}"
                 Background="{DynamicResource NavBrush}">
             <DockPanel Margin="{StaticResource Space.M}">
@@ -179,7 +180,20 @@
             Packages screen fills the column and scrolls its two panes separately. Nothing
             was lost — the same tokens are used, one layer down.
         -->
-        <ContentControl Grid.Column="1" Content="{Binding CurrentViewModel}"/>
+        <!--
+            The content sits on its own opaque layer, and stays opaque even when the
+            desktop window manager is drawing Mica behind the window.
+
+            That is the Windows 11 pattern rather than a shortcut: the material shows through
+            the rail and the caption, and the region being read from sits on a solid surface
+            over it. It is also what keeps this application's contrast figures true — every
+            one of them was computed against a known surface colour, and text on a backdrop
+            derived from whatever the user set as a wallpaper has no fixed contrast to
+            compute.
+        -->
+        <Border Grid.Column="1" Background="{DynamicResource WindowBrush}">
+            <ContentControl Content="{Binding CurrentViewModel}"/>
+        </Border>
 
     </Grid>
 </Window>

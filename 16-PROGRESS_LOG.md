@@ -3719,3 +3719,272 @@ behaviour. Build `--no-incremental`: 0 warnings, 0 errors. Suite: 1477/1477, unc
 - **T-603 is 🟡 on the board, not ✅**, for the same reason T-308 and T-309 were marked on
   structural reachability rather than a click: what was checked was checked honestly, and what
   was not checked is named rather than implied.
+
+---
+
+# 2026-08-15 — the presentation layer rebuilt: one dictionary became ten, and three defects fell out of it
+
+**Tasks:** T-110, T-111, T-112 re-executed · **Build:** `--no-incremental`, 0 warnings, 0 errors ·
+**Tests:** 1477/1477, unchanged
+
+Slices 1.10, 1.11 and 1.12 were satisfied before this and are satisfied after it. Nothing on the
+board moved. What changed is what satisfies them, and the reason it is written down is that three
+real defects were sitting inside the thing being replaced — one of them on a screen two other
+tasks are marked against.
+
+## What replaced what
+
+`Resources/Controls.xaml` held 645 lines: every style in the application, in one file, in the
+order they happened to be needed. It is gone. Ten dictionaries stand in its place, each named for
+the role it carries — **Tokens, Icons, Typography, Surfaces, Buttons, Inputs, Selection,
+Navigation, Menus, Pages** — and `App.xaml` merges them in **dependency order**, which is a
+functional constraint and not a preference: a `StaticResource` inside a merged dictionary resolves
+only against what is already above it in the collection, so moving an entry up or down that list
+is a change that fails at load and takes the window with it. `App.xaml` merged four dictionaries
+before (Tokens, Controls, PackageIcons, StatusIcons) and merges twelve now — the ten above plus
+the two icon sets that were already there and did not need touching.
+
+`Themes/Dark.xaml` and `Themes/Light.xaml` came out of this commit declaring **35 keys each, and
+the same 35**: a
+seven-level surface hierarchy on warm charcoal rather than neutral grey, a four-step text ramp,
+accent states, semantic and muted pairs, two line weights, and an **overlay pair** — one hover
+brush and one pressed brush that every control composites over its own surface. That last one is
+the difference between a design system and a pile of styles: before, each control decided for
+itself what "hovered" looked like, and a new control had to be told again.
+
+**The part that can be counted: 253 literal margins across the nine views, now zero.** `git grep`
+finds a hard-coded `Margin` on 252 lines at `711adfc` and on none at this commit. Spacing comes
+from a ranked ladder — **tight 4, stack 8, item 12, block 16, group 24, section 32** — and layout
+from named page-composition roles: `PageStack`, `PageTitle`, `PageDescription`, `SectionHeading`,
+`CardHeading`, `GroupHeading`, `SectionCard`, `LeadCard`, `StackedCard`, `ListRow`, `ControlLabel`,
+`ActionRow`, `RowList`, `StatusLine`, `EmptyState`. A view now says what a thing **is**. It used to
+say how far that thing sits from the last one, which is a number nobody can check and everybody
+copies.
+
+Eleven controls got Fluent templates they did not have: toggle switch, combo box, check box, radio
+button, search field, context menu, menu item, tooltip, dialog, toast, tabs. The navigation rail
+was rebuilt as icon plus label at 40px with a subtle selected surface and an accent indicator bar.
+And `WindowTitleBar` applies the theme to the window caption via `DwmSetWindowAttribute` — **the one
+part of a window a resource dictionary cannot reach**, so it is P/Invoke or it is a light caption
+above a dark application.
+
+## Three defects the rebuild found, and none of them was cosmetic
+
+**`DiagnosticsView`'s "Not assessed" and "Recent runs" sections could never appear.** Both styles
+set `Visibility="Collapsed"` as their default, and each carried exactly one trigger — on
+`NotAssessed.Count` and `RecentRuns.Count` being **0** — whose setter was `Collapsed` again. There
+was no path through either style that produced `Visible`. That screen is what closed T-501's UI
+half and T-503, and it is what T-502's "reviewable after the fact" is marked against; the run
+history the 2026-08-09 entry describes reading back has never been on screen. **The suite could
+not see it and never could**: nothing in this solution loads a view.
+
+**Cards shrink-wrapped instead of filling the reading column.** Five views carried
+`<StackPanel MaxWidth="{StaticResource Size.ContentMaxWidth}" HorizontalAlignment="Left">` — a
+`MaxWidth` and a left alignment together, so every card inside collapsed to the width of its own
+text instead of the width of the column, and a card with a short heading and no body sat as a
+stub. The `MaxWidth` was doing its job; the alignment beside it was undoing it.
+
+**`Dark.xaml`'s muted chip fills were at `0x33` alpha.** Success text on its own muted fill,
+composited over `SurfaceAltBrush`, computes to **4.35:1** against `11`'s 4.5:1 floor. All four
+muted brushes — Success, Warning, Danger, Info — moved to `0x22`, which is what `Light.xaml`
+already used, and the pairing recomputes to **4.99:1** at rest and **4.71:1** while the chip is
+hovered, which is the tighter of the two and therefore the one that governs. **This overlaps the
+T-603 entry above, which reports different figures**; the two were computed against two different
+palettes and the discrepancy is worked out under T-603 on the board rather than resolved by
+deleting one of them.
+
+**Corrected 2026-08-27.** The figure first written here was 4.1:1. It was wrong, and wrong in the
+direction that flattered the decision — a worse-looking defect makes the fix look more necessary.
+Recomputing gives 4.35:1, still under the floor, so nothing about the change was wrong; only the
+evidence for it was softer than it was made to sound. Recorded rather than quietly edited, because
+the failure here was not arithmetic. It was writing a number into a document without re-deriving
+it, in an entry whose whole claim was that the numbers had been derived.
+
+## The one place the design brief was not followed
+
+The brief asked for the deep Windows blue, `#0078D4`, as the accent in both themes. **Dark keeps a
+light blue, `#4CC2FF`.** Windows itself inverts its accent for dark, and `#0078D4` does not clear
+`11`'s contrast floor against these surfaces at body size — so following the brief would have
+meant failing a numbered requirement in order to match a colour. Recorded here rather than
+absorbed silently, because a deviation nobody wrote down is indistinguishable from a mistake the
+next reader will "fix".
+
+## Loaded and rendered, not watched
+
+`dotnet build --no-incremental`: **0 warnings, 0 errors**. `dotnet test`: **1477/1477**, unchanged.
+**The unchanged count is the honest headline, not the reassuring one** — no test in this solution
+reaches the presentation layer, so a green suite says nothing whatsoever about nine rewritten
+views. It says only that nothing else broke.
+
+What stood in for it: **every view's XAML was loaded against the real merged dictionaries, in both
+themes, by a throwaway WPF harness.** A `StaticResource` that no dictionary declares **compiles
+cleanly** and throws only when the screen is opened, which is the exact failure mode a rebuild
+this size produces and the exact one the build cannot report. Then pages were rendered to PNG from
+the real view XAML with stand-in data contexts, in both themes, and looked at as images.
+
+## What is still not done, and named
+
+- **Nothing was seen by a person on a screen.** Same outcome as the T-603 entry above, and for the
+  same reason it gives. The renders are static images: **hover, pressed, focus and every animation
+  in this rebuild are unverified**, which matters more here than usual, since the overlay pair
+  described above exists specifically to make those states uniform.
+- **Scaling at 125% and 150%, and a monitor change while the window is open** — untouched by this
+  pass, exactly as T-603 records.
+- **Full RTL in Arabic on every screen** — untouched. The ladder and the roles should behave, since
+  a margin token mirrors where a literal `Margin="0,0,12,0"` does not, but should is not did.
+- **Runtime theme switching, and the themed caption bar on a real window** — the caption is the one
+  piece of this that no harness and no render can reach at all, because it is drawn by the desktop
+  window manager and not by this application.
+
+---
+
+# 2026-08-27 — glyphs on the buttons, the last stock control templated, and the forms put in order
+
+**Tasks:** T-110, T-112 continued · **Build:** `--no-incremental`, 0 warnings, 0 errors ·
+**Tests:** 1477/1477, unchanged
+
+The rebuild above left the system coherent and incomplete. This entry is the finishing of it, and
+one of the four items in it is a localization defect rather than a matter of taste.
+
+## A button names a picture; the template owns everything else
+
+Fourteen new icon geometries, and a **`Glyph.Data` attached property** that the button template
+reads. A view says which picture; the template decides its size, its gap from the label, and its
+colour — the fill is the button's **own `Foreground`**, so a glyph on a destructive button is the
+danger colour without anyone saying so and cannot drift from its label. **46 buttons across the
+nine views carry one.** Link buttons deliberately do not: a link is a sentence the user reads, and
+a picture in front of it makes it a control.
+
+`ProgressBar` was **still on WPF's stock template** — square bordered track, a hard-coded glassy
+gradient and a sliding highlight, none of which a brush setter can reach, so it had been quietly
+immune to both themes since Wave 1. It has its own template now, and it was the last control in
+the application still drawing itself that way.
+
+One `<Style TargetType="CheckBox">` in `PackagesView` had **no `BasedOn`**, so it replaced
+`FluentCheckBox` outright and drew the system's own blue box in the middle of a themed screen.
+Based on `FluentCheckBox` now. **This is the shape the design system cannot defend against**: an
+implicit style is inherited, an explicit one without `BasedOn` is a silent opt-out, and the two
+look identical in a diff.
+
+## The form pass, and the defect in it
+
+Forms were given one field width. `TextInput` was split from `ValueInput`, and that split is the
+defect: `ValueInput` pins `FlowDirection="LeftToRight"` by design (CR-29b, `14` §7.2 rule 12), which
+is right for a port, a path or anything written into a tool's own configuration file — and **wrong
+for a name the user typed**. Every text field in the application was using it, so **an Arabic
+project name rendered backwards.** The rule was correct and its application was indiscriminate.
+User-authored text now follows the shell's direction; machine values stay pinned.
+
+Three smaller things in the same pass: the type-identification warning moved below the field it is
+about rather than above it, configuration key/value boxes were labelled in both languages instead
+of being two unlabelled boxes the user guesses at, and assigning an Environment became a drop-down
+rather than free text.
+
+`Icon.Nav.Projects` was renamed `Icon.Folder`, because both the navigation rail and the Browse
+button use it and one of those two is not navigation.
+
+## What caught the one thing that would have broken the application
+
+The harness from the entry above, run again: **the rename left a stale `Icon.Nav.Projects`
+reference in `ShellWindow.xaml`.** That is a `StaticResource` with no declaration — it compiles, it
+passes 1477 tests, and it throws when the shell is constructed, which is to say **at launch, every
+time, for every user**. Nothing else in this repository would have found it before someone started
+the application. Fixed before the commit; `git grep` finds no `Icon.Nav.Projects` anywhere and
+`Icon.Folder` in the rail, the Browse button and the icon dictionary.
+
+Build `--no-incremental`: 0 warnings, 0 errors. Suite: 1477/1477. Pages rendered to PNG again, both
+themes.
+
+## What is still not done, and named
+
+- **The glyph work is exactly the kind that needs watching and did not get it.** A glyph that
+  inherits `Foreground` is correct in every render and can still be wrong on hover, where the
+  foreground changes — and hover is not in a static image.
+- **The RTL fix was not seen in Arabic.** A backwards project name was found by reading the styles,
+  and the correction was verified the same way. Turning the application to Arabic and looking at it
+  is T-603's, and T-603 has still had no one watching.
+
+---
+
+# 2026-08-27 (later) — every MessageBox replaced by the application's own dialog, and a theme floor put under the ones raised before a theme exists
+
+**Tasks:** T-110, T-102 touched · **Build:** `--no-incremental`, 0 warnings, 0 errors ·
+**Tests:** 1477/1477, unchanged · **Not yet committed** at the time of writing
+
+## The dialogs
+
+**Every `MessageBox` in the application is gone.** The word survives on three lines — one in
+`App.xaml.cs`, two in `DialogWindow.xaml` — and all three are comments explaining why it used to be
+there; at `711adfc` it was on eleven lines of live code across `App.xaml.cs` and
+`DialogService.cs`. A themed `DialogWindow` replaces them:
+frameless, transparent, carrying the `Dialog` role from the rebuild — 12px radius, a shadow, and
+the design system's own buttons. The confirming button is drawn **destructive** (outlined, danger
+colour) or **primary**, decided by what is being asked rather than by the caller remembering to say.
+
+**Cancel is the default and holds initial focus.** That is the part worth the entry. A `MessageBox`
+with `MessageBoxResult.No` as its default was already doing this, and the replacement had every
+opportunity to lose it: Enter pressed out of habit over a dialog nobody read must not approve
+destroying something. **C23 — silence is a refusal** — and a dialog whose default answer acts is a
+dialog that manufactures consent from a keystroke.
+
+**The folder picker deliberately stays the operating system's own.** It carries the user's pinned
+places, their recent folders and their search, and a hand-drawn imitation would be a worse file
+browser wearing the right colours. **Theming stops where the operating system's competence
+begins**, and this is the entry that says so, since the alternative decision would have looked more
+thorough.
+
+One new localized string in both languages: `Common_Cancel`.
+
+## The theme floor, and why the MessageBox was not simply an oversight
+
+Every colour in this application is a `DynamicResource`, which **resolves to nothing** until a
+theme dictionary is merged, and `ThemeService` merges one only after several startup stages that
+can fail. So a fatal error raised before that point had used `MessageBox` for a reason: the
+application's own dialog would have rendered as unstyled text on an unpainted surface — **an
+invisible report of the thing that went wrong.** Replacing the call without fixing that would have
+traded a working ugly dialog for a broken pretty one.
+
+A **theme floor** is now merged as the first act of `OnStartup`, before anything that can fail and
+therefore before anything that can need to report failing. Dark, because it is the primary theme.
+`ThemeService` **replaces** the dictionary whose source names `/Themes/` rather than adding to it,
+so the user's stored choice still wins and is still the first theme they see — the floor is
+idempotent by construction rather than by a flag someone has to maintain.
+
+## The indeterminate progress bar, which had a number in it
+
+The travelling band of the new `ProgressBar` ran `From="-80" To="900"` — a distance in pixels,
+against the widest place one of these was expected to appear. **A bar wider than 900px has a band
+that stops short and reads as a stall**, which is the worst thing an indeterminate progress
+indicator can do, since its entire job is to say the application is not hung. It is now a scale
+about a moving relative origin: the band is a third of the bar and sweeps its whole length, and
+**both numbers are proportions**, so there is no width at which it is wrong.
+
+## Verified the same way, with the same gap
+
+Build `--no-incremental`: **0 warnings, 0 errors**. Suite: **1477/1477**, unchanged — and, again,
+unchanged because nothing here is reachable from a test in this solution. Every view loaded against
+the real dictionaries in both themes; the dialog itself rendered to PNG in both themes alongside
+the pages.
+
+## What is still not done, and named
+
+- **The dialog's focus behaviour was read, not pressed.** Cancel being the default and holding
+  initial focus is the whole justification for the paragraph above, and what was checked is the
+  XAML that says so — **not a key pressed into a running window.** For a control whose purpose is
+  to survive a user who is not paying attention, that gap is worth naming plainly rather than
+  leaving inside the general T-603 list.
+- **The indeterminate bar's animation was never seen running.** A static render cannot show a
+  sweep. The pixel number is gone from the file, which is checkable; that the replacement looks
+  like motion is not.
+- **The theme floor was not seen doing its job**, because that would mean forcing a fatal failure
+  in an early startup stage and watching the dialog appear. It is exactly the path that has never
+  had a user in front of it.
+- **This entry's verification covers the dialog, the theme floor and the progress bar only.** The
+  working tree carried further presentation work in progress from a concurrent effort while this
+  was written — among it an `Expander` template and a Mica backdrop (`Services/WindowBackdrop.cs`,
+  a `NavVeilBrush` in both themes, wired from `ShellWindow.xaml.cs`) — and **none of it is covered
+  by the build, suite, harness or renders reported above.** Named rather than folded in, because a
+  verification claim that quietly extends to whatever else was in the tree is not a verification
+  claim. **One piece of it overlaps what the 2026-08-15 entry records**: the backdrop sets the
+  dark-caption attribute itself rather than leaving it to `WindowTitleBar`, so the caption story
+  told above is already being rewritten and the next entry, not this one, should say how it ends.

@@ -223,6 +223,9 @@
     <value>Settings could not be saved. They were left unchanged.</value>
   </data>
 
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
   <data name="Common_Close" xml:space="preserve">
     <value>Close</value>
   </data>

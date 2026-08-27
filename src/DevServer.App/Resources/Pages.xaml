@@ -52,7 +52,7 @@
     -->
     <Style x:Key="PageDescription" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
         <Setter Property="Margin" Value="{StaticResource Space.StackGap}"/>
-        <Setter Property="MaxWidth" Value="620"/>
+        <Setter Property="MaxWidth" Value="{StaticResource Size.ProseWidth}"/>
         <Setter Property="HorizontalAlignment" Value="Left"/>
     </Style>
 
@@ -141,21 +141,32 @@
         <Setter Property="Margin" Value="{StaticResource Space.GroupGap}"/>
     </Style>
 
-    <!-- The second and later control in such a row. -->
-    <Style x:Key="InlineControl" TargetType="FrameworkElement">
-        <Setter Property="Margin" Value="{StaticResource Space.InlineGap}"/>
-    </Style>
-
     <!-- A list of rows, set off from whatever introduced it. -->
     <Style x:Key="RowList" TargetType="ItemsControl">
         <Setter Property="Margin" Value="{StaticResource Space.BlockGap}"/>
     </Style>
 
-    <!-- One row in such a list: spaced from the row beneath it. -->
+    <!--
+        One row in such a list, standing on the page's own ground: the card's surface
+        without its elevation, because thirty shadowed rows are thirty render layers and a
+        screen that looks like it is coming apart.
+    -->
     <Style x:Key="ListRow" TargetType="Border" BasedOn="{StaticResource Card}">
         <Setter Property="Margin" Value="{StaticResource Space.RowGap}"/>
         <Setter Property="Padding" Value="{StaticResource Space.L}"/>
         <Setter Property="Effect" Value="{x:Null}"/>
+    </Style>
+
+    <!--
+        The same row, one level in: a row inside a card rather than on the page.
+
+        Its own role because ListRow's surface is the card's own, and a card-coloured row
+        drawn on a card is invisible. Two screens had already worked that out and were each
+        overriding the fill by hand at the point of use — which is the moment a design
+        system has stopped answering the question and started being worked around.
+    -->
+    <Style x:Key="NestedRow" TargetType="Border" BasedOn="{StaticResource ListRow}">
+        <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
     </Style>
 
     <!-- ===================== Feedback ===================== -->

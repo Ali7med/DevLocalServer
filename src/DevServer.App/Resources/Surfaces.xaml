@@ -8,6 +8,15 @@
         Every surface here belongs to one level of the hierarchy declared in Themes/*.xaml.
         Nothing in this file picks a colour — it picks a level, and the theme decides what
         that level looks like.
+
+        ROLES WITHOUT A CONSUMER YET. Toast is defined and no screen raises one; the same is
+        true of FluentTabControl and FluentTabItem in Navigation.xaml, and of ToggleSwitch
+        and FluentRadioButton in Selection.xaml. They are named deliverables of the design
+        brief rather than leftovers, and they are declared here so that the next screen that
+        needs a notification, a tab strip or an immediately-applied setting finds the answer
+        already decided instead of inventing a sixth one. Anything in this system that is
+        genuinely nobody's answer to anything gets deleted instead — InlineControl was, and
+        was.
     -->
 
     <!-- ===================== Card ===================== -->
@@ -64,6 +73,161 @@
         <Setter Property="Padding" Value="{StaticResource Space.L}"/>
         <Setter Property="MaxWidth" Value="360"/>
         <Setter Property="Effect" Value="{StaticResource Elevation.Popup}"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <!-- ===================== Expander ===================== -->
+    <!--
+        A section the user can fold away: `1`'s progressive disclosure, given a surface.
+
+        The last control in the application still drawing itself. WPF's stock Expander is a
+        circle-and-arrow glyph from the Aero era beside an unstyled header, on no surface at
+        all — so the one panel using it sat in the middle of a themed screen looking like it
+        had been pasted in from another application.
+
+        Built as a header that is a button and a body that is a surface, which is what the
+        Windows 11 expander is. The whole header is the hit target, not just the chevron: a
+        row a user has to aim at is a row they miss.
+    -->
+    <ControlTemplate x:Key="ExpanderHeader" TargetType="ToggleButton">
+        <Border x:Name="Bd"
+                Background="Transparent"
+                CornerRadius="{StaticResource Radius.M}"
+                MinHeight="{StaticResource Size.Row}"
+                Padding="{StaticResource Space.L}"
+                SnapsToDevicePixels="True">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <ContentPresenter Grid.Column="0"
+                                  VerticalAlignment="Center"
+                                  RecognizesAccessKey="True"/>
+
+                <!--
+                    Rotated rather than swapped for a second glyph. One picture that turns
+                    is one thing changing state; two pictures that alternate are two things,
+                    and the eye has to learn which is which.
+                -->
+                <Path x:Name="Chevron"
+                      Grid.Column="1"
+                      Width="{StaticResource Size.Icon}"
+                      Height="{StaticResource Size.Icon}"
+                      Margin="{StaticResource Space.InlineGapWide}"
+                      VerticalAlignment="Center"
+                      Stretch="Uniform"
+                      Data="{StaticResource Icon.ChevronDown}"
+                      Fill="{DynamicResource TextTertiaryBrush}"
+                      RenderTransformOrigin="0.5,0.5">
+                    <Path.RenderTransform>
+                        <RotateTransform Angle="0"/>
+                    </Path.RenderTransform>
+                </Path>
+            </Grid>
+        </Border>
+
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfacePressedBrush}"/>
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Chevron" Property="Fill" Value="{DynamicResource TextPrimaryBrush}"/>
+                <Trigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation
+                                Storyboard.TargetName="Chevron"
+                                Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                To="180" Duration="{StaticResource Motion.Fast}"/>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </Trigger.EnterActions>
+                <Trigger.ExitActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimation
+                                Storyboard.TargetName="Chevron"
+                                Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                To="0" Duration="{StaticResource Motion.Fast}"/>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style x:Key="FluentExpander" TargetType="Expander">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Family}"/>
+        <Setter Property="FontSize" Value="{StaticResource Font.Body}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <Border Background="{DynamicResource SurfaceBrush}"
+                            BorderBrush="{DynamicResource DividerBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource Radius.M}"
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <ToggleButton Grid.Row="0"
+                                          Template="{StaticResource ExpanderHeader}"
+                                          Content="{TemplateBinding Header}"
+                                          Cursor="Hand"
+                                          FocusVisualStyle="{x:Null}"
+                                          IsChecked="{Binding IsExpanded, Mode=TwoWay,
+                                                      RelativeSource={RelativeSource TemplatedParent}}"/>
+
+                            <!--
+                                The body is separated by a rule rather than by a step in
+                                colour: it is the same surface as the header, opened, and a
+                                second fill would read as a card inside a card.
+                            -->
+                            <Border x:Name="Body"
+                                    Grid.Row="1"
+                                    BorderBrush="{DynamicResource DividerBrush}"
+                                    BorderThickness="0,1,0,0"
+                                    Padding="{StaticResource Space.L}"
+                                    Visibility="Collapsed">
+                                <ContentPresenter/>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True">
+                            <Setter TargetName="Body" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+        A rule drawn as a Border rather than as a Separator control.
+
+        The same hairline, for the places a Separator cannot go — inside a StackPanel whose
+        children are already Borders, or anywhere the surrounding markup wants a plain
+        element. Its own role because a bare Height="1" in a view is a magic number that
+        looks like a mistake, and because the day a hairline becomes two pixels on a
+        high-density display it has to become two everywhere at once.
+    -->
+    <Style x:Key="Divider" TargetType="Border">
+        <Setter Property="Height" Value="1"/>
+        <Setter Property="Background" Value="{DynamicResource DividerBrush}"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
     </Style>
 
@@ -343,14 +507,25 @@
                                 Background="{TemplateBinding Foreground}"
                                 CornerRadius="{StaticResource Radius.Round}"/>
 
+                        <!--
+                            The travelling band, sized as a fraction of the track rather
+                            than in pixels.
+
+                            It fills the track and is then scaled to a third of itself about
+                            a moving origin. Both numbers are proportions, so the band is a
+                            third of the bar and sweeps its whole length at any width — which
+                            a translation could not promise: animating one needs a distance,
+                            a distance has to be written down, and a bar wider than whatever
+                            number was written down is a bar whose band stops short and reads
+                            as a stall.
+                        -->
                         <Border x:Name="Pill"
-                                Width="80"
-                                HorizontalAlignment="Left"
                                 Background="{TemplateBinding Foreground}"
                                 CornerRadius="{StaticResource Radius.Round}"
+                                RenderTransformOrigin="0,0.5"
                                 Visibility="Collapsed">
                             <Border.RenderTransform>
-                                <TranslateTransform X="0"/>
+                                <ScaleTransform ScaleX="0.33"/>
                             </Border.RenderTransform>
                         </Border>
                     </Grid>
@@ -363,18 +538,22 @@
                                 <BeginStoryboard Name="Travelling">
                                     <Storyboard RepeatBehavior="Forever">
                                         <!--
-                                            From just off the leading edge to just past the
-                                            trailing one. The track's own width is not known
-                                            here, so the run is expressed against the widest
-                                            place one of these appears and clipped by the
-                                            Grid — a pill that stops short of the end would
-                                            read as a stall.
+                                            The origin is a fraction of the element, so this
+                                            one animation is the whole sweep at every width.
+                                            Eased at both ends: a band that arrives and
+                                            departs at constant speed reads as a mechanism,
+                                            and one that slows at the turn reads as motion.
                                         -->
-                                        <DoubleAnimation
+                                        <PointAnimation
                                             Storyboard.TargetName="Pill"
-                                            Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
-                                            From="-80" To="900"
-                                            Duration="0:0:1.6"/>
+                                            Storyboard.TargetProperty="RenderTransformOrigin"
+                                            From="0,0.5" To="1,0.5"
+                                            Duration="0:0:1.4"
+                                            AutoReverse="True">
+                                            <PointAnimation.EasingFunction>
+                                                <SineEase EasingMode="EaseInOut"/>
+                                            </PointAnimation.EasingFunction>
+                                        </PointAnimation>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.EnterActions>

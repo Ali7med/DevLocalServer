@@ -222,6 +222,9 @@
     <value>تعذّر حفظ الإعدادات، وقد بقيت كما كانت.</value>
   </data>
 
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>إلغاء</value>
+  </data>
   <data name="Common_Close" xml:space="preserve">
     <value>إغلاق</value>
   </data>

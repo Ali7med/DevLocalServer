@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Threading;
 using DevServer.App.DependencyInjection;
+using DevServer.App.Presentation;
 using DevServer.App.Resources;
 using DevServer.App.Services;
 using DevServer.App.Startup;
@@ -62,6 +64,21 @@ public partial class App : Application
 
     protected override async void OnStartup(StartupEventArgs e)
     {
+        // Stage 0 — a theme floor, before anything that can fail and therefore before
+        // anything that can need to report failing.
+        //
+        // Every colour in this application is a DynamicResource, which resolves to nothing
+        // until a theme dictionary is merged; ThemeService does that once settings have been
+        // read, which is several stages and several failure points away. A fatal error
+        // raised before then used to be shown by MessageBox precisely because the
+        // application's own dialog would have rendered as unstyled text on an unpainted
+        // surface — an invisible report of the thing that went wrong.
+        //
+        // Dark is the floor because it is the primary theme; ThemeService replaces this
+        // dictionary rather than adding to it, so the user's stored choice still wins and
+        // is still the first one they see.
+        ApplyThemeFloor();
+
         // Stage 2, before anything that can fail. An exception raised earlier than its
         // handler leaves no trace at all.
         RegisterGlobalErrorHandlers();
@@ -415,11 +432,9 @@ public partial class App : Application
         }
         else
         {
-            MessageBox.Show(
-                Strings.Error_Unexpected_Message,
-                Strings.Error_Unexpected_Title,
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+            // No container, so no dialog service to resolve. The window itself needs
+            // neither — only the resources, which the theme floor guarantees.
+            ShowReport(Strings.Error_Unexpected_Title, Strings.Error_Unexpected_Message);
         }
 
         // Kept alive: a UI-level fault does not imply the application's state is unsound.
@@ -428,13 +443,48 @@ public partial class App : Application
 
     private void StopWithFatalError(string message)
     {
-        MessageBox.Show(
-            message,
-            Strings.Error_Fatal_Title,
-            MessageBoxButton.OK,
-            MessageBoxImage.Error);
+        ShowReport(Strings.Error_Fatal_Title, message);
 
         Shutdown(1);
+    }
+
+    /// <summary>
+    /// Merges a theme dictionary so that nothing can render before one exists.
+    /// </summary>
+    /// <remarks>
+    /// Idempotent by construction: ThemeService looks for a dictionary whose source names
+    /// /Themes/ and replaces it, so this adds the only one there will ever be rather than
+    /// the first of two.
+    /// </remarks>
+    private void ApplyThemeFloor()
+    {
+        Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri($"Resources/Themes/{AppTheme.Dark}.xaml", UriKind.Relative),
+        });
+    }
+
+    /// <summary>
+    /// Shows the application's own dialog for a failure that happened before, or instead
+    /// of, the container that would normally provide one.
+    /// </summary>
+    /// <remarks>
+    /// The same window <see cref="Services.DialogService"/> raises, constructed directly
+    /// because there is nothing to resolve it from. Direction comes from the thread's own
+    /// culture rather than from the localization service, for the same reason.
+    /// </remarks>
+    private static void ShowReport(string title, string message)
+    {
+        var window = new DialogWindow(
+            new DialogContent(title, message, Strings.Common_Ok, DeclineLabel: null, IsDestructive: false))
+        {
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            FlowDirection = CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft
+                ? FlowDirection.RightToLeft
+                : FlowDirection.LeftToRight,
+        };
+
+        window.ShowDialog();
     }
 
     /// <summary>

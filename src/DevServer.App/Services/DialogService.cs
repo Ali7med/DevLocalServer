@@ -1,39 +1,50 @@
 using System.IO;
 using System.Windows;
+using DevServer.App.Presentation;
+using DevServer.App.Resources;
+using DevServer.App.Views;
+using DevServer.Core.Configuration;
 using Microsoft.Win32;
 
 namespace DevServer.App.Services;
 
 /// <summary>The WPF realization of <see cref="IDialogService"/>.</summary>
+/// <remarks>
+/// <para>
+/// Reports and questions are drawn by this application (<see cref="DialogWindow"/>); the
+/// folder picker is not, and deliberately. A file dialog is a Windows surface the user
+/// already knows how to drive — it has their pinned places, their recent folders, their
+/// search — and a hand-drawn imitation would be a worse file browser wearing the right
+/// colours. Theming stops where the operating system's own competence begins.
+/// </para>
+/// </remarks>
 internal sealed class DialogService : IDialogService
 {
+    private readonly ILocalizationService _localization;
+
+    public DialogService(ILocalizationService localization)
+    {
+        _localization = localization;
+    }
+
     public void ShowError(string title, string message)
     {
-        var owner = Application.Current?.MainWindow;
-
-        // The owner may not exist yet: a failure during startup is reported before any
-        // window is shown, and an ownerless dialog is still better than a silent failure.
-        if (owner is not null && owner.IsLoaded)
-        {
-            MessageBox.Show(owner, message, title, MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-        else
-        {
-            MessageBox.Show(message, title, MessageBoxButton.OK, MessageBoxImage.Error);
-        }
+        Show(new DialogContent(
+            title,
+            message,
+            Strings.Common_Ok,
+            DeclineLabel: null,
+            IsDestructive: false));
     }
 
     public bool Confirm(string title, string message)
     {
-        var owner = Application.Current?.MainWindow;
-
-        // No is the default button. The dialog that appears for a destructive action must
-        // not make "yes" the thing a held-down Enter key produces.
-        var result = owner is not null && owner.IsLoaded
-            ? MessageBox.Show(owner, message, title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
-            : MessageBox.Show(message, title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-
-        return result == MessageBoxResult.Yes;
+        return Show(new DialogContent(
+            title,
+            message,
+            Strings.Common_Ok,
+            Strings.Common_Cancel,
+            IsDestructive: true)) == true;
     }
 
     public string? PickFolder(string title, string? initialDirectory = null)
@@ -49,12 +60,51 @@ internal sealed class DialogService : IDialogService
             dialog.InitialDirectory = initialDirectory;
         }
 
-        var owner = Application.Current?.MainWindow;
+        var owner = ActiveOwner();
 
-        var chosen = owner is not null && owner.IsLoaded
+        var chosen = owner is not null
             ? dialog.ShowDialog(owner)
             : dialog.ShowDialog();
 
         return chosen == true ? dialog.FolderName : null;
+    }
+
+    /// <summary>Shows the dialog modally and returns what the user answered.</summary>
+    /// <remarks>
+    /// The owner may not exist yet: a failure during startup is reported before any window
+    /// is shown, and an ownerless dialog is still better than a silent failure. Without an
+    /// owner there is nothing to centre on, so it centres on the screen instead.
+    /// </remarks>
+    private bool? Show(DialogContent content)
+    {
+        var owner = ActiveOwner();
+
+        var window = new DialogWindow(content)
+        {
+            // A window does not inherit its owner's flow direction, so an Arabic shell would
+            // otherwise raise a left-to-right dialog over a mirrored window. Taken from the
+            // active language rather than from the owner, because the one dialog with no
+            // owner — a fatal startup failure — still has a language.
+            FlowDirection = _localization.TextDirection == TextDirection.RightToLeft
+                ? FlowDirection.RightToLeft
+                : FlowDirection.LeftToRight,
+        };
+
+        if (owner is not null)
+        {
+            window.Owner = owner;
+        }
+        else
+        {
+            window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+
+        return window.ShowDialog();
+    }
+
+    private static Window? ActiveOwner()
+    {
+        var owner = Application.Current?.MainWindow;
+        return owner is not null && owner.IsLoaded ? owner : null;
     }
 }

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Markup;
 using DevServer.App.Services;
 using DevServer.App.ViewModels;
@@ -27,6 +28,20 @@ public partial class ShellWindow : Window
         // is outside the resource dictionaries that carried it. So the window asks for its
         // own; every later change comes from ThemeService, which walks the open windows.
         WindowTitleBar.Apply(this, theme.Current);
+
+        // The system material, asked for once the window has a handle and applied only if
+        // the answer is yes. Windows 10, Windows 11 before 22H2, and a machine with
+        // transparency effects switched off all decline — the last of those being a user's
+        // accessibility choice — so the rail keeps its opaque brush unless this succeeds.
+        SourceInitialized += (_, _) =>
+        {
+            if (WindowBackdrop.TryApply(this))
+            {
+                // A resource reference rather than a brush, so the veil still follows a
+                // theme change like every other colour in the window.
+                NavSurface.SetResourceReference(Border.BackgroundProperty, "NavVeilBrush");
+            }
+        };
 
         // Mirrors the whole visual tree for Arabic. Grid column order, docking, stack
         // order, alignment and margins all follow from this one value — which is why the

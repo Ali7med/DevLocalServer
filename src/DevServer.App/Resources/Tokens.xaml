@@ -134,6 +134,25 @@
     <sys:Double x:Key="Size.SidePanel">300</sys:Double>
 
     <!--
+        The measure prose is comfortable at: roughly 60–70 characters a line. Shared by the
+        sentence under a page title and by any standing explanation beside it, because they
+        are the same kind of content and a reader who has learned where a line ends should
+        not have to learn again two paragraphs later.
+    -->
+    <sys:Double x:Key="Size.ProseWidth">620</sys:Double>
+
+    <!--
+        How much of a list is shown before it scrolls. One value for every peeking list in
+        the application: three had drifted to 140, 160 and 180, which is three different
+        answers to one question nobody had asked differently.
+    -->
+    <sys:Double x:Key="Size.ListPeek">160</sys:Double>
+
+    <!-- A spacer column between two panes of one control. A GridLength rather than a double,
+         because that is what a ColumnDefinition takes. -->
+    <GridLength x:Key="Size.GutterColumn">16</GridLength>
+
+    <!--
         A status light. Small enough not to compete with the word beside it — which is what
         actually carries the meaning (`11` forbids colour alone) — and large enough that its
         outline is legible at 100% scaling.
@@ -154,6 +173,18 @@
     -->
     <sys:Double x:Key="Size.FormField">420</sys:Double>
     <sys:Double x:Key="Size.FormFieldNarrow">200</sys:Double>
+
+    <!--
+        A search field in a page header, which is not a form field and cannot borrow one.
+
+        A form field is alone on its line and can afford the full measure. This one shares a
+        header with a title and three controls, and at the shell's minimum width the form
+        measure leaves the title nothing — so it is sized for the header rather than for the
+        text. Wider than the narrow form field despite holding less, because the pill's own
+        padding and the magnifier inside it take about sixty pixels before a character is
+        typed.
+    -->
+    <sys:Double x:Key="Size.SearchField">260</sys:Double>
 
     <!-- ===================== Control measures ===================== -->
     <!--

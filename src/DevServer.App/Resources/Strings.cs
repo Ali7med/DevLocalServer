@@ -383,6 +383,8 @@ public static class Strings
     /// </summary>
     public static string Operation_Partial => Get(nameof(Operation_Partial));
 
+    public static string Common_Cancel => Get(nameof(Common_Cancel));
+
     public static string Common_Close => Get(nameof(Common_Close));
     public static string Common_Remove => Get(nameof(Common_Remove));
     public static string Common_Ok => Get(nameof(Common_Ok));

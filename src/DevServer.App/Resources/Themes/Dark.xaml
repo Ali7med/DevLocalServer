@@ -29,6 +29,17 @@
          separate a permanent surface from the content that scrolls beside it. -->
     <SolidColorBrush x:Key="NavBrush" Color="#FF201F23"/>
 
+    <!--
+        Level 1, when the desktop window manager is drawing Mica behind the window.
+
+        A veil rather than a fill: the material is the surface, and this only tilts it far
+        enough from the content beside it to read as a different region. Opaque would waste
+        the backdrop entirely — the rail is the largest place it is visible, because the
+        content column stays opaque so that the contrast figures computed for text on it
+        still mean something.
+    -->
+    <SolidColorBrush x:Key="NavVeilBrush" Color="#14FFFFFF"/>
+
     <!-- Level 3 — cards and panels: the surface content is actually written on. -->
     <SolidColorBrush x:Key="SurfaceBrush" Color="#FF2B2A2F"/>
 
