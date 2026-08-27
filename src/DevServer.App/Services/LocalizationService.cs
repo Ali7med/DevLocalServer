@@ -1,4 +1,5 @@
-using System.Globalization;
+﻿using System.Globalization;
+using DevServer.App.Resources;
 using DevServer.Core.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -60,6 +61,14 @@ internal sealed class LocalizationService : ILocalizationService
         }
 
         CurrentCulture = culture;
+
+        // The string table, told outright. This is the one that actually decides what the
+        // user reads: the three thread settings below are ambient, and ambient is exactly
+        // the property a window built partly during startup and partly from a later click
+        // cannot rely on — that mixture is what put an Arabic rail beside an English page.
+        // Strings.Display is a single value for the whole application, so it cannot differ
+        // between two parts of one window however they were reached.
+        Strings.Display = culture;
 
         // Applies to threads created from now on, including background work.
         CultureInfo.DefaultThreadCurrentCulture = culture;

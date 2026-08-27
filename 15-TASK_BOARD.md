@@ -1307,6 +1307,24 @@ are therefore the ones that describe the shipped palette; the pair above them de
 that existed for one commit. Success is the deciding chip because it carries the palest text of the
 four: every other muted pairing computes higher against the same surfaces.
 
+**T-603 on 2026-08-27 (later): the "nobody has watched this application run" sentence is finally
+false — and the first watching found three defects, which is the argument the sentence was
+making.** The user drove the running application themselves: navigated the screens, switched the
+theme live in both directions, switched the language live in both directions, on real Mica, in
+real RTL — the session log shows every switch and not one exception. That watching surfaced what
+no static check had: the navigation rail rendered **black in the light theme** (a missing
+`DwmExtendFrameIntoClientArea` — the compositor was never given the client area to draw the
+material on, and transparent over nothing is black); pages showed **English inside an Arabic
+shell** (`Strings.Get` asked the thread for the culture, and a window built partly at startup and
+partly from later dispatcher work got two answers — the language is now one application-wide
+fact, `Strings.Display`); and **digits changed script by control type** (a `Control` takes number
+substitution from the thread where a `TextBlock` takes it from the text's language — now pinned
+`European` at both windows, per the user's instruction that every digit be Latin in both
+languages). Each fix carries a probe that reproduces the failing shape and shows the mechanism;
+the full account is the log's 2026-08-27 third entry. **The mark stays 🟡**: the fixed build has
+not yet been watched by a person, and hover, pressed, focus, the animations, 125%/150% with a
+monitor change, and a screen-reader pass remain exactly as open as before.
+
 ---
 
 # 3. Solution Structure

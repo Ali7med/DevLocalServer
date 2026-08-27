@@ -1,4 +1,4 @@
-<Window x:Class="DevServer.App.Views.ShellWindow"
+﻿<Window x:Class="DevServer.App.Views.ShellWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:DevServer.App.ViewModels"
@@ -9,6 +9,7 @@
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBrush}"
         FontFamily="{StaticResource Font.Family}"
+        NumberSubstitution.Substitution="European"
         TextOptions.TextFormattingMode="Display">
 
     <!--
@@ -18,6 +19,13 @@
 
         FlowDirection and Language are set in code-behind from the active culture, so the
         entire tree mirrors for Arabic without a single view knowing about direction.
+
+        Digits do not follow the language. NumberSubstitution defaults to whatever the
+        element's Language asks for, and ar-IQ asks for Arabic-Indic ٠١٢٣ — which turned
+        every version number, port and byte count on the Arabic screens into digits that do
+        not match the ones the same numbers are written with everywhere else this user works:
+        in a terminal, in a path, in a package's own version string. European here, on the
+        window, so it is inherited once rather than remembered on each label.
     -->
 
     <Window.Resources>

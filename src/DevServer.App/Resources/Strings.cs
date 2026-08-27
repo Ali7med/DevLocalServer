@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Resources;
 
 namespace DevServer.App.Resources;
@@ -24,24 +24,59 @@ public static class Strings
     private static readonly ResourceManager Manager =
         new("DevServer.App.Resources.Strings", typeof(Strings).Assembly);
 
+    private static CultureInfo? _display;
+
+    /// <summary>
+    /// The language every lookup answers in.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Held here rather than read from the thread, because the thread's answer is not
+    /// reliably the application's answer.</b> This read
+    /// <see cref="CultureInfo.CurrentUICulture"/> at first, which is the ordinary way to do
+    /// it and looks correct until a screen is opened by a click rather than during startup.
+    /// The application then showed an Arabic navigation rail beside an English page: the
+    /// rail was built while the startup path still held the culture it had just applied,
+    /// and the page was built later, from a dispatcher operation carrying a different one.
+    /// Nothing in the resource files was wrong, and nothing about the view models was
+    /// wrong — the same lookup simply answered in two languages within one window.
+    /// </para>
+    /// <para>
+    /// The display language is one fact about the running application, not a property of
+    /// whichever thread happens to ask. Kept as a field it can only have one value, so
+    /// there is no arrangement of threads, awaits or queued work that can produce a window
+    /// in two languages.
+    /// </para>
+    /// <para>
+    /// Written by <c>LocalizationService</c>, which owns the choice. Unset, it defers to
+    /// the thread — which is right for the moment before a language has been applied, and
+    /// for a test that never applies one.
+    /// </para>
+    /// </remarks>
+    public static CultureInfo Display
+    {
+        get => _display ?? CultureInfo.CurrentUICulture;
+        set => _display = value;
+    }
+
     /// <summary>
     /// Looks up a key. Returns the key itself when it is missing, so a gap in a
     /// translation shows up as an obvious defect instead of an empty label.
     /// </summary>
     public static string Get(string key) =>
-        Manager.GetString(key, CultureInfo.CurrentUICulture) ?? key;
+        Manager.GetString(key, Display) ?? key;
 
     /// <summary>
     /// Looks up a key and substitutes the given values into it.
     /// </summary>
     /// <remarks>
-    /// Formatted with <see cref="CultureInfo.CurrentCulture"/>, so any number or date
-    /// substituted here is written the way the active language writes it. A missing key
+    /// Formatted with <see cref="Display"/> for the reason the lookup uses it: a count and
+    /// the sentence it is written into have to come from the same language. A missing key
     /// still returns the key, and formatting it is harmless because a key contains no
     /// placeholders.
     /// </remarks>
     public static string Format(string key, params object?[] values) =>
-        string.Format(CultureInfo.CurrentCulture, Get(key), values);
+        string.Format(Display, Get(key), values);
 
     public static string App_Title => Get(nameof(App_Title));
     public static string App_Subtitle => Get(nameof(App_Subtitle));

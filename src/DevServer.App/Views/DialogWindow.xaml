@@ -1,4 +1,4 @@
-<Window x:Class="DevServer.App.Views.DialogWindow"
+﻿<Window x:Class="DevServer.App.Views.DialogWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None"
@@ -9,6 +9,7 @@
         SizeToContent="WidthAndHeight"
         WindowStartupLocation="CenterOwner"
         FontFamily="{StaticResource Font.Family}"
+        NumberSubstitution.Substitution="European"
         TextOptions.TextFormattingMode="Display">
 
     <!--

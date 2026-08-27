@@ -3988,3 +3988,113 @@ the pages.
   claim. **One piece of it overlaps what the 2026-08-15 entry records**: the backdrop sets the
   dark-caption attribute itself rather than leaving it to `WindowTitleBar`, so the caption story
   told above is already being rewritten and the next entry, not this one, should say how it ends.
+
+---
+
+# 2026-08-27 (third entry) — the application watched running, and the watching earned its keep: three defects a build cannot show
+
+**Files:** `Services/WindowBackdrop.cs`, `Resources/Strings.cs`, `Services/LocalizationService.cs`,
+`Views/ShellWindow.xaml`, `Views/DialogWindow.xaml`, `Themes/Dark.xaml`, `Themes/Light.xaml` ·
+**Tasks:** T-603's axes moved; no new task numbers · **Build:** 0 warnings, 0 errors ·
+**Tests:** 1477/1477, unchanged · **Not yet committed** at the time of writing
+
+Every earlier entry that left T-603 🟡 gave the same reason: nobody had watched this application
+run. This session someone finally did — first this side, driving it with a capture tool, then
+**the user, whose watching found what the tool's could not.** All three defects below were
+invisible to the build, the suite, the harness renders and the static captures that every earlier
+verification claim was built on. That is not an argument against those checks; it is the measure
+of what the missing one was worth.
+
+## A claim made here was wrong, and the user's screenshot is what corrected it
+
+The first live capture showed the navigation rail as a black rectangle, and this side reported it
+as a `PrintWindow` artifact — Mica is composited by DWM behind the window, a self-drawn capture
+cannot contain it, so a dark hole where the veil is translucent seemed accounted for. **The user
+then sent an actual screenshot: the rail was black on screen too, in the light theme.** The
+convenient explanation had been available, plausible, and wrong.
+
+The cause was a missing third step. `WindowBackdrop` set the backdrop attribute and cleared both
+the WPF background and the composition target — the two steps whose absence is the documented
+failure mode — but never called `DwmExtendFrameIntoClientArea`. Without it the compositor draws
+the material only where it already owns pixels, which is the caption bar. That fit every observed
+fact at once: the title bar showed the wallpaper-tinted material (which had been read as proof of
+success), and the client area was transparent over nothing, and transparent over nothing is
+black. The fix asks for the sheet-of-glass extension **first** — if the compositor refuses it
+there is no point requesting a material to draw on a surface that will not exist, and `TryApply`
+returns false so the rail keeps its opaque brush.
+
+**The veil itself was also rebuilt, for the failure that already happened rather than the one
+designed for.** It was a bare wash — 8% white in dark, 6% black in light — which is a veil over
+the material and a black rectangle over nothing. It is now `NavBrush`'s own colour at 70% alpha
+in both themes: over Mica it reads as the rail with a hint of wallpaper, over nothing it reads as
+approximately `NavBrush`. The worst case changed from *a rail nobody can read* to *a rail that
+looks slightly wrong*.
+
+**Resolved from the previous entry's warning:** the shipped `WindowBackdrop` does **not** set the
+dark-caption attribute. `WindowTitleBar` remains that attribute's only owner, is subscribed to
+`SourceInitialized` before the backdrop is, and is what `ThemeService` re-runs on a theme change;
+the backdrop's comment records the ownership decision. The caption story told on 2026-08-15
+stands unchanged.
+
+## An Arabic rail beside an English page, and the three innocent suspects cleared first
+
+The user reported pages staying English while the shell was Arabic. Three plausible causes were
+checked and acquitted with evidence before the real one was touched: the two `.resx` files carry
+**identical key sets** (587/587); the **compiled satellite** — asked key by key through the real
+`ResourceManager` under `ar-IQ` — answers Arabic for 583 of 587, the four exceptions being names
+(`DevServer`, `English`, `العربية`, and a format skeleton); every ViewModel is **transient**, so
+no cached instance could be serving old text; and `x:Static` was probed directly — the same
+compiled view built twice in one process under two cultures returns two languages — so BAML
+static resolution caches nothing that matters here.
+
+**The cause was the lookup's authority.** `Strings.Get` asked `CultureInfo.CurrentUICulture` —
+the *thread's* answer. The rail was built during startup, on the path that had just applied the
+culture; the page was built later, from a dispatcher operation carrying a different one. Same
+table, same process, two answers in one window. No arrangement of the resource files or the view
+models could fix that, because none of them was broken.
+
+The display language is now **one fact about the application, not a property of whoever asks**:
+`Strings.Display`, a single static `CultureInfo` written by `LocalizationService` (which owns the
+choice) and read by every lookup and every `Format`. Unset, it defers to the thread — right for
+the moment before a language exists, and for tests that never apply one. The probe states the fix
+as a test: a thread claiming `en-US` while the application holds `ar-IQ` reads `Nav_Environments`,
+`Environments_Title` and `Environments_Field_Name` — the exact keys the failing window showed
+side by side — and all three come back Arabic; switching `Display` to English flips them back.
+
+## The digits that changed script depending on which control held them
+
+The user's instruction: **all digits Latin, everywhere, in both languages.** The Arabic build was
+showing ٢٤١٨٥١ on a button whose own card said 24.18.1 three lines up. The reason only some
+digits turned is the interesting part, and it was reproduced in isolation before being fixed: WPF
+gives `TextBlock` and `Control` **different defaults for the same property** — a bare text run
+takes its number substitution from the text's language, a `Control` takes it from the thread's
+culture. A version inside an Arabic sentence stayed European; the same version alone as a
+`RadioButton`'s content, on an `ar-IQ` thread, became Arabic-Indic. The fix is one attached
+property — `NumberSubstitution.Substitution="European"` — set on `ShellWindow` and `DialogWindow`
+and inherited by everything in both, and the probe renders the exact failing shape (a `Control`
+holding only digits, inside an ancestor that sets the property) to show the inheritance is what
+does the work.
+
+## The capture tool itself took a wrong turn worth recording
+
+The first version of the capture tool found its window by title and copied the screen. The title
+matched a different window — an editor open on a folder that shares the application's name — and
+the raise that should have brought the application forward is exactly the call Windows silently
+refuses from a background process, so the capture contained the user's own work. The image was
+deleted the moment it was seen and the user told. The rewrite is structural, not apologetic:
+windows are matched **by owning process**, never by a string any other window can also hold, and
+capture goes through `PrintWindow`, which asks the target to draw itself — no other window's
+pixels can enter the result, whatever is in front of it. The cost is that Mica cannot appear in a
+self-drawn capture, which is why the user's screenshots, not this side's, are the evidence for
+the rail above.
+
+## Evidence, and the boundary of it
+
+Build clean at 0/0; suite **1477/1477**, unchanged — all three fixes live in territory the suite
+does not reach, which is the recurring shape of this phase and the reason the probes exist. The
+user's own session log shows the language switched live in both directions and the theme switched
+three times with **no exception in the entire day's log**. The user's `settings.json` was switched
+to Arabic for the verification runs and **restored afterward** (English, Light). Still open and
+still named: hover, pressed, focus and every animation; 125%/150% and a monitor change; and the
+fixed build watched again by a person in both languages — the mechanism of each fix is proven by
+its probe, but only the user's eyes close the loop the same way they opened it.
