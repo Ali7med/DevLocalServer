@@ -1829,6 +1829,12 @@
   <data name="Projects_Configuration_Heading" xml:space="preserve">
     <value>الإعدادات</value>
   </data>
+  <data name="Projects_Configuration_Key" xml:space="preserve">
+    <value>المفتاح</value>
+  </data>
+  <data name="Projects_Configuration_Value" xml:space="preserve">
+    <value>القيمة</value>
+  </data>
   <data name="Projects_Configuration_Save" xml:space="preserve">
     <value>حفظ الإعدادات</value>
   </data>

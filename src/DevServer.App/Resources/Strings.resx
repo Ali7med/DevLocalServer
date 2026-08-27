@@ -1915,6 +1915,12 @@
   <data name="Projects_Configuration_Heading" xml:space="preserve">
     <value>Configuration</value>
   </data>
+  <data name="Projects_Configuration_Key" xml:space="preserve">
+    <value>Key</value>
+  </data>
+  <data name="Projects_Configuration_Value" xml:space="preserve">
+    <value>Value</value>
+  </data>
   <data name="Projects_Configuration_Save" xml:space="preserve">
     <value>Save configuration</value>
   </data>

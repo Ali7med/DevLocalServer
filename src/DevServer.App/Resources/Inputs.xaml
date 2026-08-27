@@ -16,16 +16,14 @@
 
     <!-- ===================== Text ===================== -->
     <!--
-        A field the user types a machine value into.
+        Everything a text field is, except which way it reads and what it is set in.
 
-        Pinned left-to-right for the reason PathText is: a port, a path or any other value
-        that ends up inside a tool's own configuration file is machine-readable, and one
-        mirrored by an Arabic shell is one the user cannot check against the file it is
-        written into (`14` §7.2 rule 12). The label beside it is prose and follows the
-        shell's direction; only the value does not.
+        Those two are the whole difference between the two roles below, and they are split
+        out rather than repeated because a shared surface, border, focus ring and disabled
+        state that exist twice are a shared surface that will eventually exist in two
+        versions.
     -->
-    <Style x:Key="ValueInput" TargetType="TextBox">
-        <Setter Property="FontFamily" Value="{StaticResource Font.Mono}"/>
+    <Style x:Key="BaseInput" TargetType="TextBox">
         <Setter Property="FontSize" Value="{StaticResource Font.Body}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
         <Setter Property="CaretBrush" Value="{DynamicResource TextPrimaryBrush}"/>
@@ -37,7 +35,6 @@
         <Setter Property="MinWidth" Value="160"/>
         <Setter Property="MinHeight" Value="{StaticResource Size.Control}"/>
         <Setter Property="HorizontalAlignment" Value="Left"/>
-        <Setter Property="FlowDirection" Value="LeftToRight"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -79,6 +76,59 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!--
+        A field the user types a machine value into.
+
+        Pinned left-to-right for the reason PathText is: a port, a path or any other value
+        that ends up inside a tool's own configuration file is machine-readable, and one
+        mirrored by an Arabic shell is one the user cannot check against the file it is
+        written into (`14` §7.2 rule 12). The label beside it is prose and follows the
+        shell's direction; only the value does not. Monospace, because a value that is going
+        to be compared against a file reads better in the face that file will be read in.
+    -->
+    <Style x:Key="ValueInput" TargetType="TextBox" BasedOn="{StaticResource BaseInput}">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Mono}"/>
+        <Setter Property="FlowDirection" Value="LeftToRight"/>
+    </Style>
+
+    <!--
+        A field the user types prose into: a name they chose, for a thing they made.
+
+        The counterpart to ValueInput, and the difference is only which way it reads and what
+        it is set in. A name is the user's own words, so it sets no FlowDirection at all and
+        inherits the shell's — an Arabic name typed into a field pinned left-to-right renders
+        backwards, which is the same defect ValueInput exists to prevent, in the other
+        direction. Machine values stay pinned; prose never is.
+    -->
+    <Style x:Key="TextInput" TargetType="TextBox" BasedOn="{StaticResource BaseInput}">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Family}"/>
+    </Style>
+
+    <!--
+        Either input, stretched to the form's own width.
+
+        A column of fields at MinWidth 280, 420 and 200 is a form with a ragged trailing edge
+        and no reading order down it; the eye follows the alignment it is given. Capped, so a
+        maximised window does not hand a port number a 2000px box.
+    -->
+    <Style x:Key="FormInput" TargetType="TextBox" BasedOn="{StaticResource ValueInput}">
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Width" Value="{StaticResource Size.FormField}"/>
+    </Style>
+
+    <Style x:Key="FormTextInput" TargetType="TextBox" BasedOn="{StaticResource TextInput}">
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Width" Value="{StaticResource Size.FormField}"/>
+    </Style>
+
+    <!-- Half of a pair that sits on one line: a key and its value. Two of these plus the
+         gap between them come to the same measure as one full field, so a paired row lines
+         up with the single fields above and below it. -->
+    <Style x:Key="FormInputNarrow" TargetType="TextBox" BasedOn="{StaticResource ValueInput}">
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Width" Value="{StaticResource Size.FormFieldNarrow}"/>
     </Style>
 
     <!--

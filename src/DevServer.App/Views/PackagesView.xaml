@@ -204,12 +204,7 @@
                         </Style>
                     </StackPanel.Style>
 
-                    <ProgressBar Height="4"
-                                 Minimum="0"
-                                 Maximum="100"
-                                 Foreground="{DynamicResource AccentBrush}"
-                                 Background="{DynamicResource SurfaceAltBrush}"
-                                 BorderThickness="0"
+                    <ProgressBar Style="{StaticResource OperationProgress}"
                                  Value="{Binding DataContext.OperationProgress.Percent, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"
                                  IsIndeterminate="{Binding DataContext.OperationProgress.IsIndeterminate, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"/>
 
@@ -526,7 +521,7 @@
         <DockPanel Grid.Row="0">
             <Button DockPanel.Dock="Right"
                     Style="{StaticResource SecondaryButton}"
-                    Content="{x:Static res:Strings.Packages_Refresh}"
+                    Content="{x:Static res:Strings.Packages_Refresh}" pres:Glyph.Data="{StaticResource Icon.Refresh}"
                     Command="{Binding LoadCommand}"
                     VerticalAlignment="Top"
                     Margin="{StaticResource Space.ColumnGap}"
@@ -576,14 +571,9 @@
                     Command="{Binding BrowseCatalogCommand}"
                     VerticalAlignment="Top"
                     Margin="{StaticResource Space.ColumnGap}"
+                    pres:Glyph.Data="{StaticResource Icon.Categories}"
                     ToolTip="{x:Static res:Strings.Packages_Browse}"
-                    AutomationProperties.Name="{x:Static res:Strings.Packages_Browse}">
-                <Path Data="{StaticResource Icon.Categories}"
-                      Fill="{DynamicResource TextPrimaryBrush}"
-                      Width="16"
-                      Height="16"
-                      Stretch="Uniform"/>
-            </Button>
+                    AutomationProperties.Name="{x:Static res:Strings.Packages_Browse}"/>
             <StackPanel>
                 <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
                 <TextBlock Text="{Binding Description}"
@@ -608,7 +598,7 @@
                 <DockPanel>
                     <Button DockPanel.Dock="Right"
                             Style="{StaticResource SecondaryButton}"
-                            Content="{x:Static res:Strings.Packages_CancelLoad}"
+                            Content="{x:Static res:Strings.Packages_CancelLoad}" pres:Glyph.Data="{StaticResource Icon.Close}"
                             Command="{Binding LoadCancelCommand}"
                             AutomationProperties.Name="{x:Static res:Strings.Packages_CancelLoad}"/>
                     <TextBlock Text="{x:Static res:Strings.Packages_Loading}"
@@ -751,7 +741,7 @@
                                               IsChecked="{Binding IsChosen, Mode=TwoWay}"
                                               Margin="{StaticResource Space.RowGap}">
                                         <CheckBox.Style>
-                                            <Style TargetType="CheckBox">
+                                            <Style TargetType="CheckBox" BasedOn="{StaticResource FluentCheckBox}">
                                                 <Setter Property="IsEnabled" Value="True"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsLocked, Mode=OneTime}" Value="True">
@@ -771,7 +761,7 @@
                                    Margin="{StaticResource Space.TightGap}"/>
 
                         <Button Style="{StaticResource SecondaryButton}"
-                                Content="{x:Static res:Strings.Packages_Choose_Apply}"
+                                Content="{x:Static res:Strings.Packages_Choose_Apply}" pres:Glyph.Data="{StaticResource Icon.Check}"
                                 Command="{Binding ApplyChoicesCommand}"
                                 HorizontalAlignment="Left"
                                 AutomationProperties.Name="{x:Static res:Strings.Packages_Choose_Apply}"/>
@@ -927,7 +917,7 @@
                                 answers "is it here" independently of what installing it would
                                 take.
                             -->
-                            <Button Content="{x:Static res:Strings.Packages_Discover}"
+                            <Button Content="{x:Static res:Strings.Packages_Discover}" pres:Glyph.Data="{StaticResource Icon.Search}"
                                     Command="{Binding DiscoverCommand}"
                                     HorizontalAlignment="Left"
                                     Margin="{StaticResource Space.CardGap}"
@@ -979,7 +969,7 @@
                                 may declare several versions and a developer may want a
                                 second one.
                             -->
-                            <Button Content="{x:Static res:Strings.Packages_Install}"
+                            <Button Content="{x:Static res:Strings.Packages_Install}" pres:Glyph.Data="{StaticResource Icon.Download}"
                                     Command="{Binding InstallCommand}"
                                     HorizontalAlignment="Left"
                                     Margin="{StaticResource Space.ItemGap}"
@@ -1003,7 +993,7 @@
                                 four different things to tell the user, and none of them is
                                 communicated by a button that refuses.
                             -->
-                            <Button Content="{x:Static res:Strings.Packages_Update}"
+                            <Button Content="{x:Static res:Strings.Packages_Update}" pres:Glyph.Data="{StaticResource Icon.ArrowUp}"
                                     Command="{Binding UpdateCommand}"
                                     HorizontalAlignment="Left"
                                     Margin="{StaticResource Space.StackGap}"
@@ -1128,7 +1118,7 @@
                                             Margin="{StaticResource Space.InlineGap}"/>
                                 </StackPanel>
 
-                                <Button Content="{x:Static res:Strings.Packages_Configuration_Save}"
+                                <Button Content="{x:Static res:Strings.Packages_Configuration_Save}" pres:Glyph.Data="{StaticResource Icon.Save}"
                                         Command="{Binding SavePackageConfigurationCommand}"
                                         Style="{StaticResource SecondaryButton}"
                                         Margin="{StaticResource Space.StackGap}"/>
@@ -1145,7 +1135,7 @@
                                 user's own path cannot fix. It raises a consent prompt, so it
                                 is worded as what it does rather than as "fix".
                             -->
-                            <Button Content="{x:Static res:Strings.Packages_TakePrecedence}"
+                            <Button Content="{x:Static res:Strings.Packages_TakePrecedence}" pres:Glyph.Data="{StaticResource Icon.ArrowUp}"
                                     Command="{Binding TakePrecedenceCommand}"
                                     HorizontalAlignment="Left"
                                     Margin="{StaticResource Space.StackGap}"
@@ -1219,11 +1209,11 @@
                                 </StackPanel.Style>
 
                                 <Button Style="{StaticResource SecondaryButton}"
-                                        Content="{x:Static res:Strings.Packages_Repair}"
+                                        Content="{x:Static res:Strings.Packages_Repair}" pres:Glyph.Data="{StaticResource Icon.Wrench}"
                                         Command="{Binding RepairCommand}"
                                         AutomationProperties.Name="{x:Static res:Strings.Packages_Repair}"/>
                                 <Button Style="{StaticResource DangerButton}"
-                                        Content="{x:Static res:Strings.Packages_Remove}"
+                                        Content="{x:Static res:Strings.Packages_Remove}" pres:Glyph.Data="{StaticResource Icon.Delete}"
                                         Command="{Binding RemoveCommand}"
                                         Margin="{StaticResource Space.InlineGap}"
                                         AutomationProperties.Name="{x:Static res:Strings.Packages_Remove}"/>
@@ -1233,7 +1223,7 @@
                                     than shown and refusing: a control that does nothing and
                                     reports success teaches the user it does nothing.
                                 -->
-                                <Button Content="{x:Static res:Strings.Packages_MakeDefault}"
+                                <Button Content="{x:Static res:Strings.Packages_MakeDefault}" pres:Glyph.Data="{StaticResource Icon.Check}"
                                         Command="{Binding MakeDefaultCommand}"
                                         Margin="{StaticResource Space.InlineGap}"
                                         AutomationProperties.Name="{x:Static res:Strings.Packages_MakeDefault}">
@@ -1293,7 +1283,7 @@
                                     <DockPanel>
                                         <Button DockPanel.Dock="Right"
                                                 Style="{StaticResource SecondaryButton}"
-                                                Content="{x:Static res:Strings.Packages_CancelOperation}"
+                                                Content="{x:Static res:Strings.Packages_CancelOperation}" pres:Glyph.Data="{StaticResource Icon.Close}"
                                                 Command="{Binding CancelOperationCommand}"
                                                 AutomationProperties.Name="{x:Static res:Strings.Packages_CancelOperation}"/>
                                         <TextBlock Text="{Binding OperationProgress.Text}"

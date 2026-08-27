@@ -555,10 +555,10 @@
                        Style="{StaticResource PageDescription}"/>
 
             <StackPanel Style="{StaticResource ActionRow}">
-                <Button Content="{x:Static res:Strings.Home_Refresh}"
+                <Button Content="{x:Static res:Strings.Home_Refresh}" pres:Glyph.Data="{StaticResource Icon.Refresh}"
                         Command="{Binding LoadCommand}"
                         Style="{StaticResource SecondaryButton}"/>
-                <Button Content="{x:Static res:Strings.Home_CancelLoad}"
+                <Button Content="{x:Static res:Strings.Home_CancelLoad}" pres:Glyph.Data="{StaticResource Icon.Close}"
                         Command="{Binding LoadCancelCommand}"
                         Style="{StaticResource SecondaryButton}"
                         Margin="{StaticResource Space.InlineGap}"/>
@@ -609,7 +609,7 @@
                                     running.
                                 -->
                                 <Button Grid.Column="1"
-                                        Content="{x:Static res:Strings.Home_Services_StopAll}"
+                                        Content="{x:Static res:Strings.Home_Services_StopAll}" pres:Glyph.Data="{StaticResource Icon.Stop}"
                                         Command="{Binding StopAllCommand}"
                                         Style="{StaticResource DangerButton}"
                                         Margin="{StaticResource Space.InlineGapWide}"/>
@@ -686,19 +686,19 @@
                             <TextBlock Text="{x:Static res:Strings.Home_Actions_Heading}"
                                        Style="{StaticResource SubtitleText}"/>
 
-                            <Button Content="{x:Static res:Strings.Home_Action_Packages}"
+                            <Button Content="{x:Static res:Strings.Home_Action_Packages}" pres:Glyph.Data="{StaticResource Icon.Nav.Packages}"
                                     Command="{Binding OpenPackagesCommand}"
                                     Style="{StaticResource ActionButton}"
                                     Margin="{StaticResource Space.BlockGap}"/>
-                            <Button Content="{x:Static res:Strings.Home_Action_Catalog}"
+                            <Button Content="{x:Static res:Strings.Home_Action_Catalog}" pres:Glyph.Data="{StaticResource Icon.Categories}"
                                     Command="{Binding OpenCatalogCommand}"
                                     Style="{StaticResource ActionButton}"
                                     Margin="{StaticResource Space.StackGap}"/>
-                            <Button Content="{x:Static res:Strings.Home_Action_Services}"
+                            <Button Content="{x:Static res:Strings.Home_Action_Services}" pres:Glyph.Data="{StaticResource Icon.Nav.Services}"
                                     Command="{Binding OpenServicesCommand}"
                                     Style="{StaticResource ActionButton}"
                                     Margin="{StaticResource Space.StackGap}"/>
-                            <Button Content="{x:Static res:Strings.Home_Action_Settings}"
+                            <Button Content="{x:Static res:Strings.Home_Action_Settings}" pres:Glyph.Data="{StaticResource Icon.Nav.Settings}"
                                     Command="{Binding OpenSettingsCommand}"
                                     Style="{StaticResource ActionButton}"
                                     Margin="{StaticResource Space.StackGap}"/>

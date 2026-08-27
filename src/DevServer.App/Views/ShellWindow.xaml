@@ -129,7 +129,7 @@
                                 <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
                                              Value="{x:Type vm:ProjectsViewModel}">
                                     <Setter TargetName="Glyph" Property="Data"
-                                            Value="{StaticResource Icon.Nav.Projects}"/>
+                                            Value="{StaticResource Icon.Folder}"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
                                              Value="{x:Type vm:DiagnosticsViewModel}">

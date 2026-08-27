@@ -1,6 +1,7 @@
 <UserControl x:Class="DevServer.App.Views.DiagnosticsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pres="clr-namespace:DevServer.App.Presentation"
              xmlns:res="clr-namespace:DevServer.App.Resources"
              xmlns:vm="clr-namespace:DevServer.App.ViewModels">
 
@@ -58,7 +59,7 @@
                     </StackPanel>
 
                     <Button Grid.Column="1"
-                            Content="{x:Static res:Strings.Diagnostics_Repair}"
+                            Content="{x:Static res:Strings.Diagnostics_Repair}" pres:Glyph.Data="{StaticResource Icon.Wrench}"
                             VerticalAlignment="Top"
                             Margin="{StaticResource Space.InlineGapWide}"
                             Command="{Binding DataContext.RepairCommand,
@@ -118,7 +119,7 @@
             <TextBlock Text="{Binding Description}" Style="{StaticResource PageDescription}"/>
 
             <StackPanel Style="{StaticResource ActionRow}">
-                <Button Content="{x:Static res:Strings.Diagnostics_Run}"
+                <Button Content="{x:Static res:Strings.Diagnostics_Run}" pres:Glyph.Data="{StaticResource Icon.Play}"
                         Command="{Binding RunCommand}"
                         Style="{StaticResource PrimaryButton}"/>
             </StackPanel>

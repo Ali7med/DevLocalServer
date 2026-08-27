@@ -64,13 +64,80 @@
     <!-- Stacked layers: a set of versions to choose between. -->
     <StreamGeometry x:Key="Icon.Nav.Environments">M8,0.6 L14.4,3.8 L8,7 L1.6,3.8 Z M3.3,7 L8,9.35 L12.7,7 L14.4,7.85 L8,11.05 L1.6,7.85 Z M3.3,10.2 L8,12.55 L12.7,10.2 L14.4,11.05 L8,14.25 L1.6,11.05 Z</StreamGeometry>
 
-    <!-- A folder: somewhere the user's own work lives. -->
-    <StreamGeometry x:Key="Icon.Nav.Projects">M1.9,2.2 H6.3 L7.9,3.9 H14.1 A1.1,1.1,0,0,1,15.2,5 V12.6 A1.1,1.1,0,0,1,14.1,13.7 H1.9 A1.1,1.1,0,0,1,0.8,12.6 V3.3 A1.1,1.1,0,0,1,1.9,2.2 Z</StreamGeometry>
+    <!--
+        A folder: somewhere the user's own work lives, and the glyph for choosing one.
+
+        Named for the shape rather than for the rail, because it is used in both places —
+        the Projects destination and the Browse button beside a location field. A second,
+        near-identical folder authored for the button would be the exact duplication this
+        set exists to prevent.
+    -->
+    <StreamGeometry x:Key="Icon.Folder">M1.9,2.2 H6.3 L7.9,3.9 H14.1 A1.1,1.1,0,0,1,15.2,5 V12.6 A1.1,1.1,0,0,1,14.1,13.7 H1.9 A1.1,1.1,0,0,1,0.8,12.6 V3.3 A1.1,1.1,0,0,1,1.9,2.2 Z</StreamGeometry>
 
     <!-- A clipboard with a tick cut out of it: checks were run across everything at once. -->
     <StreamGeometry x:Key="Icon.Nav.Diagnostics">M6.2,0.8 H9.8 A0.8,0.8,0,0,1,10.6,1.6 V2 H12.4 A1.1,1.1,0,0,1,13.5,3.1 V14.1 A1.1,1.1,0,0,1,12.4,15.2 H3.6 A1.1,1.1,0,0,1,2.5,14.1 V3.1 A1.1,1.1,0,0,1,3.6,2 H5.4 V1.6 A0.8,0.8,0,0,1,6.2,0.8 Z M11,6.2 L7.2,10 L5,7.8 L6,6.8 L7.2,8 L10,5.2 Z</StreamGeometry>
 
     <!-- A gear: the application's own settings. -->
     <StreamGeometry x:Key="Icon.Nav.Settings">M6.94,0.9 H9.06 L9.35,2.85 A5.3,5.3,0,0,1,10.72,3.65 L12.57,2.92 L13.63,4.76 L12.07,5.98 A5.3,5.3,0,0,1,12.07,7.55 L13.63,8.77 L12.57,10.61 L10.72,9.88 A5.3,5.3,0,0,1,9.35,10.68 L9.06,12.63 H6.94 L6.65,10.68 A5.3,5.3,0,0,1,5.28,9.88 L3.43,10.61 L2.37,8.77 L3.93,7.55 A5.3,5.3,0,0,1,3.93,5.98 L2.37,4.76 L3.43,2.92 L5.28,3.65 A5.3,5.3,0,0,1,6.65,2.85 Z M8,4.87 A1.9,1.9,0,1,0,8,8.67 A1.9,1.9,0,0,0,8,4.87 Z</StreamGeometry>
+    <!-- ===================== Actions ===================== -->
+    <!--
+        The glyph on a button, beside its word — never instead of it.
+
+        A picture is faster to find than a word and worse at saying which word it is: Stop
+        and Deactivate are the same square, Install and Import are both arrows. So every one
+        of these sits next to a label, and the only control in the application that is a
+        picture alone (the catalog button) carries an AutomationProperties.Name and a
+        tooltip because it has no label to fall back on.
+
+        Attached to a button through Glyph.Data rather than by putting a Path in its Content,
+        so the button's template decides the size, the spacing and the colour, and a view
+        only names which picture. The colour is the button's own Foreground, which is what
+        makes the tick on a primary button read as accent text and the bin on a destructive
+        one read as danger without either being stated here.
+
+        Several are drawn with the F1 prefix, which selects the non-zero fill rule so
+        overlapping subpaths union instead of punching holes in each other — the arrowhead
+        welded onto a circular arrow needs it, the folder does not.
+    -->
+
+    <!-- A triangle: start, run. -->
+    <StreamGeometry x:Key="Icon.Play">M4,2.2 L13.3,7.35 A0.75,0.75,0,0,1,13.3,8.65 L4,13.8 A0.75,0.75,0,0,1,2.9,13.15 V2.85 A0.75,0.75,0,0,1,4,2.2 Z</StreamGeometry>
+
+    <!-- A square: stop. -->
+    <StreamGeometry x:Key="Icon.Stop">M4.4,3.4 H11.6 A1,1,0,0,1,12.6,4.4 V11.6 A1,1,0,0,1,11.6,12.6 H4.4 A1,1,0,0,1,3.4,11.6 V4.4 A1,1,0,0,1,4.4,3.4 Z</StreamGeometry>
+
+    <!-- A circular arrow: read it again. -->
+    <StreamGeometry x:Key="Icon.Refresh">F1 M11.96,4.04 A5.6,5.6,0,1,1,4.04,4.04 L5.24,5.24 A3.9,3.9,0,1,0,10.76,5.24 Z M10.6,0.9 L15.1,4.3 L10,6.2 Z</StreamGeometry>
+
+    <!-- A power symbol: stop it and start it again. -->
+    <StreamGeometry x:Key="Icon.Power">F1 M9.92,2.74 A5.6,5.6,0,1,1,6.08,2.74 L6.6,4.15 A4.1,4.1,0,1,0,9.4,4.15 Z M7.1,1.9 H8.9 V7.7 H7.1 Z</StreamGeometry>
+
+    <!-- An arrow onto a line: bring it down onto this machine. -->
+    <StreamGeometry x:Key="Icon.Download">M7.05,1.6 H8.95 V8.6 L11.3,6.25 L12.65,7.6 L8,12.25 L3.35,7.6 L4.7,6.25 L7.05,8.6 Z M2.6,13 H13.4 V14.7 H2.6 Z</StreamGeometry>
+
+    <!-- The same arrow, reversed: move it up to a newer one. -->
+    <StreamGeometry x:Key="Icon.ArrowUp">M8,3.75 L12.65,8.4 L11.3,9.75 L8.95,7.4 V14.4 H7.05 V7.4 L4.7,9.75 L3.35,8.4 Z M2.6,1.3 H13.4 V3 H2.6 Z</StreamGeometry>
+
+    <!-- A bin: take it off this machine. -->
+    <StreamGeometry x:Key="Icon.Delete">M6.4,1.2 H9.6 A0.7,0.7,0,0,1,10.3,1.9 V2.6 H13.6 A0.8,0.8,0,0,1,13.6,4.2 H2.4 A0.8,0.8,0,0,1,2.4,2.6 H5.7 V1.9 A0.7,0.7,0,0,1,6.4,1.2 Z M3.7,5.4 H12.3 L11.7,14.1 A1,1,0,0,1,10.7,15 H5.3 A1,1,0,0,1,4.3,14.1 Z</StreamGeometry>
+
+    <!-- A plus: add one that is not there yet. -->
+    <StreamGeometry x:Key="Icon.Add">M7.05,2.6 H8.95 V7.05 H13.4 V8.95 H8.95 V13.4 H7.05 V8.95 H2.6 V7.05 H7.05 Z</StreamGeometry>
+
+    <!-- A cross: stop what is running, or close what is open. -->
+    <StreamGeometry x:Key="Icon.Close">M3.7,2.4 L8,6.7 L12.3,2.4 L13.6,3.7 L9.3,8 L13.6,12.3 L12.3,13.6 L8,9.3 L3.7,13.6 L2.4,12.3 L6.7,8 L2.4,3.7 Z</StreamGeometry>
+
+    <!-- An arrow back to where this page was opened from. Mirrors with the shell: WPF flips
+         a Path's rendering under a right-to-left FlowDirection, so "back" stays back. -->
+    <StreamGeometry x:Key="Icon.Back">M7.4,2.7 L8.75,4.05 L5.7,7.1 H14 V8.9 H5.7 L8.75,11.95 L7.4,13.3 L2,8 Z</StreamGeometry>
+
+    <!-- A disk: write it down where it will survive the window closing. -->
+    <StreamGeometry x:Key="Icon.Save">M2.8,2 H10.6 L14,5.4 V13.2 A0.9,0.9,0,0,1,13.1,14.1 H2.9 A0.9,0.9,0,0,1,2,13.2 V2.9 A0.9,0.9,0,0,1,2.8,2 Z M5.3,2.9 H9.9 V6 H5.3 Z M4.6,9.3 H11.4 V14.1 H4.6 Z</StreamGeometry>
+
+    <!-- A spanner: put right what a check found wrong. -->
+    <StreamGeometry x:Key="Icon.Wrench">F1 M12.9,1.4 A4.6,4.6,0,0,0,7.1,7.6 L1.9,12.8 A1.5,1.5,0,0,0,4,14.9 L9.2,9.7 A4.6,4.6,0,0,0,15.4,3.9 L12.6,6.7 L10.1,5.9 L9.3,3.4 Z</StreamGeometry>
+
+    <!-- An arrow into a wall: adopt something that already exists where it is. -->
+    <StreamGeometry x:Key="Icon.Import">M8.4,3.35 L13.05,8 L8.4,12.65 L7.05,11.3 L9.4,8.95 H2.6 V7.05 H9.4 L7.05,4.7 Z M13.9,2.2 H15.6 V13.8 H13.9 Z</StreamGeometry>
 
 </ResourceDictionary>

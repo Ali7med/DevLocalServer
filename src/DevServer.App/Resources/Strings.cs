@@ -336,6 +336,10 @@ public static class Strings
     public static string Projects_Identification_ManualRequired =>
         Get(nameof(Projects_Identification_ManualRequired));
     public static string Projects_Configuration_Heading => Get(nameof(Projects_Configuration_Heading));
+    public static string Projects_Configuration_Key => Get(nameof(Projects_Configuration_Key));
+
+    public static string Projects_Configuration_Value => Get(nameof(Projects_Configuration_Value));
+
     public static string Projects_Configuration_Save => Get(nameof(Projects_Configuration_Save));
     public static string Projects_ConfigurationSaveFailed => Get(nameof(Projects_ConfigurationSaveFailed));
 

@@ -1,6 +1,7 @@
 <UserControl x:Class="DevServer.App.Views.EnvironmentsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pres="clr-namespace:DevServer.App.Presentation"
              xmlns:res="clr-namespace:DevServer.App.Resources"
              xmlns:vm="clr-namespace:DevServer.App.ViewModels">
 
@@ -80,7 +81,7 @@
             <TextBlock Text="{Binding Description}" Style="{StaticResource PageDescription}"/>
 
             <StackPanel Style="{StaticResource ActionRow}">
-                <Button Content="{x:Static res:Strings.Environments_Refresh}"
+                <Button Content="{x:Static res:Strings.Environments_Refresh}" pres:Glyph.Data="{StaticResource Icon.Refresh}"
                         Command="{Binding LoadCommand}"
                         Style="{StaticResource SubtleButton}"/>
             </StackPanel>
@@ -95,11 +96,12 @@
                     <TextBlock Text="{x:Static res:Strings.Environments_Create_Heading}"
                                Style="{StaticResource CardHeading}"/>
 
+                    <!-- A name the user chose, so it reads in the shell's direction rather
+                         than being pinned like a path or a port. -->
                     <TextBlock Text="{x:Static res:Strings.Environments_Field_Name}"
                                Style="{StaticResource ControlLabel}"/>
                     <TextBox Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}"
-                             Style="{StaticResource ValueInput}"
-                             MinWidth="280"/>
+                             Style="{StaticResource FormTextInput}"/>
 
                     <TextBlock Text="{x:Static res:Strings.Environments_Field_Supplies}"
                                Style="{StaticResource ControlLabel}"/>
@@ -132,17 +134,23 @@
                                  MaxHeight="160"/>
                     </Grid>
 
+                    <!-- Directly under the two lists it acts on, at the tighter gap: it
+                         belongs to the pair above it, not to the run of controls below. -->
                     <Button Content="{x:Static res:Strings.Environments_AddSupply}"
+                            pres:Glyph.Data="{StaticResource Icon.Add}"
                             Command="{Binding AddSupplyCommand}"
                             Style="{StaticResource SecondaryButton}"
                             HorizontalAlignment="Left"
-                            Margin="{StaticResource Space.BlockGap}"/>
+                            Margin="{StaticResource Space.ItemGap}"/>
 
+                    <!-- What has been chosen so far. Separated from the picker above by the
+                         group gap, because it is the result of using it rather than part
+                         of it. -->
                     <ItemsControl ItemsSource="{Binding PendingSupplies}"
                                   ItemTemplate="{StaticResource PendingSupplyRow}"
-                                  Margin="{StaticResource Space.BlockGap}"/>
+                                  Margin="{StaticResource Space.GroupGap}"/>
 
-                    <Button Content="{x:Static res:Strings.Environments_Create}"
+                    <Button Content="{x:Static res:Strings.Environments_Create}" pres:Glyph.Data="{StaticResource Icon.Add}"
                             Command="{Binding CreateCommand}"
                             Style="{StaticResource PrimaryButton}"
                             HorizontalAlignment="Left"
@@ -196,11 +204,11 @@
                          reason, and one that has become incomplete is precisely the one whose
                          services someone still needs to stop. -->
                     <StackPanel Style="{StaticResource ActionRow}">
-                        <Button Content="{x:Static res:Strings.Environments_Activate}"
+                        <Button Content="{x:Static res:Strings.Environments_Activate}" pres:Glyph.Data="{StaticResource Icon.Play}"
                                 Command="{Binding DataContext.ActivateCommand,
                                     RelativeSource={RelativeSource AncestorType=UserControl}}"
                                 Style="{StaticResource SecondaryButton}"/>
-                        <Button Content="{x:Static res:Strings.Environments_Deactivate}"
+                        <Button Content="{x:Static res:Strings.Environments_Deactivate}" pres:Glyph.Data="{StaticResource Icon.Stop}"
                                 Command="{Binding DataContext.DeactivateCommand,
                                     RelativeSource={RelativeSource AncestorType=UserControl}}"
                                 Style="{StaticResource SecondaryButton}"

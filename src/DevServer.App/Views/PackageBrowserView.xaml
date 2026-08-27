@@ -1,6 +1,7 @@
 <UserControl x:Class="DevServer.App.Views.PackageBrowserView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pres="clr-namespace:DevServer.App.Presentation"
              xmlns:res="clr-namespace:DevServer.App.Resources"
              xmlns:vm="clr-namespace:DevServer.App.ViewModels">
 
@@ -128,7 +129,7 @@
             <DockPanel>
                 <Button DockPanel.Dock="Right"
                         Style="{StaticResource SecondaryButton}"
-                        Content="{x:Static res:Strings.Browse_Back}"
+                        Content="{x:Static res:Strings.Browse_Back}" pres:Glyph.Data="{StaticResource Icon.Back}"
                         Command="{Binding GoBackCommand}"
                         VerticalAlignment="Top"
                         Margin="{StaticResource Space.InlineGapWide}"
@@ -154,7 +155,7 @@
                 <DockPanel>
                     <Button DockPanel.Dock="Right"
                             Style="{StaticResource SecondaryButton}"
-                            Content="{x:Static res:Strings.Browse_CancelLoad}"
+                            Content="{x:Static res:Strings.Browse_CancelLoad}" pres:Glyph.Data="{StaticResource Icon.Close}"
                             Command="{Binding LoadCancelCommand}"
                             AutomationProperties.Name="{x:Static res:Strings.Browse_CancelLoad}"/>
                     <TextBlock Text="{x:Static res:Strings.Browse_Loading}"
@@ -301,7 +302,7 @@
                                Style="{StaticResource HeadingCaption}"/>
 
                     <Button Style="{StaticResource PrimaryButton}"
-                            Content="{x:Static res:Strings.Browse_Apply}"
+                            Content="{x:Static res:Strings.Browse_Apply}" pres:Glyph.Data="{StaticResource Icon.Check}"
                             Command="{Binding ApplyChoicesCommand}"
                             HorizontalAlignment="Left"
                             Margin="{StaticResource Space.BlockGap}"

@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:p="clr-namespace:DevServer.App.Presentation">
 
     <!--
         Buttons: one shape, five roles.
@@ -59,10 +60,35 @@
                                         Background="{DynamicResource OverlayHoverBrush}"
                                         CornerRadius="{StaticResource Radius.Control}"
                                         Opacity="0"/>
-                                <ContentPresenter Margin="{TemplateBinding Padding}"
-                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                                  SnapsToDevicePixels="True"/>
+
+                                <!--
+                                    Picture then word, on one baseline. The view supplies only
+                                    the geometry through Glyph.Data; the size, the gap and the
+                                    colour are decided here, once, for every button in the
+                                    application.
+
+                                    The fill is the button's own Foreground, so the glyph is
+                                    accent-dark on a primary button and danger-red on a
+                                    destructive one without either being said twice — and a
+                                    role whose colour changes takes its icon with it.
+                                -->
+                                <StackPanel Orientation="Horizontal"
+                                            Margin="{TemplateBinding Padding}"
+                                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                                    <Path x:Name="Glyph"
+                                          Width="{StaticResource Size.Icon}"
+                                          Height="{StaticResource Size.Icon}"
+                                          Margin="{StaticResource Space.InlineGapEnd}"
+                                          VerticalAlignment="Center"
+                                          Stretch="Uniform"
+                                          Fill="{TemplateBinding Foreground}"
+                                          Data="{Binding Path=(p:Glyph.Data), RelativeSource={RelativeSource TemplatedParent}}"
+                                          SnapsToDevicePixels="True"/>
+                                    <ContentPresenter VerticalAlignment="Center"
+                                                      RecognizesAccessKey="True"
+                                                      SnapsToDevicePixels="True"/>
+                                </StackPanel>
                             </Grid>
                         </Border>
 
@@ -75,6 +101,25 @@
                     </Grid>
 
                     <ControlTemplate.Triggers>
+                        <!--
+                            No picture named, no space taken for one. Collapsed rather than
+                            hidden, so a button with a word alone is padded the same as it was
+                            before this existed.
+                        -->
+                        <DataTrigger Value="{x:Null}"
+                                     Binding="{Binding Path=(p:Glyph.Data), RelativeSource={RelativeSource Self}}">
+                            <Setter TargetName="Glyph" Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+
+                        <!--
+                            A picture with no word beside it drops the gap that separates the
+                            two. Without this an icon-only button is its glyph pushed off
+                            centre by the space reserved for a label that is not there.
+                        -->
+                        <Trigger Property="Content" Value="{x:Null}">
+                            <Setter TargetName="Glyph" Property="Margin" Value="0"/>
+                        </Trigger>
+
                         <Trigger Property="IsMouseOver" Value="True">
                             <Trigger.EnterActions>
                                 <BeginStoryboard>

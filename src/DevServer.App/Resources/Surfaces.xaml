@@ -302,6 +302,22 @@
         bar would then sit at zero for the whole download — which reads as a hang. The
         ViewModel decides which mode applies; this only has to render both.
     -->
+    <!--
+        Its own template, because the framework's is the last piece of chrome in the
+        application that ignores the theme. WPF's stock ProgressBar draws a bordered, square
+        track with a glassy white gradient over the indicator and a hard-coded animated
+        highlight sliding across it — none of which any brush setter reaches. Setting
+        Foreground and Background on it themed the colours and left the shape and the shine
+        from a decade before this design language.
+
+        Rounded to the height, so track and indicator are capsules; no border, no gradient,
+        no highlight.
+
+        Indeterminate is a pill travelling across the track — the honest rendering of "this
+        is working and nobody knows how far along". Its width is a fraction of the track, and
+        the animation moves a transform rather than a layout property, so a page with one
+        running does not re-run layout every frame.
+    -->
     <Style x:Key="OperationProgress" TargetType="ProgressBar">
         <Setter Property="Height" Value="4"/>
         <Setter Property="Minimum" Value="0"/>
@@ -309,6 +325,67 @@
         <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
         <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Grid x:Name="Track"
+                          ClipToBounds="True"
+                          SnapsToDevicePixels="True">
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="{StaticResource Radius.Round}"/>
+
+                        <!--
+                            PART_Indicator is the name the control looks for; it sizes this
+                            to the value itself, which is why nothing here computes a width.
+                        -->
+                        <Border x:Name="PART_Indicator"
+                                HorizontalAlignment="Left"
+                                Background="{TemplateBinding Foreground}"
+                                CornerRadius="{StaticResource Radius.Round}"/>
+
+                        <Border x:Name="Pill"
+                                Width="80"
+                                HorizontalAlignment="Left"
+                                Background="{TemplateBinding Foreground}"
+                                CornerRadius="{StaticResource Radius.Round}"
+                                Visibility="Collapsed">
+                            <Border.RenderTransform>
+                                <TranslateTransform X="0"/>
+                            </Border.RenderTransform>
+                        </Border>
+                    </Grid>
+
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsIndeterminate" Value="True">
+                            <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="Pill" Property="Visibility" Value="Visible"/>
+                            <Trigger.EnterActions>
+                                <BeginStoryboard Name="Travelling">
+                                    <Storyboard RepeatBehavior="Forever">
+                                        <!--
+                                            From just off the leading edge to just past the
+                                            trailing one. The track's own width is not known
+                                            here, so the run is expressed against the widest
+                                            place one of these appears and clipped by the
+                                            Grid — a pill that stops short of the end would
+                                            read as a stall.
+                                        -->
+                                        <DoubleAnimation
+                                            Storyboard.TargetName="Pill"
+                                            Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                            From="-80" To="900"
+                                            Duration="0:0:1.6"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <StopStoryboard BeginStoryboardName="Travelling"/>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
 </ResourceDictionary>

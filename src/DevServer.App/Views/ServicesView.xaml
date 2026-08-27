@@ -1,6 +1,7 @@
 <UserControl x:Class="DevServer.App.Views.ServicesView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pres="clr-namespace:DevServer.App.Presentation"
              xmlns:res="clr-namespace:DevServer.App.Resources"
              xmlns:vm="clr-namespace:DevServer.App.ViewModels">
 
@@ -133,18 +134,18 @@
                        HorizontalAlignment="Left"/>
 
             <StackPanel Style="{StaticResource ActionRow}">
-                <Button Content="{x:Static res:Strings.Services_Start}"
+                <Button Content="{x:Static res:Strings.Services_Start}" pres:Glyph.Data="{StaticResource Icon.Play}"
                         Command="{Binding StartCommand}"
                         Style="{StaticResource PrimaryButton}"/>
-                <Button Content="{x:Static res:Strings.Services_Stop}"
+                <Button Content="{x:Static res:Strings.Services_Stop}" pres:Glyph.Data="{StaticResource Icon.Stop}"
                         Command="{Binding StopCommand}"
                         Style="{StaticResource SecondaryButton}"
                         Margin="{StaticResource Space.InlineGap}"/>
-                <Button Content="{x:Static res:Strings.Services_Restart}"
+                <Button Content="{x:Static res:Strings.Services_Restart}" pres:Glyph.Data="{StaticResource Icon.Power}"
                         Command="{Binding RestartCommand}"
                         Style="{StaticResource SecondaryButton}"
                         Margin="{StaticResource Space.InlineGap}"/>
-                <Button Content="{x:Static res:Strings.Services_Refresh}"
+                <Button Content="{x:Static res:Strings.Services_Refresh}" pres:Glyph.Data="{StaticResource Icon.Refresh}"
                         Command="{Binding LoadCommand}"
                         Style="{StaticResource SubtleButton}"
                         Margin="{StaticResource Space.InlineGap}"/>

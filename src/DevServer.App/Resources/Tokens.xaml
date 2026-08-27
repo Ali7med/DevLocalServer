@@ -108,6 +108,10 @@
          row beneath it. -->
     <Thickness x:Key="Space.CellGap">8,0,0,8</Thickness>
 
+    <!-- The label over the second field of a paired row: clear of the field beside it, clear
+         of the box beneath it. -->
+    <Thickness x:Key="Space.PairedLabelGap">8,0,0,4</Thickness>
+
     <!--
         A list of rows inside a card, where each row carries its own bottom gap.
 
@@ -135,6 +139,21 @@
         outline is legible at 100% scaling.
     -->
     <sys:Double x:Key="Size.StatusDot">10</sys:Double>
+
+    <!--
+        A field in a form, and the narrow one used where two sit side by side.
+
+        One width for every field rather than a width per field. A column of boxes at 280,
+        420 and 200 has a ragged trailing edge and no line for the eye to follow down it,
+        and the raggedness reads as carelessness even to someone who could not say why. The
+        content does not decide this: a port number and a path get the same box, because
+        what is being aligned is the form, not the value.
+
+        Fixed rather than proportional, and safe at every size this application runs at: the
+        shell's own MinWidth leaves the narrowest card wider than the wider of these two.
+    -->
+    <sys:Double x:Key="Size.FormField">420</sys:Double>
+    <sys:Double x:Key="Size.FormFieldNarrow">200</sys:Double>
 
     <!-- ===================== Control measures ===================== -->
     <!--
