@@ -47,7 +47,7 @@
          2. It can be run by hand from a shell, which is the only way its supervision
             behaviour can be exercised at all without registering it with the SCM. -->
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net11.0-windows</TargetFramework>
     <RootNamespace>DevServer.ServiceHost</RootNamespace>
     <AssemblyName>DevServer.ServiceHost</AssemblyName>
 

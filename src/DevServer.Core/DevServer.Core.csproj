@@ -12,22 +12,19 @@
   -->
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>DevServer.Core</RootNamespace>
   </PropertyGroup>
 
-  <ItemGroup>
-    <!-- Logging ABSTRACTIONS only — never a logging product.
-         10-TECHNOLOGY_STACK.md: logging technology is implementation-defined. -->
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+  <!-- Logging and DI ABSTRACTIONS only — never a logging product or container.
+       10-TECHNOLOGY_STACK.md: logging technology is implementation-defined.
+       14-SOLUTION_ARCHITECTURE.md §9.2 groups registration per project, and this is what
+       lets that hold for the modules: their constructors change with almost every slice,
+       and a composition root naming those dependencies would change with each of them.
+       Justified per 10-TECHNOLOGY_STACK.md: abstractions carry no runtime behaviour and
+       no platform, so Rule 3's technology independence is untouched.
 
-    <!-- Dependency-injection ABSTRACTIONS only — no container, no platform.
-         14-SOLUTION_ARCHITECTURE.md §9.2 groups registration per project, and this is what
-         lets that hold for the modules: their constructors change with almost every slice,
-         and a composition root naming those dependencies would change with each of them.
-         Justified per 10-TECHNOLOGY_STACK.md: abstractions carry no runtime behaviour and
-         no platform, so Rule 3's technology independence is untouched. -->
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
-  </ItemGroup>
+       No PackageReference here: both ship inside the net11.0 shared framework now, so an
+       explicit reference only pins a stale version and NuGet prunes it back out (NU1510). -->
 
 </Project>

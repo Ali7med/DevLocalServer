@@ -17,7 +17,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net11.0-windows</TargetFramework>
     <RootNamespace>DevServer.Elevation</RootNamespace>
     <AssemblyName>DevServer.Elevation</AssemblyName>
 

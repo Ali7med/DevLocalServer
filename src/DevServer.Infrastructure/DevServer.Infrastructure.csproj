@@ -10,7 +10,7 @@
   -->
 
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net11.0-windows</TargetFramework>
     <RootNamespace>DevServer.Infrastructure</RootNamespace>
     <UseWPF>false</UseWPF>
     <UseWindowsForms>false</UseWindowsForms>
@@ -36,8 +36,10 @@
     <PackageReference Include="Serilog.Extensions.Logging" Version="9.0.2" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
 
-    <!-- DI and logging plumbing, for the per-project registration group only. -->
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+    <!-- DI and logging plumbing, for the per-project registration group only.
+         DependencyInjection.Abstractions is not referenced here: it ships inside the
+         net11.0 shared framework now, and an explicit reference only pins a stale
+         version that NuGet prunes back out (NU1510). -->
     <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.0" />
   </ItemGroup>
 
