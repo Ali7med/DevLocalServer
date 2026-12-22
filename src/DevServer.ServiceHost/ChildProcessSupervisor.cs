@@ -162,6 +162,9 @@ public sealed class ChildProcessSupervisor : BackgroundService
     /// </remarks>
     private JobObject? _job;
 
+    /// <summary>Whether this process is in the job too, and every child it starts with it.</summary>
+    private bool _hostIsInJob;
+
     /// <summary>Creates a supervisor for one child process.</summary>
     /// <param name="arguments">What to run, with what, and where.</param>
     /// <param name="lifetime">Used to stop the service when the child dies unasked.</param>
@@ -241,15 +244,20 @@ public sealed class ChildProcessSupervisor : BackgroundService
 
     /// <summary>Releases the child process handle and the job that held it.</summary>
     /// <remarks>
-    /// The job is closed here, on the ordinary shutdown path, after the stop relay has already
-    /// ended the child — so closing the job's handle finds nothing left to terminate. The case
-    /// the job exists for is the other one, where this never runs because the host was killed,
-    /// and the kernel closes the handle instead (CR-37).
+    /// The job is left to the kernel when this process is in it, because closing its last handle
+    /// ends every member: this process would be killed in the middle of its own shutdown, and
+    /// report that instead of its exit code. Otherwise it is closed here, after the stop relay
+    /// has already ended the child (CR-37).
     /// </remarks>
     public override void Dispose()
     {
         _child?.Dispose();
-        _job?.Dispose();
+
+        if (!_hostIsInJob)
+        {
+            _job?.Dispose();
+        }
+
         base.Dispose();
     }
 
@@ -268,11 +276,17 @@ public sealed class ChildProcessSupervisor : BackgroundService
                 _arguments.ChildExecutablePath);
         }
 
-        // Created before the child, so it exists to receive the assignment the instant the
-        // child does (CR-37). A host that is killed rather than stopped runs none of the stop
-        // relay above; this is what ends the child anyway, by the kernel closing the job's
-        // handle when the host dies.
+        // A host that is killed rather than stopped runs none of the stop relay above; this is
+        // what ends the child anyway, by the kernel closing the job's handle when the host dies
+        // (CR-37). The host joins the job itself, before the child exists, because a child is
+        // born into its parent's job. Assigning the child after starting it left a moment in
+        // which a killed host orphaned it: 10 times in 40 when that moment was aimed at.
         _job = JobObject.TryCreate();
+
+        using (var host = Process.GetCurrentProcess())
+        {
+            _hostIsInJob = _job?.TryAssign(host.Handle) ?? false;
+        }
 
         if (_job is null)
         {
@@ -322,11 +336,10 @@ public sealed class ChildProcessSupervisor : BackgroundService
 
         child.Start();
 
-        // Assigned immediately, before the child is given a chance to spawn a worker the job
-        // would not own (CR-37). php-cgi starts a pool, so the window between start and
-        // assignment is not theoretical. Failure is reported, not fatal: the child is running,
-        // and what is lost is only the guarantee that a killed host would take it down.
-        if (_job is not null && !_job.TryAssign(child.Handle))
+        // Only when the host could not join: assigned as soon as possible, before the child
+        // spawns workers the job would not own. Failure is reported, not fatal: the child is
+        // running, and what is lost is only the guarantee that a killed host would take it down.
+        if (_job is not null && !_hostIsInJob && !_job.TryAssign(child.Handle))
         {
             _logger.LogWarning(
                 "{Executable} could not be assigned to the Job Object, so if this host is killed rather than stopped it will be left running and holding its port.",

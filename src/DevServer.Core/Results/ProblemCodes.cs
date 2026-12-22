@@ -815,6 +815,9 @@ public static class ProblemCodes
     /// </remarks>
     public const string ProjectTypeIdentificationUnavailable = "project.type_identification_unavailable";
 
+    /// <summary>The shipped list of Project kinds is missing or wrong, so none can be recognised (CR-26).</summary>
+    public const string ProjectTypesUnreadable = "project.types_unreadable";
+
     /// <summary>No Project is registered under the identifier given.</summary>
     /// <remarks>
     /// Reported rather than answered with an empty Project. A Project with no configuration

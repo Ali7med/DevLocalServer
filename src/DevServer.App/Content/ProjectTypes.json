@@ -1,0 +1,30 @@
+{
+  "types": [
+    {
+      "id": "laravel",
+      "name": "Laravel",
+      "all": ["artisan"],
+      "requires": { "file": "composer.json", "package": "laravel/framework" }
+    },
+    {
+      "id": "wordpress",
+      "name": "WordPress",
+      "all": ["wp-load.php", "wp-includes/version.php"]
+    },
+    {
+      "id": "php",
+      "name": "PHP",
+      "any": ["index.php", "public/index.php", "composer.json"]
+    },
+    {
+      "id": "node",
+      "name": "Node.js",
+      "all": ["package.json"]
+    },
+    {
+      "id": "static",
+      "name": "Static website",
+      "any": ["index.html", "public/index.html"]
+    }
+  ]
+}

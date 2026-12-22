@@ -90,8 +90,8 @@ public interface IProjectOperations
     /// difference kept is which verb they used (<see cref="ProjectOrigin"/>).
     /// </para>
     /// <para>
-    /// The type is supplied by the caller and not guessed. That is `04`'s manual selection
-    /// — see <see cref="IdentifyTypeAsync"/> for why it is the only path this build has.
+    /// The type is supplied by the caller and not guessed here.
+    /// <see cref="IdentifyTypeAsync"/> suggests one, and the user decides.
     /// </para>
     /// </remarks>
     Task<OperationResult<Project>> RegisterAsync(
@@ -111,43 +111,11 @@ public interface IProjectOperations
         ProjectRegistrationRequest request,
         CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Identifies a Project's type from its structure. <b>Refused: no specification defines
-    /// the structure, or the set of types.</b>
-    /// </summary>
+    /// <summary>Works out what kind of Project a folder holds, from its files (`04`, CR-26).</summary>
     /// <remarks>
-    /// <para>
-    /// `04` requires the application to "identify supported project types using their
-    /// standard project structure whenever possible", and to let the user select the type
-    /// manually when identification cannot be completed. <b>No document in this repository
-    /// names a single file, directory or manifest that identifies any type</b>, and none
-    /// defines the catalog of supported types either — `04` gives four examples in prose and
-    /// stops.
-    /// </para>
-    /// <para>
-    /// So automatic identification is refused rather than invented, and the manual path is
-    /// built and complete. The alternative was to choose markers here — this file means that
-    /// framework, that manifest means this runtime — and each of those is a product decision
-    /// with a wrong answer that is silent: a repository carrying both markers, an
-    /// application whose front end brings a second one, a type decided by whichever rule this
-    /// application happened to check first. The user would not be told a choice had been
-    /// made, because nothing would know one had. It would also put the names of specific
-    /// development tools inside <c>DevServer.Core</c>, which Rule 3 forbids and the
-    /// conformance suite fails the build over.
-    /// </para>
-    /// <para>
-    /// Where identification belongs once it is defined is not in doubt: beside the
-    /// declarations, in the Package Definition layer, which is already the one place that
-    /// may hold a technology's shape (`14` §2.2, §5.6). What is missing is the data, not the
-    /// home for it.
-    /// </para>
-    /// <para>
-    /// This is the shape <see cref="EnvironmentManager.IEnvironmentOperations.ActivateAsync"/>
-    /// uses for CR-3, and it is raised as a clarification request for the same reason: a
-    /// refusal is visible and an assumption is not. What this operation still does is
-    /// examine the location and report a directory that is not there — because that answer
-    /// is knowable and manual selection cannot fix it.
-    /// </para>
+    /// A suggestion for the user to accept or replace before registering. It reads and changes
+    /// nothing. A folder that fits no known kind is answered with a request to choose by hand, and
+    /// a folder that is not there with the reason, because choosing by hand cannot fix that.
     /// </remarks>
     Task<ProjectTypeIdentification> IdentifyTypeAsync(
         string location,
@@ -554,12 +522,10 @@ public sealed record ProjectRegistrationRequest
     /// What kind of Project this is (`04`, Supported Project Types).
     /// </summary>
     /// <remarks>
-    /// Supplied, never guessed — this <em>is</em> `04`'s manual selection, and in this build
-    /// it is the only path there is (see <see cref="IProjectOperations.IdentifyTypeAsync"/>).
+    /// Supplied, never guessed here. <see cref="IProjectOperations.IdentifyTypeAsync"/> suggests
+    /// one and the user may type another.
     /// It is an opaque <see cref="ProjectType"/> rather than a choice from an enumeration of
-    /// tool names, so the Core holds no development tool's name (Rule 3); which values are
-    /// offered to the user is decided by whatever holds the catalog of supported types,
-    /// which no document yet defines.
+    /// tool names, so the Core holds no development tool's name (Rule 3).
     /// </remarks>
     public required ProjectType Type { get; init; }
 }
@@ -581,12 +547,14 @@ public sealed record ProjectTypeIdentification
     /// </remarks>
     public ProjectType? Type { get; init; }
 
+    /// <summary>What people call that kind, or null when none was recognised.</summary>
+    public string? TypeName { get; init; }
+
     /// <summary>
     /// Whether the user must now choose the type themselves (`04`, Project Identification).
     /// </summary>
     /// <remarks>
-    /// True when the location was examined and no type could be established — which, while
-    /// identification is refused, is every existing directory. False when the location
+    /// True when the location was examined and fits no known type. False when the location
     /// itself is the problem: manual selection does not fix a folder that is not there, and
     /// offering it would send the user to answer the wrong question.
     /// </remarks>

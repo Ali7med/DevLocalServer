@@ -216,6 +216,7 @@ public sealed class ProjectTests
                 store,
                 configuration,
                 new FileSystemProjectInspector(NullLogger<FileSystemProjectInspector>.Instance),
+                new FakeProjectTypes(),
                 new FileProjectFileRemover(NullLogger<FileProjectFileRemover>.Instance),
                 packages,
                 environments,
@@ -549,13 +550,22 @@ public sealed class ProjectTests
     // ---- type identification (T-303; `04` Project Identification) ----
 
     [Fact]
-    public async Task Automatic_identification_is_refused_and_asks_for_manual_selection()
+    public async Task A_folder_with_the_marks_of_a_known_kind_is_recognised()
     {
-        // The refusal, asserted. `04` requires identification from "their standard project
-        // structure" and no document in this repository names one file, directory or
-        // manifest that identifies any type — nor the set of types. Choosing markers here
-        // would be a product decision with a silent wrong answer, so it is refused visibly:
-        // an assumption is not.
+        using var fixture = Fixture.Create();
+        var location = fixture.CreateSourceTree();
+        File.WriteAllText(Path.Combine(location, "acme.lock"), string.Empty);
+
+        var identified = await fixture.Projects.IdentifyTypeAsync(location);
+
+        Assert.Equal(("acme", "Acme"), (identified.Type?.Value, identified.TypeName));
+        Assert.False(identified.RequiresManualSelection);
+        Assert.Empty(identified.Problems);
+    }
+
+    [Fact]
+    public async Task A_folder_that_fits_no_known_kind_asks_for_manual_selection()
+    {
         using var fixture = Fixture.Create();
         var location = fixture.CreateSourceTree();
 

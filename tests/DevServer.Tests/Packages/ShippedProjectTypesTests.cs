@@ -1,0 +1,71 @@
+using DevServer.Core.Abstractions;
+using DevServer.Core.Results;
+using DevServer.Infrastructure.Projects;
+using DevServer.Packages.Declarations;
+using DevServer.Tests.Support;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace DevServer.Tests.Packages;
+
+/// <summary>What the shipped list recognises, on real folders (CR-26).</summary>
+public sealed class ShippedProjectTypesTests : IDisposable
+{
+    private const string LaravelManifest = """{ "require": { "php": "^8.3", "laravel/framework": "^13.0" } }""";
+
+    private readonly TemporaryDirectory _directory = new();
+    private readonly FileSystemProjectInspector _inspector = new(NullLogger<FileSystemProjectInspector>.Instance);
+
+    public void Dispose() => _directory.Dispose();
+
+    [Theory]
+    [InlineData("laravel", "artisan", "composer.json=laravel", "package.json", "public/index.php")]
+    [InlineData("wordpress", "index.php", "wp-load.php", "wp-includes/version.php")]
+    [InlineData("php", "index.php")]
+    [InlineData("php", "public/index.php")]
+    [InlineData("php", "composer.json", "package.json")]          // PHP with a front end is PHP
+    [InlineData("php", "artisan", "composer.json")]               // another framework's artisan
+    [InlineData("php", "artisan", "composer.json=broken")]        // unreadable proves nothing
+    [InlineData("php", "index.php", "wp-load.php")]               // half of WordPress
+    [InlineData("node", "package.json", "index.html")]            // a front end's own page
+    [InlineData("static", "index.html")]
+    [InlineData(null, "notes.txt")]
+    [InlineData(null, "shop/artisan", "shop/composer.json=laravel")] // the folder above the project
+    public async Task A_folder_is_recognised_by_its_files(string? expected, params string[] files)
+    {
+        foreach (var file in files)
+        {
+            var parts = file.Split('=');
+            var path = _directory.File(parts[0]);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, parts.ElementAtOrDefault(1) switch
+            {
+                "laravel" => LaravelManifest,
+                "broken" => "{ not json",
+                _ => "{}",
+            });
+        }
+
+        Assert.Equal(expected, (await _inspector.RecogniseAsync(_directory.Path, Shipped()))?.Type.Value);
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("""{ "types": [] }""")]
+    [InlineData("""{ "types": [ { "id": "any", "name": "Fits everything" } ] }""")]
+    [InlineData("""{ "types": [ { "id": "Bad Id", "name": "x", "all": ["a"] } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["../secret"] } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "any": ["C:/Windows/win.ini"] } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "requires": { "file": "a.json" } } ] }""")]
+    public void A_wrong_list_is_refused_as_a_whole(string content) =>
+        Assert.Equal(ProblemCodes.ProjectTypesUnreadable, Assert.Single(DeclaredProjectTypes.Parse(content).Problems).Code);
+
+    private static IReadOnlyList<ProjectTypeMarks> Shipped()
+    {
+        var parsed = DeclaredProjectTypes.Parse(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Content", "ProjectTypes.json")));
+
+        Assert.True(parsed.IsSuccess);
+        return parsed.Value!;
+    }
+}

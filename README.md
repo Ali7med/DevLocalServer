@@ -23,7 +23,7 @@ In **English and Arabic**, with full right-to-left layout.
 | Diagnose | Port conflicts, damaged installations, unreadable configuration, stopped services. Two of these can be repaired from the screen |
 | Update | When a newer version is published, a button appears; one click installs it |
 | New versions | Read from each provider (nodejs.org, php.net, nginx.org and so on), checked against the checksum or signature it publishes |
-| Projects | Register a folder and assign it an environment, and it opens at `http://name.localhost`, or `https://` once you turn that on in Settings. Projects can run at the same time on different PHP versions |
+| Projects | Choose a folder: Laravel, WordPress, PHP, Node.js and static sites are recognised. Assign it an environment, and it opens at `http://name.localhost`, or `https://` once you turn that on in Settings. Projects can run at the same time on different PHP versions |
 
 **Not yet:** one-click project creation, importing from
 XAMPP or Laragon, and Redis. **Git** can be installed but has not been proven the way the others

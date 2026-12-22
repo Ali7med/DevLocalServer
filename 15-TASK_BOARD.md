@@ -259,6 +259,8 @@ fail, each on an open decision rather than on missing work.
 
 # Wave 0 — Decisions
 
+**2026-12-23 — CR-26 is answered** and no longer blocks anything.
+
 **2026-12-22 — four answers:** CR-31, CR-49, CR-50 and CR-51. CR-52 followed on 2026-12-23.
 That makes 42 of 52 answered, four blocking (CR-8, CR-21, CR-26, CR-44) and six not. **CR-41 was reopened the same day**: `apache`
 and `mysql` both install now. The counts and the Apache and MySQL text below predate this.
@@ -377,7 +379,7 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-16** | **Meaning of "start required components"** | Wave 3 | ✅ **Answered 2026-08-01 — the user starts a service, and the wiring is a rendered configuration file.** (a) Web-server configuration **is** written, and by `renderTemplate` like every other configuration this solution produces — no workflow learns what a web server is. (b) The `hosts` file is **not** touched in Version 1; that half needed no decision, because declining to write a machine-wide file outside CR-13's boundary is the answer that requires no permission. A Project is reached at `http://localhost:{port}`. **Nothing starts implicitly** — not on opening, selecting or registering a Project; the Service Manager records who asked, which is the fact CR-4 needs at shutdown |
 | **CR-35** | **How PHP is bound to a web server** | Wave 3 | ✅ **Raised and answered 2026-08-01 — a configuration file, as XAMPP does it.** Task #17 had recorded this coupling as unraised and refused to invent it. The binding is **data, not code**: a template beside the declaration (L2), rendered into the web server's own configuration, consuming `{port}` and the document root over CR-29(b)'s supplied-value channel. It belongs to the **web server's** declaration — that package owns the file, PHP is what it points at. **One half open:** whether a template may name another package's installed path, which `fastcgi_pass` needs and which is a fact about an installation, not a constant |
 | CR-21 | Development Profiles — owner and definition | Wave 3 | ⛔ Open — gates T-311 |
-| **CR-26** | **Project type identification — markers and catalog** | Wave 3 | ⛔ **Open — raised 2026-07-31 while building T-303.** `04` says "using their standard project structure" and "Examples include", and names no marker and no catalog. Automatic identification is refused; the manual fallback is built |
+| **CR-26** | **Project type identification — markers and catalog** | Wave 3 | ✅ **Answered by the owner 2026-12-23 and built.** Five kinds, as shipped data. See `14` CR-26 |
 | **CR-44** | **Health Manager has no edge into the Project Manager** | Wave 5 | ⛔ **Open — raised 2026-08-09 while building T-501's fifth category.** Unlike Unavailable Service (closed the same day — the edge was already granted, only unused), no edge licenses the Health Manager to ask the Project Manager anything, so Missing Project Dependency stays `NotAssessed` by design rather than by oversight. Wave 3's `VerifyRequirementsAsync` now supplies exactly the fact this category needs. **Recommended:** a narrow, read-only query edge, same shape as the one just drawn for Service Manager. Full reasoning in `14` §21 CR-44 |
 | **CR-29** | **Two facts an operation plan asks for that nothing can establish** | Wave 2 | ✅ **Answered and built 2026-08-01.** (a) `IDeclaredRequirementSource` (L2 projection) + `IVersionManager.DependantsAsync`; the screen's standing "cannot list what this breaks" notice is gone, replaced by the real answer. (b) `IAppPaths.PackageDataDirectory` + `IVersionManager.DataRoot`, keyed by Package and never by version. **One half still open:** the planner member reporting which placeholders an operation requires — until it exists an install needing `{port}` fails during resolution rather than being refused before approval |
 | **CR-30** | **Package placement — `shared` versus `managed`** | Wave 2 + 3 | ✅ **Answered and built 2026-08-01; the CR-13 refusal was confirmed by the owner.** Declared field on `17` §3.1, closed to two values. `node`, `composer`, `git` are `Shared`: one user-scope program directory (`%LOCALAPPDATA%\Programs\DevServer`), no version component in the path, previous version forgotten only after the new one is in place, registered on the user's `PATH` under `HKCU` only. `Managed` is unchanged and `03`'s isolation still holds for it. **⛔ An install under `C:\Program Files\…` is reported, never modified and never duplicated** — writing there needs elevation. **Not built:** `Shared` update extracts over the old directory rather than installing to a temporary root and swapping, so files only the old version had survive |
@@ -716,7 +718,7 @@ T-303's automatic half and **CR-21** holding T-311.
 |---|---|---|---|---|---|
 | T-301 | Project identity, types, statuses, persistence | `DOM` | 3.1 | — | ✅ |
 | T-302 | Registration and import, source tree untouched | `DOM` | 3.2 | — | ✅ |
-| T-303 | Type identification, manual fallback | `DOM` | 3.3 | **CR-26** | 🟡 |
+| T-303 | Type identification, manual fallback | `DOM` | 3.3 | ~~CR-26~~ | ✅ |
 | T-304 | Environment: identity, assignment, validation | `DOM` | 3.4 | CR-2 ✅, CR-15 ✅, CR-24 ✅ | ✅ |
 | T-305 | Per-project configuration | `DOM` | 3.5 | CR-5 ✅ | ✅ |
 | T-306 | Package Configuration, isolated per Package | `DOM` | 3.6 | CR-5 ✅ | ✅ |

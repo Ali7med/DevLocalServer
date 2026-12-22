@@ -34,4 +34,7 @@ public interface IDeclarationSource
     /// </summary>
     /// <param name="name">The template name a declaration gave. Never a path.</param>
     Task<string?> ReadTemplateAsync(string name, CancellationToken cancellationToken = default);
+
+    /// <summary>The shipped list of Project kinds (CR-26), or null when it cannot be read.</summary>
+    Task<string?> ReadProjectTypesAsync(CancellationToken cancellationToken = default);
 }

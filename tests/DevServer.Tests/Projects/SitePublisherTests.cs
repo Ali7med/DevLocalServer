@@ -201,6 +201,9 @@ public sealed class SitePublisherTests : IDisposable
 
     private sealed class OneTemplate : IDeclarationSource
     {
+        public Task<string?> ReadProjectTypesAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<string?>(null);
+
         public Task<string?> ReadTemplateAsync(string name, CancellationToken cancellationToken = default) =>
             Task.FromResult<string?>(name switch
             {

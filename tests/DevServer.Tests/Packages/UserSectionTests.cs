@@ -136,6 +136,9 @@ public sealed class UserSectionTests : IDisposable
                 new Dictionary<string, string>(StringComparer.Ordinal));
 
         /// <inheritdoc />
+        public Task<string?> ReadProjectTypesAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<string?>(null);
+
         public Task<string?> ReadTemplateAsync(string name, CancellationToken cancellationToken = default) =>
             Task.FromResult<string?>(_templates.TryGetValue(name, out var content) ? content : null);
     }

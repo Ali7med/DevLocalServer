@@ -23,6 +23,9 @@ internal sealed class FakeProjectOperations : IProjectOperations
 
     public IReadOnlyList<Project> Registered => _projects;
 
+    /// <summary>The folders with a known kind, each with its identifier and name.</summary>
+    public Dictionary<string, (string Id, string Name)> Recognises { get; } = [];
+
     public Problem? RegisterRefusal { get; init; }
 
     public Problem? AssignRefusal { get; init; }
@@ -82,12 +85,20 @@ internal sealed class FakeProjectOperations : IProjectOperations
     public Task<ProjectTypeIdentification> IdentifyTypeAsync(
         string location,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult(new ProjectTypeIdentification
-        {
-            Location = location,
-            RequiresManualSelection = true,
-            Problems = [Problem.Warning(ProblemCodes.ProjectTypeIdentificationUnavailable, detail: location)],
-        });
+        Task.FromResult(Recognises.TryGetValue(location, out var known)
+            ? new ProjectTypeIdentification
+            {
+                Location = location,
+                Type = ProjectType.TryCreate(known.Id, out var type) ? type : null,
+                TypeName = known.Name,
+                RequiresManualSelection = false,
+            }
+            : new ProjectTypeIdentification
+            {
+                Location = location,
+                RequiresManualSelection = true,
+                Problems = [Problem.Warning(ProblemCodes.ProjectTypeIdentificationUnavailable, detail: location)],
+            });
 
     public Task<IReadOnlyList<Project>> ListAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Project>>([.. _projects]);

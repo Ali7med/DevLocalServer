@@ -41,6 +41,15 @@ public interface IProjectInspector
     Task<OperationResult<ProjectLocation>> InspectAsync(
         string location,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The first of these kinds the folder has the marks of, or null. A file that cannot be read
+    /// is a mark that is not there. Nothing in the folder is run or changed.
+    /// </summary>
+    Task<ProjectTypeMarks?> RecogniseAsync(
+        string fullPath,
+        IReadOnlyList<ProjectTypeMarks> types,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>What was found at a location, without altering it.</summary>

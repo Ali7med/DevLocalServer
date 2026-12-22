@@ -1820,7 +1820,7 @@
     <value>Type</value>
   </data>
   <data name="Projects_Field_Type_Help" xml:space="preserve">
-    <value>Lowercase letters, numbers and hyphens only, e.g. "php-app". No document yet defines a fixed catalog of types, so this is typed rather than chosen.</value>
+    <value>Filled in for Laravel, WordPress, PHP, Node.js and static websites. For anything else, type a short name: lowercase letters, numbers and hyphens, such as "my-app".</value>
   </data>
   <data name="Projects_Register" xml:space="preserve">
     <value>Register</value>
@@ -2118,5 +2118,11 @@
   </data>
   <data name="Problem_LocalHttpsFailed" xml:space="preserve">
     <value>The certificate for local HTTPS could not be created or changed.</value>
+  </data>
+  <data name="Projects_Recognised" xml:space="preserve">
+    <value>This is a {0} project.</value>
+  </data>
+  <data name="Problem_ProjectTypesUnreadable" xml:space="preserve">
+    <value>The list of project types that comes with DevServer could not be read. Installing DevServer again fixes it.</value>
   </data>
 </root>

@@ -86,7 +86,7 @@ under 5 minutes, three runs out of three.
 | 1.2 | Friendly addresses (decision D2) — **`.localhost` done 2026-12-23**. Still open: `.test` | M |
 | 1.3 | A PHP version per project (owner decisions 2 and 6) — **works 2026-12-23**, through the project's environment. Still open: choosing it on the project itself | M |
 | 1.4 | Several PHP workers per version — **done 2026-12-23**, four | M |
-| 1.5 | Recognise Laravel, WordPress and plain PHP folders automatically (CR-26) | M |
+| 1.5 | Recognise Laravel, WordPress and plain PHP folders automatically — **done 2026-12-23** (CR-26), with Node.js and static websites | M |
 | 1.6 | New versions without a new release — **done 2026-12-23**, read from each provider (CR-54) instead of a signed list of ours | L |
 | 1.7 | Ports 80 and 443, showing who holds them and offering a free one — **done 2026-12-23** (CR-55) | M |
 | 1.8 | Local HTTPS — **built 2026-12-23** (CR-55). Still open: see it in a browser, and see the uninstaller remove the trusted certificate | L |

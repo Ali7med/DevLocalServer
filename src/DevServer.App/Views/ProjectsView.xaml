@@ -138,16 +138,9 @@
                                Style="{StaticResource CardHeading}"/>
 
                     <!--
-                        Three fields, one width, and each read the same way down the card:
-                        label, then the box, then whatever has to be said about it. The
-                        message about the type used to sit above its own field, which put a
-                        warning over a box the user had not reached yet.
+                        The folder first, because it fills in the other two. Three fields, one
+                        width, and what has to be said about the folder is said right under it.
                     -->
-                    <TextBlock Text="{x:Static res:Strings.Projects_Field_Name}"
-                               Style="{StaticResource ControlLabel}"/>
-                    <TextBox Text="{Binding NewProjectName, UpdateSourceTrigger=PropertyChanged}"
-                             Style="{StaticResource FormTextInput}"/>
-
                     <TextBlock Text="{x:Static res:Strings.Projects_Field_Location}"
                                Style="{StaticResource ControlLabel}"/>
                     <StackPanel Orientation="Horizontal">
@@ -160,15 +153,24 @@
                                 Margin="{StaticResource Space.InlineGap}"/>
                     </StackPanel>
 
+                    <TextBlock Text="{Binding RecognitionMessage}"
+                               Style="{StaticResource StatusLine}"
+                               Foreground="{DynamicResource SuccessBrush}"
+                               Margin="{StaticResource Space.TightGap}"/>
+                    <TextBlock Text="{Binding IdentificationMessage}"
+                               Style="{StaticResource StatusLine}"
+                               Foreground="{DynamicResource WarningBrush}"
+                               Margin="{StaticResource Space.TightGap}"/>
+
+                    <TextBlock Text="{x:Static res:Strings.Projects_Field_Name}"
+                               Style="{StaticResource ControlLabel}"/>
+                    <TextBox Text="{Binding NewProjectName, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource FormTextInput}"/>
+
                     <TextBlock Text="{x:Static res:Strings.Projects_Field_Type}"
                                Style="{StaticResource ControlLabel}"/>
                     <TextBox Text="{Binding NewProjectType, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource FormInput}"/>
-                    <TextBlock Text="{Binding IdentificationMessage}"
-                               Style="{StaticResource CaptionText}"
-                               Foreground="{DynamicResource WarningBrush}"
-                               Margin="{StaticResource Space.TightGap}"
-                               TextWrapping="Wrap"/>
                     <TextBlock Text="{x:Static res:Strings.Projects_Field_Type_Help}"
                                Style="{StaticResource CaptionText}"
                                Margin="{StaticResource Space.TightGap}"

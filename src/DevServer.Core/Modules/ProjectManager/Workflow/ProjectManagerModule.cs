@@ -61,6 +61,8 @@ public sealed class ProjectManagerModule : IProjectOperations
     private const string Component = "ProjectManager";
 
     private readonly IProjectStore _store;
+    private readonly IProjectInspector _inspector;
+    private readonly IProjectTypeSource _types;
     private readonly IProjectConfigurationStore _configuration;
     private readonly IPackageOperations _packages;
     private readonly IEnvironmentOperations _environments;
@@ -87,6 +89,7 @@ public sealed class ProjectManagerModule : IProjectOperations
         IProjectStore store,
         IProjectConfigurationStore configuration,
         IProjectInspector inspector,
+        IProjectTypeSource types,
         IProjectFileRemover files,
         IPackageOperations packages,
         IEnvironmentOperations environments,
@@ -98,6 +101,8 @@ public sealed class ProjectManagerModule : IProjectOperations
         ILogger<ProjectManagerModule> log)
     {
         _store = store;
+        _inspector = inspector;
+        _types = types;
         _configuration = configuration;
         _packages = packages;
         _environments = environments;
@@ -148,14 +153,25 @@ public sealed class ProjectManagerModule : IProjectOperations
                 Problem.Error(ProblemCodes.ProjectLocationMissing, component: Component));
         }
 
-        // The location is examined even though the answer is already known to be "no type",
-        // and that is not wasted work: a folder that is not there and a folder this
+        // The location is examined first: a folder that is not there and a folder this
         // application cannot classify are two different answers, and only one of them is
         // fixed by the user choosing a type by hand.
         var located = await _registrar.ResolveAsync(location, cancellationToken).ConfigureAwait(false);
 
-        return located.Problem is { } problem
-            ? ProjectTypeIdentifier.Unexaminable(location, problem)
+        if (located.Problem is { } problem)
+        {
+            return ProjectTypeIdentifier.Unexaminable(location, problem);
+        }
+
+        var types = await _types.ReadAsync(cancellationToken).ConfigureAwait(false);
+
+        if (types.Value is not { } known)
+        {
+            return ProjectTypeIdentifier.Unavailable(located.FullPath!, [.. types.Problems]);
+        }
+
+        return await _inspector.RecogniseAsync(located.FullPath!, known, cancellationToken).ConfigureAwait(false) is { } recognised
+            ? ProjectTypeIdentifier.Recognised(located.FullPath!, recognised)
             : ProjectTypeIdentifier.Unavailable(located.FullPath!);
     }
 

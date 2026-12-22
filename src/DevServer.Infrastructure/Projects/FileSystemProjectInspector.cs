@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
 using Microsoft.Extensions.Logging;
@@ -93,6 +94,44 @@ internal sealed class FileSystemProjectInspector : IProjectInspector
                 ProblemCodes.ProjectLocationUnreadable,
                 component: Component,
                 detail: ex.Message));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<ProjectTypeMarks?> RecogniseAsync(
+        string fullPath,
+        IReadOnlyList<ProjectTypeMarks> types,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(fullPath);
+        ArgumentNullException.ThrowIfNull(types);
+
+        return Task.Run(() => types.FirstOrDefault(type => Fits(fullPath, type)), cancellationToken);
+    }
+
+    private bool Fits(string folder, ProjectTypeMarks type) =>
+        type.All.All(file => File.Exists(Path.Combine(folder, file))) &&
+        (type.Any.Count == 0 || type.Any.Any(file => File.Exists(Path.Combine(folder, file)))) &&
+        (type.Requires is not { } required || Names(Path.Combine(folder, required.File), required.Package));
+
+    /// <summary>Whether a JSON manifest requires a package.</summary>
+    private bool Names(string manifest, string package)
+    {
+        try
+        {
+            using var stream = File.OpenRead(manifest);
+            using var document = JsonDocument.Parse(
+                stream, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+
+            return document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("require", out var requires) &&
+                requires.ValueKind == JsonValueKind.Object &&
+                requires.TryGetProperty(package, out _);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            _log.LogInformation(ex, "{Manifest} could not be read to recognise its project", manifest);
+            return false;
         }
     }
 }

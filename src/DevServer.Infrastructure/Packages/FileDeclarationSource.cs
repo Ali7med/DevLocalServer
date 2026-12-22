@@ -14,6 +14,7 @@ internal sealed class FileDeclarationSource : IDeclarationSource
 {
     private const string DeclarationsFolder = "Declarations";
     private const string TemplatesFolder = "Templates";
+    private const string ProjectTypesFile = "ProjectTypes.json";
 
     private readonly IAppPaths _paths;
     private readonly ILogger<FileDeclarationSource> _log;
@@ -96,6 +97,22 @@ internal sealed class FileDeclarationSource : IDeclarationSource
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _log.LogWarning(ex, "Template {Name} could not be read", name);
+            return null;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> ReadProjectTypesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await File
+                .ReadAllTextAsync(Path.Combine(_paths.InstallationContentDirectory, ProjectTypesFile), cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning(ex, "{File} could not be read", ProjectTypesFile);
             return null;
         }
     }

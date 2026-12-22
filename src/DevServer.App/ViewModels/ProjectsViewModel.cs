@@ -155,7 +155,16 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [ObservableProperty]
     private string identificationMessage = string.Empty;
 
+    /// <summary>The kind the folder was recognised as, or empty (CR-26).</summary>
+    [ObservableProperty]
+    private string recognitionMessage = string.Empty;
+
     private int _identificationGeneration;
+
+    // What this screen filled in. A field that still holds it may be filled in again for another
+    // folder; anything else is the user's own.
+    private string _suggestedName = string.Empty;
+    private string _suggestedType = string.Empty;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AssignEnvironmentCommand))]
@@ -382,6 +391,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(location))
         {
             IdentificationMessage = string.Empty;
+            RecognitionMessage = string.Empty;
             return;
         }
 
@@ -403,12 +413,41 @@ public sealed partial class ProjectsViewModel : ObservableObject
             return;
         }
 
+        Suggest(result);
+
         IdentificationMessage = result.Problems.Count > 0
             ? ProblemText.Describe(result.Problems[0])
             : result.RequiresManualSelection
                 ? Strings.Projects_Identification_ManualRequired
                 : string.Empty;
     }
+
+    /// <summary>Fills in the name and the type from the folder, over nothing the user typed.</summary>
+    private void Suggest(ProjectTypeIdentification result)
+    {
+        var isFolder = result.Type is not null || result.RequiresManualSelection;
+        var name = isFolder ? FolderNameOf(result.Location) : string.Empty;
+        var type = result.Type?.Value ?? string.Empty;
+
+        if (NewProjectName == _suggestedName)
+        {
+            NewProjectName = name;
+            _suggestedName = name;
+        }
+
+        if (NewProjectType == _suggestedType)
+        {
+            NewProjectType = type;
+            _suggestedType = type;
+        }
+
+        RecognitionMessage = result.TypeName is { } known
+            ? Strings.Format(nameof(Strings.Projects_Recognised), known)
+            : string.Empty;
+    }
+
+    private static string FolderNameOf(string location) =>
+        location.TrimEnd('\\', '/').Split('\\', '/')[^1];
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRegisterOrImport))]
     private Task RegisterAsync(CancellationToken cancellationToken) =>
@@ -450,9 +489,9 @@ public sealed partial class ProjectsViewModel : ObservableObject
                 return;
             }
 
-            NewProjectName = string.Empty;
+            NewProjectName = _suggestedName = string.Empty;
             NewProjectLocation = string.Empty;
-            NewProjectType = string.Empty;
+            NewProjectType = _suggestedType = string.Empty;
 
             await LoadAsync(cancellationToken).ConfigureAwait(true);
 

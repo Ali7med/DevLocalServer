@@ -405,6 +405,7 @@ public static class Strings
     public static string Settings_Https_Refused => Get(nameof(Settings_Https_Refused));
     public static string Settings_Https_TurnedOn => Get(nameof(Settings_Https_TurnedOn));
     public static string Settings_Https_TurnedOff => Get(nameof(Settings_Https_TurnedOff));
+    public static string Projects_Recognised => Get(nameof(Projects_Recognised));
     public static string Projects_Field_Address => Get(nameof(Projects_Field_Address));
     public static string Projects_NoAddress => Get(nameof(Projects_NoAddress));
     public static string Projects_OpenSite => Get(nameof(Projects_OpenSite));

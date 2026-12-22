@@ -4226,3 +4226,23 @@ refuses the result. Its key cannot be exported, and a refusal in Windows' questi
 
 **Not proven:** Windows' own question and a browser's padlock, because both need the user's trusted
 certificates to change; the switch in the application's window; and removal by the uninstaller.
+
+---
+
+# 2026-12-23 — projects are recognised from their folder
+
+**Decision:** CR-26 · **Suite:** 1711/1711, 0 warnings · **Roadmap:** `22`, 1.5
+
+Choosing a folder fills in the project's name and kind: Laravel, WordPress, PHP, Node.js or a static
+website. The marks are data, so another kind needs no code.
+
+**Checked on real folders:** five Laravel projects on the owner's machine were recognised, and two
+folders that hold no project were not. WordPress's marks were compared with its own repository. No
+real WordPress folder was at hand.
+
+**A real defect behind a test that failed now and then.** `A_killed_host_takes_its_child_down_with_it`
+failed twice. The first guess was another program's `ping`; measuring it said otherwise. The service
+host started its program and put it in the job object a moment later, so a host killed in between
+left PHP or a database running with its port held: 10 times in 40 when aimed at. The host now joins
+the job before starting anything, and the program is born into it. The test aims at that moment
+eight times and recognises its own child by its parent.

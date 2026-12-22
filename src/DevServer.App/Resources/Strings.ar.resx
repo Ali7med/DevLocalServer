@@ -1737,7 +1737,7 @@
     <value>النوع</value>
   </data>
   <data name="Projects_Field_Type_Help" xml:space="preserve">
-    <value>أحرف لاتينية صغيرة وأرقام وشرطات فقط، مثل "php-app". لا يوجد بعد مستند يحدّد قائمة ثابتة للأنواع، لذا يُكتب هذا الحقل بدل أن يُختار.</value>
+    <value>يُملأ تلقائياً لمشاريع Laravel وWordPress وPHP وNode.js والمواقع الثابتة. لغير ذلك اكتب اسماً قصيراً بأحرف لاتينية صغيرة وأرقام وشرطات، مثل "my-app".</value>
   </data>
   <data name="Projects_Register" xml:space="preserve">
     <value>تسجيل</value>
@@ -2035,5 +2035,11 @@
   </data>
   <data name="Problem_LocalHttpsFailed" xml:space="preserve">
     <value>تعذّر إنشاء شهادة HTTPS المحلية أو تغييرها.</value>
+  </data>
+  <data name="Projects_Recognised" xml:space="preserve">
+    <value>هذا مشروع {0}.</value>
+  </data>
+  <data name="Problem_ProjectTypesUnreadable" xml:space="preserve">
+    <value>تعذّرت قراءة قائمة أنواع المشاريع المرفقة مع DevServer. إعادة تثبيت DevServer تصلح ذلك.</value>
   </data>
 </root>

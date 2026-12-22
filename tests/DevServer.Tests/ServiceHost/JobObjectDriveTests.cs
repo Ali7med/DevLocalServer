@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Xunit;
 
 namespace DevServer.Tests.ServiceHost;
@@ -21,10 +22,10 @@ namespace DevServer.Tests.ServiceHost;
 /// child outlives the killed host, which is the orphan CR-37 exists to make impossible.
 /// </para>
 /// <para>
-/// The child is found by diffing the running <c>ping.exe</c> processes across the host's start
-/// rather than by reading the host's log — the host allocates a console when it has none (so a
-/// stop event has somewhere to go), and that can detach the standard output a test would try to
-/// read. Watching the process table needs no cooperation from the host and no console at all.
+/// The child is found in the process table by its parent, and the host is killed the moment it
+/// appears. That is the hardest moment: until 2026-12-23 the host put the child in the job just
+/// after starting it, and a kill in between left the child running. It is tried several times,
+/// because a gap like that shows itself only sometimes.
 /// </para>
 /// </remarks>
 public sealed class JobObjectDriveTests
@@ -33,6 +34,14 @@ public sealed class JobObjectDriveTests
 
     [Fact]
     public void A_killed_host_takes_its_child_down_with_it()
+    {
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            KillAHostTheMomentItsChildAppears();
+        }
+    }
+
+    private static void KillAHostTheMomentItsChildAppears()
     {
         var host = HostExecutable();
         var child = Path.Combine(Environment.SystemDirectory, "ping.exe");
@@ -57,10 +66,6 @@ public sealed class JobObjectDriveTests
             start.ArgumentList.Add(argument);
         }
 
-        // The pings already running before the host starts. Any that appear after are the
-        // host's child (nothing else in the suite launches one).
-        var before = PingProcessIds();
-
         Process? hostProcess = null;
         var childPids = Array.Empty<int>();
 
@@ -68,7 +73,7 @@ public sealed class JobObjectDriveTests
         {
             hostProcess = Process.Start(start)!;
 
-            childPids = WaitForNewChildren(before, TimeSpan.FromSeconds(30));
+            childPids = WaitForChildrenOf(hostProcess.Id, TimeSpan.FromSeconds(30));
 
             Assert.True(
                 childPids.Length > 0,
@@ -110,20 +115,20 @@ public sealed class JobObjectDriveTests
         }
     }
 
-    private static int[] WaitForNewChildren(HashSet<int> before, TimeSpan within)
+    private static int[] WaitForChildrenOf(int host, TimeSpan within)
     {
         var deadline = DateTime.UtcNow + within;
 
         while (DateTime.UtcNow < deadline)
         {
-            var appeared = PingProcessIds().Except(before).ToArray();
+            var appeared = PingProcessIds().Where(pid => ParentOf(pid) == host).ToArray();
 
             if (appeared.Length > 0)
             {
                 return appeared;
             }
 
-            Thread.Sleep(100);
+            Thread.Yield();
         }
 
         return [];
@@ -158,6 +163,39 @@ public sealed class JobObjectDriveTests
 
         return ids;
     }
+
+    private static int ParentOf(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            var information = new BasicInformation();
+
+            return NtQueryInformationProcess(
+                process.Handle, 0, ref information, Marshal.SizeOf<BasicInformation>(), out _) == 0
+                    ? (int)information.ParentId
+                    : 0;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return 0;
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BasicInformation
+    {
+        public IntPtr ExitStatus;
+        public IntPtr PebAddress;
+        public IntPtr AffinityMask;
+        public IntPtr BasePriority;
+        public IntPtr Id;
+        public IntPtr ParentId;
+    }
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQueryInformationProcess(
+        IntPtr process, int kind, ref BasicInformation information, int length, out int written);
 
     private static bool IsAlive(int pid)
     {

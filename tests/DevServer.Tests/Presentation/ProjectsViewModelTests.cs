@@ -306,12 +306,6 @@ public sealed class ProjectsViewModelTests
     [Fact]
     public void Changing_the_location_asks_for_identification_and_shows_why_manual_selection_is_needed()
     {
-        // `IdentifyTypeAsync` always refuses in this build (CR-26), carrying
-        // `ProjectTypeIdentificationUnavailable` alongside `RequiresManualSelection` — the
-        // real module's own shape, per `ProjectTypeIdentifier.Unavailable`'s remarks: "the
-        // presentation layer can say 'this application cannot yet recognize project types'".
-        // The screen still asks rather than assuming, so the day CR-26 is answered this is
-        // the only place that has to change.
         var screen = Screen(new FakeProjectOperations());
 
         screen.NewProjectLocation = @"D:\work\shop";
@@ -320,6 +314,45 @@ public sealed class ProjectsViewModelTests
             ProblemText.Describe(
                 Problem.Warning(ProblemCodes.ProjectTypeIdentificationUnavailable, detail: @"D:\work\shop")),
             screen.IdentificationMessage);
+    }
+
+    [Fact]
+    public void Choosing_a_folder_fills_in_its_name_and_its_kind()
+    {
+        var projects = new FakeProjectOperations();
+        projects.Recognises[@"D:\work\shop"] = ("laravel", "Laravel");
+        projects.Recognises[@"D:\work\blog\"] = ("wordpress", "WordPress");
+        var screen = Screen(projects);
+
+        screen.NewProjectLocation = @"D:\work\shop";
+
+        Assert.Equal(("shop", "laravel"), (screen.NewProjectName, screen.NewProjectType));
+        Assert.Contains("Laravel", screen.RecognitionMessage, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, screen.IdentificationMessage);
+        Assert.True(screen.RegisterCommand.CanExecute(null));
+
+        // Another folder replaces what the first one filled in, and an unknown one empties the kind.
+        screen.NewProjectLocation = @"D:\work\blog\";
+        Assert.Equal(("blog", "wordpress"), (screen.NewProjectName, screen.NewProjectType));
+
+        screen.NewProjectLocation = @"D:\work\notes";
+        Assert.Equal(("notes", string.Empty), (screen.NewProjectName, screen.NewProjectType));
+        Assert.Equal(string.Empty, screen.RecognitionMessage);
+        Assert.False(screen.RegisterCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void What_the_user_typed_is_never_replaced()
+    {
+        var projects = new FakeProjectOperations();
+        projects.Recognises[@"D:\work\shop"] = ("laravel", "Laravel");
+        var screen = Screen(projects);
+        screen.NewProjectName = "My shop";
+        screen.NewProjectType = "custom";
+
+        screen.NewProjectLocation = @"D:\work\shop";
+
+        Assert.Equal(("My shop", "custom"), (screen.NewProjectName, screen.NewProjectType));
     }
 
     [Fact]
