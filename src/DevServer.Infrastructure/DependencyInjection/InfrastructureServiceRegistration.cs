@@ -1,4 +1,5 @@
 using DevServer.Core.Abstractions;
+using DevServer.Infrastructure.Certificates;
 using DevServer.Infrastructure.Configuration;
 using DevServer.Infrastructure.Discovery;
 using DevServer.Infrastructure.History;
@@ -106,6 +107,10 @@ public static class InfrastructureServiceRegistration
 
         // CR-53. Writes the Projects' sites into a web server's settings.
         services.TryAddSingleton<ISitePublisher, SitePublisher>();
+
+        // CR-55. HTTPS for those sites, once the user turned it on.
+        services.TryAddSingleton<ICertificateTrust, WindowsCertificateTrust>();
+        services.TryAddSingleton<ILocalHttps, LocalHttps>();
 
         // The one type that actually touches the machine on a Package's behalf.
         services.TryAddSingleton<IStepExecutor, StepExecutor>();

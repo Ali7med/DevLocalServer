@@ -597,7 +597,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
     /// stands.
     /// </remarks>
     private static bool IsAboutSites(Problem problem) => problem.Code
-        is ProblemCodes.SitesNotIncluded or ProblemCodes.SiteFolderUnusable or ProblemCodes.SiteRuntimeUnknown;
+        is ProblemCodes.SitesNotIncluded or ProblemCodes.SiteFolderUnusable or ProblemCodes.SiteRuntimeUnknown
+        or ProblemCodes.SitesSecurePortInUse or ProblemCodes.LocalHttpsFailed;
 
     private bool CanOpenSite => IsIdle && Selected is { HasAddress: true };
 
@@ -635,9 +636,9 @@ public sealed partial class ProjectsViewModel : ObservableObject
             {
                 // Everything started and a Project still will not answer. Said here, because the
                 // browser would only show an empty or a wrong page.
-                StatusMessage = site.Code == ProblemCodes.SitesNotIncluded
-                    ? ProblemText.Describe(site)
-                    : $"{site.Component}: {ProblemText.Describe(site)}";
+                StatusMessage = site.Code is ProblemCodes.SiteFolderUnusable or ProblemCodes.SiteRuntimeUnknown
+                    ? $"{site.Component}: {ProblemText.Describe(site)}"
+                    : ProblemText.Describe(site);
             }
         }
         catch (OperationCanceledException)

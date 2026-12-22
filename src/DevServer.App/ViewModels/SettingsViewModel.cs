@@ -24,6 +24,16 @@ namespace DevServer.App.ViewModels;
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly IApplicationSettingsService _settings;
+    private readonly ILocalHttps _https;
+
+    /// <summary>Whether browsers here trust local sites over HTTPS (CR-55).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HttpsState))]
+    [NotifyPropertyChangedFor(nameof(HttpsAction))]
+    private bool isHttpsOn;
+
+    [ObservableProperty]
+    private string httpsMessage = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEnglishSelected))]
@@ -42,15 +52,51 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool isBusy;
 
-    public SettingsViewModel(IApplicationSettingsService settings)
+    public SettingsViewModel(IApplicationSettingsService settings, ILocalHttps https)
     {
         _settings = settings;
+        _https = https;
+        isHttpsOn = https.IsOn;
 
         Title = Strings.Settings_Title;
         Description = Strings.Settings_Description;
 
         language = settings.Current.Language;
         theme = settings.Current.Theme;
+    }
+
+    public string HttpsState => IsHttpsOn ? Strings.Settings_Https_On : Strings.Settings_Https_Off;
+
+    public string HttpsAction => IsHttpsOn ? Strings.Settings_Https_TurnOff : Strings.Settings_Https_TurnOn;
+
+    /// <summary>
+    /// Turns local HTTPS on or off. Windows asks before either, and that question is the consent:
+    /// a second one from here would only teach the user to click through both.
+    /// </summary>
+    [RelayCommand]
+    private async Task ToggleHttpsAsync()
+    {
+        IsBusy = true;
+        HttpsMessage = Strings.Settings_Https_Waiting;
+
+        try
+        {
+            var turningOn = !IsHttpsOn;
+            var result = turningOn
+                ? await _https.TurnOnAsync().ConfigureAwait(true)
+                : await _https.TurnOffAsync().ConfigureAwait(true);
+
+            IsHttpsOn = _https.IsOn;
+
+            HttpsMessage = result.IsCancelled ? Strings.Settings_Https_Refused
+                : !result.IsSuccess ? OperationText.Describe(result, Strings.Settings_SaveFailed)
+                : turningOn ? Strings.Settings_Https_TurnedOn
+                : Strings.Settings_Https_TurnedOff;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     public string Title { get; }

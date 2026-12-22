@@ -1,0 +1,22 @@
+<VirtualHost 127.0.0.1:{securePort}>
+    ServerName {host}
+    DocumentRoot "{documentRoot}"
+
+    SSLEngine on
+    SSLCertificateFile "{certificate}"
+    SSLCertificateKeyFile "{certificateKey}"
+    SSLOptions +StdEnvVars
+
+    <Directory "{documentRoot}">
+        Options Indexes FollowSymLinks
+        AllowOverride All
+        Require all granted
+        CGIPassAuth On
+    </Directory>
+
+    <FilesMatch "\.php$">
+        SetHandler "proxy:fcgi://{runtimeAddress}/"
+    </FilesMatch>
+
+    RedirectMatch 404 "/\."
+</VirtualHost>

@@ -15,12 +15,24 @@ public sealed record SitesDeclaration
     public required string IncludedBy { get; init; }
 
     public IReadOnlyList<string> PublicFolders { get; init; } = [];
+
+    /// <summary>One site over HTTPS, written after <see cref="Template"/>, or null when there is none (CR-55).</summary>
+    public string? SecureTemplate { get; init; }
+
+    /// <summary>What HTTPS needs once, before every site, or null when it needs nothing.</summary>
+    public string? SecureServerTemplate { get; init; }
 }
 
 /// <summary>Resolves the declared sites of one installation.</summary>
 public sealed class DeclaredSiteSource : IDeclaredSiteSource
 {
     internal const string RootPrefix = "{root}/";
+
+    /// <summary>
+    /// From a port to its HTTPS one: 80 to 443, 8080 to 8443, 8081 to 8444. Derived, so that there
+    /// is no second port to ask for and none to disagree with.
+    /// </summary>
+    private const int SecurePortDistance = 443 - 80;
 
     private readonly PackageCatalogProvider _provider;
     private readonly IServiceEndpointSource _endpoints;
@@ -55,6 +67,11 @@ public sealed class DeclaredSiteSource : IDeclaredSiteSource
             InstallRoot = record.InstallRoot,
             Port = endpoint.Port,
             PublicFolders = sites.PublicFolders,
+            SecurePort = sites.SecureTemplate is not null && endpoint.Port + SecurePortDistance <= 65535
+                ? endpoint.Port + SecurePortDistance
+                : null,
+            SecureTemplate = sites.SecureTemplate,
+            SecureServerTemplate = sites.SecureServerTemplate,
             Runtimes = [.. declaration.DependsOn.Select(dependency => dependency.PackageId)],
             RuntimeAddress = configurationValues.GetValueOrDefault(DeclaredRuntimeAddressSource.RuntimeAddressPlaceholder),
         };

@@ -88,8 +88,8 @@ under 5 minutes, three runs out of three.
 | 1.4 | Several PHP workers per version — **done 2026-12-23**, four | M |
 | 1.5 | Recognise Laravel, WordPress and plain PHP folders automatically (CR-26) | M |
 | 1.6 | New versions without a new release — **done 2026-12-23**, read from each provider (CR-54) instead of a signed list of ours | L |
-| 1.7 | Ports 80 and 443, showing who holds them and offering a free one | M |
-| 1.8 | Local HTTPS; uninstalling must remove the trusted certificate | L |
+| 1.7 | Ports 80 and 443, showing who holds them and offering a free one — **done 2026-12-23** (CR-55) | M |
+| 1.8 | Local HTTPS — **built 2026-12-23** (CR-55). Still open: see it in a browser, and see the uninstaller remove the trusted certificate | L |
 | 1.9 | Database screen in the browser, and Mailpit, as packages | M |
 | 1.10 | Open a terminal with the project's PHP, Composer and Node | S |
 
@@ -182,7 +182,7 @@ deferred under CR-33. Apache left that list on 2026-12-22 (CR-41).
 ruled out virtual hosts and HTTPS, and `01` and `09` did not list them.
 
 **Numbering:** `21` reserved CR-43 to CR-53, but CR-43 to CR-48 have since been used for other
-questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; sites took CR-53; provider versions took CR-54; new requests start at **CR-55**.
+questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; sites took CR-53; provider versions took CR-54; HTTPS took CR-55 and CR-56 is reserved; new requests start at **CR-57**.
 
 ---
 

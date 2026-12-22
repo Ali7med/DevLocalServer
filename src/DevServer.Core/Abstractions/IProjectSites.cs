@@ -16,9 +16,11 @@ public interface IProjectSites
 {
     /// <summary>
     /// Writes the sites a Package's service is about to serve. The value says whether they
-    /// changed, in which case a service already running has to be restarted to serve them.
+    /// changed, in which case a service already <paramref name="running"/> has to be restarted
+    /// to serve them.
     /// </summary>
-    Task<OperationResult<bool>> PrepareAsync(ServiceSubject subject, CancellationToken cancellationToken = default);
+    Task<OperationResult<bool>> PrepareAsync(
+        ServiceSubject subject, bool running, CancellationToken cancellationToken = default);
 
     /// <summary>Where each Project is served. A Project without a site is absent.</summary>
     Task<IReadOnlyDictionary<ProjectId, Uri>> AddressesAsync(CancellationToken cancellationToken = default);

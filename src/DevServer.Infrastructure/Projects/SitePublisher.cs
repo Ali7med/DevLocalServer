@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text;
 using DevServer.Core.Abstractions;
@@ -13,11 +14,15 @@ internal sealed class SitePublisher : ISitePublisher
     private const string FirstPage = "index.*";
 
     private readonly IDeclarationSource _templates;
+    private readonly ILocalHttps _https;
+    private readonly IPortProbe _ports;
     private readonly ILogger<SitePublisher> _log;
 
-    public SitePublisher(IDeclarationSource templates, ILogger<SitePublisher> log)
+    public SitePublisher(IDeclarationSource templates, ILocalHttps https, IPortProbe ports, ILogger<SitePublisher> log)
     {
         _templates = templates;
+        _https = https;
+        _ports = ports;
         _log = log;
     }
 
@@ -25,6 +30,7 @@ internal sealed class SitePublisher : ISitePublisher
     public async Task<OperationResult<bool>> PublishAsync(
         DeclaredSites declared,
         IReadOnlyList<ProjectSite> sites,
+        bool running,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(declared);
@@ -39,14 +45,7 @@ internal sealed class SitePublisher : ISitePublisher
                 problems.Add(Problem.Warning(ProblemCodes.SitesNotIncluded, declared.IncludedBy));
             }
 
-            var template = await _templates.ReadTemplateAsync(declared.Template, cancellationToken).ConfigureAwait(false);
-
-            if (template is null)
-            {
-                return OperationResult<bool>.Failure(Problem.Error(ProblemCodes.SitesNotWritten, declared.Template));
-            }
-
-            var content = new StringBuilder("# Written by DevServer each time this web server starts. Changes made here are lost.\n");
+            var usable = new List<(ProjectSite Site, string Folder)>();
 
             foreach (var site in sites)
             {
@@ -57,26 +56,51 @@ internal sealed class SitePublisher : ISitePublisher
                     continue;
                 }
 
-                var values = new Dictionary<string, string>(StringComparer.Ordinal)
-                {
-                    ["root"] = Forward(declared.InstallRoot),
-                    ["port"] = declared.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    ["host"] = site.Host,
-                    ["documentRoot"] = Forward(folder),
-                    ["runtimeAddress"] = site.RuntimeAddress,
-                };
+                usable.Add((site, folder));
+            }
 
-                if (!TemplateRenderer.TryRender(template, values, out var rendered, out var unresolved))
+            var certified = usable.Count == 0
+                ? OperationResult<bool?>.Success(null)
+                : await CertifyAsync(declared, [.. usable.Select(entry => entry.Site.Host)], running, cancellationToken)
+                    .ConfigureAwait(false);
+
+            problems.AddRange(certified.Problems);
+
+            var templates = new List<(string Name, bool Once)> { (declared.Template, false) };
+
+            if (certified.Value is not null)
+            {
+                templates.Add((declared.SecureTemplate!, false));
+
+                if (declared.SecureServerTemplate is { } once)
                 {
-                    return OperationResult<bool>.Failure(Problem.Error(
-                        ProblemCodes.SitesNotWritten, declared.Template, string.Join(", ", unresolved)));
+                    templates.Insert(0, (once, true));
+                }
+            }
+
+            var content = new StringBuilder("# Written by DevServer each time this web server starts. Changes made here are lost.\n");
+
+            foreach (var (name, once) in templates)
+            {
+                if (await _templates.ReadTemplateAsync(name, cancellationToken).ConfigureAwait(false) is not { } template)
+                {
+                    return OperationResult<bool>.Failure(Problem.Error(ProblemCodes.SitesNotWritten, name));
                 }
 
-                content.Append('\n').Append(rendered);
+                foreach (var (site, folder) in once ? usable.Take(1) : usable)
+                {
+                    if (!TemplateRenderer.TryRender(template, Values(declared, site, folder), out var rendered, out var unresolved))
+                    {
+                        return OperationResult<bool>.Failure(Problem.Error(
+                            ProblemCodes.SitesNotWritten, name, string.Join(", ", unresolved)));
+                    }
+
+                    content.Append('\n').Append(rendered);
+                }
             }
 
             var text = content.ToString();
-            var changed = !File.Exists(declared.File) ||
+            var changed = certified.Value == true || !File.Exists(declared.File) ||
                 await File.ReadAllTextAsync(declared.File, cancellationToken).ConfigureAwait(false) != text;
 
             if (changed &&
@@ -98,14 +122,82 @@ internal sealed class SitePublisher : ISitePublisher
         }
     }
 
+    /// <inheritdoc />
+    public bool ServesSecurely(DeclaredSites declared)
+    {
+        ArgumentNullException.ThrowIfNull(declared);
+
+        try
+        {
+            return _https.IsOn && File.Exists(declared.File) && Mentions(File.ReadAllText(declared.File), CertificateOf(declared));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Null when the sites are served without HTTPS, otherwise whether the certificate is new.
+    /// HTTPS that cannot be had is reported and never costs the Projects their plain address.
+    /// </summary>
+    private async Task<OperationResult<bool?>> CertifyAsync(
+        DeclaredSites declared,
+        IReadOnlyCollection<string> hosts,
+        bool running,
+        CancellationToken cancellationToken)
+    {
+        if (declared is not { SecurePort: { } port, SecureTemplate: not null } || !_https.IsOn)
+        {
+            return OperationResult<bool?>.Success(null);
+        }
+
+        if (!(running && ServesSecurely(declared)) &&
+            await _ports.IsInUseAsync(port, cancellationToken).ConfigureAwait(false))
+        {
+            var holder = await _ports.DescribeListenerAsync(port, cancellationToken).ConfigureAwait(false);
+
+            return OperationResult<bool?>.SuccessWithProblems(
+                null, Problem.Warning(ProblemCodes.SitesSecurePortInUse, detail: $"{port}: {holder}"));
+        }
+
+        var certified = await _https
+            .CertifyAsync(CertificateOf(declared), KeyOf(declared), hosts, cancellationToken)
+            .ConfigureAwait(false);
+
+        return certified.IsSuccess
+            ? OperationResult<bool?>.Success(certified.Value)
+            : OperationResult<bool?>.SuccessWithProblems(
+                null, [.. certified.Problems.Select(problem => problem with { Severity = ProblemSeverity.Warning })]);
+    }
+
+    private static Dictionary<string, string> Values(DeclaredSites declared, ProjectSite site, string folder) =>
+        new(StringComparer.Ordinal)
+        {
+            ["root"] = Forward(declared.InstallRoot),
+            ["port"] = declared.Port.ToString(CultureInfo.InvariantCulture),
+            ["securePort"] = declared.SecurePort?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+            ["certificate"] = Forward(CertificateOf(declared)),
+            ["certificateKey"] = Forward(KeyOf(declared)),
+            ["host"] = site.Host,
+            ["documentRoot"] = Forward(folder),
+            ["runtimeAddress"] = site.RuntimeAddress,
+        };
+
+    private static string CertificateOf(DeclaredSites declared) => Path.ChangeExtension(declared.File, ".crt");
+
+    private static string KeyOf(DeclaredSites declared) => Path.ChangeExtension(declared.File, ".key");
+
+    private static bool Mentions(string settings, string file) =>
+        settings.Contains(Forward(file), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Whether the web server reads the file. An installation made before sites existed does not,
     /// and would go on answering with its one folder and no error.
     /// </summary>
     private static async Task<bool> IsIncludedAsync(DeclaredSites declared, CancellationToken cancellationToken) =>
         File.Exists(declared.IncludedBy) &&
-        (await File.ReadAllTextAsync(declared.IncludedBy, cancellationToken).ConfigureAwait(false))
-            .Contains(Forward(declared.File), StringComparison.OrdinalIgnoreCase);
+        Mentions(await File.ReadAllTextAsync(declared.IncludedBy, cancellationToken).ConfigureAwait(false), declared.File);
 
     /// <summary>
     /// The folder to publish, or null when it is missing or its name cannot be written: one name

@@ -25,6 +25,13 @@ public sealed record DeclaredSites
 
     public required int Port { get; init; }
 
+    /// <summary>The HTTPS port, or null when this Package cannot serve HTTPS.</summary>
+    public int? SecurePort { get; init; }
+
+    public string? SecureTemplate { get; init; }
+
+    public string? SecureServerTemplate { get; init; }
+
     /// <summary>
     /// Folders inside a Project that are published instead of the Project itself, when they
     /// are where its first page is.

@@ -48,6 +48,7 @@ public sealed class ProjectSites : IProjectSites
 
     public async Task<OperationResult<bool>> PrepareAsync(
         ServiceSubject subject,
+        bool running,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(subject);
@@ -93,7 +94,7 @@ public sealed class ProjectSites : IProjectSites
             });
         }
 
-        var published = await _publisher.PublishAsync(declared, sites, cancellationToken).ConfigureAwait(false);
+        var published = await _publisher.PublishAsync(declared, sites, running, cancellationToken).ConfigureAwait(false);
 
         problems.AddRange(published.Problems);
 
@@ -121,7 +122,9 @@ public sealed class ProjectSites : IProjectSites
                 if (await InstalledAsync(supplied, cancellationToken).ConfigureAwait(false) is { } found &&
                     _declared.Sites(found.Record, found.Values) is { } declared)
                 {
-                    addresses[project.Id] = new UriBuilder(Uri.UriSchemeHttp, hosts[project.Id], declared.Port).Uri;
+                    addresses[project.Id] = declared.SecurePort is { } secure && _publisher.ServesSecurely(declared)
+                        ? new UriBuilder(Uri.UriSchemeHttps, hosts[project.Id], secure).Uri
+                        : new UriBuilder(Uri.UriSchemeHttp, hosts[project.Id], declared.Port).Uri;
                     break;
                 }
             }

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
@@ -31,6 +32,7 @@ internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Repo
             'path' => $_SERVER['REQUEST_URI'],
             'uploaded' => $_FILES['file']['size'] ?? 0,
             'authorization' => $_SERVER['HTTP_AUTHORIZATION'] ?? '',
+            'https' => $_SERVER['HTTPS'] ?? '',
         ]);
         """;
 
@@ -55,6 +57,14 @@ internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Repo
 
         var defaultFolder = Write(Path.Combine(_paths.DataDirectory, "default"), "index.php", "default");
         var ports = FreePorts(4).Select(port => port.ToString()).ToArray();
+
+        // The browser's own ports when nothing here uses them, since those are what a user gets.
+        var probe = _services.GetRequiredService<IPortProbe>();
+
+        if (!await probe.IsInUseAsync(80, cancellationToken) && !await probe.IsInUseAsync(443, cancellationToken))
+        {
+            ports[2] = "80";
+        }
 
         Dictionary<string, string> Server(string port) => new()
         {
@@ -128,6 +138,8 @@ internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Repo
         await CheckAsync("Shop now runs on the older PHP", addresses[shopId], "shop", olderVersion, cancellationToken);
         await CheckAsync("the Arabic project is unaffected", addresses[arabicId], "arabic", olderVersion, cancellationToken);
 
+        await CheckHttpsAsync(shopId, blogId, olderVersion, cancellationToken);
+
         // Workers share one OPcache, and Windows may place it where a worker cannot. Once is not proof.
         for (var round = 1; round <= 5; round++)
         {
@@ -146,6 +158,73 @@ internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Repo
             var stopped = await _control.StopAsync(subject, cancellationToken);
             _report.Check($"stop: {subject.Installation.PackageId.Value} {subject.Installation.Version}", !stopped.IsRunning, $"{stopped.State} {Describe(stopped.Problems)}");
         }
+    }
+
+    public override async Task CleanUpAsync()
+    {
+        // The authority's key is in Windows' key store, outside the folder this run deletes.
+        await _services.GetRequiredService<ILocalHttps>().TurnOffAsync();
+        await base.CleanUpAsync();
+    }
+
+    private async Task CheckHttpsAsync(ProjectId shop, ProjectId blog, string version, CancellationToken cancellationToken)
+    {
+        var https = _services.GetRequiredService<ILocalHttps>();
+        var on = await https.TurnOnAsync(cancellationToken);
+        Require(_report.Check("HTTPS: turned on", on.IsSuccess && https.IsOn, Describe(on.Problems)));
+
+        await StartAsync("Shop with HTTPS", shop, cancellationToken);
+        await StartAsync("My Blog with HTTPS", blog, cancellationToken);
+        var addresses = await Sites.AddressesAsync(cancellationToken);
+
+        // Trusts this run's authority and nothing else, so an answer proves the whole chain.
+        using var authority = X509CertificateLoader.LoadCertificateFromFile(Path.Combine(_paths.DataDirectory, "https", "authority.cer"));
+        using var trusting = new HttpClient(new SocketsHttpHandler
+        {
+            SslOptions =
+            {
+                CertificateChainPolicy = new X509ChainPolicy
+                {
+                    TrustMode = X509ChainTrustMode.CustomRootTrust,
+                    RevocationMode = X509RevocationMode.NoCheck,
+                    CustomTrustStore = { authority },
+                },
+            },
+        });
+
+        foreach (var (name, project, id) in new[] { ("nginx", "shop", shop), ("Apache", "blog", blog) })
+        {
+            string detail;
+            var passed = false;
+
+            try
+            {
+                var answer = Parse(await trusting.GetStringAsync(new Uri(addresses[id], "page/1"), cancellationToken));
+                detail = $"{addresses[id]} {answer}";
+                passed = addresses[id].Scheme == Uri.UriSchemeHttps &&
+                    answer?.GetProperty("project").GetString() == project &&
+                    answer?.GetProperty("php").GetString() == version &&
+                    answer?.GetProperty("https").GetString() == "on";
+            }
+            catch (HttpRequestException ex)
+            {
+                detail = $"{addresses[id]} {ex.Message}";
+            }
+
+            _report.Check($"HTTPS: a trusted answer through {name}, and PHP knows it is HTTPS", passed, detail);
+
+            var stranger = await TryGetAsync(addresses[id], cancellationToken);
+            _report.Check($"HTTPS: {name} is refused where the authority is not trusted", stranger.Status == 0, stranger.Body);
+
+            var plain = new UriBuilder(addresses[id]) { Scheme = "http", Port = addresses[id].Port - 363 }.Uri;
+            await CheckAsync($"HTTPS: the http address still answers, {name}", plain, project, version, cancellationToken);
+        }
+
+        var off = await https.TurnOffAsync(cancellationToken: cancellationToken);
+        await StartAsync("Shop after turning HTTPS off", shop, cancellationToken);
+        addresses = await Sites.AddressesAsync(cancellationToken);
+        _report.Check("HTTPS: turned off again", off.IsSuccess && addresses[shop].Scheme == Uri.UriSchemeHttp, addresses[shop].ToString());
+        await CheckAsync("Shop answers without HTTPS", addresses[shop], "shop", version, cancellationToken);
     }
 
     private static string Write(string folder, string file, string name)

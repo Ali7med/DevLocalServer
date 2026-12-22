@@ -51,6 +51,9 @@ public sealed partial class PackageValue : ObservableObject
     /// </remarks>
     public required bool HasDefault { get; init; }
 
+    /// <summary>What was filled in before the user changed anything, or null.</summary>
+    public string? Suggestion { get; init; }
+
     /// <summary>
     /// What the operation will use. Starts at whatever the declaration suggested.
     /// </summary>

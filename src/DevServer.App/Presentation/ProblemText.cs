@@ -36,8 +36,15 @@ internal static class ProblemText
 
         // Strings.Get returns the key when the lookup misses. A code without text is a
         // gap to be filled, not something to show the user.
-        return string.Equals(text, key, StringComparison.Ordinal)
-            ? Strings.Get("Problem_Unknown")
+        if (string.Equals(text, key, StringComparison.Ordinal))
+        {
+            return Strings.Get("Problem_Unknown");
+        }
+
+        // Which port and which program: the one detail that is about the user's own computer
+        // and that they need in order to do anything about it.
+        return problem is { Code: ProblemCodes.ServicePortInUse or ProblemCodes.SitesSecurePortInUse, Detail: { } detail }
+            ? $"{text} ({detail})"
             : text;
     }
 

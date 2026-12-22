@@ -395,6 +395,16 @@ public static class Strings
     public static string Projects_StartFailed => Get(nameof(Projects_StartFailed));
     public static string Projects_StopFailed => Get(nameof(Projects_StopFailed));
     public static string Projects_RestartFailed => Get(nameof(Projects_RestartFailed));
+    public static string Settings_Https_Heading => Get(nameof(Settings_Https_Heading));
+    public static string Settings_Https_Description => Get(nameof(Settings_Https_Description));
+    public static string Settings_Https_On => Get(nameof(Settings_Https_On));
+    public static string Settings_Https_Off => Get(nameof(Settings_Https_Off));
+    public static string Settings_Https_TurnOn => Get(nameof(Settings_Https_TurnOn));
+    public static string Settings_Https_TurnOff => Get(nameof(Settings_Https_TurnOff));
+    public static string Settings_Https_Waiting => Get(nameof(Settings_Https_Waiting));
+    public static string Settings_Https_Refused => Get(nameof(Settings_Https_Refused));
+    public static string Settings_Https_TurnedOn => Get(nameof(Settings_Https_TurnedOn));
+    public static string Settings_Https_TurnedOff => Get(nameof(Settings_Https_TurnedOff));
     public static string Projects_Field_Address => Get(nameof(Projects_Field_Address));
     public static string Projects_NoAddress => Get(nameof(Projects_NoAddress));
     public static string Projects_OpenSite => Get(nameof(Projects_OpenSite));

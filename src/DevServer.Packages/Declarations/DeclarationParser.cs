@@ -217,6 +217,8 @@ public static class DeclarationParser
                 File = GetString(sites, "file") ?? string.Empty,
                 IncludedBy = GetString(sites, "includedBy") ?? string.Empty,
                 PublicFolders = ReadStrings(sites, "publicFolders"),
+                SecureTemplate = GetString(sites, "secureTemplate"),
+                SecureServerTemplate = GetString(sites, "secureServerTemplate"),
             }
             : null;
 

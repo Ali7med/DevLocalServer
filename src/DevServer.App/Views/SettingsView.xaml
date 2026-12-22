@@ -75,6 +75,27 @@
                 </StackPanel>
             </Border>
 
+            <!-- Local HTTPS (CR-55) -->
+            <Border Style="{StaticResource SectionCard}">
+                <StackPanel>
+                    <TextBlock Text="{x:Static res:Strings.Settings_Https_Heading}"
+                               Style="{StaticResource CardHeading}"/>
+                    <TextBlock Text="{x:Static res:Strings.Settings_Https_Description}"
+                               Style="{StaticResource BodyText}"
+                               TextWrapping="Wrap"
+                               Margin="{StaticResource Space.StackGap}"/>
+                    <TextBlock Text="{Binding HttpsState}"
+                               Style="{StaticResource FieldValue}"
+                               Margin="{StaticResource Space.StackGap}"/>
+                    <StackPanel Style="{StaticResource ActionRow}">
+                        <Button Content="{Binding HttpsAction}"
+                                Command="{Binding ToggleHttpsCommand}"
+                                Style="{StaticResource SecondaryButton}"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding HttpsMessage}" Style="{StaticResource StatusLine}"/>
+                </StackPanel>
+            </Border>
+
         </StackPanel>
     </ScrollViewer>
 </UserControl>

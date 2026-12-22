@@ -1855,6 +1855,12 @@ public static class ProblemCodes
     /// <summary>The runtime a Project's Environment supplies is not installed, or its port is unknown.</summary>
     public const string SiteRuntimeUnknown = "site.runtime_unknown";
 
+    /// <summary>Sites are served without HTTPS, because another program holds its port (CR-55).</summary>
+    public const string SitesSecurePortInUse = "sites.secure_port_in_use";
+
+    /// <summary>The local certificate authority could not be created, removed or used (CR-55).</summary>
+    public const string LocalHttpsFailed = "local_https.failed";
+
     /// <summary>A declaration's <c>sites</c> section is incomplete or leaves the installation.</summary>
     public const string DeclarationSitesInvalid = "declaration.sites_invalid";
 

@@ -192,10 +192,10 @@
                 appears and disappears under a button is the screen twitching; a gap that is
                 always there is a screen with a hole in it.
             -->
-            <DataTrigger Binding="{Binding StatusMessage}" Value="">
+            <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value="">
                 <Setter Property="Visibility" Value="Collapsed"/>
             </DataTrigger>
-            <DataTrigger Binding="{Binding StatusMessage}" Value="{x:Null}">
+            <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value="{x:Null}">
                 <Setter Property="Visibility" Value="Collapsed"/>
             </DataTrigger>
         </Style.Triggers>

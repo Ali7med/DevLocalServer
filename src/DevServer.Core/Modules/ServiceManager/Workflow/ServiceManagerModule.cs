@@ -149,14 +149,13 @@ public sealed class ServiceManagerModule : IServiceOperations
             return refusal;
         }
 
-        var prepared = await _sites.PrepareAsync(subject, cancellationToken).ConfigureAwait(false);
+        var running = entry.State == ServiceRunState.Running;
+        var prepared = await _sites.PrepareAsync(subject, running, cancellationToken).ConfigureAwait(false);
 
         if (!prepared.IsSuccess)
         {
             return Observe(subject, service, name, [.. prepared.Problems]);
         }
-
-        var running = entry.State == ServiceRunState.Running;
 
         if (running && prepared.Value)
         {

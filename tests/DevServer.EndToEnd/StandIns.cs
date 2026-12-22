@@ -71,3 +71,26 @@ internal sealed class UntouchedMachinePath : IMachinePathRegistry
     public Task<OperationResult> RemoveAsync(string directory, CancellationToken cancellationToken = default) =>
         Task.FromResult(OperationResult.Success());
 }
+
+/// <summary>
+/// Remembers what it was asked to trust. The real one changes the user's trusted certificates,
+/// and Windows would stop the run to ask about it.
+/// </summary>
+internal sealed class UntouchedTrust : ICertificateTrust
+{
+    private readonly HashSet<string> _trusted = [];
+
+    public bool IsTrusted(byte[] certificate) => _trusted.Contains(Convert.ToHexString(certificate));
+
+    public bool Trust(byte[] certificate)
+    {
+        _trusted.Add(Convert.ToHexString(certificate));
+        return true;
+    }
+
+    public bool Distrust(byte[] certificate)
+    {
+        _trusted.Remove(Convert.ToHexString(certificate));
+        return true;
+    }
+}

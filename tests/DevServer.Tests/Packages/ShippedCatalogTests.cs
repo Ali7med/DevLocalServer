@@ -460,13 +460,12 @@ public sealed class ShippedCatalogTests
     }
 
     [Fact]
-    public void No_shipped_declaration_suggests_a_port_this_application_cannot_bind()
+    public void Only_a_web_server_suggests_a_port_below_1024_and_only_the_browser_s_own()
     {
-        // CR-13: this application runs as a standard user and cannot bind below 1024. A
-        // suggestion is what most developers will accept unchanged, so suggesting a
-        // privileged port would ship a default that fails at first start — and it would
-        // fail inside the tool, with a message pointing nowhere near the file that caused
-        // it.
+        // Until 2026-12-23 this forbade every such port, because CR-13 runs this application as
+        // a standard user. Windows has no privileged ports: the end-to-end run serves on 80 and
+        // 443 without elevation (CR-55). The rest of that range still belongs to other services,
+        // and an address needs no number only on 80.
         //
         // Asserted on the suggestions rather than on the steps: `No_shipped_declaration_
         // hardcodes_a_port` above already forbids a literal inside a step, and this is the
@@ -474,7 +473,8 @@ public sealed class ShippedCatalogTests
         var catalog = PackageCatalog.Load(ShippedDocuments());
 
         var privileged = catalog.Declarations
-            .Where(declaration => declaration.Defaults.TryGetValue("port", out _))
+            .Where(declaration => declaration.Defaults.TryGetValue("port", out var port) &&
+                !(port == "80" && declaration.Type == PackageType.WebServer))
             .Select(declaration => (declaration.Id.Value, Port: declaration.Defaults["port"]))
             .Where(entry => !int.TryParse(entry.Port, out var port) || port is < 1024 or > 65535)
             .Select(entry => $"{entry.Value}: {entry.Port}")
@@ -484,16 +484,16 @@ public sealed class ShippedCatalogTests
     }
 
     [Fact]
-    public void No_two_shipped_declarations_suggest_the_same_port()
+    public void Only_web_servers_suggest_the_same_port()
     {
         // Two servers suggesting one port is a collision every user meets who installs
-        // both and accepts what they are offered — and the second one fails at start, with
-        // nothing on either screen connecting it to the first. Suggestions are shipped
-        // content, so this is decidable here rather than at runtime.
+        // both and accepts what they are offered. Installing the second one now moves it to a
+        // free port, so web servers may both ask for 80, where an address needs no number.
+        // For anything else a different number is still the better suggestion.
         var catalog = PackageCatalog.Load(ShippedDocuments());
 
         var suggested = catalog.Declarations
-            .Where(declaration => declaration.Defaults.ContainsKey("port"))
+            .Where(declaration => declaration.Defaults.ContainsKey("port") && declaration.Type != PackageType.WebServer)
             .Select(declaration => declaration.Defaults["port"])
             .ToArray();
 

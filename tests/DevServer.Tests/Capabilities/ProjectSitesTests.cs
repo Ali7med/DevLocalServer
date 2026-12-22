@@ -33,7 +33,7 @@ public sealed class ProjectSitesTests
         await AddAsync("shop", "old");
         await AddAsync("blog", "new");
 
-        await Sites().PrepareAsync(await SubjectAsync("web"));
+        await Sites().PrepareAsync(await SubjectAsync("web"), running: false);
 
         Assert.Equal(
             [("blog.localhost", "127.0.0.1:9002"), ("shop.localhost", "127.0.0.1:9001")],
@@ -50,7 +50,7 @@ public sealed class ProjectSitesTests
         await AddAsync("elsewhere", "other");
         await AddAsync("unassigned", null);
 
-        await Sites().PrepareAsync(await SubjectAsync("web"));
+        await Sites().PrepareAsync(await SubjectAsync("web"), running: false);
 
         Assert.Equal("served", Assert.Single(_publisher.Sites).ProjectName);
     }
@@ -62,7 +62,7 @@ public sealed class ProjectSitesTests
         _environments.With("static", "Static", ("web", "1.0"));
         await AddAsync("site", "static");
 
-        await Sites().PrepareAsync(await SubjectAsync("web"));
+        await Sites().PrepareAsync(await SubjectAsync("web"), running: false);
 
         Assert.Equal("127.0.0.1:9000", Assert.Single(_publisher.Sites).RuntimeAddress);
     }
@@ -74,7 +74,7 @@ public sealed class ProjectSitesTests
         _environments.With("broken", "Broken", ("web", "1.0"), ("runtime", "8.1"));
         await AddAsync("shop", "broken");
 
-        var prepared = await Sites().PrepareAsync(await SubjectAsync("web"));
+        var prepared = await Sites().PrepareAsync(await SubjectAsync("web"), running: false);
 
         Assert.True(prepared.IsSuccess);
         Assert.Empty(_publisher.Sites);
@@ -90,7 +90,7 @@ public sealed class ProjectSitesTests
         var project = await AddAsync("shop", "e");
         _settings.Values[project.Id] = new Dictionary<string, string> { [ProjectSites.PublicFolderKey] = "web/root" };
 
-        await Sites().PrepareAsync(await SubjectAsync("web"));
+        await Sites().PrepareAsync(await SubjectAsync("web"), running: false);
 
         Assert.Equal("web/root", Assert.Single(_publisher.Sites).PublicFolder);
     }
@@ -100,7 +100,7 @@ public sealed class ProjectSitesTests
     {
         await InstallAsync("runtime", "8.3", "9001");
 
-        var prepared = await Sites().PrepareAsync(await SubjectAsync("runtime"));
+        var prepared = await Sites().PrepareAsync(await SubjectAsync("runtime"), running: false);
 
         Assert.True(prepared.IsSuccess);
         Assert.False(prepared.Value);
@@ -121,6 +121,10 @@ public sealed class ProjectSitesTests
 
         Assert.Equal("http://shop.localhost:8081/", Assert.Single(addresses).Value.AbsoluteUri);
         Assert.True(addresses.ContainsKey(shop.Id));
+
+        // The browser's own ports are left out of an address.
+        _publisher.Secure = true;
+        Assert.Equal("https://shop.localhost/", Assert.Single(await Sites().AddressesAsync()).Value.AbsoluteUri);
     }
 
     private async Task InstallAsync(string package, string version, string port)
@@ -181,6 +185,7 @@ public sealed class ProjectSitesTests
                 IncludedBy = Path.Combine(record.InstallRoot, "main.conf"),
                 InstallRoot = record.InstallRoot,
                 Port = int.Parse(configurationValues["port"]),
+                SecurePort = 443,
                 Runtimes = [PackageId.TryCreate("runtime", out var id) ? id.Value : default],
                 RuntimeAddress = configurationValues.GetValueOrDefault("runtimeAddress"),
             };
@@ -218,8 +223,12 @@ public sealed class ProjectSitesTests
 
         public int Calls { get; private set; }
 
+        public bool Secure { get; set; }
+
+        public bool ServesSecurely(DeclaredSites declared) => Secure;
+
         public Task<OperationResult<bool>> PublishAsync(
-            DeclaredSites declared, IReadOnlyList<ProjectSite> sites, CancellationToken cancellationToken = default)
+            DeclaredSites declared, IReadOnlyList<ProjectSite> sites, bool running, CancellationToken cancellationToken = default)
         {
             Calls++;
             Sites = sites;

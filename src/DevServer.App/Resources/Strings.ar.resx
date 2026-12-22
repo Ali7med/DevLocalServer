@@ -2000,4 +2000,40 @@
   <data name="Problem_DeclarationSitesInvalid" xml:space="preserve">
     <value>يصف تعريف إحدى الحزم مواقع المشاريع بشكل غير صحيح.</value>
   </data>
+  <data name="Settings_Https_Heading" xml:space="preserve">
+    <value>HTTPS للمواقع المحلية</value>
+  </data>
+  <data name="Settings_Https_Description" xml:space="preserve">
+    <value>يفتح مشاريعك على https://‎ دون تحذير من المتصفح. ينشئ DevServer شهادة على هذا الحاسوب ويطلب منك Windows الوثوق بها. تعمل الشهادة للعناوين المحلية فقط مثل shop.localhost، ولا تعمل أبداً للمواقع الحقيقية. إزالة DevServer تزيلها.</value>
+  </data>
+  <data name="Settings_Https_On" xml:space="preserve">
+    <value>مفعّل</value>
+  </data>
+  <data name="Settings_Https_Off" xml:space="preserve">
+    <value>متوقف</value>
+  </data>
+  <data name="Settings_Https_TurnOn" xml:space="preserve">
+    <value>تفعيل HTTPS</value>
+  </data>
+  <data name="Settings_Https_TurnOff" xml:space="preserve">
+    <value>إيقاف HTTPS</value>
+  </data>
+  <data name="Settings_Https_Waiting" xml:space="preserve">
+    <value>يطلب منك Windows التأكيد. قد تكون نافذته خلف هذه النافذة.</value>
+  </data>
+  <data name="Settings_Https_Refused" xml:space="preserve">
+    <value>لم يتغيّر شيء لأنك اخترت لا.</value>
+  </data>
+  <data name="Settings_Https_TurnedOn" xml:space="preserve">
+    <value>تم تفعيل HTTPS. شغّل مشروعك من جديد لاستخدامه. إن كان متصفحك مفتوحاً فأغلقه ثم افتحه.</value>
+  </data>
+  <data name="Settings_Https_TurnedOff" xml:space="preserve">
+    <value>تم إيقاف HTTPS وأُزيلت الشهادة. تعود مشاريعك إلى http://‎ بعد تشغيلها التالي.</value>
+  </data>
+  <data name="Problem_SitesSecurePortInUse" xml:space="preserve">
+    <value>تعمل مواقعك عبر http://‎ فقط، لأن برنامجاً آخر يستخدم منفذ HTTPS.</value>
+  </data>
+  <data name="Problem_LocalHttpsFailed" xml:space="preserve">
+    <value>تعذّر إنشاء شهادة HTTPS المحلية أو تغييرها.</value>
+  </data>
 </root>

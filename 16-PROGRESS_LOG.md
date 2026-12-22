@@ -4207,3 +4207,22 @@ tagged 8.4.13 without an 8.4.12; both were read correctly.
 
 **Not covered:** the machine-wide `PATH`, written by the elevated helper, still has its variables
 replaced. An update offers the newest version of all, which can be a new release line.
+
+---
+
+# 2026-12-23 — addresses without a number, and HTTPS
+
+**Decision:** CR-55 · **Suite:** 1688/1688, 0 warnings · **Roadmap:** `22`, 1.7 and 1.8
+
+**`https://shop.localhost/` answers**, on the real ports 80 and 443, without administrator rights.
+The `--sites` run now has 56 checks. A client that trusts only the run's own authority gets an
+answer through nginx and through Apache, PHP knows the request is HTTPS, the plain address still
+works, and a client that does not trust the authority is refused.
+
+**The authority cannot vouch for a real site.** A test signs `example.com` with it, and Windows
+refuses the result. Its key cannot be exported, and a refusal in Windows' question leaves nothing.
+
+**Corrected:** two tests and CR-13 said a standard user cannot use port 80. Windows allows it.
+
+**Not proven:** Windows' own question and a browser's padlock, because both need the user's trusted
+certificates to change; the switch in the application's window; and removal by the uninstaller.

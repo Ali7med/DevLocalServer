@@ -32,8 +32,8 @@ ServerRoot "{root}"
 
 # The port the developer chose, on the loopback interface only.
 #
-# Not 80, because CR-13 runs this application as a standard user and nothing declared here
-# may need privilege to start. Not every interface, because this is a local development
+# Windows lets a standard user take any free port, 80 included. Not every interface,
+# because this is a local development
 # environment (Rule 7): a server reachable from the network is a capability nothing in `01`
 # asks for and a risk the developer did not choose.
 Listen 127.0.0.1:{port}

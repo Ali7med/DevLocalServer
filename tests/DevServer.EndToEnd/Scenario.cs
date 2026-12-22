@@ -92,7 +92,7 @@ internal class Scenario : IAsyncDisposable
     }
 
     /// <summary>Removes everything installed, whatever happened before, and checks nothing is left.</summary>
-    public async Task CleanUpAsync()
+    public virtual async Task CleanUpAsync()
     {
         foreach (var subject in Enumerable.Reverse(_installed))
         {
@@ -160,6 +160,7 @@ internal class Scenario : IAsyncDisposable
         services.AddSingleton<IApprovalService, ApproveEverything>();
         services.AddSingleton<IUserPathRegistry, UntouchedUserPath>();
         services.AddSingleton<IMachinePathRegistry, UntouchedMachinePath>();
+        services.AddSingleton<ICertificateTrust, UntouchedTrust>();
 
         services.AddInfrastructure();
         services.AddPackageDefinitions();

@@ -56,6 +56,15 @@ public partial class App : Application
     private const string ShutdownArgument = "--shutdown";
 
     /// <summary>
+    /// Removes the local HTTPS certificate instead of starting. The uninstaller's, because the
+    /// certificate would otherwise outlive the application (CR-55).
+    /// </summary>
+    private const string RemoveHttpsArgument = "--remove-https";
+
+    /// <summary>With the argument above: nobody is there to answer Windows' question.</summary>
+    private const string UnattendedArgument = "--unattended";
+
+    /// <summary>
     /// How long shutdown waits for any one stage before reporting it and moving on
     /// (14-SOLUTION_ARCHITECTURE.md §15.3 rule 4 — bounded, never hanging).
     /// </summary>
@@ -93,6 +102,13 @@ public partial class App : Application
         if (e.Args.Contains(ShutdownArgument, StringComparer.OrdinalIgnoreCase))
         {
             Shutdown(await CloseEverythingAsync().ConfigureAwait(true) ? 0 : 1);
+            return;
+        }
+
+        if (e.Args.Contains(RemoveHttpsArgument, StringComparer.OrdinalIgnoreCase))
+        {
+            Shutdown(await RemoveHttpsAsync(
+                mayAsk: !e.Args.Contains(UnattendedArgument, StringComparer.OrdinalIgnoreCase)).ConfigureAwait(true) ? 0 : 1);
             return;
         }
 
@@ -148,6 +164,32 @@ public partial class App : Application
         }
 
         window.Activate();
+    }
+
+    /// <summary>Removes the local HTTPS certificate and its key. True also when there was none.</summary>
+    private static async Task<bool> RemoveHttpsAsync(bool mayAsk)
+    {
+        var paths = new AppPaths();
+        LoggingBootstrapper.Initialize(paths.LogDirectory);
+
+        try
+        {
+            await using var services = new ServiceCollection()
+                .AddSingleton<IAppPaths>(paths)
+                .AddInfrastructure()
+                .BuildServiceProvider();
+
+            return (await services.GetRequiredService<ILocalHttps>().TurnOffAsync(mayAsk).ConfigureAwait(true)).IsSuccess;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "The local HTTPS certificate could not be removed");
+            return false;
+        }
+        finally
+        {
+            await Log.CloseAndFlushAsync().ConfigureAwait(true);
+        }
     }
 
     /// <summary>

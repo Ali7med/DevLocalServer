@@ -183,9 +183,25 @@ begin
   end;
 end;
 
+// The certificate for local HTTPS must not outlive DevServer. Windows asks the user about it, so
+// a silent uninstallation only destroys its key: what stays trusted can then never sign anything.
+procedure RemoveLocalHttps();
+var
+  ExitCode: Integer;
+  Arguments: String;
+begin
+  Arguments := '--remove-https';
+  if UninstallSilent() then
+    Arguments := Arguments + ' --unattended';
+  if FileExists(ExpandConstant('{app}\{#AppExeName}')) then
+    Exec(ExpandConstant('{app}\{#AppExeName}'), Arguments, '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
+end;
+
 function InitializeUninstall(): Boolean;
 begin
   Result := CloseDevServer();
   if not Result then
-    SuppressibleMsgBox('DevServer or one of its services is still running. Stop them in DevServer, then try again.', mbError, MB_OK, IDOK);
+    SuppressibleMsgBox('DevServer or one of its services is still running. Stop them in DevServer, then try again.', mbError, MB_OK, IDOK)
+  else
+    RemoveLocalHttps();
 end;

@@ -45,6 +45,8 @@ With `--sites` it proves this instead, in about 25 seconds once cached:
 - A `public` folder, an Arabic name, page addresses through `.htaccess`, and large uploads work.
 - Files such as `.env` and `.git/config` are not given out.
 - Changing one project's PHP version changes only that project.
+- With HTTPS on, the sites answer to a client that trusts the run's own authority, and to no other.
+  Windows' trusted certificates are not touched. Ports 80 and 443 are used when they are free.
 - A page answers while three slow ones run, and PHP restarts five times under load.
 
 Everything is composed as the application composes it, except the approval prompt, which always

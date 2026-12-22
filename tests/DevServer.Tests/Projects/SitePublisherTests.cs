@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.Projects;
@@ -11,18 +12,24 @@ namespace DevServer.Tests.Projects;
 public sealed class SitePublisherTests : IDisposable
 {
     private readonly TemporaryDirectory _directory = new();
-    private readonly SitePublisher _publisher = new(new OneTemplate(), NullLogger<SitePublisher>.Instance);
+    private readonly FakeLocalHttps _https = new();
+    private readonly SitePublisher _publisher;
     private readonly DeclaredSites _declared;
 
     public SitePublisherTests()
     {
+        _publisher = Publisher();
+
         _declared = new DeclaredSites
         {
             Template = "site.template",
             File = _directory.File("sites.conf"),
             IncludedBy = _directory.File("main.conf"),
             InstallRoot = _directory.Path,
-            Port = 8081,
+            Port = 80,
+            SecurePort = 443,
+            SecureTemplate = "secure.template",
+            SecureServerTemplate = "once.template",
             PublicFolders = ["public"],
         };
 
@@ -36,9 +43,9 @@ public sealed class SitePublisherTests : IDisposable
     {
         var site = Site(Folder("shop"));
 
-        Assert.True((await _publisher.PublishAsync(_declared, [site])).Value);
-        Assert.False((await _publisher.PublishAsync(_declared, [site])).Value);
-        Assert.True((await _publisher.PublishAsync(_declared, [])).Value);
+        Assert.True((await _publisher.PublishAsync(_declared, [site], running: false)).Value);
+        Assert.False((await _publisher.PublishAsync(_declared, [site], running: false)).Value);
+        Assert.True((await _publisher.PublishAsync(_declared, [], running: false)).Value);
         Assert.DoesNotContain("shop.localhost", Written(), StringComparison.Ordinal);
     }
 
@@ -49,7 +56,7 @@ public sealed class SitePublisherTests : IDisposable
         File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(project, "public")).FullName, "index.php"), "");
         File.WriteAllText(Path.Combine(project, ".env"), "secret");
 
-        await _publisher.PublishAsync(_declared, [Site(project)]);
+        await _publisher.PublishAsync(_declared, [Site(project)], running: false);
 
         Assert.Contains("/app/public|", Written(), StringComparison.Ordinal);
     }
@@ -61,7 +68,7 @@ public sealed class SitePublisherTests : IDisposable
         File.WriteAllText(Path.Combine(project, "index.php"), "");
         File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(project, "public")).FullName, "index.html"), "");
 
-        await _publisher.PublishAsync(_declared, [Site(project)]);
+        await _publisher.PublishAsync(_declared, [Site(project)], running: false);
 
         Assert.Contains("/blog|", Written(), StringComparison.Ordinal);
     }
@@ -78,7 +85,7 @@ public sealed class SitePublisherTests : IDisposable
         Directory.CreateDirectory(Path.Combine(project, "web"));
         Folder("shop-secret");
 
-        var result = await _publisher.PublishAsync(_declared, [Site(project) with { PublicFolder = chosen }]);
+        var result = await _publisher.PublishAsync(_declared, [Site(project) with { PublicFolder = chosen }], running: false);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(served, Written().Contains("shop.localhost", StringComparison.Ordinal));
@@ -94,7 +101,8 @@ public sealed class SitePublisherTests : IDisposable
                 Site(_directory.File("deleted")) with { ProjectName = "deleted" },
                 Site(Folder("us$er")) with { ProjectName = "dollar" },
                 Site(Folder("fine")) with { Host = "fine.localhost" },
-            ]);
+            ],
+            running: false);
 
         Assert.Equal(["deleted", "dollar"], result.Problems.Select(problem => problem.Component));
         Assert.All(result.Problems, problem => Assert.Equal(ProblemCodes.SiteFolderUnusable, problem.Code));
@@ -107,12 +115,77 @@ public sealed class SitePublisherTests : IDisposable
     {
         File.WriteAllText(_declared.IncludedBy, "nothing about sites");
 
-        var without = await _publisher.PublishAsync(_declared, []);
-        var with = await _publisher.PublishAsync(_declared, [Site(Folder("shop"))]);
+        var without = await _publisher.PublishAsync(_declared, [], running: false);
+        var with = await _publisher.PublishAsync(_declared, [Site(Folder("shop"))], running: false);
 
         Assert.Empty(without.Problems);
         Assert.Equal(ProblemCodes.SitesNotIncluded, Assert.Single(with.Problems).Code);
     }
+
+    [Fact]
+    public async Task Https_is_added_beside_the_plain_address_once_it_is_on()
+    {
+        IReadOnlyList<ProjectSite> sites = [Site(Folder("shop")), Site(Folder("blog")) with { Host = "blog.localhost" }];
+
+        await _publisher.PublishAsync(_declared, sites, running: false);
+        Assert.False(_publisher.ServesSecurely(_declared));
+
+        _https.IsOn = true;
+        var changed = await _publisher.PublishAsync(_declared, sites, running: false);
+
+        Assert.True(changed.Value);
+        Assert.True(_publisher.ServesSecurely(_declared));
+        Assert.Equal(["shop.localhost", "blog.localhost"], _https.Certified);
+        Assert.Single(Regex.Matches(Written(), "once 443"));
+        Assert.Equal(2, Regex.Matches(Written(), @"secure \S+ 443 \S+/sites\.crt").Count);
+        Assert.Contains("blog.localhost|80|", Written(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_renewed_certificate_counts_as_a_change()
+    {
+        _https.IsOn = true;
+        var site = Site(Folder("shop"));
+        await _publisher.PublishAsync(_declared, [site], running: false);
+
+        _https.Renews = false;
+        Assert.False((await _publisher.PublishAsync(_declared, [site], running: true)).Value);
+
+        _https.Renews = true;
+        Assert.True((await _publisher.PublishAsync(_declared, [site], running: true)).Value);
+    }
+
+    [Fact]
+    public async Task Another_program_on_the_https_port_costs_https_and_not_the_site()
+    {
+        _https.IsOn = true;
+        var publisher = Publisher(new FakePortProbe { InUse = [443], Listener = "somebody" });
+
+        var result = await publisher.PublishAsync(_declared, [Site(Folder("shop"))], running: false);
+
+        Assert.True(result.IsSuccess);
+        var problem = Assert.Single(result.Problems);
+        Assert.Equal((ProblemCodes.SitesSecurePortInUse, "443: somebody"), (problem.Code, problem.Detail));
+        Assert.Contains("shop.localhost|80|", Written(), StringComparison.Ordinal);
+        Assert.False(publisher.ServesSecurely(_declared));
+    }
+
+    [Fact]
+    public async Task The_web_server_itself_holding_the_https_port_is_not_a_conflict()
+    {
+        _https.IsOn = true;
+        var site = Site(Folder("shop"));
+        await _publisher.PublishAsync(_declared, [site], running: false);
+
+        var publisher = Publisher(new FakePortProbe { InUse = [443] });
+        var result = await publisher.PublishAsync(_declared, [site], running: true);
+
+        Assert.Empty(result.Problems);
+        Assert.True(publisher.ServesSecurely(_declared));
+    }
+
+    private SitePublisher Publisher(FakePortProbe? ports = null) =>
+        new(new OneTemplate(), _https, ports ?? new FakePortProbe(), NullLogger<SitePublisher>.Instance);
 
     private string Folder(string name) => Directory.CreateDirectory(_directory.File(name)).FullName;
 
@@ -129,7 +202,12 @@ public sealed class SitePublisherTests : IDisposable
     private sealed class OneTemplate : IDeclarationSource
     {
         public Task<string?> ReadTemplateAsync(string name, CancellationToken cancellationToken = default) =>
-            Task.FromResult<string?>("{host}|{port}|{documentRoot}|{runtimeAddress}\n");
+            Task.FromResult<string?>(name switch
+            {
+                "secure.template" => "secure {host} {securePort} {certificate} {certificateKey}\n",
+                "once.template" => "once {securePort}\n",
+                _ => "{host}|{port}|{documentRoot}|{runtimeAddress}\n",
+            });
 
         public Task<IReadOnlyDictionary<string, string>> ReadAllAsync(CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();

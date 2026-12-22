@@ -1,0 +1,5 @@
+# HTTPS, once for all sites.
+<IfModule !ssl_module>
+    LoadModule ssl_module modules/mod_ssl.so
+</IfModule>
+Listen 127.0.0.1:{securePort} https

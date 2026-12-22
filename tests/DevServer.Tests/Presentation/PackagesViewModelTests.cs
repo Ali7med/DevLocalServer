@@ -73,7 +73,8 @@ public sealed class PackagesViewModelTests
         FakeMachinePathRegistry? machinePath = null,
         FakeNavigationService? navigation = null,
         FakeDeclaredRuntimeAddressSource? runtimeAddresses = null,
-        FakeProviderReleases? releases = null) =>
+        FakeProviderReleases? releases = null,
+        FakePortProbe? ports = null) =>
         new(
             repositories ?? new FakeRepositoryOperations(),
             packages ?? new FakePackageOperations(),
@@ -82,6 +83,7 @@ public sealed class PackagesViewModelTests
             runtimeAddresses ?? new FakeDeclaredRuntimeAddressSource(),
             versions ?? new FakeVersionManager(),
             configuration ?? new FakePackageConfigurationStore(),
+            ports ?? new FakePortProbe(),
             new ScreenPaths(),
             settings ?? new FakeApplicationSettingsService(),
             userPath ?? new FakeUserPathRegistry(),
@@ -738,14 +740,18 @@ public sealed class PackagesViewModelTests
     }
 
     [Theory]
-    [InlineData("9000", "9001")]
-    [InlineData("9500", "9500")]
-    public async Task A_second_version_is_installed_on_a_port_of_its_own(string asked, string used)
+    [InlineData("9000", "9000", null, "9001")]   // the other version has it
+    [InlineData("9000", "9500", null, "9500")]
+    [InlineData("80", null, null, "80")]
+    [InlineData("80", null, 80, "8080")]         // another program has the suggested one
+    [InlineData("80", "80", null, "8080")]
+    [InlineData("80", "8085", 8085, "8085")]     // typed by the user, who may be about to free it
+    public async Task A_taken_port_is_replaced_before_installing(string suggested, string? typed, int? held, string used)
     {
         var (repositories, packages, versions) = Installed("php", "8.3.14");
         var planner = new FakePackageOperationPlanner
         {
-            Requires = new DeclaredValues { Values = [new DeclaredValue { Name = "port", DefaultValue = "9000" }], RequiresDataDirectory = false },
+            Requires = new DeclaredValues { Values = [new DeclaredValue { Name = "port", DefaultValue = suggested }], RequiresDataDirectory = false },
         };
 
         var installing = new FakePackageOperations
@@ -759,10 +765,12 @@ public sealed class PackagesViewModelTests
             }),
         };
 
-        var screen = Screen(repositories, installing, planner, versions, InstalledOnPort("9000"));
+        var ports = new FakePortProbe { InUse = held is { } port ? [port] : [] };
+        var installedOn = suggested == typed ? suggested : "7000";
+        var screen = Screen(repositories, installing, planner, versions, InstalledOnPort(installedOn), ports: ports);
 
         await screen.LoadCommand.ExecuteAsync(null);
-        Assert.Single(screen.RequiredValues).Text = asked;
+        Assert.Single(screen.RequiredValues).Text = typed ?? suggested;
         await screen.InstallCommand.ExecuteAsync(null);
 
         Assert.Equal(used, Assert.Single(planner.Installs).SuppliedValues["port"]);

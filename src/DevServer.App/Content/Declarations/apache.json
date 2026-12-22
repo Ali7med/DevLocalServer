@@ -44,14 +44,16 @@
   },
 
   "defaults": {
-    "port": "8080"
+    "port": "80"
   },
 
   "sites": {
     "template": "apache-site.conf.template",
     "file": "{root}/conf/sites.conf",
     "includedBy": "{root}/conf/httpd.conf",
-    "publicFolders": ["public"]
+    "publicFolders": ["public"],
+    "secureTemplate": "apache-site-secure.conf.template",
+    "secureServerTemplate": "apache-secure.conf.template"
   },
 
   "operations": {

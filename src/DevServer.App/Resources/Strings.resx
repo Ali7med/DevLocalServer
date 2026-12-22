@@ -2083,4 +2083,40 @@
   <data name="Problem_DeclarationSitesInvalid" xml:space="preserve">
     <value>A package definition describes its project sites incorrectly.</value>
   </data>
+  <data name="Settings_Https_Heading" xml:space="preserve">
+    <value>HTTPS for local sites</value>
+  </data>
+  <data name="Settings_Https_Description" xml:space="preserve">
+    <value>Opens your projects at https:// without a browser warning. DevServer creates a certificate on this computer and Windows asks you to trust it. The certificate works only for local addresses such as shop.localhost, never for real websites. Uninstalling DevServer removes it.</value>
+  </data>
+  <data name="Settings_Https_On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Settings_Https_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Settings_Https_TurnOn" xml:space="preserve">
+    <value>Turn on HTTPS</value>
+  </data>
+  <data name="Settings_Https_TurnOff" xml:space="preserve">
+    <value>Turn off HTTPS</value>
+  </data>
+  <data name="Settings_Https_Waiting" xml:space="preserve">
+    <value>Windows is asking you to confirm. Its window may be behind this one.</value>
+  </data>
+  <data name="Settings_Https_Refused" xml:space="preserve">
+    <value>Nothing was changed, because you chose No.</value>
+  </data>
+  <data name="Settings_Https_TurnedOn" xml:space="preserve">
+    <value>HTTPS is on. Start your project again to use it. If your browser is open, close and reopen it.</value>
+  </data>
+  <data name="Settings_Https_TurnedOff" xml:space="preserve">
+    <value>HTTPS is off and the certificate is gone. Your projects use http:// again after their next start.</value>
+  </data>
+  <data name="Problem_SitesSecurePortInUse" xml:space="preserve">
+    <value>Your sites work over http:// only, because another program is using the HTTPS port.</value>
+  </data>
+  <data name="Problem_LocalHttpsFailed" xml:space="preserve">
+    <value>The certificate for local HTTPS could not be created or changed.</value>
+  </data>
 </root>

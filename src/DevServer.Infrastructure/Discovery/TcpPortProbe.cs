@@ -55,6 +55,15 @@ internal sealed class TcpPortProbe : IPortProbe
             return Task.FromResult<string?>(null);
         }
 
+        // The program is what the user can act on. The address is what is left when Windows does
+        // not say who it is.
+        var owners = TcpListenerTable.OwnersOf(port);
+
+        if (owners.Count > 0)
+        {
+            return Task.FromResult<string?>(string.Join(", ", owners));
+        }
+
         var described = string.Join(
             ", ",
             listeners.Select(endpoint => endpoint.Address.ToString()).Distinct(StringComparer.Ordinal));

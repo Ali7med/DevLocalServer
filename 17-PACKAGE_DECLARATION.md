@@ -499,7 +499,8 @@ Optional, for a web server that can serve one site per Project (`14` CR-53):
   "template": "nginx-site.conf.template",
   "file": "{root}/conf/sites.conf",
   "includedBy": "{root}/conf/nginx.conf",
-  "publicFolders": ["public"]
+  "publicFolders": ["public"],
+  "secureTemplate": "nginx-site-secure.conf.template"
 }
 ```
 
@@ -507,6 +508,11 @@ Optional, for a web server that can serve one site per Project (`14` CR-53):
 `runtimeAddress`. Every site is written to `file`, which the settings in `includedBy` must read.
 Both start with `{root}/`. `publicFolders` are published instead of the Project's folder when only
 they hold a first page. The port is the one the service's `readiness` names.
+
+`secureTemplate` describes the same site over HTTPS and is written after `template` once the user
+turned HTTPS on (CR-55). It is also given `securePort`, `certificate` and `certificateKey`.
+`secureServerTemplate`, when present, is written once before every site, for a server that needs
+something said once.
 
 ## 3.7 Updates
 

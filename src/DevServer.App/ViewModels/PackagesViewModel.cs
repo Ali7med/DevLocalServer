@@ -76,10 +76,14 @@ public sealed partial class PackagesViewModel : ObservableObject
     private readonly IPackageOperationPlanner _planner;
     private readonly IProviderReleases _releases;
     private readonly IDeclaredRuntimeAddressSource _runtimeAddresses;
+    /// <summary>The value every service declares its port under.</summary>
+    private const string PortName = "port";
+
     private readonly IVersionManager _versions;
 
     /// <summary>The selected installed version's own configuration (T-306; CR-5).</summary>
     private readonly IPackageConfigurationStore _configuration;
+    private readonly IPortProbe _ports;
 
     private readonly IAppPaths _paths;
 
@@ -422,6 +426,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         IDeclaredRuntimeAddressSource runtimeAddresses,
         IVersionManager versionManager,
         IPackageConfigurationStore configuration,
+        IPortProbe ports,
         IAppPaths paths,
         IApplicationSettingsService settings,
         IUserPathRegistry userPath,
@@ -439,6 +444,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         _runtimeAddresses = runtimeAddresses;
         _versions = versionManager;
         _configuration = configuration;
+        _ports = ports;
         _paths = paths;
         _settings = settings;
         _log = log;
@@ -777,7 +783,7 @@ public sealed partial class PackagesViewModel : ObservableObject
                         [.. DependencyProblems(dependencyReport)]);
                 }
 
-                await AvoidPortOfAnotherVersionAsync(row.PackageId, token).ConfigureAwait(true);
+                await ChooseFreePortAsync(token).ConfigureAwait(true);
 
                 var planned = _planner.PlanInstall(new InstallPlanRequest
                 {
@@ -1736,6 +1742,7 @@ public sealed partial class PackagesViewModel : ObservableObject
                         // change before they approve anything is the difference between a
                         // default and a value nobody chose (`14` CR-13).
                         Text = suggestion ?? string.Empty,
+                        Suggestion = suggestion,
                     };
 
                     field.PropertyChanged += OnRequiredValueChanged;
@@ -1779,42 +1786,56 @@ public sealed partial class PackagesViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Moves the port on when another version of this Package already has it (CR-53).
+    /// Replaces a port that is already taken with one that is free (CR-53, `22` 1.7).
     /// </summary>
     /// <remarks>
-    /// Two versions run together, each for its own Projects, and the second would be refused
-    /// the port it was installed with. The field changes too, so the choice can be seen.
+    /// Taken by any installed Package, running or not, because two of them would refuse each
+    /// other the day both are started. Taken by another program only when the port is the
+    /// suggested one: a port the user typed is theirs to clear. The field changes too, so the
+    /// choice can be seen.
     /// </remarks>
-    private async Task AvoidPortOfAnotherVersionAsync(PackageId packageId, CancellationToken cancellationToken)
+    private async Task ChooseFreePortAsync(CancellationToken cancellationToken)
     {
-        const string portName = "port";
-
-        if (RequiredValues.FirstOrDefault(value => value.Name == portName) is not { } field ||
+        if (RequiredValues.FirstOrDefault(value => value.Name == PortName) is not { } field ||
             !int.TryParse(field.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var port))
         {
             return;
         }
 
-        var taken = new HashSet<string>(StringComparer.Ordinal);
+        var suggested = field.Text == field.Suggestion;
+        var installed = await PortsOfInstalledPackagesAsync(cancellationToken).ConfigureAwait(true);
 
-        foreach (var record in await _versions.InstalledAsync(packageId, cancellationToken).ConfigureAwait(true))
+        while (port < 65535 &&
+            (installed.Contains(port) || (suggested && await _ports.IsInUseAsync(port, cancellationToken).ConfigureAwait(true))))
         {
-            var read = await _configuration
-                .ReadAsync(packageId, record.Version, record.InstallRoot, cancellationToken)
-                .ConfigureAwait(true);
-
-            if (read.Value?.Values.GetValueOrDefault(portName) is { } used)
-            {
-                taken.Add(used.Trim());
-            }
-        }
-
-        while (taken.Contains(port.ToString(CultureInfo.InvariantCulture)))
-        {
-            port++;
+            // Below 1024 every number belongs to some other service, so 81 is not the next best to 80.
+            port = port < 1024 ? 8080 : port + 1;
         }
 
         field.Text = port.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private async Task<HashSet<int>> PortsOfInstalledPackagesAsync(CancellationToken cancellationToken)
+    {
+        var ports = new HashSet<int>();
+
+        foreach (var row in Packages.Where(row => row.HasInstalledVersions).ToArray())
+        {
+            foreach (var record in await _versions.InstalledAsync(row.PackageId, cancellationToken).ConfigureAwait(true))
+            {
+                var read = await _configuration
+                    .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
+                    .ConfigureAwait(true);
+
+                if (int.TryParse(
+                    read.Value?.Values.GetValueOrDefault(PortName), NumberStyles.Integer, CultureInfo.InvariantCulture, out var port))
+                {
+                    ports.Add(port);
+                }
+            }
+        }
+
+        return ports;
     }
 
     /// <summary>What the user has decided, keyed as the plan requests carry it.</summary>

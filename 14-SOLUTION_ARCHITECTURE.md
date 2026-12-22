@@ -2615,10 +2615,10 @@ What the application may do:
 | Area | Permitted | Not permitted |
 |---|---|---|
 | Install locations | The user's own application data and a user-chosen download location | The installation directory, `Program Files`, anything machine-wide |
-| Ports | Above 1024 only; defaults chosen accordingly | 80, 443 or any port below 1024 |
+| Ports | Any free port, 80 and 443 included: Windows has no privileged ports (corrected 2026-12-23, CR-55) | A port another program holds |
 | Services | Child processes owned by the session that started them | Registering Windows services |
 | Registry | `HKEY_CURRENT_USER` only, and only if a Package declares it | `HKEY_LOCAL_MACHINE`, machine environment variables |
-| System files | None | The hosts file, firewall rules, certificate stores |
+| System files | One certificate in the user's own trusted list, and only when they turn on local HTTPS (CR-55) | The hosts file, firewall rules, any other certificate |
 
 Why this answer and not the alternative:
 
@@ -3993,6 +3993,36 @@ that names another server is dropped.
 in `provider-releases.json`, so it is offered offline. A version that cannot be verified yet gives
 way to the one before it. An installed version stays listed, because a repair downloads it again.
 
+## CR-55 — ports 80 and 443, and local HTTPS
+
+Built 2026-12-23, carrying out CR-51.
+
+**Ports.** Both web servers now suggest 80, so an address needs no number. The belief that a
+standard user cannot bind below 1024 was wrong: Windows has no privileged ports. Installing moves a
+port that any installed Package has, or that another program holds, to a free one. A start that is
+refused names the program and its process.
+
+**HTTPS is a switch, off until the user turns it on.** It creates a certificate authority for this
+user, and Windows itself asks whether to trust it. No second question is asked. Every site then
+answers at both addresses.
+
+**An authority is a real risk, so it is limited three ways:**
+
+1. Its certificate carries name constraints: `localhost` and `test`, everything below them, and no
+   IP address. Windows refuses anything else it signs, which a test proves with `example.com`.
+2. Its key is held by Windows and cannot be exported.
+3. Turning it off, and uninstalling, remove the trust and destroy the key. A silent uninstallation
+   cannot answer Windows' question, so it destroys only the key: nothing can be signed any more.
+
+**The HTTPS port is derived**, 363 above the plain one: 80 gives 443 and 8080 gives 8443. A second
+setting could disagree with the first. When another program holds it, the sites are served without
+HTTPS and the start says so.
+
+**Certificates** list every site by name, because browsers refuse `*.localhost`. They last a year
+and are renewed at a start in the last 60 days.
+
+**Open:** PHP does not trust the authority, so a site that calls another over HTTPS is refused.
+
 ## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
 
 > **Reopened by the owner 2026-12-22: Apache installs, from Apache Lounge.** The digest is the
@@ -4469,6 +4499,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-52** | **Self-update from GitHub releases.** **ANSWERED by the owner 2026-12-23: yes**, with the publisher's own signature on every installer | No — answered | — |
 | **CR-53** | **One site per Project.** Carries out CR-50 and CR-51. **BUILT 2026-12-23** | No | — |
 | **CR-54** | **New versions come from each Package's own provider.** The owner's instruction. Verified against what the provider publishes at the time; MySQL by its signature. **BUILT 2026-12-23** | No | — |
+| **CR-55** | **Ports 80 and 443, and local HTTPS.** Carries out CR-51. **BUILT 2026-12-23** | No | — |
 | **CR-27** | **Whether the Local Cache Repository's directory is relocatable by the user.** CR-6 defines the Local Cache Repository as "the application's own download directory" — singular, and the application's — while the Repository Definitions format carries a per-repository `directory` that a user edits by hand, and `06` puts repository storage implementation out of scope. The two cannot both be taken at face value. If the directory is configurable then "the cache" is not one place: several `LocalCache` definitions may each name a different one, and nothing in the approved documents says which of them a *download* is written into — which the single `IArtifactCache` registration and §12.6's "one type decides the layout" both assume has an answer. If it is not configurable, the field exists only to state where artifacts are kept, and any other value is a configuration error. **Version 1 takes the second reading and reports the first**: a `LocalCache` definition naming any other folder is refused with `repository_definitions.cache_directory_unsupported`, because the previous behaviour — accepting the value and never reading it — was a setting the application honoured silently in the negative (§17.4 rule 1, Rule 12). What is needed is the product decision: may a user relocate the cache, and if so, which of several named directories receives a download. Not blocking: the reporting behaviour is complete and the default configuration is unaffected. | No | new |
 
 ---

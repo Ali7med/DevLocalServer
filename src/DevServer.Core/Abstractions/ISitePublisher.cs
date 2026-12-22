@@ -8,11 +8,17 @@ public interface ISitePublisher
     /// <summary>
     /// Makes the file hold exactly these sites. The value says whether it changed. A site that
     /// cannot be written is left out and reported, so that it does not cost the others theirs.
+    /// HTTPS is added when the user turned it on and its port is free, or is held by this same
+    /// service because it is <paramref name="running"/>.
     /// </summary>
     Task<OperationResult<bool>> PublishAsync(
         DeclaredSites declared,
         IReadOnlyList<ProjectSite> sites,
+        bool running,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Whether what was last written serves HTTPS.</summary>
+    bool ServesSecurely(DeclaredSites declared);
 }
 
 /// <summary>One Project as a web server needs to know it.</summary>
