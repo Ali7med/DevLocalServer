@@ -247,7 +247,16 @@ public static class Strings
     public static string Packages_LatestNote => Get(nameof(Packages_LatestNote));
     public static string Packages_Versions_Heading => Get(nameof(Packages_Versions_Heading));
     public static string Packages_Versions_None => Get(nameof(Packages_Versions_None));
+    public static string Packages_Check_Running => Get(nameof(Packages_Check_Running));
+    public static string Packages_Check_NothingNew => Get(nameof(Packages_Check_NothingNew));
+    public static string Packages_Check_Found => Get(nameof(Packages_Check_Found));
+    public static string Packages_Check_Unread => Get(nameof(Packages_Check_Unread));
+    public static string Packages_Check_Failed => Get(nameof(Packages_Check_Failed));
     public static string Packages_NotInstalled => Get(nameof(Packages_NotInstalled));
+    public static string Packages_Elsewhere_VersionUnknown => Get(nameof(Packages_Elsewhere_VersionUnknown));
+    public static string Packages_Elsewhere_State => Get(nameof(Packages_Elsewhere_State));
+    public static string Packages_Elsewhere_Update => Get(nameof(Packages_Elsewhere_Update));
+    public static string Packages_Elsewhere_Note => Get(nameof(Packages_Elsewhere_Note));
     public static string Packages_None => Get(nameof(Packages_None));
     public static string Packages_Cached => Get(nameof(Packages_Cached));
 
@@ -386,6 +395,9 @@ public static class Strings
     public static string Projects_StartFailed => Get(nameof(Projects_StartFailed));
     public static string Projects_StopFailed => Get(nameof(Projects_StopFailed));
     public static string Projects_RestartFailed => Get(nameof(Projects_RestartFailed));
+    public static string Projects_Field_Address => Get(nameof(Projects_Field_Address));
+    public static string Projects_NoAddress => Get(nameof(Projects_NoAddress));
+    public static string Projects_OpenSite => Get(nameof(Projects_OpenSite));
 
     // The Environments screen (T-304; `05`; CR-2). EnvironmentStatus_* is keyed the same
     // way, resolved by DevServer.App.Presentation.EnvironmentText.

@@ -21,6 +21,22 @@
     }
   ],
 
+  "updates": {
+    "lists": [
+      "https://getcomposer.org/versions"
+    ],
+    "pattern": "\"path\":\\s*\"/download/(?<version>\\d+\\.\\d+\\.\\d+)/composer\\.phar\"",
+    "line": 2,
+    "source": "https://getcomposer.org/download/{version}/composer.phar",
+    "alternatives": [
+      "https://github.com/composer/composer/releases/download/{version}/composer.phar"
+    ],
+    "checksum": {
+      "location": "https://getcomposer.org/download/{version}/composer.phar.sha256sum",
+      "pattern": "(?<sha256>[0-9a-f]{64})  composer\\.phar"
+    }
+  },
+
   "dependsOn": [
     { "id": "php", "minimum": "7.2.5" }
   ],

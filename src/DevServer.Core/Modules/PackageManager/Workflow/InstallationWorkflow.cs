@@ -80,6 +80,9 @@ internal sealed class InstallationWorkflow
     /// </remarks>
     private readonly IUserPathRegistry _userPath;
 
+    /// <summary>What a shared tool needs beside it before its command can run.</summary>
+    private readonly IDeclaredDependencySource _dependencies;
+
     /// <summary>
     /// The Windows service this Package exposes, if it exposes one (CR-3).
     /// </summary>
@@ -101,6 +104,7 @@ internal sealed class InstallationWorkflow
         IInstalledPackageStore installed,
         IVersionManager versions,
         IUserPathRegistry userPath,
+        IDeclaredDependencySource dependencies,
         ServiceRegistrar services,
         IClock clock,
         ILogger log)
@@ -112,6 +116,7 @@ internal sealed class InstallationWorkflow
         _installed = installed;
         _versions = versions;
         _userPath = userPath;
+        _dependencies = dependencies;
         _services = services;
         _clock = clock;
         _log = log;
@@ -317,6 +322,8 @@ internal sealed class InstallationWorkflow
             problems.AddRange(registered.Problems);
         }
 
+        problems.AddRange(await ReachDependenciesAsync(request.PackageId, cancellationToken).ConfigureAwait(false));
+
         // Exactly one version of a shared Package exists, so any other record is describing
         // a directory this installation has just overwritten. Left in place it would offer
         // the user a removal or a repair of something that is no longer there.
@@ -342,6 +349,75 @@ internal sealed class InstallationWorkflow
         return problems.Count == 0
             ? result
             : OperationResult.SuccessWithProblems([.. problems]);
+    }
+
+    /// <summary>
+    /// Makes what a shared tool depends on answer from the search path, where nothing does yet.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A shared tool is run by typing its name, and so is whatever it starts: Composer's
+    /// launcher calls <c>php</c>. A Package that keeps its versions side by side is installed
+    /// off the search path until the user picks one, so Composer could install successfully and
+    /// then fail on its first use with "php is not recognized".
+    /// </para>
+    /// <para>
+    /// <b>Only when nothing answers.</b> A default the user already chose stays, and so does a
+    /// copy of their own that the search path finds: in both cases the tool works, and changing
+    /// which one runs is not something an installation of another Package may do.
+    /// </para>
+    /// </remarks>
+    private async Task<IReadOnlyList<Problem>> ReachDependenciesAsync(
+        PackageId packageId,
+        CancellationToken cancellationToken)
+    {
+        var declared = _dependencies.Own(packageId);
+
+        if (declared.Value is not { } dependencies)
+        {
+            return declared.Problems;
+        }
+
+        var problems = new List<Problem>();
+
+        foreach (var requirement in dependencies.Requires)
+        {
+            var current = await _versions
+                .DefaultVersionAsync(requirement.PackageId, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (current is not null)
+            {
+                continue;
+            }
+
+            var installed = await _versions
+                .InstalledAsync(requirement.PackageId, cancellationToken)
+                .ConfigureAwait(false);
+
+            // Newest first, which is the order the Version Manager answers in.
+            var chosen = installed.FirstOrDefault(record =>
+                PackageVersion.Satisfies(record.Version, requirement.Minimum, requirement.Maximum));
+
+            if (chosen is null || _userPath.Shadowing(chosen.InstallRoot) is not null)
+            {
+                continue;
+            }
+
+            var made = await _versions
+                .MakeDefaultAsync(requirement.PackageId, chosen.Version, cancellationToken)
+                .ConfigureAwait(false);
+
+            problems.AddRange(made.Problems);
+
+            _log.LogInformation(
+                "Made {Package} {Version} the default, because {Dependant} runs it",
+                requirement.PackageId.Value,
+                chosen.Version,
+                packageId.Value);
+        }
+
+        return problems;
     }
 
     /// <summary>

@@ -1,17 +1,19 @@
 namespace DevServer.EndToEnd;
 
 /// <summary>What the command line asked for.</summary>
-internal sealed record RunOptions(string Root, string? Cache, bool Keep)
+internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites)
 {
     public const string Usage =
         """
-        Usage: DevServer.EndToEnd [--root <dir>] [--cache <dir>] [--keep]
+        Usage: DevServer.EndToEnd [--root <dir>] [--cache <dir>] [--keep] [--sites]
 
           --root <dir>   Where everything is installed. Must not exist yet, or must be left
                          over from an earlier run of this program. Default: a new folder
                          under %TEMP%.
           --cache <dir>  Keep downloaded archives here and reuse them. Never deleted.
           --keep         Do not delete the root folder at the end.
+          --sites        Run projects at their own addresses, on two PHP versions and two web
+                         servers, instead of the usual run.
         """;
 
     /// <summary>Reads the arguments, or returns null and says what is wrong with them.</summary>
@@ -20,6 +22,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep)
         string? root = null;
         string? cache = null;
         var keep = false;
+        var sites = false;
         error = string.Empty;
 
         for (var index = 0; index < args.Length; index++)
@@ -28,6 +31,10 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep)
             {
                 case "--keep":
                     keep = true;
+                    break;
+
+                case "--sites":
+                    sites = true;
                     break;
 
                 case "--root" or "--cache" when index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal):
@@ -57,7 +64,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep)
             return null;
         }
 
-        return new RunOptions(root, cache, keep);
+        return new RunOptions(root, cache, keep, sites);
     }
 
     private static bool IsInside(string path, string folder)

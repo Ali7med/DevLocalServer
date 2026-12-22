@@ -102,6 +102,12 @@ public sealed record PackageDeclaration
     /// </remarks>
     public IReadOnlyDictionary<string, string> Defaults { get; init; } =
         new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>How this Package serves one site per Project, or null when it serves none (CR-53).</summary>
+    public SitesDeclaration? Sites { get; init; }
+
+    /// <summary>Where newer versions are found, or null when only the shipped ones are known (CR-54).</summary>
+    public UpdateFeed? Updates { get; init; }
 }
 
 /// <summary>The operation names a declaration may define. Closed.</summary>

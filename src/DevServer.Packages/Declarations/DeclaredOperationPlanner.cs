@@ -150,6 +150,8 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
                         PackageId = declaration.Id,
                         Version = version.Version,
                         PackagesRoot = request.PackagesRoot,
+                        Placement = declaration.Placement,
+                        SharedProgramsRoot = request.SharedProgramsRoot,
                         Location = version.Source,
                         AlternativeLocations = version.Alternatives,
                         IntegrityReference = version.Reference,

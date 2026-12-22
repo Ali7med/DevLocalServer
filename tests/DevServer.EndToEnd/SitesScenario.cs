@@ -1,0 +1,299 @@
+using System.Diagnostics;
+using System.Net;
+using System.Text.Json;
+using DevServer.Core.Abstractions;
+using DevServer.Core.Domain;
+using DevServer.Core.Modules.EnvironmentManager;
+using DevServer.Core.Modules.ProjectManager;
+using DevServer.Core.Modules.ServiceManager;
+using DevServer.Core.Results;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace DevServer.EndToEnd;
+
+/// <summary>
+/// Three projects at their own addresses: two PHP versions behind one nginx, and one project
+/// behind Apache (CR-53).
+/// </summary>
+internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Report report)
+    : Scenario(paths, processes, report)
+{
+    private const string OlderBranch = "8.3.";
+
+    /// <summary>Says which project and which PHP answered, and what was asked for.</summary>
+    private const string Page =
+        """
+        <?php
+        if (isset($_GET['sleep'])) { sleep((int) $_GET['sleep']); }
+        echo json_encode([
+            'project' => '{NAME}',
+            'php' => PHP_VERSION,
+            'path' => $_SERVER['REQUEST_URI'],
+            'uploaded' => $_FILES['file']['size'] ?? 0,
+            'authorization' => $_SERVER['HTTP_AUTHORIZATION'] ?? '',
+        ]);
+        """;
+
+    /// <summary>What WordPress writes for its page addresses.</summary>
+    private const string Rewrite =
+        """
+        RewriteEngine On
+        RewriteBase /
+        RewriteRule ^index\.php$ - [L]
+        RewriteCond %{REQUEST_FILENAME} !-f
+        RewriteCond %{REQUEST_FILENAME} !-d
+        RewriteRule . /index.php [L]
+        """;
+
+    private IProjectOperations Projects => _services.GetRequiredService<IProjectOperations>();
+
+    private IProjectSites Sites => _services.GetRequiredService<IProjectSites>();
+
+    public override async Task ExecuteAsync(CancellationToken cancellationToken)
+    {
+        await LoadAsync(cancellationToken);
+
+        var defaultFolder = Write(Path.Combine(_paths.DataDirectory, "default"), "index.php", "default");
+        var ports = FreePorts(4).Select(port => port.ToString()).ToArray();
+
+        Dictionary<string, string> Server(string port) => new()
+        {
+            ["port"] = port,
+            ["documentRoot"] = defaultFolder,
+            ["runtimeAddress"] = $"127.0.0.1:{ports[0]}",
+        };
+
+        var newer = await InstallAsync("php", cancellationToken, changed: new Dictionary<string, string> { ["port"] = ports[0] });
+        var older = await InstallAsync("php", cancellationToken, OlderBranch, new Dictionary<string, string> { ["port"] = ports[1] });
+        var nginx = await InstallAsync("nginx", cancellationToken, changed: Server(ports[2]));
+        var apache = await InstallAsync("apache", cancellationToken, changed: Server(ports[3]));
+
+        // The shapes of a Laravel and a WordPress project, and a name no address can hold.
+        var work = Path.Combine(_paths.DataDirectory, "my projects");
+        var shop = Path.Combine(work, "shop");
+        Write(Path.Combine(shop, "public"), "index.php", "shop");
+        File.WriteAllText(Path.Combine(shop, ".env"), "SECRET=1");
+        var arabic = Write(Path.Combine(work, "متجر"), "index.php", "arabic");
+        var blog = Write(Path.Combine(work, "blog"), "index.php", "blog");
+        File.WriteAllText(Path.Combine(blog, ".htaccess"), Rewrite);
+        Directory.CreateDirectory(Path.Combine(blog, ".git"));
+        File.WriteAllText(Path.Combine(blog, ".git", "config"), "SECRET=1");
+
+        var nginxNewer = await EnvironmentAsync("nginx, newer PHP", cancellationToken, newer, nginx);
+        var nginxOlder = await EnvironmentAsync("nginx, older PHP", cancellationToken, older, nginx);
+        var apacheOlder = await EnvironmentAsync("Apache, older PHP", cancellationToken, older, apache);
+
+        var shopId = await RegisterAsync("Shop", shop, nginxNewer, cancellationToken);
+        var arabicId = await RegisterAsync("متجر", arabic, nginxOlder, cancellationToken);
+        var blogId = await RegisterAsync("My Blog", blog, apacheOlder, cancellationToken);
+
+        var addresses = await Sites.AddressesAsync(cancellationToken);
+        _report.Check(
+            "every project has an address",
+            addresses.Count == 3 &&
+                addresses[shopId].Host == "shop.localhost" &&
+                addresses[blogId].Host == "my-blog.localhost" &&
+                addresses[arabicId].Host.StartsWith("site-", StringComparison.Ordinal),
+            string.Join(", ", addresses.Values));
+
+        await StartAsync("Shop", shopId, cancellationToken);
+        await StartAsync("the Arabic project, while Shop runs", arabicId, cancellationToken);
+        await StartAsync("My Blog", blogId, cancellationToken);
+
+        var newerVersion = newer.Installation.Version;
+        var olderVersion = older.Installation.Version;
+
+        await CheckAsync("Shop answers from its public folder on the newer PHP", addresses[shopId], "shop", newerVersion, cancellationToken);
+        await CheckAsync("the Arabic project answers on the older PHP, same nginx", addresses[arabicId], "arabic", olderVersion, cancellationToken);
+        await CheckAsync("My Blog answers through Apache", addresses[blogId], "blog", olderVersion, cancellationToken);
+
+        await CheckAsync("page address, nginx", new Uri(addresses[shopId], "products/5?color=red"), "shop", newerVersion, cancellationToken, "/products/5?color=red");
+        await CheckAsync("page address, Apache with .htaccess", new Uri(addresses[blogId], "2026/hello/?a=1"), "blog", olderVersion, cancellationToken, "/2026/hello/?a=1");
+
+        await CheckAsync("the folder chosen at install still answers, nginx", new Uri($"http://localhost:{ports[2]}/"), "default", newerVersion, cancellationToken);
+        await CheckAsync("the folder chosen at install still answers, Apache", new Uri($"http://localhost:{ports[3]}/"), "default", newerVersion, cancellationToken);
+
+        await CheckHiddenAsync(new Uri(addresses[shopId], ".env"), cancellationToken);
+        await CheckHiddenAsync(new Uri(addresses[blogId], ".htaccess"), cancellationToken);
+        await CheckHiddenAsync(new Uri(addresses[blogId], ".git/config"), cancellationToken);
+
+        await CheckUploadAsync("nginx", addresses[shopId], cancellationToken);
+        await CheckUploadAsync("Apache", addresses[blogId], cancellationToken);
+        await CheckSlowPageAsync(addresses[shopId], cancellationToken);
+        await CheckResolvesAsync(addresses[shopId], cancellationToken);
+
+        // Another PHP version for one project, and nothing else.
+        await AssignAsync(shopId, nginxOlder, cancellationToken);
+        await StartAsync("Shop after changing its PHP version", shopId, cancellationToken);
+        await CheckAsync("Shop now runs on the older PHP", addresses[shopId], "shop", olderVersion, cancellationToken);
+        await CheckAsync("the Arabic project is unaffected", addresses[arabicId], "arabic", olderVersion, cancellationToken);
+
+        // Workers share one OPcache, and Windows may place it where a worker cannot. Once is not proof.
+        for (var round = 1; round <= 5; round++)
+        {
+            var restarted = await _control.RestartAsync(
+                new ServiceStartRequest { Subject = older, RequestedBy = ServiceRequester.Person }, cancellationToken);
+
+            var answers = await Task.WhenAll(Enumerable.Range(0, 24).Select(_ => TryGetAsync(addresses[arabicId], cancellationToken)));
+            _report.Check(
+                $"PHP restart {round} of 5, 24 requests at once",
+                restarted.IsRunning && answers.All(answer => answer.Status == HttpStatusCode.OK),
+                $"{restarted.State}, {answers.Count(answer => answer.Status == HttpStatusCode.OK)} answered");
+        }
+
+        foreach (var subject in new[] { nginx, apache, newer, older })
+        {
+            var stopped = await _control.StopAsync(subject, cancellationToken);
+            _report.Check($"stop: {subject.Installation.PackageId.Value} {subject.Installation.Version}", !stopped.IsRunning, $"{stopped.State} {Describe(stopped.Problems)}");
+        }
+    }
+
+    private static string Write(string folder, string file, string name)
+    {
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, file), Page.Replace("{NAME}", name));
+        return folder;
+    }
+
+    private async Task<EnvironmentId> EnvironmentAsync(string name, CancellationToken cancellationToken, params ServiceSubject[] supplies)
+    {
+        var created = await _services.GetRequiredService<IEnvironmentOperations>().CreateAsync(
+            new CreateEnvironmentRequest
+            {
+                Name = name,
+                Supplies = [.. supplies.Select(subject => new SuppliedPackage
+                {
+                    PackageId = subject.Installation.PackageId,
+                    Version = subject.Installation.Version,
+                })],
+            },
+            cancellationToken);
+
+        Require(created.IsSuccess || _report.Check($"environment: {name}", false, Describe(created.Problems)));
+        return created.Value!.Id;
+    }
+
+    private async Task<ProjectId> RegisterAsync(string name, string location, EnvironmentId environment, CancellationToken cancellationToken)
+    {
+        var registered = await Projects.RegisterAsync(
+            new ProjectRegistrationRequest
+            {
+                Name = name,
+                Location = location,
+                Type = ProjectType.TryCreate("php", out var type) ? type.Value : default,
+            },
+            cancellationToken);
+
+        Require(registered.IsSuccess || _report.Check($"register: {name}", false, Describe(registered.Problems)));
+        await AssignAsync(registered.Value!.Id, environment, cancellationToken);
+        return registered.Value.Id;
+    }
+
+    private async Task AssignAsync(ProjectId project, EnvironmentId environment, CancellationToken cancellationToken)
+    {
+        var assigned = await Projects.AssignEnvironmentAsync(project, environment, cancellationToken);
+        Require(assigned.IsSuccess || _report.Check("assign an environment", false, Describe(assigned.Problems)));
+    }
+
+    private async Task StartAsync(string name, ProjectId project, CancellationToken cancellationToken)
+    {
+        var clock = Stopwatch.StartNew();
+        var started = await Projects.StartAsync(project, cancellationToken);
+        Require(_report.Check($"start: {name}", started.IsSuccess && started.Problems.Count == 0, $"{Seconds(clock)} {Describe(started.Problems)}"));
+    }
+
+    private async Task CheckAsync(
+        string name, Uri address, string project, string version, CancellationToken cancellationToken, string? path = null)
+    {
+        var (status, body) = await TryGetAsync(address, cancellationToken);
+        var answer = Parse(body);
+
+        _report.Check(
+            name,
+            status == HttpStatusCode.OK && answer?.GetProperty("project").GetString() == project &&
+                answer?.GetProperty("php").GetString() == version &&
+                (path is null || answer?.GetProperty("path").GetString() == path),
+            $"{address} {(int)status} {body[..Math.Min(body.Length, 200)]}");
+    }
+
+    private async Task CheckHiddenAsync(Uri address, CancellationToken cancellationToken)
+    {
+        var (status, body) = await TryGetAsync(address, cancellationToken);
+
+        _report.Check(
+            $"{address.AbsolutePath} is not given out",
+            status is HttpStatusCode.Forbidden or HttpStatusCode.NotFound && !body.Contains("SECRET", StringComparison.Ordinal),
+            $"{(int)status}");
+    }
+
+    private async Task CheckUploadAsync(string server, Uri address, CancellationToken cancellationToken)
+    {
+        const int size = 20_000_000;
+        using var form = new MultipartFormDataContent { { new ByteArrayContent(new byte[size]), "file", "photo.bin" } };
+        using var request = new HttpRequestMessage(HttpMethod.Post, address) { Content = form };
+        request.Headers.Authorization = new("Basic", "dGVzdA==");
+        using var response = await _http.SendAsync(request, cancellationToken);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        var answer = Parse(body);
+
+        _report.Check(
+            $"a 20 MB upload and a sign-in header reach PHP, {server}",
+            answer?.GetProperty("uploaded").GetInt32() == size && answer?.GetProperty("authorization").GetString() == "Basic dGVzdA==",
+            $"{(int)response.StatusCode} {body[..Math.Min(body.Length, 200)]}");
+    }
+
+    private async Task CheckSlowPageAsync(Uri address, CancellationToken cancellationToken)
+    {
+        var slow = Enumerable.Range(0, 3).Select(_ => TryGetAsync(new Uri(address, "?sleep=4"), cancellationToken)).ToArray();
+        await Task.Delay(500, cancellationToken);
+
+        var clock = Stopwatch.StartNew();
+        var quick = await TryGetAsync(address, cancellationToken);
+        var waited = clock.Elapsed;
+        await Task.WhenAll(slow);
+
+        _report.Check(
+            "a page answers while three slow ones run",
+            quick.Status == HttpStatusCode.OK && waited < TimeSpan.FromSeconds(2),
+            $"{waited.TotalMilliseconds:F0} ms");
+    }
+
+    /// <summary>Whether programs that are not browsers find the name. Reported and not required (CR-50).</summary>
+    private async Task CheckResolvesAsync(Uri address, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var found = await Dns.GetHostAddressesAsync(address.Host, cancellationToken);
+            _report.Note($"{address.Host} resolves to {string.Join(", ", found.Select(ip => ip.ToString()))} for .NET");
+        }
+        catch (System.Net.Sockets.SocketException ex)
+        {
+            _report.Note($"{address.Host} does not resolve for .NET: {ex.Message}");
+        }
+    }
+
+    private async Task<(HttpStatusCode Status, string Body)> TryGetAsync(Uri address, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await _http.GetAsync(address, cancellationToken);
+            return (response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken));
+        }
+        catch (HttpRequestException ex)
+        {
+            return (0, ex.Message);
+        }
+    }
+
+    private static JsonElement? Parse(string body)
+    {
+        try
+        {
+            return JsonDocument.Parse(body).RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+}

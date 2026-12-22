@@ -7,8 +7,8 @@ administrator rights for the servers.
 In **English and Arabic**, with full right-to-left layout.
 
 > **Status: working preview, not released.** PHP, nginx and MariaDB install, run and talk to
-> each other. There is no published release yet, and each web server serves one folder, not
-> one site per project. What comes next is in the
+> each other, and each project has its own address. There is no published release yet. What
+> comes next is in the
 > [roadmap](22-COMPETITIVE_ROADMAP.md).
 
 ---
@@ -22,9 +22,10 @@ In **English and Arabic**, with full right-to-left layout.
 | Your settings | Anything below the dividing line in `php.ini` or `my.ini` survives a repair and an update |
 | Diagnose | Port conflicts, damaged installations, unreadable configuration, stopped services. Two of these can be repaired from the screen |
 | Update | When a newer version is published, a button appears; one click installs it |
-| Projects | Register a folder, assign it an environment, start and stop what it needs |
+| New versions | Read from each provider (nodejs.org, php.net, nginx.org and so on), checked against the checksum or signature it publishes |
+| Projects | Register a folder and assign it an environment, and it opens at `http://name.localhost:port`. Projects can run at the same time on different PHP versions |
 
-**Not yet:** one address per project, local HTTPS, one-click project creation, importing from
+**Not yet:** local HTTPS, one-click project creation, importing from
 XAMPP or Laragon, and Redis. **Git** can be installed but has not been proven the way the others
 have. Apache's supplier keeps only its newest build, so that entry needs updating with each
 Apache release.

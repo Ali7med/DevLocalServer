@@ -1,0 +1,39 @@
+using DevServer.Core.Domain;
+
+namespace DevServer.Core.Abstractions;
+
+/// <summary>Reads how a Package serves one site per Project out of its declaration (CR-53).</summary>
+public interface IDeclaredSiteSource
+{
+    /// <summary>Null for a Package that declares no sites, or whose port is not known.</summary>
+    DeclaredSites? Sites(InstallationRecord record, IReadOnlyDictionary<string, string> configurationValues);
+}
+
+/// <summary>How one installation serves sites, with every path resolved.</summary>
+public sealed record DeclaredSites
+{
+    /// <summary>The template that describes one site.</summary>
+    public required string Template { get; init; }
+
+    /// <summary>The file every site is written to.</summary>
+    public required string File { get; init; }
+
+    /// <summary>The installation's own settings, which have to read <see cref="File"/>.</summary>
+    public required string IncludedBy { get; init; }
+
+    public required string InstallRoot { get; init; }
+
+    public required int Port { get; init; }
+
+    /// <summary>
+    /// Folders inside a Project that are published instead of the Project itself, when they
+    /// are where its first page is.
+    /// </summary>
+    public IReadOnlyList<string> PublicFolders { get; init; } = [];
+
+    /// <summary>The Packages this one may hand a request to, in declared order.</summary>
+    public IReadOnlyList<PackageId> Runtimes { get; init; } = [];
+
+    /// <summary>What the installation was configured with, used when the Environment supplies no runtime.</summary>
+    public string? RuntimeAddress { get; init; }
+}

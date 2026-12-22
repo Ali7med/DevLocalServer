@@ -19,13 +19,16 @@ internal sealed class FakePortProbe : IPortProbe
     /// <summary>What <see cref="DescribeListenerAsync"/> says, when it says anything.</summary>
     public string? Listener { get; init; }
 
+    /// <summary>How many questions find every port free first: a service opens its port only once it runs.</summary>
+    public int FreeAtFirst { get; init; }
+
     /// <summary>Ports asked about, in order.</summary>
     public List<int> Asked { get; } = [];
 
     public Task<bool> IsInUseAsync(int port, CancellationToken cancellationToken = default)
     {
         Asked.Add(port);
-        return Task.FromResult(InUse.Contains(port));
+        return Task.FromResult(Asked.Count > FreeAtFirst && InUse.Contains(port));
     }
 
     public Task<string?> DescribeListenerAsync(int port, CancellationToken cancellationToken = default) =>

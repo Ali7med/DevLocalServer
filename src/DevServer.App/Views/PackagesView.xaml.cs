@@ -19,13 +19,20 @@ public partial class PackagesView : UserControl
         // The command refuses to run a second time while it is running, so a Loaded raised
         // again by re-parenting re-reads at worst once, which is what the button beside the
         // list does anyway.
-        Loaded += (_, _) =>
+        Loaded += async (_, _) =>
         {
-            if (DataContext is PackagesViewModel viewModel &&
-                viewModel.LoadCommand.CanExecute(null))
+            if (DataContext is not PackagesViewModel viewModel)
             {
-                viewModel.LoadCommand.Execute(null);
+                return;
             }
+
+            if (viewModel.LoadCommand.CanExecute(null))
+            {
+                await viewModel.LoadCommand.ExecuteAsync(null).ConfigureAwait(true);
+            }
+
+            // After the list, which is answered from this machine and must not wait for a network.
+            await viewModel.CheckVersionsWhenDueAsync(DateTimeOffset.UtcNow).ConfigureAwait(true);
         };
     }
 }

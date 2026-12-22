@@ -290,6 +290,41 @@ public sealed class ArtifactSourceTests
     }
 
     [Fact]
+    public async Task A_vendor_that_publishes_only_a_signature_is_verified_by_it_alone()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var signed = OpenPgpSignatureTests.Signed;
+        var integrity = IntegrityFor(signed) with { Hash = null, SizeInBytes = null, Signature = OpenPgpSignatureTests.Signature };
+        var other = Encoding.UTF8.GetBytes("a file the vendor never signed");
+
+        Assert.True((await CreateSource(paths, StubIntegrityIndex.Answering(integrity), new StubHandler(_ => Ok(signed)))
+            .RetrieveAsync(RequestFor())).IsSuccess);
+
+        using var second = new TemporaryDirectory();
+        var refused = await CreateSource(
+            new TestAppPaths(second), StubIntegrityIndex.Answering(integrity), new StubHandler(_ => Ok(other)))
+            .RetrieveAsync(RequestFor());
+
+        Assert.Equal(ProblemCodes.RepositorySignatureInvalid, Assert.Single(refused.Problems).Code);
+    }
+
+    [Fact]
+    public async Task An_entry_with_neither_a_digest_nor_a_signature_verifies_nothing()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var file = OpenPgpSignatureTests.Signed;
+        var integrity = IntegrityFor(file) with { Hash = null };
+        var source = CreateSource(paths, StubIntegrityIndex.Answering(integrity), new StubHandler(_ => Ok(file)));
+
+        var result = await source.RetrieveAsync(RequestFor());
+
+        Assert.Equal(ProblemCodes.RepositoryIntegrityEntryInvalid, Assert.Single(result.Problems).Code);
+        Assert.Empty(CachedFiles(paths));
+    }
+
+    [Fact]
     public async Task A_matching_hash_does_not_excuse_a_signature_that_does_not_verify()
     {
         using var directory = new TemporaryDirectory();

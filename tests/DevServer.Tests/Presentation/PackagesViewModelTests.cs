@@ -72,11 +72,13 @@ public sealed class PackagesViewModelTests
         FakeUserPathRegistry? userPath = null,
         FakeMachinePathRegistry? machinePath = null,
         FakeNavigationService? navigation = null,
-        FakeDeclaredRuntimeAddressSource? runtimeAddresses = null) =>
+        FakeDeclaredRuntimeAddressSource? runtimeAddresses = null,
+        FakeProviderReleases? releases = null) =>
         new(
             repositories ?? new FakeRepositoryOperations(),
             packages ?? new FakePackageOperations(),
             planner ?? new FakePackageOperationPlanner(),
+            releases ?? new FakeProviderReleases(),
             runtimeAddresses ?? new FakeDeclaredRuntimeAddressSource(),
             versions ?? new FakeVersionManager(),
             configuration ?? new FakePackageConfigurationStore(),
@@ -735,6 +737,37 @@ public sealed class PackagesViewModelTests
         Assert.Equal(planned.Version, executed.Version);
     }
 
+    [Theory]
+    [InlineData("9000", "9001")]
+    [InlineData("9500", "9500")]
+    public async Task A_second_version_is_installed_on_a_port_of_its_own(string asked, string used)
+    {
+        var (repositories, packages, versions) = Installed("php", "8.3.14");
+        var planner = new FakePackageOperationPlanner
+        {
+            Requires = new DeclaredValues { Values = [new DeclaredValue { Name = "port", DefaultValue = "9000" }], RequiresDataDirectory = false },
+        };
+
+        var installing = new FakePackageOperations
+        {
+            Installed = packages.Installed,
+            Installing = (request, _) => Task.FromResult(new InstallReport
+            {
+                PackageId = request.PackageId,
+                Version = request.Version,
+                Result = OperationResult.Success(),
+            }),
+        };
+
+        var screen = Screen(repositories, installing, planner, versions, InstalledOnPort("9000"));
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        Assert.Single(screen.RequiredValues).Text = asked;
+        await screen.InstallCommand.ExecuteAsync(null);
+
+        Assert.Equal(used, Assert.Single(planner.Installs).SuppliedValues["port"]);
+    }
+
     [Fact]
     public async Task Discovery_can_be_started_with_no_version_chosen_and_is_composed_by_the_planner()
     {
@@ -760,11 +793,134 @@ public sealed class PackagesViewModelTests
         Assert.True(screen.DiscoverCommand.CanExecute(null));
         Assert.Null(screen.SelectedVersion);
 
+        await screen.LookingElsewhere;
         await screen.DiscoverCommand.ExecuteAsync(null);
 
-        Assert.Equal([Id("php")], planner.Discoveries);
-        var executed = Assert.Single(packages.Discoveries);
-        Assert.Equal(Id("php"), executed.PackageId);
+        // Twice: once by itself after the list loaded, and once because the user asked.
+        Assert.Equal([Id("php"), Id("php")], planner.Discoveries);
+        Assert.Equal([Id("php"), Id("php")], packages.Discoveries.Select(request => request.PackageId));
+    }
+
+    private static ProviderRelease Release(string packageId, string version) => new()
+    {
+        PackageId = Id(packageId),
+        Version = version,
+        Source = $"https://vendor.example/{version}.zip",
+        Hash = new string('a', 64),
+    };
+
+    [Fact]
+    public async Task Asking_the_providers_says_what_was_found_and_reads_the_list_again()
+    {
+        var repositories = new FakeRepositoryOperations { Found = [Found("node")] };
+        var releases = new FakeProviderReleases
+        {
+            Checking = () => new ProviderCheck { Added = [Release("node", "24.24.0")], Unread = ["MySQL"] },
+        };
+        var screen = Screen(repositories, releases: releases);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        var reads = repositories.VersionQueries.Count;
+
+        await screen.CheckVersionsCommand.ExecuteAsync(null);
+
+        Assert.True(repositories.VersionQueries.Count > reads);
+        Assert.Contains("1", screen.VersionCheckText, StringComparison.Ordinal);
+        Assert.Contains("MySQL", screen.VersionCheckText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_providers_are_asked_by_themselves_only_when_the_last_answer_is_old()
+    {
+        var now = new DateTimeOffset(2026, 12, 23, 12, 0, 0, TimeSpan.Zero);
+        var releases = new FakeProviderReleases();
+        var screen = Screen(releases: releases);
+
+        await screen.CheckVersionsWhenDueAsync(now);
+        Assert.Equal(1, releases.Checks);
+
+        releases.LastChecked = now - TimeSpan.FromHours(1);
+        await screen.CheckVersionsWhenDueAsync(now);
+        Assert.Equal(1, releases.Checks);
+
+        releases.LastChecked = now - TimeSpan.FromHours(7);
+        await screen.CheckVersionsWhenDueAsync(now);
+        Assert.Equal(2, releases.Checks);
+    }
+
+    private static FakePackageOperations AlreadyHaving(string packageId, string? version) => new()
+    {
+        Discovering = (request, _) => Task.FromResult(new DiscoveryOutcome
+        {
+            PackageId = request.PackageId,
+            Found = request.PackageId != Id(packageId)
+                ? []
+                :
+                [
+                    new DiscoveredInstallation
+                    {
+                        Root = @"C:\Program Files\nodejs",
+                        ExecutablePath = @"C:\Program Files\nodejs\node.exe",
+                        Source = "path",
+                        Version = version,
+                    },
+                ],
+        }),
+    };
+
+    [Fact]
+    public async Task A_package_the_user_installed_themselves_is_shown_without_being_asked_for()
+    {
+        var repositories = new FakeRepositoryOperations { Found = [Found("node"), Found("git")] };
+        var screen = Screen(repositories, AlreadyHaving("node", "26.12.1"));
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.LookingElsewhere;
+
+        var node = screen.Packages.Single(row => row.PackageId == Id("node"));
+
+        Assert.Equal(PackageInstallState.Elsewhere, node.InstallState);
+        Assert.Equal(PackageText.InstallState(PackageInstallState.Elsewhere), node.InstallStateText);
+        Assert.Equal("26.12.1", node.ShownVersion);
+        Assert.Contains(@"C:\Program Files\nodejs", node.ElsewhereNote, StringComparison.Ordinal);
+
+        Assert.Equal(
+            PackageInstallState.NotInstalled,
+            screen.Packages.Single(row => row.PackageId == Id("git")).InstallState);
+    }
+
+    [Fact]
+    public async Task A_copy_whose_version_is_unknown_is_still_shown_as_present()
+    {
+        var screen = Screen(
+            new FakeRepositoryOperations { Found = [Found("node")] },
+            AlreadyHaving("node", version: null));
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.LookingElsewhere;
+
+        var node = Assert.Single(screen.Packages);
+
+        Assert.Equal(PackageInstallState.Elsewhere, node.InstallState);
+        Assert.True(node.HasShownVersion);
+    }
+
+    [Fact]
+    public async Task A_copy_the_user_installed_can_be_neither_removed_nor_repaired_here()
+    {
+        // CR-45. This application did not create those files, so finding them must not make
+        // them its own to delete.
+        var screen = Screen(
+            new FakeRepositoryOperations { Found = [Found("node")] },
+            AlreadyHaving("node", "26.12.1"));
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.LookingElsewhere;
+        screen.SelectedPackage = Assert.Single(screen.Packages);
+
+        Assert.False(screen.SelectedPackage!.HasInstalledVersions);
+        Assert.False(screen.RemoveCommand.CanExecute(null));
+        Assert.False(screen.RepairCommand.CanExecute(null));
     }
 
     [Fact]
@@ -1464,10 +1620,15 @@ public sealed class PackagesViewModelTests
             }),
         };
 
-        var screen = Screen(repositories, updating, versions: versions);
+        var planner = new FakePackageOperationPlanner();
+        var screen = Screen(repositories, updating, planner, versions);
 
         await screen.LoadCommand.ExecuteAsync(null);
         await screen.UpdateCommand.ExecuteAsync(null);
+
+        // Both places, because only the declaration knows which one this Package belongs in.
+        var planned = Assert.Single(planner.Updates);
+        Assert.Equal("programs", planned.SharedProgramsRoot);
 
         var outcome = screen.Outcome;
 

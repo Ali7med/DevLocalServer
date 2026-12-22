@@ -3938,6 +3938,61 @@ was not installed by the installer, or a release without a signature, gets the b
 opens the release page instead. Windows still says "unknown publisher"; CR-8's certificate
 question stays open.
 
+## CR-53 — one site per Project
+
+Built 2026-12-23. It carries out CR-50 and CR-51 and asks the owner nothing new.
+
+**Who gets a site.** Every Project whose Environment supplies a web server. The host is the
+Project's name, then its folder's, then `site-` and part of its identity, because a name in Arabic
+leaves nothing a host name may contain. The first registered keeps a shared name.
+
+**The declaration says how; no code names a server.** `sites` in a declaration gives a template, the
+file to write and the settings that read it (`17`). All sites go into one file, so nothing has to
+search for or clean up old ones.
+
+**Written before every start, from every screen.** The Service Manager asks `IProjectSites`, a
+capability and not an edge (§6.11 is unchanged). A running web server is restarted only when its
+sites changed. Nothing is stored, so a site cannot disagree with its Project.
+
+**The PHP version is the Environment's.** Two Projects behind one nginx run on two versions. If that
+version is missing the Project is reported and not served; it is never handed to another version.
+
+**What is published.** The Project's folder, or its `public` folder when only that has a first page.
+The Project setting `publicFolder` overrides both and must stay inside the Project.
+
+**Two consequences.** A start is refused when another program holds the port, because the readiness
+check would take that program for this service. A second version of a Package is installed on the
+next free port. A web server installed before this needs one repair, and the start says so.
+
+**Measured, as CR-50 asked:** Edge, `curl.exe`, .NET and Windows' own lookup all find
+`name.localhost` on Windows 11. **Still open:** CR-48. Stopping one Project still stops the services
+it shares.
+
+## CR-54 — new versions come from each Package's own provider
+
+Built 2026-12-23, on the owner's instruction: *every version must be updatable from its provider,
+not fixed.* Until now a security release of Node reached a user only through a release of this
+application.
+
+**The declaration says where; no code names a provider.** `updates` in a declaration gives the
+documents that list versions, a pattern that reads them, and where the digest is (`17` §3.7). The
+newest version of each release line is added to the shipped ones, from the oldest shipped line up.
+
+**What verifies them, and what changed.** §12.6 records a digest when the application is built. A
+version found this way is verified against the digest its provider publishes at the moment of the
+check, over HTTPS. That catches a damaged file, a broken mirror and a tampered download. **It does not
+catch a provider whose own site has been taken over**, which the shipped index could. MySQL is the
+exception: CR-31 stands, its signature is required and the key is the shipped one. A shipped version
+always keeps its shipped digest.
+
+**What a provider's text may decide.** A version number and parts of a file name, letters and digits
+only. Never the server: every download address is composed from the declaration, and a stored version
+that names another server is dropped.
+
+**When.** Opening Packages asks again after six hours; the button asks at once. What was found is kept
+in `provider-releases.json`, so it is offered offline. A version that cannot be verified yet gives
+way to the one before it. An installed version stays listed, because a repair downloads it again.
+
 ## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
 
 > **Reopened by the owner 2026-12-22: Apache installs, from Apache Lounge.** The digest is the
@@ -4412,6 +4467,8 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-50** | **Local addresses.** **ANSWERED by the owner 2026-12-22: `.localhost` first, `.test` second** as an elevated choice | No — answered | — |
 | **CR-51** | **Local Sites and Local HTTPS in Version 1.** **ANSWERED by the owner 2026-12-22: yes**; `01` and `09` amended to 1.1, R6 narrowed | No — answered | — |
 | **CR-52** | **Self-update from GitHub releases.** **ANSWERED by the owner 2026-12-23: yes**, with the publisher's own signature on every installer | No — answered | — |
+| **CR-53** | **One site per Project.** Carries out CR-50 and CR-51. **BUILT 2026-12-23** | No | — |
+| **CR-54** | **New versions come from each Package's own provider.** The owner's instruction. Verified against what the provider publishes at the time; MySQL by its signature. **BUILT 2026-12-23** | No | — |
 | **CR-27** | **Whether the Local Cache Repository's directory is relocatable by the user.** CR-6 defines the Local Cache Repository as "the application's own download directory" — singular, and the application's — while the Repository Definitions format carries a per-repository `directory` that a user edits by hand, and `06` puts repository storage implementation out of scope. The two cannot both be taken at face value. If the directory is configurable then "the cache" is not one place: several `LocalCache` definitions may each name a different one, and nothing in the approved documents says which of them a *download* is written into — which the single `IArtifactCache` registration and §12.6's "one type decides the layout" both assume has an answer. If it is not configurable, the field exists only to state where artifacts are kept, and any other value is a configuration error. **Version 1 takes the second reading and reports the first**: a `LocalCache` definition naming any other folder is refused with `repository_definitions.cache_directory_unsupported`, because the previous behaviour — accepting the value and never reading it — was a setting the application honoured silently in the negative (§17.4 rule 1, Rule 12). What is needed is the product decision: may a user relocate the cache, and if so, which of several named directories receives a download. Not blocking: the reporting behaviour is complete and the default configuration is unaffected. | No | new |
 
 ---

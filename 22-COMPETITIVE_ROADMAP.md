@@ -82,12 +82,12 @@ under 5 minutes, three runs out of three.
 
 | # | Work | Size |
 |---|---|---|
-| 1.1 | One site per project: its own folder and address. Today each server has a single folder, and starting a project does not connect it | L |
-| 1.2 | Friendly addresses (decision D2) | M |
-| 1.3 | A PHP version per project (owner decisions 2 and 6) | M |
-| 1.4 | Several PHP workers per version. One `php-cgi` handles one request at a time, so a slow page blocks the next | M |
+| 1.1 | One site per project: its own folder and address — **done 2026-12-23** (CR-53) | L |
+| 1.2 | Friendly addresses (decision D2) — **`.localhost` done 2026-12-23**. Still open: `.test` | M |
+| 1.3 | A PHP version per project (owner decisions 2 and 6) — **works 2026-12-23**, through the project's environment. Still open: choosing it on the project itself | M |
+| 1.4 | Several PHP workers per version — **done 2026-12-23**, four | M |
 | 1.5 | Recognise Laravel, WordPress and plain PHP folders automatically (CR-26) | M |
-| 1.6 | Catalogue updates without a new release, with a signed list | L |
+| 1.6 | New versions without a new release — **done 2026-12-23**, read from each provider (CR-54) instead of a signed list of ours | L |
 | 1.7 | Ports 80 and 443, showing who holds them and offering a free one | M |
 | 1.8 | Local HTTPS; uninstalling must remove the trusted certificate | L |
 | 1.9 | Database screen in the browser, and Mailpit, as packages | M |
@@ -182,7 +182,7 @@ deferred under CR-33. Apache left that list on 2026-12-22 (CR-41).
 ruled out virtual hosts and HTTPS, and `01` and `09` did not list them.
 
 **Numbering:** `21` reserved CR-43 to CR-53, but CR-43 to CR-48 have since been used for other
-questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; new requests start at **CR-53**.
+questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; sites took CR-53; provider versions took CR-54; new requests start at **CR-55**.
 
 ---
 

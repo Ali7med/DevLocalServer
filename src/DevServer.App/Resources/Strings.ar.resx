@@ -971,7 +971,7 @@
     <value>ما أُبلغ عنه أثناء قراءة القائمة</value>
   </data>
   <data name="Packages_Refresh" xml:space="preserve">
-    <value>أعد القراءة</value>
+    <value>التحقق من التحديثات</value>
   </data>
   <data name="Packages_Search" xml:space="preserve">
     <value>بحث</value>
@@ -1071,6 +1071,36 @@
   </data>
   <data name="Packages_Versions_None" xml:space="preserve">
     <value>لا تعلن هذه الحزمة أي إصدار.</value>
+  </data>
+  <data name="Packages_Install_State_Elsewhere" xml:space="preserve">
+    <value>موجود على جهازك</value>
+  </data>
+  <data name="Packages_Elsewhere_VersionUnknown" xml:space="preserve">
+    <value>الإصدار غير معروف</value>
+  </data>
+  <data name="Packages_Elsewhere_State" xml:space="preserve">
+    <value>موجود على جهازك، ولا يديره DevServer</value>
+  </data>
+  <data name="Packages_Elsewhere_Update" xml:space="preserve">
+    <value>لم يثبّت DevServer هذه النسخة، لذلك لا يحدّثها.</value>
+  </data>
+  <data name="Packages_Elsewhere_Note" xml:space="preserve">
+    <value>لديك هذا البرنامج مسبقاً في {0}. لن يغيّر DevServer تلك النسخة. ثبّته فقط إذا أردت نسخة منفصلة يديرها DevServer.</value>
+  </data>
+  <data name="Packages_Check_Running" xml:space="preserve">
+    <value>جارٍ سؤال المزوّدين عن الإصدارات الجديدة…</value>
+  </data>
+  <data name="Packages_Check_NothingNew" xml:space="preserve">
+    <value>لا إصدارات جديدة منذ آخر فحص.</value>
+  </data>
+  <data name="Packages_Check_Found" xml:space="preserve">
+    <value>إصدارات جديدة: {0}.</value>
+  </data>
+  <data name="Packages_Check_Unread" xml:space="preserve">
+    <value>تعذّر فحص: {0}.</value>
+  </data>
+  <data name="Packages_Check_Failed" xml:space="preserve">
+    <value>تعذّر سؤال المزوّدين عن الإصدارات الجديدة.</value>
   </data>
   <data name="Packages_NotInstalled" xml:space="preserve">
     <value>غير مثبَّتة</value>
@@ -1939,5 +1969,35 @@
   </data>
   <data name="Problem_ApplicationUpdateFailed" xml:space="preserve">
     <value>تعذّر تنزيل التحديث أو تشغيله، ولم يتغيّر شيء. تحقّق من اتصالك بالإنترنت ثم حاول مجدداً.</value>
+  </data>
+  <data name="Projects_Field_Address" xml:space="preserve">
+    <value>العنوان</value>
+  </data>
+  <data name="Projects_NoAddress" xml:space="preserve">
+    <value>لا يوجد عنوان بعد. عيّن بيئة تتضمن خادم ويب.</value>
+  </data>
+  <data name="Projects_OpenSite" xml:space="preserve">
+    <value>فتح الموقع</value>
+  </data>
+  <data name="Problem_ServicePortInUse" xml:space="preserve">
+    <value>يستخدم برنامج آخر المنفذ الذي تحتاجه هذه الخدمة. أغلق ذلك البرنامج، أو أصلح هذه الحزمة بمنفذ مختلف.</value>
+  </data>
+  <data name="Problem_SitesNotWritten" xml:space="preserve">
+    <value>تعذّرت كتابة مواقع المشاريع في إعدادات خادم الويب، لذلك لم يُشغَّل.</value>
+  </data>
+  <data name="Problem_SitesNotIncluded" xml:space="preserve">
+    <value>ثُبّت خادم الويب قبل أن يصبح لكل مشروع عنوانه. أصلحه مرة واحدة من صفحة الحزم، ثم شغّل المشروع من جديد.</value>
+  </data>
+  <data name="Problem_SiteFolderUnusable" xml:space="preserve">
+    <value>لا يُعرض هذا المشروع. مجلده غير موجود، أو خارج المشروع، أو في اسمه الرمز $.</value>
+  </data>
+  <data name="Problem_SiteRuntimeUnknown" xml:space="preserve">
+    <value>لا يُعرض هذا المشروع. الإصدار الذي تستخدمه بيئته لتشغيله غير مثبّت.</value>
+  </data>
+  <data name="Problem_DeclarationUpdatesInvalid" xml:space="preserve">
+    <value>يصف تعريف إحدى الحزم مكان إصداراتها الجديدة بشكل غير صحيح.</value>
+  </data>
+  <data name="Problem_DeclarationSitesInvalid" xml:space="preserve">
+    <value>يصف تعريف إحدى الحزم مواقع المشاريع بشكل غير صحيح.</value>
   </data>
 </root>

@@ -17,6 +17,7 @@ dotnet run --project tests/DevServer.EndToEnd -- --cache D:\devserver-cache
 |---|---|
 | `--cache <dir>` | Keep downloads here and reuse them. The application still verifies each one. Never deleted. |
 | `--root <dir>` | Where to install. It must not exist yet, or be left over from an earlier run, in which case it is replaced. Default: a new folder under `%TEMP%`. |
+| `--sites` | The run for project addresses instead: PHP twice, nginx and Apache. See below. |
 | `--keep` | Keep the root folder: logs, database files, settings. The packages are still removed. |
 
 It takes 15 to 25 seconds once the archives are in the cache. The first run also downloads about
@@ -37,6 +38,15 @@ Exit codes: `0` every check passed or was skipped, `1` a check failed, `2` bad a
 - PHP with two files deleted is repaired, and the page works again.
 - Removing each package leaves no install folder, no registration and no process.
 
+With `--sites` it proves this instead, in about 25 seconds once cached:
+
+- Three projects answer at their own `.localhost` addresses at once, two of them on different PHP
+  versions behind one nginx, one behind Apache.
+- A `public` folder, an Arabic name, page addresses through `.htaccess`, and large uploads work.
+- Files such as `.env` and `.git/config` are not given out.
+- Changing one project's PHP version changes only that project.
+- A page answers while three slow ones run, and PHP restarts five times under load.
+
 Everything is composed as the application composes it, except the approval prompt, which always
 answers yes, and the two PATH registries, which do nothing.
 
@@ -45,7 +55,7 @@ answers yes, and the two PATH registries, which do nothing.
 - The application's screens. Nothing here opens a window or clicks a button.
 - The installer, and a clean machine. This one has the .NET SDK, and may have the Visual C++
   runtime that PHP and MariaDB need.
-- Updating a package, projects, environments, and the other packages.
+- Updating a package, and the other packages.
 - PATH changes.
 
 If the program is killed outright, Windows ends everything it started, but the folder stays.

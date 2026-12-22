@@ -50,7 +50,7 @@ try
         .WriteTo.File(Path.Combine(paths.LogDirectory, "application.log"))
         .CreateLogger();
 
-    await using var run = new Scenario(paths, processes, report);
+    await using Scenario run = options.Sites ? new SitesScenario(paths, processes, report) : new Scenario(paths, processes, report);
 
     try
     {

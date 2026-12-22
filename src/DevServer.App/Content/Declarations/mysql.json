@@ -14,6 +14,23 @@
     }
   ],
 
+  "updates": {
+    "lists": [
+      "https://api.github.com/repos/mysql/mysql-server/git/matching-refs/tags/mysql-8.4."
+    ],
+    "pattern": "refs/tags/mysql-(?<version>8\\.4\\.\\d+)\"",
+    "line": 2,
+    "source": "https://cdn.mysql.com/archives/mysql-8.4/mysql-{version}-winx64.zip",
+    "alternatives": [
+      "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-{version}-winx64.zip"
+    ],
+    "signature": {
+      "location": "https://cdn.mysql.com/archives/mysql-8.4/mysql-{version}-winx64.zip.asc",
+      "key": "mysql-release-engineering.asc",
+      "fingerprint": "BCA43417C3B485DD128EC6D4B7B3B788A8D3785C"
+    }
+  },
+
   "discovery": {
     "wellKnown": [
       { "folder": "ProgramFiles", "relative": "MySQL/MySQL Server 8.4/bin/mysqld.exe" },

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DevServer.Core.Results;
 
 namespace DevServer.Packages.Declarations;
@@ -116,6 +117,8 @@ public static class DeclarationValidator
 
         ValidateDiscovery(declaration.Discovery, component, problems);
         ValidateDefaults(declaration, component, problems);
+        ValidateSites(declaration.Sites, component, problems);
+        ValidateUpdates(declaration.Updates, component, problems);
 
         return problems.Count == 0
             ? OperationResult.Success()
@@ -155,6 +158,113 @@ public static class DeclarationValidator
             {
                 problems.Add(Problem.Error(ProblemCodes.DeclarationDefaultNotConfigurable, component, name));
             }
+        }
+    }
+
+    /// <summary>
+    /// Both files are this application's to write and read, so they stay inside the installation.
+    /// </summary>
+    private static void ValidateSites(SitesDeclaration? sites, string component, List<Problem> problems)
+    {
+        if (sites is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(sites.Template))
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationSitesInvalid, component, "template"));
+        }
+
+        foreach (var path in new[] { sites.File, sites.IncludedBy })
+        {
+            if (!path.StartsWith(DeclaredSiteSource.RootPrefix, StringComparison.Ordinal))
+            {
+                problems.Add(Problem.Error(ProblemCodes.DeclarationSitesInvalid, component, path));
+            }
+            else
+            {
+                RequireContainedPath(path, component, problems);
+                RequireRelative(path[DeclaredSiteSource.RootPrefix.Length..], component, problems);
+            }
+        }
+
+        foreach (var folder in sites.PublicFolders)
+        {
+            RequireContainedPath(folder, component, problems);
+            RequireRelative(folder, component, problems);
+        }
+    }
+
+    /// <summary>
+    /// A feed that could offer a version nobody can verify, or fetch one from an address the
+    /// declaration did not fix, is refused with the declaration that holds it.
+    /// </summary>
+    private static void ValidateUpdates(UpdateFeed? feed, string component, List<Problem> problems)
+    {
+        if (feed is null)
+        {
+            return;
+        }
+
+        void Refuse(string detail) =>
+            problems.Add(Problem.Error(ProblemCodes.DeclarationUpdatesInvalid, component, detail));
+
+        if (feed.Lists.Count == 0)
+        {
+            Refuse("lists");
+        }
+
+        if (feed.Line < 1)
+        {
+            Refuse("line");
+        }
+
+        string?[] addresses =
+            [.. feed.Lists, feed.Source, .. feed.Alternatives, feed.ChecksumLocation, feed.SignatureLocation];
+
+        foreach (var address in addresses.OfType<string>())
+        {
+            // The server is written out: no part of it may come from what a provider serves.
+            if (!Uri.TryCreate(address, UriKind.Absolute, out var parsed) ||
+                parsed.Scheme != Uri.UriSchemeHttps ||
+                parsed.Authority.AsSpan().IndexOfAny('{', '}') >= 0)
+            {
+                Refuse(address);
+            }
+        }
+
+        if (!Names(feed.Pattern, "version"))
+        {
+            Refuse("pattern");
+        }
+
+        if (feed.ChecksumPattern is { } checksum && !Names(checksum, "sha256"))
+        {
+            Refuse("checksum");
+        }
+
+        if (feed.SignatureLocation is not null &&
+            (string.IsNullOrWhiteSpace(feed.SignatureKey) || string.IsNullOrWhiteSpace(feed.SignatureFingerprint)))
+        {
+            Refuse("signature");
+        }
+
+        if (feed.ChecksumLocation is null && feed.SignatureLocation is null && !Names(feed.Pattern, "sha256"))
+        {
+            Refuse("verification");
+        }
+    }
+
+    private static bool Names(string pattern, string part)
+    {
+        try
+        {
+            return new Regex(pattern).GetGroupNames().Contains(part, StringComparer.Ordinal);
+        }
+        catch (ArgumentException)
+        {
+            return false;
         }
     }
 

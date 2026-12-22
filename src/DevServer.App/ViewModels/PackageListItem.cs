@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
 using DevServer.Core.Domain;
@@ -36,7 +37,7 @@ namespace DevServer.App.ViewModels;
 /// internals.
 /// </para>
 /// </remarks>
-public sealed class PackageListItem
+public sealed partial class PackageListItem : ObservableObject
 {
     /// <summary>Builds one row from the four answers that describe a Package.</summary>
     /// <param name="found">The catalog listing entry: identity, name, kind, description.</param>
@@ -60,7 +61,7 @@ public sealed class PackageListItem
         Description = PackageText.Description(found.DescriptionCode);
         TypeText = PackageText.Type(found.Type);
 
-        StateText = PackageText.State(status.State);
+        stateText = PackageText.State(status.State);
         InstalledVersions = status.InstalledVersions;
         HasInstalledVersions = status.InstalledVersions.Count > 0;
 
@@ -71,12 +72,14 @@ public sealed class PackageListItem
             ? status.InstalledVersions[0]
             : string.Empty;
 
+        shownVersion = InstalledVersion;
+
         // "None" rather than an empty cell: a blank beside a label reads as a value that
         // failed to load, and nothing installed is an ordinary state of a Package (`03`).
         ResolvedVersion = status.ResolvedVersion ?? string.Empty;
         HasResolvedVersion = status.ResolvedVersion is not null;
 
-        UpdateText = PackageText.UpdateReason(update.Reason);
+        updateText = PackageText.UpdateReason(update.Reason);
         UpdateVersion = update.SelectedVersion ?? string.Empty;
         HasUpdateVersion = update.SelectedVersion is not null;
         UpdateFromVersion = update.InstalledVersion ?? string.Empty;
@@ -98,13 +101,13 @@ public sealed class PackageListItem
         // no rule of its own. Order matters: an update is only offered against something
         // installed, so "not installed" is decided first and cannot be masked by an update
         // check that answered oddly for a Package with nothing on the machine.
-        InstallState = !HasInstalledVersions
+        installState = !HasInstalledVersions
             ? PackageInstallState.NotInstalled
             : IsUpdateAvailable
                 ? PackageInstallState.UpdateAvailable
                 : PackageInstallState.Installed;
 
-        InstallStateText = PackageText.InstallState(InstallState);
+        installStateText = PackageText.InstallState(installState);
 
         // The count of versions that can be had comes from the module rather than being
         // re-derived from the list above. The rule for "obtainable" lives in the Repository
@@ -164,7 +167,8 @@ public sealed class PackageListItem
     /// `13` slice 2.12 and `12`'s "status reporting" acceptance item. Until this row
     /// existed, the state was reachable only from a test.
     /// </remarks>
-    public string StateText { get; }
+    [ObservableProperty]
+    private string stateText;
 
     /// <summary>Every installed version, newest first. Empty when nothing is installed.</summary>
     /// <remarks>
@@ -206,7 +210,8 @@ public sealed class PackageListItem
     /// update" are four different things to tell a user, and the one that must never read
     /// as "up to date" is a newer version that exists and cannot be verified.
     /// </remarks>
-    public string UpdateText { get; }
+    [ObservableProperty]
+    private string updateText;
 
     /// <summary>The version an update would take. Empty when there is none to take.</summary>
     public string UpdateVersion { get; }
@@ -269,10 +274,12 @@ public sealed class PackageListItem
     /// a glance, and every nuance it flattens — which version, and why an update is or is
     /// not offered — is shown in full beside it.
     /// </remarks>
-    public PackageInstallState InstallState { get; }
+    [ObservableProperty]
+    private PackageInstallState installState;
 
     /// <summary>That same answer as a sentence, already localized.</summary>
-    public string InstallStateText { get; }
+    [ObservableProperty]
+    private string installStateText;
 
     /// <summary>How many declared versions can be obtained, of how many — already localized.</summary>
     /// <remarks>
@@ -281,4 +288,48 @@ public sealed class PackageListItem
     /// catalog this build can actually retrieve.
     /// </remarks>
     public string ObtainabilitySummary { get; }
+
+    /// <summary>
+    /// The version the row shows: the newest installed one, or that of a copy the user
+    /// installed themselves.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasShownVersion))]
+    private string shownVersion;
+
+    /// <summary>Whether there is a version to show at all.</summary>
+    public bool HasShownVersion => ShownVersion.Length > 0;
+
+    /// <summary>Where a copy the user installed themselves is, and what that means here.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasElsewhereNote))]
+    private string elsewhereNote = string.Empty;
+
+    /// <summary>Whether such a copy was found.</summary>
+    public bool HasElsewhereNote => ElsewhereNote.Length > 0;
+
+    /// <summary>
+    /// Says that this Package is on the machine already, though not through this application.
+    /// </summary>
+    /// <remarks>
+    /// Changes only what the row says. <see cref="HasInstalledVersions"/> stays false, because
+    /// it is what lets an update, a repair or a removal be offered, and none of them may touch
+    /// files this application did not create (CR-45).
+    /// </remarks>
+    internal void ShowCopyElsewhere(DiscoveredInstallation copy)
+    {
+        ArgumentNullException.ThrowIfNull(copy);
+
+        if (HasInstalledVersions)
+        {
+            return;
+        }
+
+        InstallState = PackageInstallState.Elsewhere;
+        InstallStateText = PackageText.InstallState(InstallState);
+        ShownVersion = copy.Version ?? Strings.Packages_Elsewhere_VersionUnknown;
+        StateText = Strings.Packages_Elsewhere_State;
+        UpdateText = Strings.Packages_Elsewhere_Update;
+        ElsewhereNote = Strings.Format(nameof(Strings.Packages_Elsewhere_Note), copy.Root);
+    }
 }

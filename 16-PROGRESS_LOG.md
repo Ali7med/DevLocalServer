@@ -4160,3 +4160,50 @@ changed after signing, and an old one offered under a new number: none of them r
 
 **Not proven:** a clean machine, and an update from the real GitHub, because no release has been
 published yet.
+
+---
+
+# 2026-12-23 — a site for every project
+
+**Decision:** CR-53 · **Suite:** 1614/1614, 0 warnings · **Roadmap:** `22`, 1.1 to 1.4
+
+**Proven with the real programs**, by the new `--sites` run of `tests/DevServer.EndToEnd`, 44 checks:
+three projects at their own addresses at once. Two share one nginx and run on PHP 8.5.9 and 8.3.33;
+the third is behind Apache. One is served from `public`, one has an Arabic name and folder, one uses
+WordPress's `.htaccess`. Changing one project's PHP version left the others alone. `.env`, `.htaccess`
+and `.git/config` are not given out. A 20 MB upload arrives through both servers.
+
+**PHP answers four requests at a time** (`PHP_FCGI_CHILDREN`). With three slow pages running, a
+fourth answered in 7 ms. The workers share one OPcache, which Windows can refuse them, so the run
+restarts PHP five times and sends 24 requests at once each time: all answered.
+
+**Found on the way:** Apache had no `mod_rewrite`, so no WordPress or Laravel page address could have
+worked there, and nginx refused uploads over 1 MB while PHP allowed 64.
+
+**Not proven:** the same through the application's window. The Projects screen was only drawn, not
+clicked.
+
+---
+
+# 2026-12-23 — new versions from each provider, and tools the user already has
+
+**Decision:** CR-54 · **Suite:** 1667/1667, 0 warnings · **Roadmap:** `22`, 1.6
+
+**Asked the eight real providers:** 16 newer versions found in about 5 seconds, none unread. MySQL had
+tagged 8.4.13 without an 8.4.12; both were read correctly.
+
+**Four things the application got wrong, found by using it:**
+
+- Composer installed and then failed with *"php is not recognized"*: nothing had put a PHP on the
+  search path. Installing a shared tool now makes what it runs reachable, unless something already
+  answers.
+- Updating a shared tool put the new version in the packages folder, off the search path: reported as
+  updated while the shell went on running the old one.
+- Installing any shared tool rewrote the user's `PATH` with every `%VARIABLE%` replaced by its value.
+  It is now read and written raw.
+- Node and Git that the user had installed themselves were listed as "Not installed". The question was
+  only asked when Discover was pressed. It is now asked for every such package, and shown as "On your
+  computer". Nothing is adopted (CR-45).
+
+**Not covered:** the machine-wide `PATH`, written by the elevated helper, still has its variables
+replaced. An update offers the newest version of all, which can be a new release line.

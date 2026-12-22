@@ -166,7 +166,11 @@ internal sealed class FakePackageOperations : IPackageOperations
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        _discoveries.Add(request);
+        // Several rows are looked for at once.
+        lock (_discoveries)
+        {
+            _discoveries.Add(request);
+        }
 
         return Discovering is { } discovering
             ? discovering(request, cancellationToken)

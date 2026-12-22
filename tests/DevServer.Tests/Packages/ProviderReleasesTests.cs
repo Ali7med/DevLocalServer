@@ -1,0 +1,321 @@
+using DevServer.Core.Abstractions;
+using DevServer.Core.Domain;
+using DevServer.Core.Results;
+using DevServer.Packages.Declarations;
+using DevServer.Tests.Support;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace DevServer.Tests.Packages;
+
+/// <summary>
+/// Versions read from the providers (CR-54), against the shipped declarations and the providers'
+/// own formats.
+/// </summary>
+public sealed class ProviderReleasesTests
+{
+    private const string NodeList = "https://nodejs.org/dist/index.json";
+
+    private static readonly string A = new('a', 64);
+
+    private static readonly string B = new('b', 64);
+
+    private static PackageId Id(string value)
+    {
+        Assert.True(PackageId.TryCreate(value, out var id));
+        return id.Value;
+    }
+
+    private sealed class Documents : Dictionary<string, string>, IProviderDocumentSource
+    {
+        public List<string> Asked { get; } = [];
+
+        public Task<OperationResult<string>> ReadAsync(string location, CancellationToken cancellationToken = default)
+        {
+            lock (Asked)
+            {
+                Asked.Add(location);
+            }
+
+            return Task.FromResult(TryGetValue(location, out var text)
+                ? OperationResult<string>.Success(text)
+                : OperationResult<string>.Failure(Problem.Warning(ProblemCodes.RepositoryRetrievalFailed, location)));
+        }
+    }
+
+    private sealed class Store : IProviderReleaseStore
+    {
+        public StoredReleases Kept { get; set; } = StoredReleases.None;
+
+        public Task<StoredReleases> ReadAsync(CancellationToken cancellationToken = default) => Task.FromResult(Kept);
+
+        public Task WriteAsync(StoredReleases releases, CancellationToken cancellationToken = default)
+        {
+            Kept = releases;
+            return Task.CompletedTask;
+        }
+    }
+
+    private static PackageCatalogProvider Shipped()
+    {
+        var directory = Path.Combine(AppContext.BaseDirectory, "Content", "Declarations");
+        var provider = new PackageCatalogProvider();
+
+        provider.Set(PackageCatalog.Load(Directory.EnumerateFiles(directory, "*.json")
+            .Select(file => KeyValuePair.Create(file, File.ReadAllText(file)))));
+
+        return provider;
+    }
+
+    private static ProviderReleases Over(
+        PackageCatalogProvider catalog,
+        Documents documents,
+        Store? store = null,
+        FakeInstalledPackageStore? installed = null) =>
+        new(
+            catalog,
+            documents,
+            store ?? new Store(),
+            installed ?? new FakeInstalledPackageStore(),
+            new TestClock(),
+            NullLogger<ProviderReleases>.Instance);
+
+    private static IReadOnlyList<string> Versions(PackageCatalogProvider catalog, string package) =>
+        [.. catalog.Current.Find(Id(package)).Value!.Versions.Select(version => version.Version)];
+
+    private static string NodeRow(string version, bool lts = true) =>
+        $$"""{"version":"v{{version}}","date":"2030-01-01","files":["win-x64-zip"],"npm":"1.0.0","lts":{{(lts ? "\"Name\"" : "false")}},"security":false}""";
+
+    private static string NodeSums(string version) => $"https://nodejs.org/dist/v{version}/SHASUMS256.txt";
+
+    [Fact]
+    public async Task The_newest_version_of_each_supported_line_is_added_with_its_providers_digest()
+    {
+        var documents = new Documents
+        {
+            [NodeList] = "[" + string.Join(",\n",
+                NodeRow("91.0.0", lts: false), NodeRow("90.2.0"), NodeRow("90.1.0"),
+                NodeRow("24.99.1"), NodeRow("20.99.0")) + "]",
+            [NodeSums("90.2.0")] = $"{B}  node-v90.2.0-win-x86.zip\n{A}  node-v90.2.0-win-x64.zip\n",
+            [NodeSums("24.99.1")] = $"{B}  node-v24.99.1-win-x64.zip\n",
+        };
+        var catalog = Shipped();
+        var before = Versions(catalog, "node");
+        var releases = Over(catalog, documents);
+
+        var check = await releases.CheckAsync();
+
+        // Not 91, which has no long-term support, and not 20, older than anything shipped.
+        Assert.Equal([.. before, "90.2.0", "24.99.1"], Versions(catalog, "node"));
+        Assert.Equal(A, releases.Integrity("node/90.2.0")!.Hash);
+        Assert.Contains(check.Added, release => release.Source == "https://nodejs.org/dist/v90.2.0/node-v90.2.0-win-x64.zip");
+        Assert.DoesNotContain(NodeSums("90.1.0"), documents.Asked);
+    }
+
+    [Fact]
+    public async Task A_version_with_nothing_to_verify_it_yet_gives_way_to_the_one_before()
+    {
+        var documents = new Documents
+        {
+            [NodeList] = NodeRow("24.99.1") + NodeRow("24.99.0"),
+            [NodeSums("24.99.0")] = $"{A}  node-v24.99.0-win-x64.zip",
+        };
+        var catalog = Shipped();
+
+        await Over(catalog, documents).CheckAsync();
+
+        Assert.Contains("24.99.0", Versions(catalog, "node"));
+        Assert.DoesNotContain("24.99.1", Versions(catalog, "node"));
+    }
+
+    [Theory]
+    [InlineData("nginx", "https://api.github.com/repos/nginx/nginx/releases?per_page=10",
+        """[{"tag_name":"release-1.99.1","assets":[{"name":"nginx-1.99.1.zip","uploader":{"login":"x"},"digest":"sha256:HASH","browser_download_url":"https://evil.example/nginx-1.99.1.zip"}]}]""",
+        "1.99.1", "https://nginx.org/download/nginx-1.99.1.zip")]
+    [InlineData("git", "https://api.github.com/repos/git-for-windows/git/releases?per_page=5",
+        """[{"assets":[{"name":"Git-2.99.1.2-64-bit.exe","uploader":{"login":"ci[bot]"},"digest":"sha256:HASH","browser_download_url":"https://github.com/git-for-windows/git/releases/download/v2.99.1.windows.2/Git-2.99.1.2-64-bit.exe"}]}]""",
+        "2.99.1.2", "https://github.com/git-for-windows/git/releases/download/v2.99.1.windows.2/Git-2.99.1.2-64-bit.exe")]
+    [InlineData("php", "https://downloads.php.net/~windows/releases/releases.json",
+        """{"8.99":{"nts-vs18-x64":{"zip":{"path": "php-8.99.1-nts-Win32-vs18-x64.zip", "size": "30MB", "sha256": "HASH"}}}}""",
+        "8.99.1", "https://downloads.php.net/~windows/releases/archives/php-8.99.1-nts-Win32-vs18-x64.zip")]
+    [InlineData("mariadb", "https://downloads.mariadb.org/rest-api/mariadb/11.8/latest/",
+        """{"file_name": "mariadb-11.8.99-winx64.zip", "checksum": {"md5sum": "x", "sha256sum": "HASH"}}""",
+        "11.8.99", "https://archive.mariadb.org/mariadb-11.8.99/winx64-packages/mariadb-11.8.99-winx64.zip")]
+    public async Task Each_providers_own_format_is_read_and_the_address_stays_the_declared_one(
+        string package, string list, string text, string version, string source)
+    {
+        var catalog = Shipped();
+        var releases = Over(catalog, new Documents { [list] = text.Replace("HASH", A, StringComparison.Ordinal) });
+
+        await releases.CheckAsync();
+
+        var added = catalog.Current.Find(Id(package)).Value!.Versions.Single(entry => entry.Version == version);
+
+        Assert.Equal(source, added.Source);
+        Assert.Equal(A, releases.Integrity(added.Reference)!.Hash);
+    }
+
+    [Fact]
+    public async Task A_checksum_page_written_in_capitals_is_read()
+    {
+        const string file = "https://www.apachelounge.com/download/VS18/binaries/httpd-2.4.99-300101-Win64-VS18.zip";
+        var releases = Over(Shipped(), new Documents
+        {
+            ["https://www.apachelounge.com/download/"] =
+                """<a href="/download/VS18/binaries/httpd-2.4.99-300101-Win64-VS18.zip">""",
+            [file + ".txt"] = $"SHA256-Checksum for: httpd-2.4.99-300101-Win64-VS18.zip:\r\n{A.ToUpperInvariant()}\r\n",
+        });
+
+        await releases.CheckAsync();
+
+        Assert.Equal(A, releases.Integrity("apache/2.4.99")!.Hash);
+    }
+
+    [Fact]
+    public async Task A_provider_that_signs_instead_is_held_to_the_key_that_was_shipped()
+    {
+        var releases = Over(Shipped(), new Documents
+        {
+            ["https://api.github.com/repos/mysql/mysql-server/git/matching-refs/tags/mysql-8.4."] =
+                """[{"ref": "refs/tags/mysql-8.4.99"}]""",
+            ["https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.99-winx64.zip.asc"] = "SIGNATURE",
+        });
+
+        await releases.CheckAsync();
+
+        Assert.Equal(
+            new ProviderIntegrity(null, "SIGNATURE", "mysql-release-engineering.asc", "BCA43417C3B485DD128EC6D4B7B3B788A8D3785C"),
+            releases.Integrity("mysql/8.4.99"));
+    }
+
+    [Fact]
+    public async Task Being_offline_keeps_what_was_found_before_and_says_who_did_not_answer()
+    {
+        var documents = new Documents
+        {
+            [NodeList] = NodeRow("24.99.1"),
+            [NodeSums("24.99.1")] = $"{A}  node-v24.99.1-win-x64.zip",
+        };
+        var catalog = Shipped();
+        var releases = Over(catalog, documents);
+
+        await releases.CheckAsync();
+        documents.Clear();
+        var check = await releases.CheckAsync();
+
+        Assert.Contains("24.99.1", Versions(catalog, "node"));
+        Assert.Empty(check.Added);
+        Assert.Contains("Node.js", check.Unread);
+    }
+
+    [Fact]
+    public async Task A_replaced_version_goes_unless_it_is_installed()
+    {
+        var documents = new Documents
+        {
+            [NodeList] = NodeRow("24.99.1") + NodeRow("22.99.1"),
+            [NodeSums("24.99.1")] = $"{A}  node-v24.99.1-win-x64.zip",
+            [NodeSums("22.99.1")] = $"{A}  node-v22.99.1-win-x64.zip",
+        };
+        var catalog = Shipped();
+        var releases = Over(catalog, documents, installed: new FakeInstalledPackageStore().With("node", "24.99.1"));
+
+        await releases.CheckAsync();
+
+        documents[NodeList] = NodeRow("24.99.2") + NodeRow("22.99.2");
+        documents[NodeSums("24.99.2")] = $"{A}  node-v24.99.2-win-x64.zip";
+        documents[NodeSums("22.99.2")] = $"{A}  node-v22.99.2-win-x64.zip";
+        await releases.CheckAsync();
+
+        var versions = Versions(catalog, "node");
+
+        Assert.Contains("24.99.2", versions);
+        Assert.Contains("24.99.1", versions); // A repair downloads it again.
+        Assert.Contains("22.99.2", versions);
+        Assert.DoesNotContain("22.99.1", versions);
+    }
+
+    [Fact]
+    public async Task What_was_found_is_offered_again_after_a_restart_without_asking()
+    {
+        var store = new Store();
+        await Over(Shipped(), new Documents
+        {
+            [NodeList] = NodeRow("24.99.1"),
+            [NodeSums("24.99.1")] = $"{A}  node-v24.99.1-win-x64.zip",
+        }, store).CheckAsync();
+
+        var catalog = Shipped();
+        var documents = new Documents();
+        var restarted = Over(catalog, documents, store);
+        await restarted.LoadAsync();
+
+        Assert.Contains("24.99.1", Versions(catalog, "node"));
+        Assert.Equal(A, restarted.Integrity("node/24.99.1")!.Hash);
+        Assert.NotNull(restarted.LastChecked);
+        Assert.Empty(documents.Asked);
+    }
+
+    [Theory]
+    [InlineData("https://evil.example/node.zip")]
+    [InlineData("http://nodejs.org/dist/node.zip")]
+    public async Task A_kept_version_that_names_another_server_is_dropped(string source)
+    {
+        var catalog = Shipped();
+        var store = new Store
+        {
+            Kept = new StoredReleases(DateTimeOffset.UnixEpoch,
+            [
+                new ProviderRelease
+                {
+                    PackageId = Id("node"),
+                    Version = "24.99.1",
+                    Source = source,
+                    Alternatives = ["https://nodejs.org/x.zip"],
+                    Hash = A,
+                },
+            ]),
+        };
+
+        var releases = Over(catalog, new Documents(), store);
+        await releases.LoadAsync();
+
+        Assert.DoesNotContain("24.99.1", Versions(catalog, "node"));
+        Assert.Null(releases.Integrity("node/24.99.1"));
+    }
+
+    [Fact]
+    public void Every_shipped_package_says_where_its_new_versions_are_found()
+    {
+        Assert.All(Shipped().Shipped.Declarations, declaration => Assert.NotNull(declaration.Updates));
+    }
+
+    [Theory]
+    [InlineData("\"lists\": [\"http://vendor.example/list\"]", "\"lists\": [\"https://vendor.example/list\"]")]
+    [InlineData("\"source\": \"https://{version}/x.zip\"", "\"source\": \"https://vendor.example/{version}.zip\"")]
+    [InlineData("\"pattern\": \"(?<version>1)\"", "\"pattern\": \"(?<version>1)(?<sha256>2)\"")]
+    [InlineData("\"line\": 0", "\"line\": 1")]
+    public void A_list_that_cannot_be_followed_safely_refuses_the_declaration(string wrong, string right)
+    {
+        const string updates =
+            "\"lists\": [\"https://vendor.example/list\"], \"pattern\": \"(?<version>1)(?<sha256>2)\", " +
+            "\"line\": 1, \"source\": \"https://vendor.example/{version}.zip\"";
+
+        string Declaration(string feed) => $$"""
+            {
+              "id": "sample", "name": "Sample", "type": "Runtime", "revision": "1",
+              "versions": [{ "version": "1.0", "source": "https://vendor.example/1.0.zip", "reference": "sample/1.0" }],
+              "updates": { {{feed}} },
+              "operations": { "install": [{ "kind": "extractArchive", "strip": 0 }] }
+            }
+            """;
+
+        Assert.Contains(right, updates, StringComparison.Ordinal);
+        Assert.True(DeclarationParser.Parse(Declaration(updates), "test").IsSuccess);
+
+        var refused = DeclarationParser.Parse(
+            Declaration(updates.Replace(right, wrong, StringComparison.Ordinal)), "test");
+
+        Assert.Contains(refused.Problems, problem => problem.Code == ProblemCodes.DeclarationUpdatesInvalid);
+    }
+}

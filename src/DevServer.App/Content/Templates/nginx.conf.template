@@ -90,4 +90,8 @@ http {
             include         "{root}/conf/fastcgi_params";
         }
     }
+
+    # One site per project, written each time this server starts (CR-53).
+    server_names_hash_bucket_size  128;
+    include  "{root}/conf/sites.conf";
 }

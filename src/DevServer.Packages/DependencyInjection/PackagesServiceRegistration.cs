@@ -60,6 +60,12 @@ public static class PackagesServiceRegistration
         // projection the port-conflict rule does, so the port has one reading in this layer.
         services.TryAddSingleton<IDeclaredRuntimeAddressSource, DeclaredRuntimeAddressSource>();
 
+        // CR-54. Versions the providers have published since this application was built.
+        services.TryAddSingleton<IProviderReleases, ProviderReleases>();
+
+        // CR-53. How a web server serves one site per Project.
+        services.TryAddSingleton<IDeclaredSiteSource, DeclaredSiteSource>();
+
         // The two halves of an operation, split by the ordering `14` §12.5 fixes rather
         // than by preference. The planner composes the request a caller hands the module;
         // the resolver turns its plan into steps once the artifact has been retrieved and

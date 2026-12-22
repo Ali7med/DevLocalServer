@@ -41,6 +41,9 @@ public sealed class ServiceManagerModule : IServiceOperations
     /// </remarks>
     private static readonly TimeSpan ReadinessInterval = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>Two seconds of waiting for a port that was just released.</summary>
+    private const int PortReleaseAttempts = 8;
+
     private readonly IDeclaredServiceSource _declared;
 
     /// <summary>
@@ -68,6 +71,9 @@ public sealed class ServiceManagerModule : IServiceOperations
     /// port on the same machine.
     /// </remarks>
     private readonly IPortProbe _ports;
+
+    /// <summary>What a web server has to be told before it starts (CR-53). A capability, not an edge.</summary>
+    private readonly IProjectSites _sites;
     private readonly IClock _clock;
     private readonly ILogger<ServiceManagerModule> _log;
 
@@ -80,6 +86,7 @@ public sealed class ServiceManagerModule : IServiceOperations
         IDeclaredRequirementSource requirements,
         IServiceRegistry registry,
         IPortProbe ports,
+        IProjectSites sites,
         IClock clock,
         ILogger<ServiceManagerModule> log)
     {
@@ -87,6 +94,7 @@ public sealed class ServiceManagerModule : IServiceOperations
         _requirements = requirements;
         _registry = registry;
         _ports = ports;
+        _sites = sites;
         _clock = clock;
         _log = log;
     }
@@ -141,6 +149,37 @@ public sealed class ServiceManagerModule : IServiceOperations
             return refusal;
         }
 
+        var prepared = await _sites.PrepareAsync(subject, cancellationToken).ConfigureAwait(false);
+
+        if (!prepared.IsSuccess)
+        {
+            return Observe(subject, service, name, [.. prepared.Problems]);
+        }
+
+        var running = entry.State == ServiceRunState.Running;
+
+        if (running && prepared.Value)
+        {
+            // It read its settings when it started. Without this a new Project would be started,
+            // reported as running and answered by another one's folder.
+            var stopped = await _registry.StopAsync(name, cancellationToken).ConfigureAwait(false);
+
+            if (!stopped.IsSuccess)
+            {
+                return Observe(subject, service, name, [.. stopped.Problems, .. prepared.Problems]);
+            }
+
+            running = false;
+        }
+
+        if (!running && await HolderOfPortAsync(service, cancellationToken).ConfigureAwait(false) is { } holder)
+        {
+            _log.LogWarning("Service {Service} was not started: {Holder}", name.Value, holder);
+
+            return Observe(
+                subject, service, name, [Problem.Error(ProblemCodes.ServicePortInUse, name.Value, holder)]);
+        }
+
         var started = await _registry.StartAsync(name, cancellationToken).ConfigureAwait(false);
 
         if (!started.IsSuccess)
@@ -169,7 +208,33 @@ public sealed class ServiceManagerModule : IServiceOperations
 
         var problems = await AwaitReadinessAsync(service, name, cancellationToken).ConfigureAwait(false);
 
-        return Observe(subject, service, name, problems);
+        return Observe(subject, service, name, [.. problems, .. prepared.Problems]);
+    }
+
+    /// <summary>
+    /// What listens on the port this service needs, or null when it is free. A service that has
+    /// just stopped may hold it a moment longer, so a taken port is asked about again.
+    /// </summary>
+    private async Task<string?> HolderOfPortAsync(DeclaredService service, CancellationToken cancellationToken)
+    {
+        if (service.ReadinessPort is not { } port)
+        {
+            return null;
+        }
+
+        for (var attempt = 0; attempt < PortReleaseAttempts; attempt++)
+        {
+            if (!await _ports.IsInUseAsync(port, cancellationToken).ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            await Task.Delay(ReadinessInterval, cancellationToken).ConfigureAwait(false);
+        }
+
+        var holder = await _ports.DescribeListenerAsync(port, cancellationToken).ConfigureAwait(false);
+
+        return $"{port}: {holder ?? "in use"}";
     }
 
     /// <inheritdoc />

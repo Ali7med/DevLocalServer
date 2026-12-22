@@ -19,6 +19,15 @@
     }
   ],
 
+  "updates": {
+    "lists": [
+      "https://api.github.com/repos/git-for-windows/git/releases?per_page=5"
+    ],
+    "pattern": "\"name\":\\s*\"Git-(?<version>\\d+\\.\\d+\\.\\d+(?:\\.\\d+)?)-64-bit\\.exe\".{0,3000}?\"digest\":\\s*\"sha256:(?<sha256>[0-9a-f]{64})\".{0,1000}?/download/(?<tag>v[\\w.]+)/Git-\\k<version>-64-bit\\.exe\"",
+    "line": 1,
+    "source": "https://github.com/git-for-windows/git/releases/download/{tag}/Git-{version}-64-bit.exe"
+  },
+
   "discovery": {
     "wellKnown": [
       { "folder": "LocalApplicationData", "relative": "Programs/Git/cmd/git.exe" }

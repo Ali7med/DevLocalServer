@@ -21,6 +21,22 @@
     }
   ],
 
+  "updates": {
+    "lists": [
+      "https://nodejs.org/dist/index.json"
+    ],
+    "pattern": "\"version\":\"v(?<version>\\d+\\.\\d+\\.\\d+)\"[^{}]*\"lts\":\"",
+    "line": 1,
+    "source": "https://nodejs.org/dist/v{version}/node-v{version}-win-x64.zip",
+    "alternatives": [
+      "https://nodejs.org/download/release/v{version}/node-v{version}-win-x64.zip"
+    ],
+    "checksum": {
+      "location": "https://nodejs.org/dist/v{version}/SHASUMS256.txt",
+      "pattern": "(?<sha256>[0-9a-f]{64})  node-v{version}-win-x64\\.zip"
+    }
+  },
+
   "discovery": {
     "wellKnown": [
       { "folder": "LocalApplicationData", "relative": "Programs/nodejs/node.exe" }

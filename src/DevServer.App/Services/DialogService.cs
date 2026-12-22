@@ -80,8 +80,10 @@ internal sealed class DialogService : IDialogService
     {
         ArgumentNullException.ThrowIfNull(page);
 
-        // The shell would run a file: address, so only a web page reaches it.
-        if (page.Scheme == Uri.UriSchemeHttps)
+        // The shell would run a file: address, so only a web page reaches it. Unencrypted is for
+        // this computer's own sites.
+        if (page.Scheme == Uri.UriSchemeHttps ||
+            (page.Scheme == Uri.UriSchemeHttp && page.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)))
         {
             Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose();
         }

@@ -81,6 +81,23 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="WhenHasAddress" TargetType="TextBlock" BasedOn="{StaticResource PathText}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasAddress}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="WhenNoAddress" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasAddress}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="WhenRequirementsSatisfied" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
             <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
             <Setter Property="Margin" Value="{StaticResource Space.StackGap}"/>
@@ -202,6 +219,13 @@
                                Style="{StaticResource FieldLabel}"/>
                     <TextBlock Text="{Binding Status}" Style="{StaticResource FieldValue}"/>
 
+                    <TextBlock Text="{x:Static res:Strings.Projects_Field_Address}"
+                               Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Text="{Binding AddressText}" Style="{StaticResource WhenHasAddress}"/>
+                    <TextBlock Text="{x:Static res:Strings.Projects_NoAddress}"
+                               Style="{StaticResource WhenNoAddress}"
+                               TextWrapping="Wrap"/>
+
                     <!-- Environment -->
                     <TextBlock Text="{x:Static res:Strings.Projects_Field_Environment}"
                                Style="{StaticResource GroupHeading}"/>
@@ -275,6 +299,11 @@
                                 Margin="{StaticResource Space.InlineGap}"/>
                         <Button Content="{x:Static res:Strings.Projects_Restart}" pres:Glyph.Data="{StaticResource Icon.Power}"
                                 Command="{Binding DataContext.RestartCommand,
+                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="{StaticResource Space.InlineGap}"/>
+                        <Button Content="{x:Static res:Strings.Projects_OpenSite}"
+                                Command="{Binding DataContext.OpenSiteCommand,
                                     RelativeSource={RelativeSource AncestorType=UserControl}}"
                                 Style="{StaticResource SecondaryButton}"
                                 Margin="{StaticResource Space.InlineGap}"/>

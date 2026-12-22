@@ -1,3 +1,5 @@
+using DevServer.Core.Abstractions;
+
 namespace DevServer.Packages.Declarations;
 
 /// <summary>
@@ -27,6 +29,8 @@ public sealed class PackageCatalogProvider
 {
     private PackageCatalog? _catalog;
 
+    private PackageCatalog? _shipped;
+
     /// <summary>Whether stage 10 has run.</summary>
     public bool IsLoaded => _catalog is not null;
 
@@ -39,7 +43,7 @@ public sealed class PackageCatalogProvider
             "The package catalog was read before startup stage 10 loaded it. " +
             "A consumer resolved earlier than the sequence in 14-SOLUTION_ARCHITECTURE.md §14.2 allows.");
 
-    /// <summary>Publishes the loaded catalog. Called once, by startup stage 10.</summary>
+    /// <summary>Publishes the shipped catalog. Called once, by startup stage 10.</summary>
     /// <remarks>
     /// Replacing rather than merging: a second load is a fresh reading of shipped content,
     /// and combining two readings would leave declarations alive that the newer reading
@@ -49,6 +53,15 @@ public sealed class PackageCatalogProvider
     {
         ArgumentNullException.ThrowIfNull(catalog);
 
+        _shipped = catalog;
         _catalog = catalog;
     }
+
+    /// <summary>The catalog as it was shipped, without anything a provider published since.</summary>
+    public PackageCatalog Shipped => _shipped ?? Current;
+
+    /// <summary>
+    /// Offers these versions beside the shipped ones, replacing any offered earlier (CR-54).
+    /// </summary>
+    internal void Extend(IEnumerable<ProviderRelease> releases) => _catalog = Shipped.With(releases);
 }

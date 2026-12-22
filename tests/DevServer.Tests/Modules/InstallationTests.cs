@@ -366,4 +366,93 @@ public sealed class InstallationTests
         Assert.True(report.Result.IsSuccess);
         Assert.True(report.FromCache);
     }
+
+    // ==========================================================================
+    // A shared tool is run by name, and so is what it starts
+    // ==========================================================================
+
+    private static InstallRequest SharedTool() => Request() with
+    {
+        PackageId = Id("composer"),
+        Placement = PackagePlacement.Shared,
+        SharedProgramsRoot = Path.Combine(Path.GetTempPath(), "devserver-shared"),
+    };
+
+    private static IPackageOperations BuildShared(FakeInstalledPackageStore store, FakeUserPathRegistry path) =>
+        new PackageManagerModule(
+            new FakeStepExecutor(),
+            FakeApprovalService.Approving(),
+            new FakeEnvironmentProbe(),
+            new FakeRestorePointService(),
+            new FakeOperationHistory(),
+            new FakeInstallationRemover(),
+            new FakeInstallationVerifier(),
+            new FakeRepositoryOperations(),
+            new FakeStepPlanResolver(),
+            new FakePackageConfigurationStore(),
+            store,
+            new VersionManagerModule(store, new FakeDeclaredRequirementSource(), path),
+            path,
+            new FakeDeclaredServiceSource(),
+            new FakeDeclaredDependencySource().Declaring(
+                Id("composer"),
+                requires: [new PackageRequirement { PackageId = Id("php"), Minimum = "7.2.5" }]),
+            new FakeServiceRegistry(),
+            new TestClock(),
+            NullLogger<PackageManagerModule>.Instance);
+
+    [Fact]
+    public async Task Installing_a_shared_tool_puts_what_it_runs_on_the_search_path()
+    {
+        // Composer's launcher calls `php`. Installed beside a PHP nothing had put on the path,
+        // it reported success and then failed on its first use.
+        var store = new FakeInstalledPackageStore()
+            .With("php", "8.4.24", @"C:\packages\php\8.4.24")
+            .With("php", "8.5.9", @"C:\packages\php\8.5.9");
+        var path = new FakeUserPathRegistry();
+
+        var report = await BuildShared(store, path).InstallAsync(SharedTool());
+
+        Assert.True(report.Result.IsSuccess);
+        Assert.Contains(@"C:\packages\php\8.5.9", path.Entries);
+        Assert.DoesNotContain(@"C:\packages\php\8.4.24", path.Entries);
+        Assert.Contains(report.InstalledRoot, path.Entries);
+    }
+
+    [Fact]
+    public async Task A_default_the_user_already_chose_is_kept()
+    {
+        var store = new FakeInstalledPackageStore()
+            .With("php", "8.4.24", @"C:\packages\php\8.4.24")
+            .With("php", "8.5.9", @"C:\packages\php\8.5.9");
+        var path = new FakeUserPathRegistry();
+        path.Register(@"C:\packages\php\8.4.24");
+
+        await BuildShared(store, path).InstallAsync(SharedTool());
+
+        Assert.Contains(@"C:\packages\php\8.4.24", path.Entries);
+        Assert.DoesNotContain(@"C:\packages\php\8.5.9", path.Entries);
+    }
+
+    [Fact]
+    public async Task A_copy_of_the_users_own_that_already_answers_is_left_in_charge()
+    {
+        var store = new FakeInstalledPackageStore().With("php", "8.5.9", @"C:\packages\php\8.5.9");
+        var path = new FakeUserPathRegistry { Shadow = new ShadowedCommand("php.exe", @"C:\xampp\php", false) };
+
+        await BuildShared(store, path).InstallAsync(SharedTool());
+
+        Assert.DoesNotContain(@"C:\packages\php\8.5.9", path.Entries);
+    }
+
+    [Fact]
+    public async Task A_version_too_old_for_the_tool_is_not_made_the_default()
+    {
+        var store = new FakeInstalledPackageStore().With("php", "7.1.0", @"C:\packages\php\7.1.0");
+        var path = new FakeUserPathRegistry();
+
+        await BuildShared(store, path).InstallAsync(SharedTool());
+
+        Assert.DoesNotContain(@"C:\packages\php\7.1.0", path.Entries);
+    }
 }

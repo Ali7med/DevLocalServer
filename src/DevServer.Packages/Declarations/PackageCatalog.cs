@@ -1,3 +1,4 @@
+using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
 
@@ -82,6 +83,36 @@ public sealed class PackageCatalog
         }
 
         return new PackageCatalog(declarations, problems);
+    }
+
+    /// <summary>This catalog with versions its providers have published since (CR-54).</summary>
+    public PackageCatalog With(IEnumerable<ProviderRelease> releases)
+    {
+        ArgumentNullException.ThrowIfNull(releases);
+
+        var declarations = new Dictionary<string, PackageDeclaration>(_declarations, StringComparer.Ordinal);
+
+        foreach (var release in releases)
+        {
+            var declaration = declarations[release.PackageId.Value];
+
+            declarations[release.PackageId.Value] = declaration with
+            {
+                Versions =
+                [
+                    .. declaration.Versions,
+                    new DeclaredVersion
+                    {
+                        Version = release.Version,
+                        Source = release.Source,
+                        Alternatives = release.Alternatives,
+                        Reference = release.Reference,
+                    },
+                ],
+            };
+        }
+
+        return new PackageCatalog(declarations, Problems);
     }
 
     /// <summary>Finds a declaration, or reports that there is none.</summary>

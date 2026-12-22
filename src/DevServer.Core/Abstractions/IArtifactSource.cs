@@ -173,7 +173,11 @@ public sealed record ArtifactIntegrity
     public required string Algorithm { get; init; }
 
     /// <summary>The expected hash, lowercase hexadecimal.</summary>
-    public required string Hash { get; init; }
+    /// <remarks>
+    /// Null only beside a <see cref="Signature"/>: a provider that publishes no SHA-256 signs its
+    /// files instead (CR-54). An entry with neither verifies nothing and is refused.
+    /// </remarks>
+    public required string? Hash { get; init; }
 
     /// <summary>The expected size in bytes, when the index records one.</summary>
     /// <remarks>

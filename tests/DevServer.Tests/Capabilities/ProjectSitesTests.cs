@@ -1,0 +1,229 @@
+using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
+using DevServer.Core.Domain;
+using DevServer.Core.Modules.ServiceManager;
+using DevServer.Core.Results;
+using DevServer.Tests.Support;
+using Xunit;
+
+namespace DevServer.Tests.Capabilities;
+
+/// <summary>Which Projects a web server serves, and with which runtime (CR-53).</summary>
+public sealed class ProjectSitesTests
+{
+    private readonly FakeProjectStore _projects = new();
+    private readonly FakeEnvironmentStore _environments = new();
+    private readonly FakeInstalledPackageStore _installed = new();
+    private readonly FakePackageConfigurationStore _configuration = new();
+    private readonly ProjectSettings _settings = new();
+    private readonly Publisher _publisher = new();
+
+    private ProjectSites Sites() => new(
+        _projects, _settings, _environments, _installed, _configuration,
+        new WebServerDeclares(), new PortValueIsTheEndpoint(), _publisher);
+
+    [Fact]
+    public async Task Projects_on_one_web_server_each_get_the_runtime_of_their_environment()
+    {
+        await InstallAsync("web", "1.0", "8081");
+        await InstallAsync("runtime", "8.3", "9001");
+        await InstallAsync("runtime", "8.5", "9002");
+        _environments.With("old", "Old", ("web", "1.0"), ("runtime", "8.3"));
+        _environments.With("new", "New", ("web", "1.0"), ("runtime", "8.5"));
+        await AddAsync("shop", "old");
+        await AddAsync("blog", "new");
+
+        await Sites().PrepareAsync(await SubjectAsync("web"));
+
+        Assert.Equal(
+            [("blog.localhost", "127.0.0.1:9002"), ("shop.localhost", "127.0.0.1:9001")],
+            _publisher.Sites.Select(site => (site.Host, site.RuntimeAddress)));
+    }
+
+    [Fact]
+    public async Task Only_projects_whose_environment_supplies_this_installation_are_served()
+    {
+        await InstallAsync("web", "1.0", "8081");
+        _environments.With("same", "Same", ("web", "1.0"));
+        _environments.With("other", "Other", ("web", "2.0"));
+        await AddAsync("served", "same");
+        await AddAsync("elsewhere", "other");
+        await AddAsync("unassigned", null);
+
+        await Sites().PrepareAsync(await SubjectAsync("web"));
+
+        Assert.Equal("served", Assert.Single(_publisher.Sites).ProjectName);
+    }
+
+    [Fact]
+    public async Task An_environment_without_a_runtime_uses_what_the_web_server_was_installed_with()
+    {
+        await InstallAsync("web", "1.0", "8081");
+        _environments.With("static", "Static", ("web", "1.0"));
+        await AddAsync("site", "static");
+
+        await Sites().PrepareAsync(await SubjectAsync("web"));
+
+        Assert.Equal("127.0.0.1:9000", Assert.Single(_publisher.Sites).RuntimeAddress);
+    }
+
+    [Fact]
+    public async Task A_missing_runtime_is_reported_and_never_replaced_by_another_version()
+    {
+        await InstallAsync("web", "1.0", "8081");
+        _environments.With("broken", "Broken", ("web", "1.0"), ("runtime", "8.1"));
+        await AddAsync("shop", "broken");
+
+        var prepared = await Sites().PrepareAsync(await SubjectAsync("web"));
+
+        Assert.True(prepared.IsSuccess);
+        Assert.Empty(_publisher.Sites);
+        var problem = Assert.Single(prepared.Problems);
+        Assert.Equal((ProblemCodes.SiteRuntimeUnknown, "shop"), (problem.Code, problem.Component));
+    }
+
+    [Fact]
+    public async Task The_folder_the_user_chose_is_passed_on()
+    {
+        await InstallAsync("web", "1.0", "8081");
+        _environments.With("e", "E", ("web", "1.0"));
+        var project = await AddAsync("shop", "e");
+        _settings.Values[project.Id] = new Dictionary<string, string> { [ProjectSites.PublicFolderKey] = "web/root" };
+
+        await Sites().PrepareAsync(await SubjectAsync("web"));
+
+        Assert.Equal("web/root", Assert.Single(_publisher.Sites).PublicFolder);
+    }
+
+    [Fact]
+    public async Task A_package_that_serves_no_sites_is_left_alone()
+    {
+        await InstallAsync("runtime", "8.3", "9001");
+
+        var prepared = await Sites().PrepareAsync(await SubjectAsync("runtime"));
+
+        Assert.True(prepared.IsSuccess);
+        Assert.False(prepared.Value);
+        Assert.Equal(0, _publisher.Calls);
+    }
+
+    [Fact]
+    public async Task An_address_names_the_project_and_the_port_and_only_where_something_serves_it()
+    {
+        await InstallAsync("web", "1.0", "8081");
+        _environments.With("e", "E", ("runtime", "8.3"), ("web", "1.0"));
+        _environments.With("gone", "Gone", ("web", "9.9"));
+        var shop = await AddAsync("shop", "e");
+        await AddAsync("unassigned", null);
+        await AddAsync("uninstalled", "gone");
+
+        var addresses = await Sites().AddressesAsync();
+
+        Assert.Equal("http://shop.localhost:8081/", Assert.Single(addresses).Value.AbsoluteUri);
+        Assert.True(addresses.ContainsKey(shop.Id));
+    }
+
+    private async Task InstallAsync(string package, string version, string port)
+    {
+        _installed.With(package, version);
+        var record = (await _installed.GetAllAsync()).Single(r => r.PackageId.Value == package && r.Version == version);
+
+        _configuration.With(
+            new PackageConfiguration
+            {
+                PackageId = record.PackageId,
+                Version = version,
+                DeclarationRevision = "1",
+                Values = new Dictionary<string, string> { ["port"] = port, ["runtimeAddress"] = "127.0.0.1:9000" },
+            },
+            record.InstallRoot);
+    }
+
+    private int _day;
+
+    private async Task<Project> AddAsync(string name, string? environment)
+    {
+        var project = new Project
+        {
+            Id = ProjectId.New(),
+            Name = name,
+            Location = $@"D:\work\{name}",
+            Type = ProjectType.TryCreate("web", out var type) ? type.Value : default,
+            Origin = ProjectOrigin.Registered,
+            RegisteredAt = DateTimeOffset.UnixEpoch.AddDays(_day++),
+        };
+
+        _projects.With(project);
+
+        if (environment is not null && EnvironmentId.TryCreate(environment, out var id))
+        {
+            await _projects.SetAssignedEnvironmentAsync(project.Id, id.Value);
+        }
+
+        return project;
+    }
+
+    private async Task<ServiceSubject> SubjectAsync(string package)
+    {
+        var record = (await _installed.GetAllAsync()).Last(r => r.PackageId.Value == package);
+        var values = await _configuration.ReadAsync(record.PackageId, record.Version, record.InstallRoot);
+
+        return new ServiceSubject { Installation = record, ConfigurationValues = values.Value!.Values };
+    }
+
+    private sealed class WebServerDeclares : IDeclaredSiteSource
+    {
+        public DeclaredSites? Sites(InstallationRecord record, IReadOnlyDictionary<string, string> configurationValues) =>
+            record.PackageId.Value != "web" ? null : new DeclaredSites
+            {
+                Template = "site.template",
+                File = Path.Combine(record.InstallRoot, "sites.conf"),
+                IncludedBy = Path.Combine(record.InstallRoot, "main.conf"),
+                InstallRoot = record.InstallRoot,
+                Port = int.Parse(configurationValues["port"]),
+                Runtimes = [PackageId.TryCreate("runtime", out var id) ? id.Value : default],
+                RuntimeAddress = configurationValues.GetValueOrDefault("runtimeAddress"),
+            };
+    }
+
+    private sealed class PortValueIsTheEndpoint : IServiceEndpointSource
+    {
+        public IReadOnlyList<DeclaredEndpoint> Endpoints(PackageId packageId, IReadOnlyDictionary<string, string> configurationValues) =>
+            configurationValues.TryGetValue("port", out var port)
+                ? [new DeclaredEndpoint { Port = int.Parse(port), ServiceLabel = packageId.Value }]
+                : [];
+    }
+
+    private sealed class ProjectSettings : IProjectConfigurationStore
+    {
+        public Dictionary<ProjectId, IReadOnlyDictionary<string, string>> Values { get; } = [];
+
+        public Task<OperationResult<ProjectConfiguration>> ReadAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResult<ProjectConfiguration>.Success(new ProjectConfiguration
+            {
+                ProjectId = projectId,
+                Values = Values.GetValueOrDefault(projectId) ?? new Dictionary<string, string>(),
+            }));
+
+        public Task<OperationResult> WriteAsync(ProjectConfiguration configuration, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<OperationResult> RemoveAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class Publisher : ISitePublisher
+    {
+        public IReadOnlyList<ProjectSite> Sites { get; private set; } = [];
+
+        public int Calls { get; private set; }
+
+        public Task<OperationResult<bool>> PublishAsync(
+            DeclaredSites declared, IReadOnlyList<ProjectSite> sites, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            Sites = sites;
+            return Task.FromResult(OperationResult<bool>.Success(true));
+        }
+    }
+}

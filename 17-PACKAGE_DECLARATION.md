@@ -490,6 +490,48 @@ discovers at the next boot of a machine that is not theirs.
    itself — §4.2 shows the step that fails this test and is consequently declared
    only for `install`.
 
+## 3.6 Sites
+
+Optional, for a web server that can serve one site per Project (`14` CR-53):
+
+```json
+"sites": {
+  "template": "nginx-site.conf.template",
+  "file": "{root}/conf/sites.conf",
+  "includedBy": "{root}/conf/nginx.conf",
+  "publicFolders": ["public"]
+}
+```
+
+`template` describes one site and is given `root`, `port`, `host`, `documentRoot` and
+`runtimeAddress`. Every site is written to `file`, which the settings in `includedBy` must read.
+Both start with `{root}/`. `publicFolders` are published instead of the Project's folder when only
+they hold a first page. The port is the one the service's `readiness` names.
+
+## 3.7 Updates
+
+Where the Package's provider lists its versions (`14` CR-54):
+
+```json
+"updates": {
+  "lists": ["https://nodejs.org/dist/index.json"],
+  "pattern": "\"version\":\"v(?<version>\\d+\\.\\d+\\.\\d+)\"[^{}]*\"lts\":\"",
+  "line": 1,
+  "source": "https://nodejs.org/dist/v{version}/node-v{version}-win-x64.zip",
+  "alternatives": [],
+  "checksum": {
+    "location": "https://nodejs.org/dist/v{version}/SHASUMS256.txt",
+    "pattern": "(?<sha256>[0-9a-f]{64})  node-v{version}-win-x64\\.zip"
+  }
+}
+```
+
+`pattern` names `version`, and any other part an address needs. `line` is how many leading numbers
+make one release line; the newest version of each is offered. The digest is `sha256` in `pattern`, or
+in the `checksum` document. A provider that publishes neither gives `signature` instead: `location`,
+the `key` shipped with the application, and its `fingerprint`. Every address is HTTPS with the
+server written out.
+
 ---
 
 # 4. The Proof

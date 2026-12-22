@@ -54,6 +54,7 @@ public sealed partial class PackageBrowserViewModel : ObservableObject
 {
     private readonly IRepositoryOperations _repositories;
     private readonly IPackageOperations _packages;
+    private readonly IPackageOperationPlanner _planner;
 
     /// <summary>
     /// Application Configuration, for the preference this page shares with the list screen.
@@ -147,12 +148,14 @@ public sealed partial class PackageBrowserViewModel : ObservableObject
     public PackageBrowserViewModel(
         IRepositoryOperations repositories,
         IPackageOperations packages,
+        IPackageOperationPlanner planner,
         IApplicationSettingsService settings,
         INavigationService navigation,
         ILogger<PackageBrowserViewModel> log)
     {
         _repositories = repositories;
         _packages = packages;
+        _planner = planner;
         _settings = settings;
         _navigation = navigation;
         _log = log;
@@ -361,6 +364,39 @@ public sealed partial class PackageBrowserViewModel : ObservableObject
         }
 
         Publish(entries, problems);
+
+        LookElsewhere(entries);
+    }
+
+    /// <summary>The search for copies the user installed themselves, while it runs.</summary>
+    internal Task LookingElsewhere { get; private set; } = Task.CompletedTask;
+
+    private CancellationTokenSource? _lookingElsewhere;
+
+    /// <summary>
+    /// Asks, for every Package this application did not install, whether the machine already
+    /// has it. After the page is on screen, for the reason <see cref="PackagesViewModel"/> gives.
+    /// </summary>
+    private void LookElsewhere(IReadOnlyList<PackageCatalogEntry> entries)
+    {
+        _lookingElsewhere?.Cancel();
+
+        var search = new CancellationTokenSource();
+        _lookingElsewhere = search;
+
+        LookingElsewhere = Task.WhenAll(entries
+            .Where(entry => !entry.IsInstalled)
+            .Select(async entry =>
+            {
+                var copy = await CopyElsewhere
+                    .FindAsync(_planner, _packages, entry.PackageId, _log, search.Token)
+                    .ConfigureAwait(true);
+
+                if (copy is not null && !search.IsCancellationRequested)
+                {
+                    entry.ShowCopyElsewhere();
+                }
+            }));
     }
 
     /// <summary>Puts a completed read in front of the user, and nothing before that.</summary>

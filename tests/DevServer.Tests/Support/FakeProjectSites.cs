@@ -1,0 +1,24 @@
+using DevServer.Core.Abstractions;
+using DevServer.Core.Domain;
+using DevServer.Core.Modules.ServiceManager;
+using DevServer.Core.Results;
+
+namespace DevServer.Tests.Support;
+
+internal sealed class FakeProjectSites : IProjectSites
+{
+    public OperationResult<bool> Prepared { get; set; } = OperationResult<bool>.Success(false);
+
+    public Dictionary<ProjectId, Uri> Addresses { get; } = [];
+
+    public List<ServiceSubject> Asked { get; } = [];
+
+    public Task<OperationResult<bool>> PrepareAsync(ServiceSubject subject, CancellationToken cancellationToken = default)
+    {
+        Asked.Add(subject);
+        return Task.FromResult(Prepared);
+    }
+
+    public Task<IReadOnlyDictionary<ProjectId, Uri>> AddressesAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyDictionary<ProjectId, Uri>>(Addresses);
+}

@@ -426,7 +426,7 @@ public sealed class OperationPlanningTests
         // than upgrading it.
         Assert.StartsWith("https://", request.Location, StringComparison.Ordinal);
         Assert.Equal("sha256", lookup.Value!.Algorithm);
-        Assert.Equal(64, lookup.Value.Hash.Length);
+        Assert.Equal(64, lookup.Value.Hash!.Length);
     }
 
     // ---- what resolution refuses, and says ----
@@ -747,6 +747,30 @@ public sealed class OperationPlanningTests
 
     [Theory]
     [MemberData(nameof(EveryShippedVersion))]
+    public void An_update_goes_where_the_installation_did(string package, string version)
+    {
+        // Composer was updated into the packages folder: reported as updated, while the shell
+        // went on running the version on the search path.
+        using var temporary = new TemporaryDirectory();
+
+        var (planner, _, catalog) = Shipped();
+        var shared = Path.Combine(temporary.Path, "programs");
+
+        var update = planner.PlanUpdate(new UpdatePlanRequest
+        {
+            Current = Record(Id(package), version, temporary),
+            TargetVersion = version,
+            PackagesRoot = Path.Combine(temporary.Path, "packages"),
+            SharedProgramsRoot = shared,
+            SuppliedValues = Supplied,
+        }).Value!;
+
+        Assert.Equal(catalog.Find(Id(package)).Value!.Placement, update.Target.Placement);
+        Assert.Equal(shared, update.Target.SharedProgramsRoot);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryShippedVersion))]
     public void The_alternative_addresses_reach_every_request_that_retrieves(string package, string version)
     {
         using var temporary = new TemporaryDirectory();
@@ -845,7 +869,7 @@ public sealed class OperationPlanningTests
 
         Assert.StartsWith("https://", artifact.Location, StringComparison.Ordinal);
         Assert.Equal("sha256", lookup.Value!.Algorithm);
-        Assert.Equal(64, lookup.Value.Hash.Length);
+        Assert.Equal(64, lookup.Value.Hash!.Length);
     }
 
     [Fact]

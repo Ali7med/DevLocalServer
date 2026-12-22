@@ -4,7 +4,7 @@
   "type": "WebServer",
   "placement": "Managed",
   "descriptionCode": "PackageDescription_Nginx",
-  "revision": "1",
+  "revision": "2",
 
   "versions": [
     {
@@ -20,6 +20,18 @@
       "reference": "nginx/1.30.4"
     }
   ],
+
+  "updates": {
+    "lists": [
+      "https://api.github.com/repos/nginx/nginx/releases?per_page=10"
+    ],
+    "pattern": "\"name\":\\s*\"nginx-(?<version>\\d+\\.\\d+\\.\\d+)\\.zip\".{0,3000}?\"digest\":\\s*\"sha256:(?<sha256>[0-9a-f]{64})\"",
+    "line": 2,
+    "source": "https://nginx.org/download/nginx-{version}.zip",
+    "alternatives": [
+      "https://github.com/nginx/nginx/releases/download/release-{version}/nginx-{version}.zip"
+    ]
+  },
 
   "dependsOn": [
     { "id": "php" }
@@ -39,6 +51,13 @@
 
   "defaults": {
     "port": "8081"
+  },
+
+  "sites": {
+    "template": "nginx-site.conf.template",
+    "file": "{root}/conf/sites.conf",
+    "includedBy": "{root}/conf/nginx.conf",
+    "publicFolders": ["public"]
   },
 
   "operations": {

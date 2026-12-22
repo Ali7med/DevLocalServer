@@ -182,9 +182,15 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
+                            <!--
+                                The text colour is handed on by name. A ToggleButton sets its
+                                own, from the Windows colours, so the header would otherwise be
+                                black in the dark theme.
+                            -->
                             <ToggleButton Grid.Row="0"
                                           Template="{StaticResource ExpanderHeader}"
                                           Content="{TemplateBinding Header}"
+                                          Foreground="{TemplateBinding Foreground}"
                                           Cursor="Hand"
                                           FocusVisualStyle="{x:Null}"
                                           IsChecked="{Binding IsExpanded, Mode=TwoWay,

@@ -4,7 +4,7 @@
   "type": "WebServer",
   "placement": "Managed",
   "descriptionCode": "PackageDescription_Apache",
-  "revision": "2",
+  "revision": "3",
 
   "versions": [
     {
@@ -13,6 +13,19 @@
       "reference": "apache/2.4.72"
     }
   ],
+
+  "updates": {
+    "lists": [
+      "https://www.apachelounge.com/download/"
+    ],
+    "pattern": "/download/(?<toolset>VS\\d+)/binaries/httpd-(?<version>\\d+\\.\\d+\\.\\d+)-(?<build>\\d+)-Win64-\\k<toolset>\\.zip\"",
+    "line": 2,
+    "source": "https://www.apachelounge.com/download/{toolset}/binaries/httpd-{version}-{build}-Win64-{toolset}.zip",
+    "checksum": {
+      "location": "https://www.apachelounge.com/download/{toolset}/binaries/httpd-{version}-{build}-Win64-{toolset}.zip.txt",
+      "pattern": "SHA256-Checksum for: httpd-{version}-{build}-Win64-{toolset}\\.zip:\\s*(?<sha256>[0-9A-F]{64})"
+    }
+  },
 
   "dependsOn": [
     { "id": "php" }
@@ -32,6 +45,13 @@
 
   "defaults": {
     "port": "8080"
+  },
+
+  "sites": {
+    "template": "apache-site.conf.template",
+    "file": "{root}/conf/sites.conf",
+    "includedBy": "{root}/conf/httpd.conf",
+    "publicFolders": ["public"]
   },
 
   "operations": {

@@ -1,0 +1,194 @@
+using System.Globalization;
+using DevServer.Core.Abstractions;
+using DevServer.Core.Domain;
+using DevServer.Core.Modules.EnvironmentManager;
+using DevServer.Core.Modules.ServiceManager;
+using DevServer.Core.Results;
+
+namespace DevServer.Core.Capabilities;
+
+/// <summary>Turns Projects and their Environments into sites (CR-53).</summary>
+/// <remarks>
+/// It reads the stores and no module, because the Service Manager asks it and that module has
+/// no edges (`14` §6.11).
+/// </remarks>
+public sealed class ProjectSites : IProjectSites
+{
+    /// <summary>The Project setting that names the folder to publish.</summary>
+    public const string PublicFolderKey = "publicFolder";
+
+    private readonly IProjectStore _projects;
+    private readonly IProjectConfigurationStore _projectConfiguration;
+    private readonly IEnvironmentStore _environments;
+    private readonly IInstalledPackageStore _installed;
+    private readonly IPackageConfigurationStore _configuration;
+    private readonly IDeclaredSiteSource _declared;
+    private readonly IServiceEndpointSource _endpoints;
+    private readonly ISitePublisher _publisher;
+
+    public ProjectSites(
+        IProjectStore projects,
+        IProjectConfigurationStore projectConfiguration,
+        IEnvironmentStore environments,
+        IInstalledPackageStore installed,
+        IPackageConfigurationStore configuration,
+        IDeclaredSiteSource declared,
+        IServiceEndpointSource endpoints,
+        ISitePublisher publisher)
+    {
+        _projects = projects;
+        _projectConfiguration = projectConfiguration;
+        _environments = environments;
+        _installed = installed;
+        _configuration = configuration;
+        _declared = declared;
+        _endpoints = endpoints;
+        _publisher = publisher;
+    }
+
+    public async Task<OperationResult<bool>> PrepareAsync(
+        ServiceSubject subject,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+
+        if (_declared.Sites(subject.Installation, subject.ConfigurationValues) is not { } declared)
+        {
+            return OperationResult<bool>.Success(false);
+        }
+
+        var projects = await _projects.GetAllAsync(cancellationToken).ConfigureAwait(false);
+        var hosts = SiteHost.Assign(projects);
+        var environments = await EnvironmentsAsync(cancellationToken).ConfigureAwait(false);
+
+        var sites = new List<ProjectSite>();
+        var problems = new List<Problem>();
+
+        foreach (var project in projects)
+        {
+            if (await EnvironmentOfAsync(project.Id, environments, cancellationToken).ConfigureAwait(false) is not { } environment ||
+                !environment.Supplies.Any(supplied => Supplies(supplied, subject.Installation)))
+            {
+                continue;
+            }
+
+            var address = await RuntimeAddressAsync(environment, declared, cancellationToken).ConfigureAwait(false);
+
+            if (address is null)
+            {
+                problems.Add(Problem.Warning(ProblemCodes.SiteRuntimeUnknown, project.Name));
+                continue;
+            }
+
+            // Unreadable settings leave the folder to be recognised, rather than the Project unserved.
+            var settings = await _projectConfiguration.ReadAsync(project.Id, cancellationToken).ConfigureAwait(false);
+
+            sites.Add(new ProjectSite
+            {
+                ProjectName = project.Name,
+                Host = hosts[project.Id],
+                Location = project.Location,
+                PublicFolder = settings.Value?.Values.GetValueOrDefault(PublicFolderKey),
+                RuntimeAddress = address,
+            });
+        }
+
+        var published = await _publisher.PublishAsync(declared, sites, cancellationToken).ConfigureAwait(false);
+
+        problems.AddRange(published.Problems);
+
+        return !published.IsSuccess ? OperationResult<bool>.Failure([.. problems])
+            : problems.Count > 0 ? OperationResult<bool>.SuccessWithProblems(published.Value, [.. problems])
+            : OperationResult<bool>.Success(published.Value);
+    }
+
+    public async Task<IReadOnlyDictionary<ProjectId, Uri>> AddressesAsync(CancellationToken cancellationToken = default)
+    {
+        var projects = await _projects.GetAllAsync(cancellationToken).ConfigureAwait(false);
+        var hosts = SiteHost.Assign(projects);
+        var environments = await EnvironmentsAsync(cancellationToken).ConfigureAwait(false);
+        var addresses = new Dictionary<ProjectId, Uri>();
+
+        foreach (var project in projects)
+        {
+            if (await EnvironmentOfAsync(project.Id, environments, cancellationToken).ConfigureAwait(false) is not { } environment)
+            {
+                continue;
+            }
+
+            foreach (var supplied in environment.Supplies)
+            {
+                if (await InstalledAsync(supplied, cancellationToken).ConfigureAwait(false) is { } found &&
+                    _declared.Sites(found.Record, found.Values) is { } declared)
+                {
+                    addresses[project.Id] = new UriBuilder(Uri.UriSchemeHttp, hosts[project.Id], declared.Port).Uri;
+                    break;
+                }
+            }
+        }
+
+        return addresses;
+    }
+
+    private async Task<Dictionary<EnvironmentId, DevelopmentEnvironment>> EnvironmentsAsync(CancellationToken cancellationToken) =>
+        (await _environments.GetAllAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(environment => environment.Id);
+
+    private async Task<DevelopmentEnvironment?> EnvironmentOfAsync(
+        ProjectId projectId,
+        Dictionary<EnvironmentId, DevelopmentEnvironment> environments,
+        CancellationToken cancellationToken)
+    {
+        var assigned = await _projects.GetAssignedEnvironmentAsync(projectId, cancellationToken).ConfigureAwait(false);
+
+        return assigned.Value is { } environmentId ? environments.GetValueOrDefault(environmentId) : null;
+    }
+
+    /// <summary>
+    /// Where the runtime version of this Environment listens. Two Projects on one web server
+    /// can so run on two versions.
+    /// </summary>
+    private async Task<string?> RuntimeAddressAsync(
+        DevelopmentEnvironment environment,
+        DeclaredSites declared,
+        CancellationToken cancellationToken)
+    {
+        foreach (var runtime in declared.Runtimes)
+        {
+            if (environment.Supplies.FirstOrDefault(supplied => supplied.PackageId == runtime) is not { } supplied)
+            {
+                continue;
+            }
+
+            // Supplied and not usable: the installation's own setting would quietly serve the
+            // Project with a version it did not ask for.
+            return await InstalledAsync(supplied, cancellationToken).ConfigureAwait(false) is { } found &&
+                _endpoints.Endpoints(runtime, found.Values) is [{ } endpoint, ..]
+                    ? string.Create(CultureInfo.InvariantCulture, $"127.0.0.1:{endpoint.Port}")
+                    : null;
+        }
+
+        return declared.RuntimeAddress;
+    }
+
+    private async Task<(InstallationRecord Record, IReadOnlyDictionary<string, string> Values)?> InstalledAsync(
+        SuppliedPackage supplied,
+        CancellationToken cancellationToken)
+    {
+        var installed = await _installed.GetAsync(supplied.PackageId, cancellationToken).ConfigureAwait(false);
+
+        if (installed.FirstOrDefault(record => Supplies(supplied, record)) is not { } record)
+        {
+            return null;
+        }
+
+        var values = await _configuration
+            .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
+            .ConfigureAwait(false);
+
+        return (record, values.Value?.Values ?? new Dictionary<string, string>(StringComparer.Ordinal));
+    }
+
+    private static bool Supplies(SuppliedPackage supplied, InstallationRecord record) =>
+        supplied.PackageId == record.PackageId &&
+        string.Equals(supplied.Version, record.Version, StringComparison.Ordinal);
+}

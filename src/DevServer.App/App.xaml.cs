@@ -323,6 +323,10 @@ public partial class App : Application
 
         _services.GetRequiredService<PackageCatalogProvider>().Set(catalog);
 
+        // Versions the providers had published when they were last asked (CR-54). From this
+        // machine only: asking again belongs to the screen that shows them.
+        await _services.GetRequiredService<IProviderReleases>().LoadAsync().ConfigureAwait(true);
+
         if (catalog.Problems.Count > 0)
         {
             log.LogWarning("{Count} declaration(s) were excluded from the catalog", catalog.Problems.Count);

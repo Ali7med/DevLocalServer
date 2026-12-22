@@ -132,6 +132,10 @@ public static class CoreServiceRegistration
         // contract the owner did not name, recorded as such in `14` §21.
         services.TryAddSingleton<ISuppliedServiceControl, SuppliedServiceControl>();
 
+        // CR-53. The Service Manager asks it before a start, so that no way of starting a web
+        // server serves out-of-date sites.
+        services.TryAddSingleton<IProjectSites, ProjectSites>();
+
         return services;
     }
 }

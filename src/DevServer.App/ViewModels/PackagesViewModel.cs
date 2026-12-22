@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevServer.App.Presentation;
@@ -73,6 +74,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     private readonly IRepositoryOperations _repositories;
     private readonly IPackageOperations _packages;
     private readonly IPackageOperationPlanner _planner;
+    private readonly IProviderReleases _releases;
     private readonly IDeclaredRuntimeAddressSource _runtimeAddresses;
     private readonly IVersionManager _versions;
 
@@ -416,6 +418,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         IRepositoryOperations repositories,
         IPackageOperations packages,
         IPackageOperationPlanner planner,
+        IProviderReleases releases,
         IDeclaredRuntimeAddressSource runtimeAddresses,
         IVersionManager versionManager,
         IPackageConfigurationStore configuration,
@@ -432,6 +435,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         _repositories = repositories;
         _packages = packages;
         _planner = planner;
+        _releases = releases;
         _runtimeAddresses = runtimeAddresses;
         _versions = versionManager;
         _configuration = configuration;
@@ -773,6 +777,8 @@ public sealed partial class PackagesViewModel : ObservableObject
                         [.. DependencyProblems(dependencyReport)]);
                 }
 
+                await AvoidPortOfAnotherVersionAsync(row.PackageId, token).ConfigureAwait(true);
+
                 var planned = _planner.PlanInstall(new InstallPlanRequest
                 {
                     PackageId = row.PackageId,
@@ -926,6 +932,7 @@ public sealed partial class PackagesViewModel : ObservableObject
                     Current = record,
                     TargetVersion = row.UpdateVersion,
                     PackagesRoot = _paths.PackagesDirectory,
+                    SharedProgramsRoot = _paths.SharedProgramsDirectory,
 
                     // CR-29b. The same settings the installation used, as the developer
                     // has them now. The data directory is left to the record when nothing
@@ -1322,6 +1329,103 @@ public sealed partial class PackagesViewModel : ObservableObject
         }
 
         Publish(rows, problems);
+
+        LookElsewhere(rows);
+    }
+
+    /// <summary>How long an answer from the providers is good for.</summary>
+    private static readonly TimeSpan CheckInterval = TimeSpan.FromHours(6);
+
+    /// <summary>What the last question to the providers came to, or empty before the first.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasVersionCheckText))]
+    private string versionCheckText = string.Empty;
+
+    /// <summary>Whether there is something to say about the last check.</summary>
+    public bool HasVersionCheckText => VersionCheckText.Length > 0;
+
+    /// <summary>
+    /// Asks each Package's own provider which versions exist now, and lists them (CR-54).
+    /// </summary>
+    /// <remarks>
+    /// The list stays usable meanwhile. It is read again only when something was found and no
+    /// operation is running: an operation reads it again itself when it finishes.
+    /// </remarks>
+    [RelayCommand]
+    private async Task CheckVersionsAsync()
+    {
+        VersionCheckText = Strings.Packages_Check_Running;
+
+        try
+        {
+            var check = await _releases.CheckAsync().ConfigureAwait(true);
+
+            VersionCheckText = Describe(check);
+
+            if (IsIdle)
+            {
+                await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+            }
+        }
+        catch (Exception exception)
+        {
+            _log.LogError(exception, "The providers could not be asked for newer versions");
+
+            VersionCheckText = Strings.Packages_Check_Failed;
+        }
+    }
+
+    /// <summary>Asks by itself when the last answer is old, so that nobody has to remember to.</summary>
+    internal Task CheckVersionsWhenDueAsync(DateTimeOffset now) =>
+        CheckVersionsCommand.IsRunning || (_releases.LastChecked is { } last && now - last < CheckInterval)
+            ? Task.CompletedTask
+            : CheckVersionsCommand.ExecuteAsync(null);
+
+    private static string Describe(ProviderCheck check)
+    {
+        var found = check.Added.Count == 0
+            ? Strings.Packages_Check_NothingNew
+            : Strings.Format(nameof(Strings.Packages_Check_Found), check.Added.Count);
+
+        return check.Unread.Count == 0
+            ? found
+            : $"{found} {Strings.Format(nameof(Strings.Packages_Check_Unread), string.Join(", ", check.Unread))}";
+    }
+
+    /// <summary>The search for copies the user installed themselves, while it runs.</summary>
+    internal Task LookingElsewhere { get; private set; } = Task.CompletedTask;
+
+    private CancellationTokenSource? _lookingElsewhere;
+
+    /// <summary>
+    /// Asks, for every Package this application did not install, whether the machine already
+    /// has it.
+    /// </summary>
+    /// <remarks>
+    /// After the list is on screen and never before it. Confirming a version starts the tool
+    /// that was found, and one that is slow to answer must not hold back the whole list or keep
+    /// the buttons disabled. A newer read replaces a search still running, whose rows are gone.
+    /// </remarks>
+    private void LookElsewhere(IReadOnlyList<PackageListItem> rows)
+    {
+        _lookingElsewhere?.Cancel();
+
+        var search = new CancellationTokenSource();
+        _lookingElsewhere = search;
+
+        LookingElsewhere = Task.WhenAll(rows
+            .Where(row => !row.HasInstalledVersions)
+            .Select(async row =>
+            {
+                var copy = await CopyElsewhere
+                    .FindAsync(_planner, _packages, row.PackageId, _log, search.Token)
+                    .ConfigureAwait(true);
+
+                if (copy is not null && !search.IsCancellationRequested)
+                {
+                    row.ShowCopyElsewhere(copy);
+                }
+            }));
     }
 
     /// <summary>Puts a completed read in front of the user, and nothing before that.</summary>
@@ -1672,6 +1776,45 @@ public sealed partial class PackagesViewModel : ObservableObject
         UpdateCommand.NotifyCanExecuteChanged();
         RemoveCommand.NotifyCanExecuteChanged();
         RepairCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>
+    /// Moves the port on when another version of this Package already has it (CR-53).
+    /// </summary>
+    /// <remarks>
+    /// Two versions run together, each for its own Projects, and the second would be refused
+    /// the port it was installed with. The field changes too, so the choice can be seen.
+    /// </remarks>
+    private async Task AvoidPortOfAnotherVersionAsync(PackageId packageId, CancellationToken cancellationToken)
+    {
+        const string portName = "port";
+
+        if (RequiredValues.FirstOrDefault(value => value.Name == portName) is not { } field ||
+            !int.TryParse(field.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var port))
+        {
+            return;
+        }
+
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var record in await _versions.InstalledAsync(packageId, cancellationToken).ConfigureAwait(true))
+        {
+            var read = await _configuration
+                .ReadAsync(packageId, record.Version, record.InstallRoot, cancellationToken)
+                .ConfigureAwait(true);
+
+            if (read.Value?.Values.GetValueOrDefault(portName) is { } used)
+            {
+                taken.Add(used.Trim());
+            }
+        }
+
+        while (taken.Contains(port.ToString(CultureInfo.InvariantCulture)))
+        {
+            port++;
+        }
+
+        field.Text = port.ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>What the user has decided, keyed as the plan requests carry it.</summary>

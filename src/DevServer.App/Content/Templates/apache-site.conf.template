@@ -1,0 +1,19 @@
+# {host}
+<VirtualHost 127.0.0.1:{port}>
+    ServerName {host}
+    DocumentRoot "{documentRoot}"
+
+    <Directory "{documentRoot}">
+        Options Indexes FollowSymLinks
+        AllowOverride All
+        Require all granted
+        CGIPassAuth On
+    </Directory>
+
+    <FilesMatch "\.php$">
+        SetHandler "proxy:fcgi://{runtimeAddress}/"
+    </FilesMatch>
+
+    # By address and not by folder: the project itself may lie inside a folder that starts with a dot.
+    RedirectMatch 404 "/\."
+</VirtualHost>

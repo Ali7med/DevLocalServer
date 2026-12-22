@@ -53,6 +53,16 @@ public sealed partial class ProjectListItem : ObservableObject
     [ObservableProperty]
     private IReadOnlyList<string> unmetRequirements = [];
 
+    /// <summary>Where the browser finds this Project, or null when nothing serves it (CR-53).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddressText))]
+    [NotifyPropertyChangedFor(nameof(HasAddress))]
+    private Uri? address;
+
+    public string AddressText => Address?.AbsoluteUri ?? string.Empty;
+
+    public bool HasAddress => Address is not null;
+
     public void ApplyStatus(ProjectReport report) => Status = ProjectText.Status(report.Status);
 
     public void ApplyAssignedEnvironment(string? name)

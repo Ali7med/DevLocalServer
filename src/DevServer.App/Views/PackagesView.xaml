@@ -70,12 +70,16 @@
         -->
         <Style x:Key="PackageChip" TargetType="Border" BasedOn="{StaticResource StatusChip}">
             <Style.Triggers>
-                <DataTrigger Binding="{Binding InstallState, Mode=OneTime}"
+                <DataTrigger Binding="{Binding InstallState, Mode=OneWay}"
                              Value="{x:Static pres:PackageInstallState.Installed}">
                     <Setter Property="Background" Value="{DynamicResource SuccessMutedBrush}"/>
                     <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
                 </DataTrigger>
-                <DataTrigger Binding="{Binding InstallState, Mode=OneTime}"
+                <DataTrigger Binding="{Binding InstallState, Mode=OneWay}"
+                             Value="{x:Static pres:PackageInstallState.Elsewhere}">
+                    <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding InstallState, Mode=OneWay}"
                              Value="{x:Static pres:PackageInstallState.UpdateAvailable}">
                     <Setter Property="Background" Value="{DynamicResource WarningMutedBrush}"/>
                     <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
@@ -85,22 +89,26 @@
 
         <Style x:Key="PackageChipText" TargetType="TextBlock" BasedOn="{StaticResource StatusChipText}">
             <Style.Triggers>
-                <DataTrigger Binding="{Binding InstallState, Mode=OneTime}"
+                <DataTrigger Binding="{Binding InstallState, Mode=OneWay}"
                              Value="{x:Static pres:PackageInstallState.Installed}">
                     <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
                 </DataTrigger>
-                <DataTrigger Binding="{Binding InstallState, Mode=OneTime}"
+                <DataTrigger Binding="{Binding InstallState, Mode=OneWay}"
+                             Value="{x:Static pres:PackageInstallState.Elsewhere}">
+                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding InstallState, Mode=OneWay}"
                              Value="{x:Static pres:PackageInstallState.UpdateAvailable}">
                     <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
 
-        <!-- The installed-version pair, hidden entirely when nothing is installed. -->
+        <!-- The installed-version pair, hidden entirely when nothing is on the machine. -->
         <Style x:Key="WhenInstalled" TargetType="StackPanel">
             <Setter Property="Visibility" Value="Collapsed"/>
             <Style.Triggers>
-                <DataTrigger Binding="{Binding HasInstalledVersions, Mode=OneTime}" Value="True">
+                <DataTrigger Binding="{Binding HasShownVersion, Mode=OneWay}" Value="True">
                     <Setter Property="Visibility" Value="Visible"/>
                 </DataTrigger>
             </Style.Triggers>
@@ -163,7 +171,7 @@
                 <Border Grid.Row="0" Grid.Column="2"
                         Style="{StaticResource PackageChip}"
                         Margin="{StaticResource Space.InlineGap}">
-                    <TextBlock Text="{Binding InstallStateText, Mode=OneTime}"
+                    <TextBlock Text="{Binding InstallStateText, Mode=OneWay}"
                                Style="{StaticResource PackageChipText}"/>
                 </Border>
 
@@ -228,7 +236,7 @@
                                 Margin="{StaticResource Space.InlineGapWideEnd}">
                         <TextBlock Text="{x:Static res:Strings.Packages_Field_InstalledVersion}"
                                    Style="{StaticResource CaptionText}"/>
-                        <TextBlock Text="{Binding InstalledVersion, Mode=OneTime}"
+                        <TextBlock Text="{Binding ShownVersion, Mode=OneWay}"
                                    Style="{StaticResource PathText}"
                                    Foreground="{DynamicResource TextPrimaryBrush}"
                                    Margin="{StaticResource Space.InlineGap}"/>
@@ -275,7 +283,7 @@
                             Style="{StaticResource PackageChip}"
                             VerticalAlignment="Top"
                             Margin="{StaticResource Space.ColumnGap}">
-                        <TextBlock Text="{Binding InstallStateText, Mode=OneTime}"
+                        <TextBlock Text="{Binding InstallStateText, Mode=OneWay}"
                                    Style="{StaticResource PackageChipText}"/>
                     </Border>
                     <TextBlock Text="{Binding Name, Mode=OneTime}" Style="{StaticResource TitleText}"/>
@@ -289,6 +297,20 @@
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding HasDescription, Mode=OneTime}" Value="False">
                                     <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <!-- A copy the user installed themselves: where it is, and that it is left alone. -->
+                <TextBlock Text="{Binding ElsewhereNote, Mode=OneWay}" Margin="{StaticResource Space.StackGap}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasElsewhereNote, Mode=OneWay}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -317,21 +339,21 @@
                                     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
                                     <Setter Property="Visibility" Value="Visible"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasInstalledVersions, Mode=OneTime}" Value="True">
+                                        <DataTrigger Binding="{Binding HasShownVersion, Mode=OneWay}" Value="True">
                                             <Setter Property="Visibility" Value="Collapsed"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
-                        <TextBlock Text="{Binding InstalledVersion, Mode=OneTime}" Margin="{StaticResource Space.TightGap}">
+                        <TextBlock Text="{Binding ShownVersion, Mode=OneWay}" Margin="{StaticResource Space.TightGap}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource PathText}">
                                     <Setter Property="FontSize" Value="{StaticResource Font.Subtitle}"/>
                                     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                                     <Setter Property="Visibility" Value="Collapsed"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasInstalledVersions, Mode=OneTime}" Value="True">
+                                        <DataTrigger Binding="{Binding HasShownVersion, Mode=OneWay}" Value="True">
                                             <Setter Property="Visibility" Value="Visible"/>
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -381,7 +403,7 @@
                 -->
                 <TextBlock Text="{x:Static res:Strings.Packages_Field_Update}"
                            Style="{StaticResource FieldLabel}"/>
-                <TextBlock Text="{Binding UpdateText, Mode=OneTime}">
+                <TextBlock Text="{Binding UpdateText, Mode=OneWay}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource FieldValue}">
                             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
@@ -432,7 +454,7 @@
                     <StackPanel Grid.Column="1">
                         <TextBlock Text="{x:Static res:Strings.Packages_Field_State}"
                                    Style="{StaticResource CaptionText}"/>
-                        <TextBlock Text="{Binding StateText, Mode=OneTime}"
+                        <TextBlock Text="{Binding StateText, Mode=OneWay}"
                                    Style="{StaticResource FieldValue}"
                                    Margin="{StaticResource Space.TightGap}"/>
                     </StackPanel>
@@ -522,7 +544,7 @@
             <Button DockPanel.Dock="Right"
                     Style="{StaticResource SecondaryButton}"
                     Content="{x:Static res:Strings.Packages_Refresh}" pres:Glyph.Data="{StaticResource Icon.Refresh}"
-                    Command="{Binding LoadCommand}"
+                    Command="{Binding CheckVersionsCommand}"
                     VerticalAlignment="Top"
                     Margin="{StaticResource Space.ColumnGap}"
                     AutomationProperties.Name="{x:Static res:Strings.Packages_Refresh}"/>
@@ -584,12 +606,30 @@
                     AutomationProperties.Name="{x:Static res:Strings.Packages_Browse}"/>
             <StackPanel>
                 <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
-                <TextBlock Text="{Binding Description}"
-                           Style="{StaticResource PageDescription}"/>
             </StackPanel>
         </DockPanel>
 
         <StackPanel Grid.Row="1">
+
+            <!-- Under the heading rather than beside the buttons, which left it a narrow column. -->
+            <TextBlock Text="{Binding Description}"
+                       Style="{StaticResource PageDescription}"/>
+
+            <!-- What the providers answered when last asked for newer versions (CR-54). -->
+            <TextBlock Text="{Binding VersionCheckText}"
+                       AutomationProperties.LiveSetting="Polite">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                        <Setter Property="Margin" Value="{StaticResource Space.StackGap}"/>
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasVersionCheckText}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
 
             <!-- Reading. It offers the way out of itself, which is the only wait on this screen. -->
             <Border Margin="{StaticResource Space.GroupGap}">

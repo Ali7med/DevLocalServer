@@ -73,7 +73,8 @@ public sealed class PackageManagerModule : IPackageOperations
         // so it retrieves through the same Repository Manager edge and resolves late.
         _repair = new RepairWorkflow(_pipeline, repository, resolver, verifier, configuration, services, log);
         _installation = new InstallationWorkflow(
-            _pipeline, repository, resolver, configuration, installed, versions, userPath, services, clock, log);
+            _pipeline, repository, resolver, configuration, installed, versions, userPath,
+            declaredDependencies, services, clock, log);
         _update = new UpdateWorkflow(_installation, configuration, log);
 
         // Detection takes the same two module contracts the rest of this module uses, and

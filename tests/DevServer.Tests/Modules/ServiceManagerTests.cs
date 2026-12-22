@@ -45,7 +45,8 @@ public sealed class ServiceManagerTests
         FakeDeclaredServiceSource? declared = null,
         FakeServiceRegistry? registry = null,
         FakePortProbe? ports = null,
-        FakeDeclaredRequirementSource? requirements = null)
+        FakeDeclaredRequirementSource? requirements = null,
+        FakeProjectSites? sites = null)
     {
         registry ??= new FakeServiceRegistry();
 
@@ -56,6 +57,7 @@ public sealed class ServiceManagerTests
             requirements ?? new FakeDeclaredRequirementSource(),
             registry,
             ports ?? new FakePortProbe(),
+            sites ?? new FakeProjectSites(),
             new TestClock(),
             NullLogger<ServiceManagerModule>.Instance);
 
@@ -480,7 +482,7 @@ public sealed class ServiceManagerTests
         var registry = new FakeServiceRegistry();
         registry.Seed(name, ServiceRunState.Stopped);
 
-        var ports = new FakePortProbe { InUse = [3307] };
+        var ports = new FakePortProbe { InUse = [3307], FreeAtFirst = 1 };
 
         var declared = new FakeDeclaredServiceSource().Declaring(Id("sample"), readinessPort: 3307);
         var (services, _) = Build(declared, registry, ports);
@@ -494,6 +496,87 @@ public sealed class ServiceManagerTests
         Assert.True(report.IsRunning);
         Assert.Empty(report.Problems);
     }
+
+    [Fact]
+    public async Task A_port_another_program_holds_refuses_the_start()
+    {
+        // The readiness check would find the other program answering and call this service ready:
+        // two versions of one runtime on one port would then serve a Project with the wrong one.
+        var name = ServiceName.Derive(Id("sample"), "1.0");
+        var registry = new FakeServiceRegistry();
+        registry.Seed(name, ServiceRunState.Stopped);
+
+        var ports = new FakePortProbe { InUse = [3307], Listener = "somebody" };
+        var declared = new FakeDeclaredServiceSource().Declaring(Id("sample"), readinessPort: 3307);
+        var (services, _) = Build(declared, registry, ports);
+
+        var report = await services.StartAsync(StartSample());
+
+        Assert.False(report.IsRunning);
+        Assert.Empty(registry.Starts);
+        var problem = Assert.Single(report.Problems);
+        Assert.Equal((ProblemCodes.ServicePortInUse, "3307: somebody"), (problem.Code, problem.Detail));
+    }
+
+    // ---- sites (CR-53) ----
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task A_running_web_server_is_restarted_only_when_its_sites_changed(bool changed, int stops)
+    {
+        var registry = new FakeServiceRegistry();
+        registry.Seed(ServiceName.Derive(Id("sample"), "1.0"), ServiceRunState.Running);
+
+        var sites = new FakeProjectSites { Prepared = OperationResult<bool>.Success(changed) };
+        var (services, _) = Build(registry: registry, sites: sites);
+
+        var report = await services.StartAsync(StartSample());
+
+        Assert.True(report.IsRunning);
+        Assert.Equal(stops, registry.Stops.Count);
+    }
+
+    [Fact]
+    public async Task Sites_that_cannot_be_written_stop_the_start()
+    {
+        var registry = new FakeServiceRegistry();
+        registry.Seed(ServiceName.Derive(Id("sample"), "1.0"), ServiceRunState.Stopped);
+
+        var sites = new FakeProjectSites
+        {
+            Prepared = OperationResult<bool>.Failure(Problem.Error(ProblemCodes.SitesNotWritten)),
+        };
+
+        var (services, _) = Build(registry: registry, sites: sites);
+
+        var report = await services.StartAsync(StartSample());
+
+        Assert.Empty(registry.Starts);
+        Assert.Contains(report.Problems, problem => problem.Code == ProblemCodes.SitesNotWritten);
+    }
+
+    [Fact]
+    public async Task A_project_that_is_not_served_is_reported_by_the_start_that_succeeded()
+    {
+        var registry = new FakeServiceRegistry();
+        registry.Seed(ServiceName.Derive(Id("sample"), "1.0"), ServiceRunState.Stopped);
+
+        var sites = new FakeProjectSites
+        {
+            Prepared = OperationResult<bool>.SuccessWithProblems(true, Problem.Warning(ProblemCodes.SiteFolderUnusable, "shop")),
+        };
+
+        var (services, _) = Build(registry: registry, sites: sites);
+
+        var report = await services.StartAsync(StartSample());
+
+        Assert.True(report.IsRunning);
+        Assert.Contains(report.Problems, problem => problem.Code == ProblemCodes.SiteFolderUnusable);
+    }
+
+    private static ServiceStartRequest StartSample() =>
+        new() { Subject = Subject(), RequestedBy = ServiceRequester.Person };
 
     // ---- crash detection ----
 

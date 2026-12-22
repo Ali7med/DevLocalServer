@@ -20,6 +20,19 @@
     }
   ],
 
+  "updates": {
+    "lists": [
+      "https://downloads.mariadb.org/rest-api/mariadb/11.8/latest/",
+      "https://downloads.mariadb.org/rest-api/mariadb/11.4/latest/"
+    ],
+    "pattern": "\"file_name\":\\s*\"mariadb-(?<version>\\d+\\.\\d+\\.\\d+)-winx64\\.zip\"[^}]*?\"sha256sum\":\\s*\"(?<sha256>[0-9a-f]{64})\"",
+    "line": 2,
+    "source": "https://archive.mariadb.org/mariadb-{version}/winx64-packages/mariadb-{version}-winx64.zip",
+    "alternatives": [
+      "https://dlm.mariadb.com/MariaDB/mariadb-{version}/winx64-packages/mariadb-{version}-winx64.zip"
+    ]
+  },
+
   "discovery": {
     "wellKnown": [
       { "folder": "LocalApplicationData", "relative": "Programs/mariadb/bin/mariadbd.exe" }

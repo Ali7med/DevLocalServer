@@ -1,6 +1,8 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
+using Microsoft.Win32;
 
 // Discovery rather than Environment, matching WindowsEnvironmentProbe beside it: a
 // namespace named Environment shadows System.Environment for every file in the assembly,
@@ -26,6 +28,16 @@ namespace DevServer.Infrastructure.Discovery;
 public sealed class UserPathRegistry : IUserPathRegistry
 {
     private const string Variable = "PATH";
+
+    private readonly string _keyName;
+
+    public UserPathRegistry()
+        : this("Environment")
+    {
+    }
+
+    /// <summary>For a test, which must never write the search path of whoever runs it.</summary>
+    internal UserPathRegistry(string keyName) => _keyName = keyName;
 
     /// <inheritdoc />
     public bool Contains(string directory)
@@ -75,7 +87,7 @@ public sealed class UserPathRegistry : IUserPathRegistry
 
             // Nothing to do is success. The requested state already holds, and reporting a
             // failure would make a repeated removal look like a defect.
-            if (kept.Length != entries.Count)
+            if (kept.Length != entries.Length)
             {
                 Write(kept);
             }
@@ -163,32 +175,59 @@ public sealed class UserPathRegistry : IUserPathRegistry
     /// Machine block, then user block. That order is the finding CR-32 records: an entry
     /// this application writes is in the second block and can never outrank the first.
     /// </remarks>
-    private static IEnumerable<(string Directory, bool MachineWide)> SearchOrder()
+    private IEnumerable<(string Directory, bool MachineWide)> SearchOrder()
     {
-        foreach (var entry in Split(EnvironmentVariableTarget.Machine))
+        foreach (var entry in Split(
+            System.Environment.GetEnvironmentVariable(Variable, EnvironmentVariableTarget.Machine)))
         {
             yield return (entry, true);
         }
 
-        foreach (var entry in Split(EnvironmentVariableTarget.User))
+        foreach (var entry in Entries())
         {
-            yield return (entry, false);
+            yield return (System.Environment.ExpandEnvironmentVariables(entry), false);
         }
     }
 
-    private static IReadOnlyList<string> Split(EnvironmentVariableTarget target) =>
-        (System.Environment.GetEnvironmentVariable(Variable, target) ?? string.Empty)
+    private static string[] Split(string? path) =>
+        (path ?? string.Empty)
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private static IReadOnlyList<string> Entries() =>
-        (System.Environment.GetEnvironmentVariable(Variable, EnvironmentVariableTarget.User) ?? string.Empty)
-            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    /// <summary>The user's entries exactly as stored, with variables left as they are written.</summary>
+    /// <remarks>
+    /// Read raw because they are written back. Windows itself stores
+    /// <c>%USERPROFILE%\AppData\Local\Microsoft\WindowsApps</c> here, and the framework's own
+    /// accessor returns it expanded: saving that would replace every variable in the user's
+    /// path with today's value of it, in entries this application was never asked to touch.
+    /// </remarks>
+    private string[] Entries()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(_keyName);
 
-    private static void Write(IEnumerable<string> entries) =>
-        System.Environment.SetEnvironmentVariable(
-            Variable,
-            string.Join(Path.PathSeparator, entries),
-            EnvironmentVariableTarget.User);
+        return Split(key?.GetValue(Variable, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string);
+    }
+
+    private void Write(IEnumerable<string> entries)
+    {
+        using (var key = Registry.CurrentUser.CreateSubKey(_keyName))
+        {
+            // The kind Windows itself uses for a path. Stored as plain text, an entry holding a
+            // variable would stop resolving.
+            key.SetValue(Variable, string.Join(Path.PathSeparator, entries), RegistryValueKind.ExpandString);
+        }
+
+        // Tells Explorer, so that a terminal opened from now on has the new path. Bounded, and
+        // its answer ignored: a window that does not reply must not fail a completed write.
+        _ = SendMessageTimeout(HwndBroadcast, WmSettingChange, 0, "Environment", 0, 1000, out _);
+    }
+
+    private const nint HwndBroadcast = 0xffff;
+
+    private const uint WmSettingChange = 0x001A;
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint SendMessageTimeout(
+        nint window, uint message, nint wParam, string lParam, uint flags, uint timeout, out nint result);
 
     /// <summary>Whether two entries name the same directory.</summary>
     /// <remarks>
@@ -198,7 +237,11 @@ public sealed class UserPathRegistry : IUserPathRegistry
     /// </remarks>
     private static bool SamePath(string left, string right) =>
         string.Equals(
-            left.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-            right.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+            Comparable(left),
+            Comparable(right),
             StringComparison.OrdinalIgnoreCase);
+
+    private static string Comparable(string entry) =>
+        System.Environment.ExpandEnvironmentVariables(entry)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 }

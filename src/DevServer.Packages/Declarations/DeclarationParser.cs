@@ -114,6 +114,8 @@ public static class DeclarationParser
             Discovery = ReadDiscovery(root),
             Operations = steps,
             Defaults = ReadDefaults(root),
+            Sites = ReadSites(root),
+            Updates = ReadUpdates(root),
         };
 
         // An identifier that could not be read was dropped by ReadDependencies. Comparing
@@ -206,6 +208,42 @@ public static class DeclarationParser
                 : null)
         .OfType<DeclaredConflict>()
         .ToArray();
+
+    private static SitesDeclaration? ReadSites(JsonElement root) =>
+        root.TryGetProperty("sites", out var sites)
+            ? new SitesDeclaration
+            {
+                Template = GetString(sites, "template") ?? string.Empty,
+                File = GetString(sites, "file") ?? string.Empty,
+                IncludedBy = GetString(sites, "includedBy") ?? string.Empty,
+                PublicFolders = ReadStrings(sites, "publicFolders"),
+            }
+            : null;
+
+    private static UpdateFeed? ReadUpdates(JsonElement root)
+    {
+        if (!root.TryGetProperty("updates", out var updates))
+        {
+            return null;
+        }
+
+        var checksum = updates.TryGetProperty("checksum", out var declared) ? declared : default;
+        var signature = updates.TryGetProperty("signature", out declared) ? declared : default;
+
+        return new UpdateFeed
+        {
+            Lists = ReadStrings(updates, "lists"),
+            Pattern = GetString(updates, "pattern") ?? string.Empty,
+            Line = updates.TryGetProperty("line", out var line) && line.TryGetInt32(out var numbers) ? numbers : 0,
+            Source = GetString(updates, "source") ?? string.Empty,
+            Alternatives = ReadStrings(updates, "alternatives"),
+            ChecksumLocation = checksum.ValueKind == JsonValueKind.Object ? GetString(checksum, "location") ?? string.Empty : null,
+            ChecksumPattern = checksum.ValueKind == JsonValueKind.Object ? GetString(checksum, "pattern") ?? string.Empty : null,
+            SignatureLocation = signature.ValueKind == JsonValueKind.Object ? GetString(signature, "location") ?? string.Empty : null,
+            SignatureKey = signature.ValueKind == JsonValueKind.Object ? GetString(signature, "key") ?? string.Empty : null,
+            SignatureFingerprint = signature.ValueKind == JsonValueKind.Object ? GetString(signature, "fingerprint") ?? string.Empty : null,
+        };
+    }
 
     /// <summary>How many entries an array property declares, valid or not.</summary>
     private static int CountOf(JsonElement root, string name) =>

@@ -45,6 +45,7 @@ LoadModule dir_module modules/mod_dir.so
 LoadModule mime_module modules/mod_mime.so
 LoadModule log_config_module modules/mod_log_config.so
 LoadModule headers_module modules/mod_headers.so
+LoadModule rewrite_module modules/mod_rewrite.so
 
 # The two that make the binding above work. mod_proxy is the transport; mod_proxy_fcgi
 # speaks the protocol the runtime answers.
@@ -116,3 +117,10 @@ LogLevel warn
 ServerTokens Prod
 ServerSignature Off
 TraceEnable Off
+
+# One site per project, written each time this server starts (CR-53). The first host answers
+# every other name, so the folder above keeps doing that.
+<VirtualHost 127.0.0.1:{port}>
+    ServerName localhost
+</VirtualHost>
+IncludeOptional "{root}/conf/sites.conf"

@@ -45,17 +45,20 @@ public sealed partial class ProjectsViewModel : ObservableObject
 {
     private readonly IProjectOperations _projects;
     private readonly IEnvironmentOperations _environments;
+    private readonly IProjectSites _sites;
     private readonly IDialogService _dialogs;
     private readonly ILogger<ProjectsViewModel> _log;
 
     public ProjectsViewModel(
         IProjectOperations projects,
         IEnvironmentOperations environments,
+        IProjectSites sites,
         IDialogService dialogs,
         ILogger<ProjectsViewModel> log)
     {
         _projects = projects;
         _environments = environments;
+        _sites = sites;
         _dialogs = dialogs;
         _log = log;
 
@@ -83,6 +86,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
     private bool isLoading;
 
     [ObservableProperty]
@@ -97,6 +101,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
     private bool isBusy;
 
     [ObservableProperty]
@@ -116,6 +121,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
     private ProjectListItem? selected;
 
     /// <summary>The selected Project's configuration values (T-305; `05`).</summary>
@@ -190,13 +196,14 @@ public sealed partial class ProjectsViewModel : ObservableObject
             }
 
             var projects = await _projects.ListAsync(cancellationToken).ConfigureAwait(true);
+            var addresses = await _sites.AddressesAsync(cancellationToken).ConfigureAwait(true);
             var selectedId = Selected?.Id;
 
             Projects.Clear();
 
             foreach (var project in projects)
             {
-                var item = new ProjectListItem(project);
+                var item = new ProjectListItem(project) { Address = addresses.GetValueOrDefault(project.Id) };
 
                 var status = await _projects.StatusAsync(project.Id, cancellationToken).ConfigureAwait(true);
 
@@ -493,6 +500,9 @@ public sealed partial class ProjectsViewModel : ObservableObject
             }
 
             project.ApplyAssignedEnvironment(environment.Name);
+            project.Address = (await _sites.AddressesAsync(cancellationToken).ConfigureAwait(true))
+                .GetValueOrDefault(project.Id);
+            OpenSiteCommand.NotifyCanExecuteChanged();
         }
         catch (OperationCanceledException)
         {
@@ -586,6 +596,20 @@ public sealed partial class ProjectsViewModel : ObservableObject
     /// because a refusal is exactly when the user needs to see where the Project actually
     /// stands.
     /// </remarks>
+    private static bool IsAboutSites(Problem problem) => problem.Code
+        is ProblemCodes.SitesNotIncluded or ProblemCodes.SiteFolderUnusable or ProblemCodes.SiteRuntimeUnknown;
+
+    private bool CanOpenSite => IsIdle && Selected is { HasAddress: true };
+
+    [RelayCommand(CanExecute = nameof(CanOpenSite))]
+    private void OpenSite()
+    {
+        if (Selected?.Address is { } address)
+        {
+            _dialogs.OpenPage(address);
+        }
+    }
+
     private async Task ControlAsync(
         Func<ProjectId, CancellationToken, Task<OperationResult>> control,
         string fallback,
@@ -606,6 +630,14 @@ public sealed partial class ProjectsViewModel : ObservableObject
             if (!result.IsSuccess)
             {
                 StatusMessage = OperationText.Describe(result, fallback);
+            }
+            else if (result.Problems.FirstOrDefault(IsAboutSites) is { } site)
+            {
+                // Everything started and a Project still will not answer. Said here, because the
+                // browser would only show an empty or a wrong page.
+                StatusMessage = site.Code == ProblemCodes.SitesNotIncluded
+                    ? ProblemText.Describe(site)
+                    : $"{site.Component}: {ProblemText.Describe(site)}";
             }
         }
         catch (OperationCanceledException)

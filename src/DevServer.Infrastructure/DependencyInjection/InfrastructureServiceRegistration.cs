@@ -104,6 +104,9 @@ public static class InfrastructureServiceRegistration
         // forbids human-editable configuration in SQLite.
         services.TryAddSingleton<IPackageConfigurationStore, JsonPackageConfigurationStore>();
 
+        // CR-53. Writes the Projects' sites into a web server's settings.
+        services.TryAddSingleton<ISitePublisher, SitePublisher>();
+
         // The one type that actually touches the machine on a Package's behalf.
         services.TryAddSingleton<IStepExecutor, StepExecutor>();
 
@@ -141,6 +144,10 @@ public static class InfrastructureServiceRegistration
         // apart — a single service supplying both would verify nothing (C45).
         services.TryAddSingleton<IIntegrityIndex, ShippedIntegrityIndex>();
         services.TryAddSingleton<IArtifactSource, HttpArtifactSource>();
+
+        // CR-54. The providers' own version lists, and what the last reading of them found.
+        services.TryAddSingleton<IProviderDocumentSource, HttpProviderDocumentSource>();
+        services.TryAddSingleton<IProviderReleaseStore, JsonProviderReleaseStore>();
 
         // One type decides the cache layout. Availability reporting has to answer "is this
         // already here" without downloading, and a second piece of code composing the same

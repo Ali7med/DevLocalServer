@@ -45,4 +45,10 @@ public enum PackageInstallState
 
     /// <summary>A version is installed and a newer one can be taken.</summary>
     UpdateAvailable = 2,
+
+    /// <summary>
+    /// On the machine, installed by the user rather than by this application, which leaves it
+    /// alone.
+    /// </summary>
+    Elsewhere = 3,
 }

@@ -401,6 +401,8 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-50** | **Local addresses** | Wave 5a | ✅ **Answered by the owner 2026-12-22 — `.localhost` first, `.test` second.** See `14` CR-50 |
 | **CR-51** | **Local Sites and Local HTTPS in Version 1** | Wave 5a | ✅ **Answered by the owner 2026-12-22 — yes.** `01` and `09` amended to 1.1, R6 narrowed. See `14` CR-51 |
 | **CR-52** | **Self-update from GitHub releases** | Wave 6 | ✅ **Answered by the owner 2026-12-23 and built.** A button in the rail, a signed installer, one click. See `14` CR-52 |
+| **CR-53** | **One site per Project** | Wave 5a | ✅ **Built 2026-12-23**, carrying out CR-50 and CR-51. See `14` CR-53 |
+| **CR-54** | **New versions from each provider** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-54 |
 | CR-10 | Invalid declaration policy at startup | Wave 2 | ⬜ Not blocking |
 | CR-19 | Data-access approach | Wave 2 | ⬜ Not blocking |
 | **CR-27** | **Is the Local Cache Repository's folder relocatable by the user?** | Wave 2 | ⬜ **Not blocking — raised 2026-08-01 while fixing the cache directory.** CR-6 defines the cache as "the application's own download directory", singular; the definitions file carries a per-repository `directory` a user edits. Version 1 takes CR-6 at its word and **reports** the other reading: a `LocalCache` naming any other folder is refused rather than accepted and ignored. The open question is whether relocation is permitted, and which of several named directories a download goes into. Default configuration unaffected |

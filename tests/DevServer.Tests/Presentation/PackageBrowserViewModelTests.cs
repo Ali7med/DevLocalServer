@@ -49,11 +49,13 @@ public sealed class PackageBrowserViewModelTests
     private static PackageBrowserViewModel Page(
         FakeRepositoryOperations? repositories = null,
         FakePackageOperations? packages = null,
+        FakePackageOperationPlanner? planner = null,
         FakeApplicationSettingsService? settings = null,
         FakeNavigationService? navigation = null) =>
         new(
             repositories ?? new FakeRepositoryOperations(),
             packages ?? new FakePackageOperations(),
+            planner ?? new FakePackageOperationPlanner(),
             settings ?? new FakeApplicationSettingsService(),
             navigation ?? new FakeNavigationService(),
             NullLogger<PackageBrowserViewModel>.Instance);
@@ -222,7 +224,7 @@ public sealed class PackageBrowserViewModelTests
         var settings = new FakeApplicationSettingsService();
         await settings.UpdateAsync(current => current with { VisiblePackages = ["git"] });
 
-        var page = Page(repositories, packages, settings);
+        var page = Page(repositories, packages, settings: settings);
 
         await page.LoadCommand.ExecuteAsync(null);
 
@@ -295,7 +297,7 @@ public sealed class PackageBrowserViewModelTests
         };
 
         var settings = new FakeApplicationSettingsService();
-        var page = Page(repositories, packages, settings);
+        var page = Page(repositories, packages, settings: settings);
 
         await page.LoadCommand.ExecuteAsync(null);
 
@@ -387,5 +389,37 @@ public sealed class PackageBrowserViewModelTests
         Page(navigation: navigation).GoBackCommand.Execute(null);
 
         Assert.Equal([typeof(PackagesViewModel)], navigation.Destinations);
+    }
+
+    [Fact]
+    public async Task A_package_the_user_installed_themselves_is_shown_as_on_the_computer()
+    {
+        var page = Page(
+            new FakeRepositoryOperations { Found = [Found("node", PackageType.Runtime)] },
+            new FakePackageOperations
+            {
+                Discovering = (request, _) => Task.FromResult(new DiscoveryOutcome
+                {
+                    PackageId = request.PackageId,
+                    Found =
+                    [
+                        new DiscoveredInstallation
+                        {
+                            Root = @"C:\Program Files\nodejs",
+                            ExecutablePath = @"C:\Program Files\nodejs\node.exe",
+                            Source = "path",
+                            Version = "26.12.1",
+                        },
+                    ],
+                }),
+            });
+
+        await page.LoadCommand.ExecuteAsync(null);
+        await page.LookingElsewhere;
+
+        var entry = Assert.Single(Entries(page));
+
+        Assert.Equal(PackageInstallState.Elsewhere, entry.InstallState);
+        Assert.False(entry.IsLocked);
     }
 }

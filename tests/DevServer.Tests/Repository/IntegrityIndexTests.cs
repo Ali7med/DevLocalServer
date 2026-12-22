@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.Repository;
 using DevServer.Tests.Support;
@@ -69,6 +70,58 @@ public sealed class IntegrityIndexTests
         // Lowercased on the way out, so the comparison downstream is over one
         // representation rather than over whichever case the entry happened to be typed in.
         Assert.Equal(Digest, result.Value.Hash);
+    }
+
+    [Fact]
+    public async Task A_version_its_provider_published_since_is_answered_with_the_providers_digest()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var releases = new FakeProviderReleases();
+        releases.Published[Reference] = new ProviderIntegrity(new string('b', 64), null, null, null);
+        releases.Published["tool/2.0"] = new ProviderIntegrity(Digest, null, null, null);
+
+        await IndexOver(paths, $$"""
+            {
+              "schema": "devserver.integrity/1",
+              "entries": [
+                { "reference": "tool/1.0", "algorithm": "sha256", "status": "published", "hash": "{{Digest}}" }
+              ]
+            }
+            """);
+        var index = new ShippedIntegrityIndex(paths, NullLogger<ShippedIntegrityIndex>.Instance, releases);
+
+        Assert.Equal(Digest, (await index.LookupAsync("tool/2.0")).Value!.Hash);
+
+        // What was shipped stands, whatever a provider's page says today.
+        Assert.Equal(Digest, (await index.LookupAsync(Reference)).Value!.Hash);
+    }
+
+    [Fact]
+    public async Task A_provider_that_only_signs_is_answered_with_its_signature_and_the_shipped_key()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var releases = new FakeProviderReleases();
+        releases.Published["tool/2.0"] = new ProviderIntegrity(null, "SIGNATURE", "vendor.asc", "FINGERPRINT");
+
+        await IndexOver(paths, $$"""
+            {
+              "schema": "devserver.integrity/1",
+              "entries": [
+                { "reference": "tool/1.0", "algorithm": "sha256", "status": "published", "hash": "{{Digest}}" }
+              ]
+            }
+            """);
+        await File.WriteAllTextAsync(
+            Path.Combine(paths.InstallationContentDirectory, "Integrity", "vendor.asc"), "KEY");
+        var index = new ShippedIntegrityIndex(paths, NullLogger<ShippedIntegrityIndex>.Instance, releases);
+
+        var answer = (await index.LookupAsync("tool/2.0")).Value!;
+
+        Assert.Null(answer.Hash);
+        Assert.Equal(("SIGNATURE", "KEY", "FINGERPRINT"),
+            (answer.Signature!.Value, answer.Signature.PublicKey, answer.Signature.Fingerprint));
     }
 
     [Fact]
@@ -262,7 +315,7 @@ public sealed class IntegrityIndexTests
                 // whose hash is the wrong length would pass a "has an entry" check and
                 // then fail every download with a mismatch the user would read as a
                 // corrupt vendor file.
-                Assert.Equal(64, result.Value!.Hash.Length);
+                Assert.Equal(64, result.Value!.Hash!.Length);
                 continue;
             }
 

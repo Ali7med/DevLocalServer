@@ -75,8 +75,15 @@ internal sealed class ShippedIntegrityIndex : IIntegrityIndex
     private IReadOnlyDictionary<string, IndexEntry>? _entries;
 
     /// <summary>Creates the index reader over the shipped content directory.</summary>
-    public ShippedIntegrityIndex(IAppPaths paths, ILogger<ShippedIntegrityIndex> log)
+    /// <summary>What providers published since, asked only for what the shipped file does not hold.</summary>
+    private readonly IProviderReleases? _releases;
+
+    public ShippedIntegrityIndex(
+        IAppPaths paths,
+        ILogger<ShippedIntegrityIndex> log,
+        IProviderReleases? releases = null)
     {
+        _releases = releases;
         _paths = paths;
         _log = log;
     }
@@ -117,6 +124,25 @@ internal sealed class ShippedIntegrityIndex : IIntegrityIndex
         // impossible.
         if (!load.Value.TryGetValue(reference, out var entry))
         {
+            if (_releases?.Integrity(reference) is { } published)
+            {
+                return Interpret(reference, new IndexEntry
+                {
+                    Reference = reference,
+                    Algorithm = "sha256",
+                    Status = PublishedStatus,
+                    Hash = published.Hash,
+                    Signature = published.Signature is null
+                        ? null
+                        : new IndexSignature
+                        {
+                            Key = published.Key,
+                            Fingerprint = published.Fingerprint,
+                            Value = published.Signature,
+                        },
+                });
+            }
+
             _log.LogError("Integrity index has no entry for {Reference}", reference);
 
             return OperationResult<ArtifactIntegrity>.Failure(Problem.Error(
@@ -159,7 +185,11 @@ internal sealed class ShippedIntegrityIndex : IIntegrityIndex
         // A hash that is not hexadecimal cannot be the output of any digest this build
         // computes, so it can only ever produce a mismatch. Refused here so the report
         // says "the index entry is wrong" instead of "the vendor's file is wrong".
-        if (string.IsNullOrWhiteSpace(hash) || !IsHexadecimal(hash))
+        // A provider that publishes no SHA-256 gives its signature alone. A shipped entry always
+        // records both.
+        var signedOnly = hash is null && entry.Signature is not null && _releases?.Integrity(reference) is not null;
+
+        if (!signedOnly && (string.IsNullOrWhiteSpace(hash) || !IsHexadecimal(hash)))
         {
             return Invalid(reference, "The recorded hash is not hexadecimal.");
         }
@@ -184,7 +214,7 @@ internal sealed class ShippedIntegrityIndex : IIntegrityIndex
             // Lowercased once here so the comparison downstream is over one representation.
             // A case-insensitive comparison would work too, and would also make the two
             // sides look interchangeable when only one of them is under our control.
-            Hash = hash.ToLowerInvariant(),
+            Hash = hash?.ToLowerInvariant(),
             SizeInBytes = entry.SizeInBytes,
             Signature = signature,
         });

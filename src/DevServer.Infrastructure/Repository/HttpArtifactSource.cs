@@ -682,7 +682,18 @@ internal sealed class HttpArtifactSource : IArtifactSource
                 detail: ex.Message));
         }
 
-        if (!string.Equals(actual, integrity.Hash, StringComparison.OrdinalIgnoreCase))
+        if (integrity.Hash is null && integrity.Signature is null)
+        {
+            _log.LogError("Integrity entry {Reference} gives nothing to verify against", integrity.Reference);
+
+            return OperationResult<string>.Failure(Problem.Error(
+                ProblemCodes.RepositoryIntegrityEntryInvalid,
+                component: component,
+                detail: "The entry holds neither a digest nor a signature."));
+        }
+
+        if (integrity.Hash is not null &&
+            !string.Equals(actual, integrity.Hash, StringComparison.OrdinalIgnoreCase))
         {
             _log.LogError(
                 "Artifact {Reference} hashed to {Actual}; the index records {Expected}",

@@ -20,7 +20,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace DevServer.EndToEnd;
 
 /// <summary>The run itself: install, start, use, stop, restart, repair, remove.</summary>
-internal sealed class Scenario : IAsyncDisposable
+internal class Scenario : IAsyncDisposable
 {
     private const string Database = "mariadb";
     private const string Runtime = "php";
@@ -32,17 +32,17 @@ internal sealed class Scenario : IAsyncDisposable
     /// <summary>In start order. The web server depends on the runtime, so it is installed after it.</summary>
     private static readonly string[] Packages = [Database, Runtime, WebServer];
 
-    private readonly RunPaths _paths;
+    protected readonly RunPaths _paths;
     private readonly ProcessGroup _processes;
-    private readonly Report _report;
-    private readonly ServiceProvider _services;
+    protected readonly Report _report;
+    protected readonly ServiceProvider _services;
     private readonly IPackageOperationPlanner _planner;
     private readonly IPackageOperations _operations;
-    private readonly IServiceOperations _control;
+    protected readonly IServiceOperations _control;
     private readonly Dictionary<string, int> _ports;
     private readonly string _site;
-    private readonly List<ServiceSubject> _installed = [];
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(60) };
+    protected readonly List<ServiceSubject> _installed = [];
+    protected readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(60) };
 
     public Scenario(RunPaths paths, ProcessGroup processes, Report report)
     {
@@ -57,7 +57,7 @@ internal sealed class Scenario : IAsyncDisposable
         _site = Path.Combine(paths.DataDirectory, "site");
     }
 
-    public async Task ExecuteAsync(CancellationToken cancellationToken)
+    public virtual async Task ExecuteAsync(CancellationToken cancellationToken)
     {
         var registry = _services.GetRequiredService<IServiceRegistry>().GetType();
         Require(_report.Check("services use the production registry", registry == typeof(UserServiceRegistry), registry.Name));
@@ -173,7 +173,7 @@ internal sealed class Scenario : IAsyncDisposable
     }
 
     /// <summary>What the application does at startup before its first screen.</summary>
-    private async Task LoadAsync(CancellationToken cancellationToken)
+    protected async Task LoadAsync(CancellationToken cancellationToken)
     {
         await _services.GetRequiredService<IApplicationSettingsService>().LoadAsync(cancellationToken);
         await _services.GetRequiredService<IOperationalStore>().InitializeAsync(cancellationToken);
@@ -185,14 +185,19 @@ internal sealed class Scenario : IAsyncDisposable
         Require(_report.Check("the shipped catalogue loads", catalog.Problems.Count == 0, Describe(catalog.Problems)));
     }
 
-    private async Task InstallAsync(string package, CancellationToken cancellationToken)
+    /// <summary>Installs the newest version, or the newest one that starts with <paramref name="branch"/>.</summary>
+    protected async Task<ServiceSubject> InstallAsync(
+        string package,
+        CancellationToken cancellationToken,
+        string branch = "",
+        IReadOnlyDictionary<string, string>? changed = null)
     {
         var id = Id(package);
         var listing = await _services.GetRequiredService<IRepositoryOperations>().VersionsAsync(id, cancellationToken);
 
         // Listed newest first.
         var version = listing.Versions
-            .FirstOrDefault(entry => entry.Availability is VersionAvailability.Obtainable or VersionAvailability.Cached)
+            .FirstOrDefault(entry => entry.Version.StartsWith(branch, StringComparison.Ordinal) && entry.Availability is VersionAvailability.Obtainable or VersionAvailability.Cached)
             ?.Version;
 
         if (version is null)
@@ -206,6 +211,12 @@ internal sealed class Scenario : IAsyncDisposable
             _report.Check($"{package}: dependencies are met", false, Describe(dependencies.Problems)));
 
         var values = Values(package, PackageOperation.Install, out var needsDataDirectory);
+
+        foreach (var (name, value) in changed ?? new Dictionary<string, string>())
+        {
+            values[name] = value;
+        }
+
         var plan = _planner.PlanInstall(new InstallPlanRequest
         {
             PackageId = id,
@@ -247,6 +258,8 @@ internal sealed class Scenario : IAsyncDisposable
             $"{package}: registered",
             status.IsRegistered && status.State == ServiceRunState.Stopped,
             $"{status.Name.Value} {status.State}"));
+
+        return subject!;
     }
 
     private async Task StartAllAsync(string stage, CancellationToken cancellationToken)
@@ -467,14 +480,15 @@ internal sealed class Scenario : IAsyncDisposable
         var result = await _operations.RemoveAsync(request);
         var folder = Directory.Exists(installation.InstallRoot);
         var registered = (await _control.StatusAsync(subject)).IsRegistered;
-        var recorded = await _services.GetRequiredService<IVersionManager>().InstalledAsync(installation.PackageId);
+        var recorded = (await _services.GetRequiredService<IVersionManager>().InstalledAsync(installation.PackageId))
+            .Where(record => record.Version == installation.Version).ToArray();
 
         _report.Check(
             $"{package}: remove",
-            result.Result.Status == OperationStatus.Succeeded && !folder && !registered && recorded.Count == 0,
+            result.Result.Status == OperationStatus.Succeeded && !folder && !registered && recorded.Length == 0,
             $"{(folder ? "install folder still there" : "no install folder")}, " +
             $"{(registered ? "still registered" : "no registration")}, " +
-            $"{(recorded.Count > 0 ? "still recorded" : "no record")} {Describe(result.Result.Problems)}");
+            $"{(recorded.Length > 0 ? "still recorded" : "no record")} {Describe(result.Result.Problems)}");
     }
 
     private Dictionary<string, string> Values(string package, PackageOperation operation, out bool needsDataDirectory)
@@ -494,7 +508,7 @@ internal sealed class Scenario : IAsyncDisposable
         {
             values[value.Name] = value.Name switch
             {
-                "port" => _ports[package].ToString(),
+                "port" => _ports.TryGetValue(package, out var port) ? port.ToString() : value.DefaultValue!,
                 "documentRoot" => _site,
                 "runtimeAddress" => $"127.0.0.1:{_ports[Runtime]}",
                 _ => value.DefaultValue ??
@@ -509,7 +523,7 @@ internal sealed class Scenario : IAsyncDisposable
         _installed.Single(entry => entry.Installation.PackageId.Value == package).Installation.Version;
 
     /// <summary>Ports free right now. All held at once, so they differ, then released for the services.</summary>
-    private static int[] FreePorts(int count)
+    protected static int[] FreePorts(int count)
     {
         var listeners = Enumerable.Range(0, count).Select(_ => new TcpListener(IPAddress.Loopback, 0)).ToArray();
 
@@ -546,7 +560,7 @@ internal sealed class Scenario : IAsyncDisposable
         }
     }
 
-    private static void Require(bool passed)
+    protected static void Require(bool passed)
     {
         if (!passed)
         {
@@ -554,12 +568,12 @@ internal sealed class Scenario : IAsyncDisposable
         }
     }
 
-    private static PackageId Id(string value) =>
+    protected static PackageId Id(string value) =>
         PackageId.TryCreate(value, out var id) ? id.Value : throw new ArgumentException(value);
 
-    private static string Seconds(Stopwatch clock) => $"{clock.Elapsed.TotalSeconds:F1} s";
+    protected static string Seconds(Stopwatch clock) => $"{clock.Elapsed.TotalSeconds:F1} s";
 
-    private static string Describe(IEnumerable<Problem> problems) =>
+    protected static string Describe(IEnumerable<Problem> problems) =>
         string.Join("; ", problems.Select(problem => $"{problem.Code} {problem.Component} {problem.Detail}".Trim()));
 
     /// <summary>A line per quarter downloaded, so a slow network does not look like a hang.</summary>

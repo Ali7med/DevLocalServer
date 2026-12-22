@@ -1834,6 +1834,35 @@ public static class ProblemCodes
     /// </remarks>
     public const string ServiceNotReady = "service.not_ready";
 
+    /// <summary>Another program already listens where this service has to.</summary>
+    /// <remarks>
+    /// Refused before the start. The readiness check would otherwise find the other program
+    /// answering and report this service as serving.
+    /// </remarks>
+    public const string ServicePortInUse = "service.port_in_use";
+
+    // ---- sites (CR-53) ----
+
+    /// <summary>The sites could not be written, so the web server was not started with old ones.</summary>
+    public const string SitesNotWritten = "sites.not_written";
+
+    /// <summary>The web server's settings predate sites. A repair writes them again.</summary>
+    public const string SitesNotIncluded = "sites.not_included";
+
+    /// <summary>One Project's folder is missing, or cannot be written into the settings.</summary>
+    public const string SiteFolderUnusable = "site.folder_unusable";
+
+    /// <summary>The runtime a Project's Environment supplies is not installed, or its port is unknown.</summary>
+    public const string SiteRuntimeUnknown = "site.runtime_unknown";
+
+    /// <summary>A declaration's <c>sites</c> section is incomplete or leaves the installation.</summary>
+    public const string DeclarationSitesInvalid = "declaration.sites_invalid";
+
+    /// <summary>
+    /// A declaration says where newer versions are found in a way that could not be followed safely.
+    /// </summary>
+    public const string DeclarationUpdatesInvalid = "declaration.updates_invalid";
+
     /// <summary>A service this application started is no longer running, and nothing stopped it.</summary>
     /// <remarks>
     /// CR-34 consequence 4. The host is watched, not trusted to be alive: a screen saying

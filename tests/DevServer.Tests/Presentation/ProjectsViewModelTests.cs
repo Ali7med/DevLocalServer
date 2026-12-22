@@ -42,12 +42,37 @@ public sealed class ProjectsViewModelTests
     private static ProjectsViewModel Screen(
         FakeProjectOperations projects,
         FakeEnvironmentOperations? environments = null,
-        FakeDialogService? dialogs = null) =>
+        FakeDialogService? dialogs = null,
+        FakeProjectSites? sites = null) =>
         new(
             projects,
             environments ?? new FakeEnvironmentOperations(),
+            sites ?? new FakeProjectSites(),
             dialogs ?? new FakeDialogService(),
             NullLogger<ProjectsViewModel>.Instance);
+
+    [Fact]
+    public async Task A_project_with_an_address_can_be_opened_and_one_without_cannot()
+    {
+        var served = SampleProject();
+        var unserved = SampleProject("draft");
+        var projects = new FakeProjectOperations();
+        projects.With(served).With(unserved);
+        var sites = new FakeProjectSites();
+        sites.Addresses[served.Id] = new Uri("http://shop.localhost:8081/");
+        var dialogs = new FakeDialogService();
+        var screen = Screen(projects, dialogs: dialogs, sites: sites);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        screen.Selected = screen.Projects.Single(item => item.Id == unserved.Id);
+        Assert.False(screen.OpenSiteCommand.CanExecute(null));
+
+        screen.Selected = screen.Projects.Single(item => item.Id == served.Id);
+        Assert.Equal("http://shop.localhost:8081/", screen.Selected.AddressText);
+        screen.OpenSiteCommand.Execute(null);
+        Assert.Equal(sites.Addresses[served.Id], Assert.Single(dialogs.OpenedPages));
+    }
 
     [Fact]
     public async Task Loading_lists_every_project_with_its_assigned_environment()

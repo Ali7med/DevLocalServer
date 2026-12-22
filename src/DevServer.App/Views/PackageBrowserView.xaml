@@ -90,7 +90,7 @@
                             Style="{StaticResource StatusChip}"
                             Margin="{StaticResource Space.InlineGapWide}"
                             VerticalAlignment="Top">
-                        <TextBlock Text="{Binding InstallStateText, Mode=OneTime}"
+                        <TextBlock Text="{Binding InstallStateText, Mode=OneWay}"
                                    Style="{StaticResource StatusChipText}"/>
                     </Border>
                 </Grid>

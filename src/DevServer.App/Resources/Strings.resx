@@ -1044,7 +1044,7 @@
     <value>Reported while reading the list</value>
   </data>
   <data name="Packages_Refresh" xml:space="preserve">
-    <value>Read again</value>
+    <value>Check for updates</value>
   </data>
   <data name="Packages_Search" xml:space="preserve">
     <value>Search</value>
@@ -1144,6 +1144,36 @@
   </data>
   <data name="Packages_Versions_None" xml:space="preserve">
     <value>This package declares no versions.</value>
+  </data>
+  <data name="Packages_Install_State_Elsewhere" xml:space="preserve">
+    <value>On your computer</value>
+  </data>
+  <data name="Packages_Elsewhere_VersionUnknown" xml:space="preserve">
+    <value>Version unknown</value>
+  </data>
+  <data name="Packages_Elsewhere_State" xml:space="preserve">
+    <value>On your computer, not managed by DevServer</value>
+  </data>
+  <data name="Packages_Elsewhere_Update" xml:space="preserve">
+    <value>DevServer did not install this copy, so it does not update it.</value>
+  </data>
+  <data name="Packages_Elsewhere_Note" xml:space="preserve">
+    <value>You already have this in {0}. DevServer leaves that copy alone. Install only if you want a separate one that DevServer manages.</value>
+  </data>
+  <data name="Packages_Check_Running" xml:space="preserve">
+    <value>Asking the providers for new versions…</value>
+  </data>
+  <data name="Packages_Check_NothingNew" xml:space="preserve">
+    <value>No new versions since the last check.</value>
+  </data>
+  <data name="Packages_Check_Found" xml:space="preserve">
+    <value>New versions found: {0}.</value>
+  </data>
+  <data name="Packages_Check_Unread" xml:space="preserve">
+    <value>Could not check: {0}.</value>
+  </data>
+  <data name="Packages_Check_Failed" xml:space="preserve">
+    <value>The providers could not be asked for new versions.</value>
   </data>
   <data name="Packages_NotInstalled" xml:space="preserve">
     <value>Not installed</value>
@@ -2022,5 +2052,35 @@
   </data>
   <data name="Problem_ApplicationUpdateFailed" xml:space="preserve">
     <value>The update could not be downloaded or started, and nothing was changed. Check your internet connection and try again.</value>
+  </data>
+  <data name="Projects_Field_Address" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="Projects_NoAddress" xml:space="preserve">
+    <value>No address yet. Assign an environment that includes a web server.</value>
+  </data>
+  <data name="Projects_OpenSite" xml:space="preserve">
+    <value>Open site</value>
+  </data>
+  <data name="Problem_ServicePortInUse" xml:space="preserve">
+    <value>Another program is already using the port this service needs. Close that program, or repair this package with a different port.</value>
+  </data>
+  <data name="Problem_SitesNotWritten" xml:space="preserve">
+    <value>The project sites could not be written to the web server's settings, so it was not started.</value>
+  </data>
+  <data name="Problem_SitesNotIncluded" xml:space="preserve">
+    <value>The web server was installed before projects had their own addresses. Repair it once from Packages, then start the project again.</value>
+  </data>
+  <data name="Problem_SiteFolderUnusable" xml:space="preserve">
+    <value>This project is not being served. Its folder is missing, is outside the project, or has a $ in its name.</value>
+  </data>
+  <data name="Problem_SiteRuntimeUnknown" xml:space="preserve">
+    <value>This project is not being served. The version its environment uses to run it is not installed.</value>
+  </data>
+  <data name="Problem_DeclarationUpdatesInvalid" xml:space="preserve">
+    <value>A package definition describes where its new versions are found incorrectly.</value>
+  </data>
+  <data name="Problem_DeclarationSitesInvalid" xml:space="preserve">
+    <value>A package definition describes its project sites incorrectly.</value>
   </data>
 </root>

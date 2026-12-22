@@ -60,13 +60,13 @@ public sealed partial class PackageCatalogEntry : ObservableObject
         // The same rollup the list screen shows, derived the same way and in the same order:
         // "not installed" is decided first, so an update check that answered oddly for a
         // Package with nothing on the machine cannot mask it.
-        InstallState = !IsInstalled
+        installState = !IsInstalled
             ? PackageInstallState.NotInstalled
             : update.IsUpdateAvailable
                 ? PackageInstallState.UpdateAvailable
                 : PackageInstallState.Installed;
 
-        InstallStateText = PackageText.InstallState(InstallState);
+        installStateText = PackageText.InstallState(installState);
 
         // The backing field rather than the property: the entry is being built, so there is
         // nothing bound to it yet, and raising a change notification from a constructor is
@@ -106,10 +106,30 @@ public sealed partial class PackageCatalogEntry : ObservableObject
     public bool IsInstalled { get; }
 
     /// <summary>Whether it is installed, and whether there is an update to take.</summary>
-    public PackageInstallState InstallState { get; }
+    [ObservableProperty]
+    private PackageInstallState installState;
 
     /// <summary>That same answer as a sentence, already localized.</summary>
-    public string InstallStateText { get; }
+    [ObservableProperty]
+    private string installStateText;
+
+    /// <summary>
+    /// Says that this Package is on the machine already, though not through this application.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="IsInstalled"/> stays false: the box may still be cleared, because hiding a
+    /// Package this application does not manage strands nothing.
+    /// </remarks>
+    internal void ShowCopyElsewhere()
+    {
+        if (IsInstalled)
+        {
+            return;
+        }
+
+        InstallState = PackageInstallState.Elsewhere;
+        InstallStateText = PackageText.InstallState(InstallState);
+    }
 
     /// <summary>Whether the user wants this Package in the catalog list.</summary>
     [ObservableProperty]

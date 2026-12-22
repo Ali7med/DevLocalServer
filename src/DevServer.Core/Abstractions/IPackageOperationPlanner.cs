@@ -244,6 +244,14 @@ public sealed record UpdatePlanRequest
     /// <summary>Where installed versions live: <see cref="IAppPaths.PackagesDirectory"/>.</summary>
     public required string PackagesRoot { get; init; }
 
+    /// <summary>Where shared tools live: <see cref="IAppPaths.SharedProgramsDirectory"/>.</summary>
+    /// <remarks>
+    /// Handed over on an update as on an installation (CR-30). Without it a shared tool was
+    /// updated into the packages folder, off the search path: reported as updated while every
+    /// shell went on running the old one.
+    /// </remarks>
+    public string? SharedProgramsRoot { get; init; }
+
     /// <inheritdoc cref="InstallPlanRequest.SuppliedValues" />
     public IReadOnlyDictionary<string, string> SuppliedValues { get; init; } =
         new Dictionary<string, string>(StringComparer.Ordinal);
