@@ -27,3 +27,7 @@ max_connections = 50
 [client]
 port = {port}
 default-character-set = utf8mb4
+
+# ==== YOUR SETTINGS: DevServer keeps everything below this line ====
+# Start with the section a setting belongs to, for example [mariadbd] and then max_connections = 200.
+# Restart the database after a change. If it will not start, remove what you last added here.

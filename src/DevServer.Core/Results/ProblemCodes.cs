@@ -343,6 +343,10 @@ public static class ProblemCodes
     /// </remarks>
     public const string RepositoryRetrievalFailed = "repository.retrieval_failed";
 
+    /// <summary>A version declares several addresses and none of them gave the right file.</summary>
+    /// <remarks>Reported together with the condition each address ended in.</remarks>
+    public const string RepositoryAllLocationsFailed = "repository.all_locations_failed";
+
     // Verification — C38, C45, §12.5 rules 2 and 3.
 
     /// <summary>The index records a size and the bytes on disk are a different size.</summary>
@@ -355,6 +359,9 @@ public static class ProblemCodes
 
     /// <summary>The bytes do not hash to what the shipped index says they must.</summary>
     public const string RepositoryHashMismatch = "repository.hash_mismatch";
+
+    /// <summary>The bytes do not carry the vendor's signature (CR-31).</summary>
+    public const string RepositorySignatureInvalid = "repository.signature_invalid";
 
     /// <summary>The index entry names a hash algorithm this build does not implement.</summary>
     /// <remarks>
@@ -1318,6 +1325,9 @@ public static class ProblemCodes
 
     /// <summary>A declared version names no location to retrieve it from.</summary>
     public const string DeclarationSourceMissing = "DeclarationSourceMissing";
+
+    /// <summary>An alternative address is not absolute HTTPS, or repeats another address.</summary>
+    public const string DeclarationAlternativeInvalid = "DeclarationAlternativeInvalid";
 
     /// <summary>A declared version names no entry to verify its artifact against.</summary>
     /// <remarks>

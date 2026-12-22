@@ -109,6 +109,7 @@ public sealed class DeclaredStepPlanResolver : IStepPlanResolver
             {
                 VersionedRoot = request.VersionedRoot,
                 ArtifactPath = request.ArtifactPath,
+                PreviousRoot = request.PreviousRoot,
                 Values = values,
                 Component = component,
             });

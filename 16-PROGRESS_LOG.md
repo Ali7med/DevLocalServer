@@ -4098,3 +4098,44 @@ to Arabic for the verification runs and **restored afterward** (English, Light).
 still named: hover, pressed, focus and every animation; 125%/150% and a monitor change; and the
 fixed build watched again by a person in both languages — the mechanism of each fix is proven by
 its probe, but only the user's eyes close the loop the same way they opened it.
+
+---
+
+# 2026-12-22 — the first page ever served, and what had been stopping it
+
+**Decisions:** CR-31, CR-49, CR-50, CR-51 · **Roadmap:** `22`, phase 0
+
+**1477 tests were passing and nobody could run a site.** All four PHP downloads answered 404, and
+the application looked for the service host in the wrong folder, so it refused every service
+before asking for permission. The tests faked both steps. Fixed, and each has a test now.
+
+**Services run as the user (CR-49).** The first page served through a Windows service reported
+itself as `nt authority\system`. Services are now the user's own programs, started without a
+prompt by `UserServiceRegistry`.
+
+**Running it found three more that no test could:** PHP 8.5 refused to start beside another copy
+of the same version (shared OPcache, fixed with `opcache.cache_id`); PHP could not open any
+`https://` address (no certificate list, now shipped); and the Services page stayed empty until
+Refresh was pressed.
+
+**The user's settings survive.** Everything below a dividing line in `php.ini`, and in the MariaDB
+and MySQL `my.ini`, is carried byte for byte through a repair and into the next version. Proven on
+real PHP: 8.4.24 repaired and then updated to 8.5.9, `memory_limit` kept each time. A file whose
+line was deleted is kept as `.old`. nginx has no such section; that waits for per-project sites.
+
+**A moved file no longer blocks an install.** Every version but Git's has a second address. The next
+one is tried after an error, a web page, a wrong size or digest, or 60 seconds of silence. The
+digest is the same whichever address answered.
+
+**`DevServer.exe --shutdown`** closes the window and stops every service. The installer runs it
+before an update and an uninstallation, because running services hold the service host's files.
+
+**Proven live, under the user's account:** PHP writing to MariaDB through nginx, stopped, started
+again, data still there.
+
+**The proof is permanent now.** `tests/DevServer.EndToEnd` installs the real MariaDB, PHP and nginx,
+loads a page that writes a row, restarts, repairs, removes, and checks nothing is left: 42 checks in
+about 18 seconds once the files are cached.
+
+**Not proven:** the same flow through the application's screens, a clean machine, and the compiled
+installer.

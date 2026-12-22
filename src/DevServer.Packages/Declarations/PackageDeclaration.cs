@@ -124,6 +124,11 @@ public sealed record DeclaredVersion
     public required string Source { get; init; }
 
     /// <summary>
+    /// Other addresses serving the same file, tried in order when <see cref="Source"/> fails.
+    /// </summary>
+    public IReadOnlyList<string> Alternatives { get; init; } = [];
+
+    /// <summary>
     /// The entry in the shipped integrity index that holds the expected hash.
     /// </summary>
     /// <remarks>

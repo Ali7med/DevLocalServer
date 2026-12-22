@@ -64,7 +64,11 @@ internal sealed class UpdateWorkflow
         var carry = await PlanCarryForwardAsync(request, cancellationToken).ConfigureAwait(false);
 
         var install = await _installation.RunAsync(
-            request.Target with { ConfigurationDefaults = carry.Values },
+            request.Target with
+            {
+                ConfigurationDefaults = carry.Values,
+                PreviousRoot = request.Current.InstallRoot,
+            },
             OperationName,
             Effects(request, carry),
             progress,

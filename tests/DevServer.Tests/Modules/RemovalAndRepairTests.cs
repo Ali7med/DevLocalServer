@@ -347,6 +347,21 @@ public sealed class RemovalAndRepairTests
     }
 
     [Fact]
+    public async Task A_repair_passes_the_alternative_addresses_to_retrieval()
+    {
+        var artifacts = new FakeRepositoryOperations();
+
+        await Build(artifacts: artifacts).RepairAsync(new RepairRequest
+        {
+            InstallationRecord = Record(),
+            Plan = Plan(),
+            Artifact = Artifact() with { AlternativeLocations = ["https://mirror.example/sample-1.0.0.zip"] },
+        });
+
+        Assert.Equal(["https://mirror.example/sample-1.0.0.zip"], artifacts.Requests[0].AlternativeLocations);
+    }
+
+    [Fact]
     public async Task A_repair_retrieves_the_version_on_the_record_and_no_other()
     {
         // §10.4 and CR-14: the record decides, not today's declaration. Retrieving the

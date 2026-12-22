@@ -81,6 +81,17 @@ public sealed class IsolatedExecutableTests
         "DevServer.Packages",
     ];
 
+    /// <summary>
+    /// Projects under <c>tests/</c>: they verify the product and are no part of it. They may
+    /// reference whatever they need, because nothing shipped references them.
+    /// </summary>
+    private static readonly string[] NeverShipped =
+    [
+        // Installs and runs the real packages. Started by hand, not by `dotnet test`.
+        "DevServer.EndToEnd",
+        "DevServer.Tests",
+    ];
+
     public static TheoryData<string> IsolatedProjectNames()
     {
         var data = new TheoryData<string>();
@@ -269,6 +280,46 @@ public sealed class IsolatedExecutableTests
             $"DevServer.slnx does not list: {Describe(absent)}. A project outside the " +
             "solution file is built by nobody, so nothing in this file can observe it.");
     }
+
+    [Fact]
+    public void Every_project_under_tests_is_known_built_and_referenced_by_nothing_shipped()
+    {
+        var onDisk = ProjectNamesUnder("tests");
+
+        Assert.Equal(NeverShipped.Order(StringComparer.Ordinal), onDisk);
+
+        var solution = File.ReadAllText(Path.Combine(SolutionRoot, "DevServer.slnx"));
+
+        Assert.All(onDisk, project =>
+            Assert.Contains($"tests/{project}/{project}.csproj", solution, StringComparison.Ordinal));
+
+        var shippedReferences = ProjectNamesUnder("src")
+            .SelectMany(project => LoadProject("src", project).Descendants("ProjectReference"))
+            .Select(element => Path.GetFileNameWithoutExtension((string?)element.Attribute("Include")));
+
+        Assert.Empty(shippedReferences.Intersect(NeverShipped, StringComparer.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void The_end_to_end_program_is_not_run_by_dotnet_test()
+    {
+        // It downloads about 135 MB and opens ports. A test package would opt it in again.
+        var project = LoadProject("tests", "DevServer.EndToEnd");
+
+        Assert.Equal("false", project.Descendants("IsTestProject").Single().Value);
+        Assert.DoesNotContain(
+            project.Descendants("PackageReference"),
+            element => (string?)element.Attribute("Include") == "Microsoft.NET.Test.Sdk");
+    }
+
+    private static string[] ProjectNamesUnder(string folder) =>
+        [.. Directory.GetDirectories(Path.Combine(SolutionRoot, folder))
+            .Select(Path.GetFileName)
+            .OfType<string>()
+            .Order(StringComparer.Ordinal)];
+
+    private static XDocument LoadProject(string folder, string name) =>
+        XDocument.Load(Path.Combine(SolutionRoot, folder, name, $"{name}.csproj"));
 
     private static IsolatedProject Find(string name) =>
         Isolated.Single(project => project.Name == name);

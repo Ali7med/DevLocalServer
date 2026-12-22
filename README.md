@@ -1,193 +1,114 @@
 # DevServer
 
-A Windows desktop tool for managing **local development environments** — installing only
-the development tools you actually need, registering and running local projects against
-them, managing multiple tool versions, controlling local services, diagnosing a broken
-environment, and repairing what can be repaired.
+A Windows desktop application that installs and runs a local web development environment:
+PHP, nginx, Apache, MariaDB, MySQL, Node.js, Composer and Git, several versions side by side, without
+administrator rights for the servers.
 
-Available in **English and Arabic**, with full right-to-left layout.
+In **English and Arabic**, with full right-to-left layout.
 
-> **Status: Version 1 — Phase 1 (Foundation) complete.**
-> Package, project, repository and diagnostics capabilities arrive in later phases.
-> See [Roadmap status](#roadmap-status).
-
----
-
-## Table of contents
-
-- [Requirements](#requirements)
-- [Getting started](#getting-started)
-- [Solution structure](#solution-structure)
-- [Where your data lives](#where-your-data-lives)
-- [Specification documents](#specification-documents)
-- [Roadmap status](#roadmap-status)
-- [Development rules](#development-rules)
-- [Open decisions](#open-decisions)
+> **Status: working preview, not released.** PHP, nginx and MariaDB install, run and talk to
+> each other. There is no published installer yet, and each web server serves one folder, not
+> one site per project. What comes next is in the
+> [roadmap](22-COMPETITIVE_ROADMAP.md).
 
 ---
 
-## Requirements
+## What works today
 
 | | |
 |---|---|
-| Operating system | Windows 10 or Windows 11 |
-| SDK | .NET 10 (LTS) — includes the Windows Desktop runtime |
-| IDE (optional) | Visual Studio 2022 17.14+, or JetBrains Rider |
+| Install, update, repair and remove | PHP 8.2 to 8.5, nginx, Apache, MariaDB, MySQL, Node.js and Composer. Every download is checked against a digest shipped with the application, and MySQL also against Oracle's signature |
+| Run | PHP, the web servers and the databases run under **your own Windows account**. They keep running when the window closes, and end when you stop them or sign out |
+| Your settings | Anything below the dividing line in `php.ini` or `my.ini` survives a repair and an update |
+| Diagnose | Port conflicts, damaged installations, unreadable configuration, stopped services. Two of these can be repaired from the screen |
+| Projects | Register a folder, assign it an environment, start and stop what it needs |
 
-Verify your toolchain:
-
-```bash
-dotnet --list-sdks
-```
-
-> The solution uses the XML solution format (`DevServer.slnx`), which needs a recent
-> Visual Studio. Building from the command line has no such requirement.
+**Not yet:** one address per project, local HTTPS, one-click project creation, importing from
+XAMPP or Laragon, and Redis. **Git** can be installed but has not been proven the way the others
+have. Apache's supplier keeps only its newest build, so that entry needs updating with each
+Apache release.
 
 ---
 
-## Getting started
+## Build and run
 
-Build everything:
+Needs Windows 10 or 11 and the **.NET 11 SDK**.
 
-```bash
+```powershell
 dotnet build
 ```
 
-Run the test suite:
-
-```bash
+```powershell
 dotnet test
 ```
 
-Launch the application:
-
-```bash
+```powershell
 dotnet run --project src/DevServer.App
 ```
 
-A clean build produces **zero warnings**. Treat a new warning as a defect, not as noise.
+A clean build has **zero warnings**. If the build cannot copy `ServiceHost` files, a service
+is still running from the last build; stop everything with:
+
+```powershell
+& "src\DevServer.App\bin\Debug\net11.0-windows\DevServer.exe" --shutdown
+```
+
+**The unit tests are not enough on their own.** They once passed while no service could start
+and PHP could not be downloaded. [`tests/DevServer.EndToEnd`](tests/DevServer.EndToEnd/README.md)
+installs the real programs and loads a real page. Run it before calling any change to packages
+or services finished.
+
+The installer is built from [`installer/`](installer/README.md).
 
 ---
 
-## Solution structure
+## How it is organised
 
-Five projects. The split exists to make architectural rules enforceable by the compiler
-rather than by review.
+| Project | Responsibility |
+|---|---|
+| `DevServer.Core` | Concepts, module contracts and workflows. Depends on nothing and names no specific tool |
+| `DevServer.Packages` | Reads the package declarations and turns them into generic steps. No I/O |
+| `DevServer.Infrastructure` | Everything outside the process: files, SQLite, downloads, processes |
+| `DevServer.App` | The WPF screens, and the only place that wires the parts together |
+| `DevServer.ServiceHost` | Runs one server program, watches it and stops it properly |
+| `DevServer.Elevation` | The one program that asks for administrator rights, for the machine-wide `PATH` only |
+| `DevServer.Tests` | Unit and architecture tests |
+| `DevServer.EndToEnd` | The real run described above |
 
-| Project | Layer | Responsibility |
-|---|---|---|
-| `DevServer.Core` | Domain · Application | Domain concepts, module contracts, workflows, the shared result and error model. **Depends on nothing.** |
-| `DevServer.Packages` | Package definition | How a package describes itself, and how a declared operation resolves into generic ordered steps. Performs no I/O. |
-| `DevServer.Infrastructure` | Platform adapters | Everything outside the process: SQLite, JSON files, the file system, processes, transport, the logging sink. |
-| `DevServer.App` | Presentation · Composition root | WPF views, view models, the design system, and the only place that names concrete implementations. |
-| `DevServer.Tests` | Verification | Unit and architecture tests. Test-only dependencies never ship. |
-
-### Dependency direction
-
-```
-                    DevServer.App
-                  (composition root)
-                   /      |       \
-                  v       |        v
-  DevServer.Infrastructure|   DevServer.Packages
-                  \       |       /
-                   v      v      v
-                    DevServer.Core
-                  (depends on nothing)
-```
-
-Dependencies point **inward only**. `DevServer.Core` and `DevServer.Packages` target a
-platform-neutral framework, so WPF, SQLite and networking APIs are unreachable from them —
-a violation of the Core-independence rule becomes a compile error, not a review comment.
-
-Four tests in `DevServer.Tests/Architecture` assert this continuously, including that the
-Core mentions no specific development tool by name.
+Dependencies point inward only, and tests enforce it. **Supporting a new tool is a JSON file**
+in `src/DevServer.App/Content/Declarations`, not a code change; the format is
+[`17`](17-PACKAGE_DECLARATION.md).
 
 ---
 
 ## Where your data lives
 
-Nothing is ever written next to the executable — the installation directory is not
-writable for a standard user.
-
 | What | Location |
 |---|---|
-| Application settings (human-editable JSON) | `%APPDATA%\DevServer\settings.json` |
-| Operational store (SQLite) | `%LOCALAPPDATA%\DevServer\devserver.db` |
-| Logs (rolling daily, 14 days retained) | `%LOCALAPPDATA%\DevServer\logs\` |
-| Retrieved package artifacts | `%LOCALAPPDATA%\DevServer\cache\` |
+| Application settings | `%APPDATA%\DevServer\settings.json` |
+| Installed packages | `%LOCALAPPDATA%\DevServer\packages\` |
+| Databases | `%LOCALAPPDATA%\DevServer\data\` |
+| Service registrations | `%LOCALAPPDATA%\DevServer\services\` |
+| Logs, with one per service under `services\` | `%LOCALAPPDATA%\DevServer\logs\` |
+| Downloads | `%LOCALAPPDATA%\DevServer\cache\` |
 
-`settings.json` is meant to be read and edited by hand:
-
-```json
-{
-  "settingsVersion": 1,
-  "language": "English",
-  "theme": "Dark",
-  "downloadLocation": null
-}
-```
-
-If you write something invalid into it, the application starts anyway on defaults, keeps
-your file for inspection, and tells you what it rejected — it never silently overwrites
-what you wrote.
+Uninstalling DevServer leaves all of this in place. The databases' `root` user has no password and
+accepts connections from this computer only: right for development, never for a public server.
 
 ---
 
-## Specification documents
+## Documents
 
-The specifications are the source of truth. Code follows them; where they are silent,
-nothing is assumed — a clarification request is raised instead.
+`00` to `12` are the specification, and [`00`](00-ARCHITECTURE_RULES.md) wins over everything.
+The ones used most:
 
-| | Document | Subject |
-|---|---|---|
-| 00 | [Architecture Rules](00-ARCHITECTURE_RULES.md) | The 18 binding rules. Takes precedence over everything |
-| 01 | [Product Vision](01-PRODUCT_VISION.md) | Scope, goals, non-goals |
-| 02 | [System Architecture](02-SYSTEM_ARCHITECTURE.md) | The nine core modules and their relationships |
-| 03 | [Package System](03-PACKAGE_SYSTEM.md) | What a Package is |
-| 04 | [Project System](04-PROJECT_SYSTEM.md) | What a Project is |
-| 05 | [Configuration System](05-CONFIGURATION_SYSTEM.md) | The three configuration levels |
-| 05 | [Environment System](05-ENVIRONMENT_SYSTEM.md) | Development Environments |
-| 06 | [Repository System](06-REPOSITORY_SYSTEM.md) | Package discovery and retrieval |
-| 07 | [Diagnostics and Repair](07-DIAGNOSTICS_AND_REPAIR.md) | Detection, reporting, repair, validation |
-| 08 | [Application Workflow](08-APPLICATION_WORKFLOW.md) | The eight primary workflows |
-| 09 | [Implementation Roadmap](09-IMPLEMENTATION_ROADMAP.md) | Phase order |
-| 10 | [Technology Stack](10-TECHNOLOGY_STACK.md) | Approved technologies and storage strategy |
-| 11 | [Non-Functional Requirements](11-NON_FUNCTIONAL_REQUIREMENTS.md) | Quality attributes |
-| 12 | [Test Acceptance Specification](12-TEST_ACCEPTANCE_SPECIFICATION.md) | What must be verified |
-| 13 | [Implementation Plan](13-IMPLEMENTATION_PLAN.md) | How Version 1 is built |
-| 14 | [Solution Architecture](14-SOLUTION_ARCHITECTURE.md) | How the code is organized |
-
-> Two documents share the number **05**. Renumbering is an open request (CR-2).
-
----
-
-## Roadmap status
-
-Phases follow [`09-IMPLEMENTATION_ROADMAP.md`](09-IMPLEMENTATION_ROADMAP.md) in order.
-No phase is skipped.
-
-| Phase | Objective | Status |
-|---|---|---|
-| 1 | Foundation — structure, core infrastructure, configuration, logging | **Complete** |
-| 2 | Package management — discovery, installation, removal, version selection | Blocked on CR-1, CR-6, CR-13 |
-| 3 | Project management — registration, configuration, start, stop | Blocked on CR-2, CR-3, CR-4, CR-5, CR-15, CR-16 |
-| 4 | Repository — connection, search, retrieval | Not started |
-| 5 | Diagnostics and repair | Not started |
-| 6 | Stabilization — acceptance, regression, non-functional review | Not started |
-
-### What Phase 1 delivered
-
-- Solution structure with the dependency direction enforced by the build.
-- Composition root with validated dependency registration and deliberate service lifetimes.
-- Startup sequence ordered so every stage's failure is reportable by the stages before it.
-- Global error handling on all three failure channels — no failure is silent.
-- Application configuration: load, validate, persist atomically, recover from a damaged file.
-- Operational store: creation, connection settings, and a transactional schema-versioning
-  mechanism. The migration list is intentionally empty — tables belong to the phases that
-  introduce their concepts.
-- Structured logging with rolling files and retention, behind an abstraction.
-- Design system with Light and Dark themes, and English/Arabic localization with RTL.
+| | |
+|---|---|
+| [`22`](22-COMPETITIVE_ROADMAP.md) | What to build next, and why |
+| [`14`](14-SOLUTION_ARCHITECTURE.md) | How it is built, and every recorded decision (CR numbers) |
+| [`15`](15-TASK_BOARD.md) | Task board |
+| [`16`](16-PROGRESS_LOG.md) | What happened and when |
+| [`17`](17-PACKAGE_DECLARATION.md) | The package declaration format |
 
 ---
 
@@ -223,26 +144,3 @@ These are not style preferences. Each traces to
 
 **Before declaring work finished**
 - `dotnet build` passes with zero warnings, and `dotnet test` passes — checked, not assumed.
-
----
-
-## Open decisions
-
-Where the specifications do not answer a question, the implementation stops and asks
-rather than guessing. Open requests are listed in
-[`14-SOLUTION_ARCHITECTURE.md` §21](14-SOLUTION_ARCHITECTURE.md).
-
-The ones gating the next phases:
-
-| | Question |
-|---|---|
-| **CR-1** | What does a Package Template declare? This format is what lets the Core stay technology-independent while every tool is a Package |
-| **CR-2** | Which module owns the Environment System? No module currently does, and every Project references an Environment |
-| **CR-3** | Are local services child processes, or registered Windows services? |
-| **CR-5** | Where do Project and Package configuration authoritatively live? |
-| **CR-6** | What is the Official Repository? |
-| **CR-13** | Does the application require administrator elevation? |
-| **CR-16** | Does "start required components" include writing web server configuration or changing host name resolution? |
-
-Answered before Phase 1: CR-7 (Arabic + English with RTL), CR-9 (test project authorized),
-CR-11 (Serilog approved), CR-20 (toolchain confirmed).

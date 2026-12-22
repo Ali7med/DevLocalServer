@@ -382,11 +382,17 @@
   <data name="Problem_RepositoryRetrievalFailed" xml:space="preserve">
     <value>تعذّر إتمام التنزيل. تحقّق من اتصالك بالإنترنت وأعد المحاولة.</value>
   </data>
+  <data name="Problem_RepositoryAllLocationsFailed" xml:space="preserve">
+    <value>جُرّبت كل عناوين تنزيل هذا الإصدار ولم يقدّم أيٌّ منها الملف الصحيح، فلم يُثبَّت شيء. تحقّق من اتصالك بالإنترنت وأعد المحاولة؛ وإن تكرّر الفشل فاختر إصداراً آخر.</value>
+  </data>
   <data name="Problem_RepositorySizeMismatch" xml:space="preserve">
     <value>حجم الملف المُنزَّل ليس الحجم المتوقَّع، فأُهمل الملف. غالباً ما يعني ذلك أن التنزيل انقطع؛ أعد المحاولة.</value>
   </data>
   <data name="Problem_RepositoryHashMismatch" xml:space="preserve">
     <value>الملف المُنزَّل لا يطابق الملف الذي يُفترض أن يكون عليه هذا الإصدار، فأُهمل ولم يُثبَّت شيء. لا تكتفِ بإعادة المحاولة: تأكّد أولاً من سلامة شبكتك ومن مصدر التنزيل.</value>
+  </data>
+  <data name="Problem_RepositorySignatureInvalid" xml:space="preserve">
+    <value>الملف المُنزَّل لا يحمل توقيع الجهة المُصدِرة له، فأُهمل ولم يُثبَّت شيء. لا تكتفِ بإعادة المحاولة: تأكّد أولاً من سلامة شبكتك ومن مصدر التنزيل.</value>
   </data>
   <data name="Problem_RepositoryUnsupportedAlgorithm" xml:space="preserve">
     <value>بصمة هذا الإصدار المنشورة تستخدم طريقة لا يستطيع هذا الإصدار من DevServer التحقّق منها، فلم يُقبل الملف. يلزم تحديث التطبيق.</value>
@@ -589,6 +595,9 @@
   </data>
   <data name="Problem_DeclarationSourceMissing" xml:space="preserve">
     <value>أحد الإصدارات المذكورة في تعريف إحدى الحزم بلا عنوان تنزيل، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
+  </data>
+  <data name="Problem_DeclarationAlternativeInvalid" xml:space="preserve">
+    <value>أحد الإصدارات المذكورة في تعريف إحدى الحزم له عنوان تنزيل بديل مكرَّر أو ليس عنواناً آمناً (HTTPS)، فتعذّر استعمال تلك الحزمة. أما بقية الحزم فلا يمسّها هذا.</value>
   </data>
   <data name="Problem_DeclarationIntegrityReferenceMissing" xml:space="preserve">
     <value>أحد الإصدارات المذكورة في تعريف إحدى الحزم ليس له ما يُقابَل به ملفه المُنزَّل، فما كان ليُتحقَّق منه أصلاً. تعذّر استعمال تلك الحزمة، ولا يمسّ ذلك بقية الحزم.</value>

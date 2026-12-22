@@ -126,6 +126,20 @@ public sealed class ShippedCatalogTests
     }
 
     [Fact]
+    public void MySql_is_started_so_that_it_can_be_stopped_cleanly()
+    {
+        // Without both, mysqld installs no console handler: a stop kills it in the middle of
+        // its work and every start is a crash recovery.
+        var mysql = PackageCatalog.Load(ShippedDocuments()).Declarations.Single(d => d.Id.Value == "mysql");
+
+        Assert.All(mysql.Operations.Values.SelectMany(steps => steps).OfType<DefineServiceStep>(), service =>
+        {
+            Assert.Contains("--no-monitor", service.Arguments);
+            Assert.Contains("--console", service.Arguments);
+        });
+    }
+
+    [Fact]
     public void Every_template_a_declaration_renders_is_shipped_beside_it()
     {
         // A declaration naming a template that was not packaged fails at install, on the

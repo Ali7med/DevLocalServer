@@ -225,6 +225,7 @@ internal sealed class InstallationWorkflow
                         PackageId = request.PackageId,
                         Version = request.Version,
                         Location = request.Location,
+                        AlternativeLocations = request.AlternativeLocations,
                         IntegrityReference = request.IntegrityReference,
                     },
                     progress,
@@ -249,6 +250,7 @@ internal sealed class InstallationWorkflow
                     {
                         VersionedRoot = root,
                         ArtifactPath = retrieved.Value.LocalPath,
+                        PreviousRoot = request.PreviousRoot,
                     });
             },
             additionalEffects: effects,

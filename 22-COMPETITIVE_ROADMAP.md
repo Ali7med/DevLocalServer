@@ -20,12 +20,13 @@ Tested on 2026-12-22 on the owner's machine, not taken from the board.
 |---|---|
 | PHP 8.5.9 page through nginx, both as real Windows services | ✅ HTTP 200, two start/stop rounds, clean removal |
 | Install and repair of all four PHP and both nginx versions | ✅ |
-| Test suite | ✅ 1483 of 1483 |
+| Test suite | ✅ 1546 of 1546 |
 | Registering any service from the application | 🔧 Was impossible. Wrong path to the service host; fixed today, not committed |
 | Downloading PHP | 🔧 All four links returned 404. Moved to `archives/`; fixed today, not committed |
 | Account that runs the user's PHP code | 🔧 Was `nt authority\system`. Now the user's own account (CR-49), not committed |
 | Building the installer | 🔧 Publish profile corrected to .NET 11; the installer itself has not been built |
-| MariaDB as a real Windows service | ❔ Not tested |
+| PHP, nginx and MariaDB together under the user's account | ✅ PHP wrote to the database, and the data was there after a stop and restart |
+| Apache, PHP and MySQL together under the user's account | ✅ The same test, the same result |
 | The same flow by clicking through the application's screens | ❔ Not tested; the proof used the application's own modules |
 
 **The lesson that shapes this plan:** two defects made the product unusable while every test
@@ -62,14 +63,15 @@ Size: S small, M medium, L large. A phase closes only when its gate has been run
 | # | Work | Size |
 |---|---|---|
 | 0.1 | Commit today's two fixes | S |
-| 0.2 | Keep the end-to-end run in the repository: install, start, request a page, stop, remove | M |
+| 0.2 | Keep the end-to-end run in the repository — **done 2026-12-22**, `tests/DevServer.EndToEnd`, 42 checks | M |
 | 0.3 | Stop running PHP as `SYSTEM` (D1) — **built 2026-12-22**, see CR-49 | L |
-| 0.4 | Second download address per version, plus a scheduled check that every link still works | S |
-| 0.5 | MariaDB for real: start, write data, stop, restart, data still there | M |
-| 0.6 | PHP extensions real projects need: `mysqli`, `fileinfo`, `gd`, `intl`, `pdo_sqlite`, `exif` — **on since 2026-12-22**. Still open: the user's own settings must survive a repair | M |
-| 0.6a | PHP cannot open any HTTPS address: it ships without a list of trusted certificates. Found 2026-12-22 on all four versions; breaks payment, mail and API calls | S |
+| 0.4 | Second download address per version — **done 2026-12-22**, except Git, whose vendor has only one. `installer/check-links.ps1` checks every link; its weekly GitHub run starts once the workflow is pushed | S |
+| 0.5 | MariaDB for real: start, write data, stop, restart, data still there — **proven 2026-12-22** with 11.8.8 | M |
+| 0.6 | PHP extensions real projects need: `mysqli`, `fileinfo`, `gd`, `intl`, `pdo_sqlite`, `exif` — **on since 2026-12-22**. The user's own settings survive a repair and an update — **done** | M |
+| 0.6a | PHP could not open any HTTPS address: it ships without a list of trusted certificates — **fixed 2026-12-22**, on all four versions. The list ages, so replacing `Content/Templates/cacert.pem` is a step of every release | S |
+| 0.6b | Clean up `.partial` files left by a download that was killed. A damaged file in the cache stops the install on purpose, so that nobody replaces it silently; trying again downloads it afresh | S |
 | 0.7 | Build the installer, test on clean Windows 10 and 11 | M |
-| 0.8 | Correct `README.md`, which still says only Phase 1 is complete | S |
+| 0.8 | Correct `README.md` — **done 2026-12-22** | S |
 
 **Gate:** on a clean machine, using only the screens, a PHP page reads a row from MariaDB in
 under 5 minutes, three runs out of three.
@@ -102,9 +104,9 @@ HTTPS for a full working week with no manual file edits.
 |---|---|---|
 | 2.1 | Import sites and databases from XAMPP, then Laragon. Read only: never change the original | L |
 | 2.2 | New Laravel or WordPress project in one click, with its database | M |
-| 2.3 | MySQL (decision D3), then PostgreSQL | M |
+| 2.3 | MySQL — **done 2026-12-22**, checked against Oracle's signature. PostgreSQL next | M |
 | 2.4 | Scheduled database backup and restore | M |
-| 2.5 | Self-update and code signing (CR-8). An update must stop running services first: they hold the service host's files open | M |
+| 2.5 | Self-update and code signing (CR-8). `DevServer.exe --shutdown` already stops everything first | M |
 
 **Gate:** five people who are not the author move a real project over without help.
 
@@ -127,8 +129,8 @@ application.
 
 Tunnels, Python/Go/Ruby, full template system, Windows context menu, portable mode. The owner
 kept the first three in decisions 10 and 11, the context menu is in `21` phase 4, and portable
-mode is open under decision 4. None of them decides whether someone switches, so none delays Phases 0 to 2. Redis and Apache stay
-deferred under CR-33 and CR-41.
+mode is open under decision 4. None of them decides whether someone switches, so none delays Phases 0 to 2. Redis stays
+deferred under CR-33. Apache left that list on 2026-12-22 (CR-41).
 
 ---
 

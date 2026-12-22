@@ -278,6 +278,33 @@ public sealed class ArtifactSourceTests
     }
 
     [Fact]
+    public async Task A_signed_file_is_accepted_when_its_vendor_signed_it()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var signed = OpenPgpSignatureTests.Signed;
+        var integrity = IntegrityFor(signed) with { Signature = OpenPgpSignatureTests.Signature };
+        var source = CreateSource(paths, StubIntegrityIndex.Answering(integrity), new StubHandler(_ => Ok(signed)));
+
+        Assert.True((await source.RetrieveAsync(RequestFor())).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_matching_hash_does_not_excuse_a_signature_that_does_not_verify()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var other = Encoding.UTF8.GetBytes("a file the vendor never signed");
+        var integrity = IntegrityFor(other) with { Signature = OpenPgpSignatureTests.Signature };
+        var source = CreateSource(paths, StubIntegrityIndex.Answering(integrity), new StubHandler(_ => Ok(other)));
+
+        var result = await source.RetrieveAsync(RequestFor());
+
+        Assert.Equal(ProblemCodes.RepositorySignatureInvalid, Assert.Single(result.Problems).Code);
+        Assert.Empty(CachedFiles(paths));
+    }
+
+    [Fact]
     public async Task Progress_is_reported_and_verification_is_its_own_phase()
     {
         // Hashing a large archive is separately slow. A transfer that appears finished
@@ -329,6 +356,248 @@ public sealed class ArtifactSourceTests
         Assert.Empty(CachedFiles(paths));
     }
 
+    [Fact]
+    public async Task A_server_that_goes_silent_is_given_up_and_the_next_address_is_used()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var asked = new List<string>();
+        var handler = AnswerFirstWith(
+            () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new SilentAfterStart()) },
+            asked);
+        var source = CreateSource(
+            paths, StubIntegrityIndex.Answering(IntegrityFor(Content)), handler, TimeSpan.FromMilliseconds(200));
+
+        var result = await source.RetrieveAsync(RequestWithAlternative()).WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([Location, Alternative], asked);
+        Assert.Single(CachedFiles(paths));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.Gone)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task An_address_that_no_longer_has_the_file_gives_way_to_the_next(HttpStatusCode status)
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var asked = new List<string>();
+        var handler = AnswerFirstWith(() => new HttpResponseMessage(status), asked);
+        var source = CreateSource(paths, StubIntegrityIndex.Answering(IntegrityFor(Content)), handler);
+
+        var result = await source.RetrieveAsync(RequestWithAlternative());
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([Location, Alternative], asked);
+        Assert.Equal(Sha256Hex(Content), result.Value!.Hash);
+
+        // Cached under the name of the first address, which is where the next run looks.
+        Assert.Equal(new[] { ExpectedCachePath(paths) }, CachedFiles(paths));
+    }
+
+    [Fact]
+    public async Task An_unreachable_host_gives_way_to_the_next_address()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var asked = new List<string>();
+        var handler = AnswerFirstWith(() => throw new HttpRequestException("No such host is known."), asked);
+        var source = CreateSource(paths, StubIntegrityIndex.Answering(IntegrityFor(Content)), handler);
+
+        var result = await source.RetrieveAsync(RequestWithAlternative());
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([Location, Alternative], asked);
+    }
+
+    [Fact]
+    public async Task A_connection_that_drops_part_way_gives_way_to_the_next_address()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var asked = new List<string>();
+        var handler = AnswerFirstWith(
+            () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new DroppedStream()) },
+            asked);
+        var source = CreateSource(paths, StubIntegrityIndex.Answering(IntegrityFor(Content)), handler);
+
+        var result = await source.RetrieveAsync(RequestWithAlternative());
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([Location, Alternative], asked);
+        Assert.Equal(new[] { ExpectedCachePath(paths) }, CachedFiles(paths));
+    }
+
+    [Fact]
+    public async Task Wrong_bytes_are_discarded_and_the_next_address_is_tried()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var asked = new List<string>();
+        var handler = AnswerFirstWith(() => Ok(Encoding.UTF8.GetBytes("something else entirely")), asked);
+        var source = CreateSource(paths, StubIntegrityIndex.Answering(IntegrityFor(Content)), handler);
+
+        var result = await source.RetrieveAsync(RequestWithAlternative());
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([Location, Alternative], asked);
+        Assert.Equal(Content, await File.ReadAllBytesAsync(result.Value!.LocalPath));
+        Assert.Equal(new[] { ExpectedCachePath(paths) }, CachedFiles(paths));
+    }
+
+    [Fact]
+    public async Task A_web_page_or_a_wrong_announced_size_is_refused_before_its_body_is_read()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+
+        var handler = new StubHandler(request =>
+        {
+            var page = request.RequestUri!.AbsoluteUri == Location;
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new DroppedStream()) };
+
+            response.Content.Headers.ContentType = new(page ? "text/html" : "application/zip");
+            response.Content.Headers.ContentLength = page ? null : Content.Length + 1;
+
+            return response;
+        });
+
+        var integrity = IntegrityFor(Content) with { SizeInBytes = Content.Length };
+        var source = CreateSource(paths, StubIntegrityIndex.Answering(integrity), handler);
+
+        var result = await source.RetrieveAsync(RequestWithAlternative());
+
+        // Reading either body would have thrown and been reported as an interrupted transfer.
+        Assert.Contains(result.Problems, p => p.Detail!.StartsWith("A web page", StringComparison.Ordinal));
+        Assert.Contains(result.Problems, p => p.Code == ProblemCodes.RepositorySizeMismatch);
+        Assert.Empty(CachedFiles(paths));
+    }
+
+    [Fact]
+    public async Task When_every_address_fails_the_report_says_so_and_names_each()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
+        var source = CreateSource(paths, StubIntegrityIndex.Answering(IntegrityFor(Content)), handler);
+
+        var result = await source.RetrieveAsync(RequestWithAlternative());
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(2, handler.Calls);
+
+        // First, because the first problem is the one the screens describe.
+        Assert.Equal(ProblemCodes.RepositoryAllLocationsFailed, result.Problems[0].Code);
+        Assert.Contains(Location, result.Problems[0].Detail, StringComparison.Ordinal);
+        Assert.Contains(Alternative, result.Problems[0].Detail, StringComparison.Ordinal);
+        Assert.Equal(2, result.Problems.Count(p => p.Code == ProblemCodes.RepositoryRetrievalFailed));
+        Assert.Empty(CachedFiles(paths));
+    }
+
+    [Fact]
+    public async Task When_every_address_fails_a_wrong_digest_is_still_what_the_user_reads()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var handler = new StubHandler(request => request.RequestUri!.AbsoluteUri == Location
+            ? new HttpResponseMessage(HttpStatusCode.NotFound)
+            : Ok(Encoding.UTF8.GetBytes("something else entirely")));
+        var source = CreateSource(paths, StubIntegrityIndex.Answering(IntegrityFor(Content)), handler);
+
+        var result = await source.RetrieveAsync(RequestWithAlternative());
+
+        Assert.Equal(ProblemCodes.RepositoryHashMismatch, result.Problems[0].Code);
+        Assert.Contains(result.Problems, p => p.Code == ProblemCodes.RepositoryAllLocationsFailed);
+        Assert.Empty(CachedFiles(paths));
+    }
+
+    [Fact]
+    public async Task Cancelling_does_not_move_on_to_the_next_address()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        using var cancellation = new CancellationTokenSource();
+
+        var handler = new StubHandler(_ =>
+        {
+            cancellation.Cancel();
+
+            throw new OperationCanceledException(cancellation.Token);
+        });
+
+        var source = CreateSource(paths, StubIntegrityIndex.Answering(IntegrityFor(Content)), handler);
+
+        var result = await source.RetrieveAsync(RequestWithAlternative(), null, cancellation.Token);
+
+        Assert.True(result.IsCancelled);
+        Assert.Equal(1, handler.Calls);
+        Assert.Empty(CachedFiles(paths));
+    }
+
+    [Fact]
+    public async Task A_cancelled_transfer_that_ends_as_a_dropped_connection_is_still_a_cancellation()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        using var cancellation = new CancellationTokenSource();
+
+        var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new DroppedStream(cancellation.Cancel)),
+        });
+
+        var source = CreateSource(paths, StubIntegrityIndex.Answering(IntegrityFor(Content)), handler);
+
+        var result = await source.RetrieveAsync(RequestWithAlternative(), null, cancellation.Token);
+
+        Assert.True(result.IsCancelled);
+        Assert.Equal(1, handler.Calls);
+        Assert.Empty(CachedFiles(paths));
+    }
+
+    [Fact]
+    public async Task An_unencrypted_alternative_is_refused_before_anything_is_fetched()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var handler = new StubHandler(_ => Ok(Content));
+        var source = CreateSource(paths, StubIntegrityIndex.Answering(IntegrityFor(Content)), handler);
+
+        var result = await source.RetrieveAsync(
+            RequestFor() with { AlternativeLocations = ["http://mirror.example.test/tool-1.0.zip"] });
+
+        Assert.Equal(ProblemCodes.RepositoryLocationNotHttps, Assert.Single(result.Problems).Code);
+        Assert.Equal(0, handler.Calls);
+    }
+
+    private const string Alternative = "https://mirror.example.test/other-name.zip";
+
+    /// <summary>The usual request, with a second address to fall back to.</summary>
+    private static ArtifactRequest RequestWithAlternative() =>
+        RequestFor() with { AlternativeLocations = [Alternative] };
+
+    /// <summary>A transport whose first address misbehaves and whose second has the file.</summary>
+    private static StubHandler AnswerFirstWith(Func<HttpResponseMessage> first, List<string> asked) =>
+        new(request =>
+        {
+            asked.Add(request.RequestUri!.AbsoluteUri);
+
+            return asked.Count == 1 ? first() : Ok(Content);
+        });
+
+    /// <summary>A response body whose connection is lost on the first read.</summary>
+    private sealed class DroppedStream(Action? onRead = null) : MemoryStream
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            onRead?.Invoke();
+
+            throw new IOException("The connection was reset.");
+        }
+    }
+
     /// <summary>The bytes most tests treat as the vendor's file.</summary>
     private static byte[] Content { get; } = Encoding.UTF8.GetBytes("the vendor's archive");
 
@@ -336,8 +605,9 @@ public sealed class ArtifactSourceTests
     private static HttpArtifactSource CreateSource(
         IAppPaths paths,
         IIntegrityIndex index,
-        HttpMessageHandler handler) =>
-        new(new HttpClient(handler), index, paths, NullLogger<HttpArtifactSource>.Instance);
+        HttpMessageHandler handler,
+        TimeSpan? stallLimit = null) =>
+        new(new HttpClient(handler), index, paths, NullLogger<HttpArtifactSource>.Instance, stallLimit);
 
     /// <summary>A request for the one artifact these tests use.</summary>
     private static ArtifactRequest RequestFor(string location = Location) => new()
@@ -415,6 +685,49 @@ public sealed class ArtifactSourceTests
 
             return Task.FromResult(response);
         }
+    }
+
+    /// <summary>A server that sends the start of a file and then says nothing more.</summary>
+    private sealed class SilentAfterStart : Stream
+    {
+        private bool _started;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_started)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            _started = true;
+            return 1;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     /// <summary>A trust root with one prepared answer.</summary>

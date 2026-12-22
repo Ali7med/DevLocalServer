@@ -241,9 +241,11 @@ public sealed class IntegrityIndexTests
         var folder = Path.Combine(paths.InstallationContentDirectory, "Integrity");
         Directory.CreateDirectory(folder);
 
-        File.Copy(
-            Path.Combine(shipped, "Integrity", "index.json"),
-            Path.Combine(folder, "index.json"));
+        // Everything in it: an entry that names a signing key is unusable without the key.
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(shipped, "Integrity")))
+        {
+            File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
+        }
 
         var index = new ShippedIntegrityIndex(paths, NullLogger<ShippedIntegrityIndex>.Instance);
         var references = DeclaredReferences(Path.Combine(shipped, "Declarations"));

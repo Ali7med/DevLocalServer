@@ -1,0 +1,73 @@
+using DevServer.Core.Abstractions;
+using DevServer.Core.Results;
+
+namespace DevServer.EndToEnd;
+
+/// <summary>The application's own layout, moved under one folder.</summary>
+internal sealed class RunPaths(string root, string? cache) : IAppPaths
+{
+    public string ConfigurationDirectory => Path.Combine(root, "config");
+
+    public string DataDirectory => root;
+
+    public string LogDirectory => Path.Combine(root, "logs");
+
+    public string DefaultDownloadDirectory => cache ?? Path.Combine(root, "cache");
+
+    public string PackagesDirectory => Path.Combine(root, "packages");
+
+    public string PackageDataDirectory => Path.Combine(root, "data");
+
+    public string SharedProgramsDirectory => Path.Combine(root, "programs");
+
+    public string ApplicationSettingsFile => Path.Combine(ConfigurationDirectory, "settings.json");
+
+    public string OperationalStoreFile => Path.Combine(root, "devserver.db");
+
+    public string InstallationContentDirectory => Path.Combine(AppContext.BaseDirectory, "Content");
+
+    public OperationResult EnsureDirectories()
+    {
+        foreach (var directory in new[]
+        {
+            ConfigurationDirectory, LogDirectory, DefaultDownloadDirectory,
+            PackagesDirectory, PackageDataDirectory, SharedProgramsDirectory,
+        })
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        return OperationResult.Success();
+    }
+}
+
+/// <summary>Answers yes where the application would ask the user.</summary>
+internal sealed class ApproveEverything : IApprovalService
+{
+    public Task<ApprovalDecision> RequestAsync(ApprovalRequest request, CancellationToken cancellationToken = default) =>
+        Task.FromResult(ApprovalDecision.Approved);
+}
+
+/// <summary>Keeps a run from changing the user's PATH.</summary>
+internal sealed class UntouchedUserPath : IUserPathRegistry
+{
+    public bool Contains(string directory) => false;
+
+    public OperationResult Register(string directory) => OperationResult.Success();
+
+    public OperationResult Remove(string directory) => OperationResult.Success();
+
+    public ShadowedCommand? Shadowing(string directory) => null;
+}
+
+/// <summary>Keeps a run from changing the machine's PATH, which would also raise a UAC prompt.</summary>
+internal sealed class UntouchedMachinePath : IMachinePathRegistry
+{
+    public bool Contains(string directory) => false;
+
+    public Task<OperationResult> RegisterAsync(string directory, CancellationToken cancellationToken = default) =>
+        Task.FromResult(OperationResult.Success());
+
+    public Task<OperationResult> RemoveAsync(string directory, CancellationToken cancellationToken = default) =>
+        Task.FromResult(OperationResult.Success());
+}

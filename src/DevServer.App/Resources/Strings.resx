@@ -416,11 +416,17 @@
   <data name="Problem_RepositoryRetrievalFailed" xml:space="preserve">
     <value>The download could not be completed. Check your internet connection and try again.</value>
   </data>
+  <data name="Problem_RepositoryAllLocationsFailed" xml:space="preserve">
+    <value>Every download address for this version was tried and none of them gave the right file, so nothing was installed. Check your internet connection and try again; if it keeps failing, choose another version.</value>
+  </data>
   <data name="Problem_RepositorySizeMismatch" xml:space="preserve">
     <value>The downloaded file is not the size it should be, so it was discarded. This usually means the download was interrupted; try again.</value>
   </data>
   <data name="Problem_RepositoryHashMismatch" xml:space="preserve">
     <value>The downloaded file does not match the file this version is supposed to be, so it was discarded and nothing was installed. Do not simply try again: confirm your network and the download source are trustworthy first.</value>
+  </data>
+  <data name="Problem_RepositorySignatureInvalid" xml:space="preserve">
+    <value>The downloaded file does not carry its vendor's signature, so it was discarded and nothing was installed. Do not simply try again: confirm your network and the download source are trustworthy first.</value>
   </data>
   <data name="Problem_RepositoryUnsupportedAlgorithm" xml:space="preserve">
     <value>The published fingerprint for this version uses a method this build of DevServer cannot check, so the file was not accepted. An application update is needed.</value>
@@ -647,6 +653,9 @@
   </data>
   <data name="Problem_DeclarationSourceMissing" xml:space="preserve">
     <value>A version listed in one package definition has no download address, so that package cannot be used. Other packages are unaffected.</value>
+  </data>
+  <data name="Problem_DeclarationAlternativeInvalid" xml:space="preserve">
+    <value>A version listed in one package definition has an alternative download address that is repeated or is not a secure (HTTPS) address, so that package cannot be used. Other packages are unaffected.</value>
   </data>
   <data name="Problem_DeclarationIntegrityReferenceMissing" xml:space="preserve">
     <value>A version listed in one package definition has nothing its download could be checked against, so it could never have been verified. That package cannot be used; other packages are unaffected.</value>

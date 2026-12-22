@@ -31,13 +31,16 @@ public sealed class SingleInstanceGuard : IDisposable
 {
     private readonly Mutex _mutex;
     private readonly EventWaitHandle _activation;
+    private readonly EventWaitHandle _exit;
     private readonly bool _isOwner;
 
     private RegisteredWaitHandle? _registration;
+    private RegisteredWaitHandle? _exitRegistration;
     private bool _disposed;
 
-    private SingleInstanceGuard(Mutex mutex, EventWaitHandle activation, bool isOwner)
+    private SingleInstanceGuard(Mutex mutex, EventWaitHandle activation, EventWaitHandle exit, bool isOwner)
     {
+        _exit = exit;
         _mutex = mutex;
         _activation = activation;
         _isOwner = isOwner;
@@ -82,7 +85,12 @@ public sealed class SingleInstanceGuard : IDisposable
             mode: EventResetMode.AutoReset,
             name: $@"Local\{applicationId}.{scope}.activate");
 
-        return new SingleInstanceGuard(mutex, activation, isOwner);
+        var exit = new EventWaitHandle(
+            initialState: false,
+            mode: EventResetMode.AutoReset,
+            name: $@"Local\{applicationId}.{scope}.exit");
+
+        return new SingleInstanceGuard(mutex, activation, exit, isOwner);
     }
 
     /// <summary>
@@ -123,6 +131,28 @@ public sealed class SingleInstanceGuard : IDisposable
             executeOnlyOnce: false);
     }
 
+    /// <summary>Asks the running instance to close. Called by <c>DevServer.exe --shutdown</c>.</summary>
+    public void RequestExit() => _exit.Set();
+
+    /// <summary>Runs <paramref name="onExitRequested"/> when another launch asks this one to close.</summary>
+    /// <remarks>Arrives on a thread-pool thread, like <see cref="ListenForActivation"/>.</remarks>
+    public void ListenForExit(Action onExitRequested)
+    {
+        ArgumentNullException.ThrowIfNull(onExitRequested);
+
+        if (!_isOwner || _exitRegistration is not null)
+        {
+            return;
+        }
+
+        _exitRegistration = ThreadPool.RegisterWaitForSingleObject(
+            _exit,
+            (_, _) => onExitRequested(),
+            state: null,
+            timeout: Timeout.InfiniteTimeSpan,
+            executeOnlyOnce: true);
+    }
+
     /// <summary>
     /// A name that distinguishes users on the same machine without putting a readable
     /// account name into a kernel object name.
@@ -153,11 +183,14 @@ public sealed class SingleInstanceGuard : IDisposable
 
         _registration?.Unregister(waitObject: null);
         _registration = null;
+        _exitRegistration?.Unregister(waitObject: null);
+        _exitRegistration = null;
 
         // Closing the handles is the whole release: the kernel objects live exactly as
         // long as a handle to them does, so nothing is left claimed after exit — including
         // after a crash, where the operating system closes them for us.
         _activation.Dispose();
+        _exit.Dispose();
         _mutex.Dispose();
     }
 }

@@ -10,11 +10,13 @@
     {
       "version": "1.31.3",
       "source": "https://nginx.org/download/nginx-1.31.3.zip",
+      "alternatives": ["https://github.com/nginx/nginx/releases/download/release-1.31.3/nginx-1.31.3.zip"],
       "reference": "nginx/1.31.3"
     },
     {
       "version": "1.30.4",
       "source": "https://nginx.org/download/nginx-1.30.4.zip",
+      "alternatives": ["https://github.com/nginx/nginx/releases/download/release-1.30.4/nginx-1.30.4.zip"],
       "reference": "nginx/1.30.4"
     }
   ],

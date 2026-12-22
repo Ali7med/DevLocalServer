@@ -80,6 +80,9 @@ internal static class StepParameters
     /// </remarks>
     internal const string Root = "root";
 
+    /// <summary>The installed root an update replaces, whose user settings are carried on.</summary>
+    internal const string PreviousRoot = "previousRoot";
+
     /// <summary>The absolute path of the retrieved, already verified archive.</summary>
     internal const string Archive = "archive";
 

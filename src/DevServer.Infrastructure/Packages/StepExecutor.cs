@@ -379,13 +379,62 @@ internal sealed class StepExecutor : IStepExecutor
                 $"{template}: {string.Join(", ", unresolved)}"));
         }
 
+        byte[]? userSection = null;
+
+        try
+        {
+            if (UserSection.IsOffered(rendered) && SettingsToKeep(step, root, destination) is { } existing)
+            {
+                userSection = UserSection.Read(existing);
+
+                if (userSection is not null)
+                {
+                    rendered = UserSection.WithoutSection(rendered);
+                }
+                else if (existing == destination)
+                {
+                    // The dividing line is gone, so what is theirs cannot be told apart. The
+                    // whole file is kept beside the new one rather than overwritten.
+                    File.Copy(destination, destination + ".old", overwrite: true);
+                    _log.LogWarning("{Target} had no dividing line; the previous file was kept as .old", destination);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Stopping leaves the user's file as it was. Continuing would overwrite it.
+            _log.LogError(ex, "The user's settings in {Target} could not be read", destination);
+
+            return OperationResult.Failure(Problem.Error(
+                ProblemCodes.StepTemplateWriteFailed, step.Label, $"{destination}: {ex.GetType().Name}"));
+        }
+
         var problem = await TemplateRenderer
-            .WriteAtomicallyAsync(destination, rendered, step.Label, _log, cancellationToken)
+            .WriteAtomicallyAsync(destination, rendered, step.Label, _log, cancellationToken, userSection)
             .ConfigureAwait(false);
 
         return problem is null
             ? OperationResult.Success()
             : OperationResult.Failure(problem);
+    }
+
+    /// <summary>
+    /// The file whose user section a rendering carries on: the one being rewritten, or the same
+    /// file in the version this one replaces. Null when there is neither.
+    /// </summary>
+    private static string? SettingsToKeep(ResolvedStep step, string root, string destination)
+    {
+        if (File.Exists(destination))
+        {
+            return destination;
+        }
+
+        return TryParameter(step, StepParameters.PreviousRoot, out var previousRoot)
+            && PathContainment.TryResolveWithin(
+                previousRoot, Path.Combine(previousRoot, Path.GetRelativePath(root, destination)), out var previous)
+            && File.Exists(previous)
+                ? previous
+                : null;
     }
 
     /// <summary>Runs an executable the Package provides.</summary>

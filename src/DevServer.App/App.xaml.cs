@@ -12,6 +12,7 @@ using DevServer.Core.Configuration;
 using DevServer.Core.DependencyInjection;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.DependencyInjection;
+using DevServer.Infrastructure.Discovery;
 using DevServer.Infrastructure.Logging;
 using DevServer.Infrastructure.Paths;
 using DevServer.Packages.Declarations;
@@ -50,6 +51,9 @@ public partial class App : Application
     /// <summary>Identifier for the per-user single-instance objects (CR-18).</summary>
     private const string InstanceId = "DevServer";
 
+    /// <summary>Closes the running instance and its services instead of starting one.</summary>
+    private const string ShutdownArgument = "--shutdown";
+
     /// <summary>
     /// How long shutdown waits for any one stage before reporting it and moving on
     /// (14-SOLUTION_ARCHITECTURE.md §15.3 rule 4 — bounded, never hanging).
@@ -85,6 +89,12 @@ public partial class App : Application
 
         base.OnStartup(e);
 
+        if (e.Args.Contains(ShutdownArgument, StringComparer.OrdinalIgnoreCase))
+        {
+            Shutdown(await CloseEverythingAsync().ConfigureAwait(true) ? 0 : 1);
+            return;
+        }
+
         // Stage 1 — one instance per user (CR-18). Checked before the store is opened and
         // before any window exists, so a second process releases nothing because it
         // acquired nothing. Two instances would share one operational store and control
@@ -100,6 +110,8 @@ public partial class App : Application
 
         _instance.ListenForActivation(
             () => Dispatcher.InvokeAsync(BringToFront));
+        _instance.ListenForExit(
+            () => Dispatcher.InvokeAsync(() => Shutdown()));
 
         try
         {
@@ -135,6 +147,54 @@ public partial class App : Application
         }
 
         window.Activate();
+    }
+
+    /// <summary>
+    /// Closes the running window and stops every service, so that DevServer's files can be
+    /// replaced or removed. The installer runs this before an update and an uninstallation.
+    /// </summary>
+    /// <returns>False when something is still running, which the installer reports.</returns>
+    private async Task<bool> CloseEverythingAsync()
+    {
+        var paths = new AppPaths();
+        LoggingBootstrapper.Initialize(paths.LogDirectory);
+
+        try
+        {
+            _instance = SingleInstanceGuard.Acquire(InstanceId);
+
+            for (var attempt = 0; !_instance.IsPrimary; attempt++)
+            {
+                if (attempt == 75)
+                {
+                    Log.Warning("The running DevServer window did not close");
+                    return false;
+                }
+
+                _instance.RequestExit();
+                _instance.Dispose();
+                await Task.Delay(TimeSpan.FromMilliseconds(200)).ConfigureAwait(true);
+                _instance = SingleInstanceGuard.Acquire(InstanceId);
+            }
+
+            // Held until this process ends, so nothing is started again behind the installer.
+            await using var services = BuildServices(paths);
+
+            if (services.GetRequiredService<IServiceRegistry>() is not UserServiceRegistry registry)
+            {
+                return true;
+            }
+
+            var stopped = await registry.StopAllAsync().ConfigureAwait(true);
+            Log.Information("Shutdown requested; services stopped: {Stopped}", stopped.IsSuccess);
+
+            return stopped.IsSuccess;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Shutdown was requested and did not complete");
+            return false;
+        }
     }
 
     private async Task StartAsync()

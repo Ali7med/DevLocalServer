@@ -181,7 +181,31 @@ public sealed class UserServiceRegistry : IServiceRegistry
     }
 
     /// <inheritdoc />
-    public async Task<OperationResult> StopAsync(ServiceName name, CancellationToken cancellationToken = default)
+    public Task<OperationResult> StopAsync(ServiceName name, CancellationToken cancellationToken = default) =>
+        StopAsync(name.Value, cancellationToken);
+
+    /// <summary>Stops everything this registry can start. Used before DevServer is replaced or removed.</summary>
+    /// <remarks>
+    /// Running services hold the service host's files open, so an update or an uninstallation
+    /// would otherwise fail on them, or kill a database to get past them.
+    /// </remarks>
+    public async Task<OperationResult> StopAllAsync(CancellationToken cancellationToken = default)
+    {
+        if (!Directory.Exists(_directory))
+        {
+            return OperationResult.Success();
+        }
+
+        var stopped = await Task.WhenAll(Directory
+            .EnumerateFiles(_directory, "*.json")
+            .Select(file => StopAsync(Path.GetFileNameWithoutExtension(file), cancellationToken))).ConfigureAwait(false);
+
+        var problems = stopped.SelectMany(result => result.Problems).ToArray();
+
+        return problems.Length == 0 ? OperationResult.Success() : OperationResult.Failure(problems);
+    }
+
+    private async Task<OperationResult> StopAsync(string name, CancellationToken cancellationToken)
     {
         // Opened, set and closed at once. A handle kept here would keep the event alive after
         // the host had gone, and this would then wait for something it was itself preventing.
@@ -203,7 +227,7 @@ public sealed class UserServiceRegistry : IServiceRegistry
             await Task.Delay(SettleInterval, cancellationToken).ConfigureAwait(false);
         }
 
-        return OperationResult.Failure(Problem.Error(ProblemCodes.ServiceStopFailed, name.Value));
+        return OperationResult.Failure(Problem.Error(ProblemCodes.ServiceStopFailed, name));
     }
 
     private ProcessStartInfo StartInfo(ServiceName name, Definition definition, string log)
@@ -223,7 +247,7 @@ public sealed class UserServiceRegistry : IServiceRegistry
         {
             "--child", definition.Executable,
             "--working-directory", definition.WorkingDirectory,
-            "--stop-event", EventOf(name),
+            "--stop-event", EventOf(name.Value),
             "--log", log,
         })
         {
@@ -252,7 +276,9 @@ public sealed class UserServiceRegistry : IServiceRegistry
         return OperationResult.Failure(Problem.Error(ProblemCodes.ServiceStartFailed, name.Value, reason));
     }
 
-    private bool IsRunning(ServiceName name)
+    private bool IsRunning(ServiceName name) => IsRunning(name.Value);
+
+    private bool IsRunning(string name)
     {
         if (!EventWaitHandle.TryOpenExisting(EventOf(name), out var held))
         {
@@ -265,11 +291,11 @@ public sealed class UserServiceRegistry : IServiceRegistry
 
     private string FileOf(ServiceName name) => Path.Combine(_directory, name.Value + ".json");
 
-    private string EventOf(ServiceName name)
+    private string EventOf(string name)
     {
         var directory = SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(_directory).ToUpperInvariant()));
 
-        return $@"Local\{name.Value}_{Convert.ToHexString(directory, 0, 8)}";
+        return $@"Local\{name}_{Convert.ToHexString(directory, 0, 8)}";
     }
 
     /// <summary>The host's last words, which is where it puts the tool's own error output.</summary>

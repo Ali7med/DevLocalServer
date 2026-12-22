@@ -41,6 +41,20 @@ public sealed class SingleInstanceGuardTests
     }
 
     [Fact]
+    public void A_second_launch_can_ask_the_first_to_close()
+    {
+        var id = UniqueId();
+        using var asked = new ManualResetEventSlim();
+        using var first = SingleInstanceGuard.Acquire(id);
+        first.ListenForExit(asked.Set);
+
+        using var second = SingleInstanceGuard.Acquire(id);
+        second.RequestExit();
+
+        Assert.True(asked.Wait(TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
     public void Ownership_is_released_on_dispose()
     {
         // Exit must leave nothing behind. A guard that held its mutex past disposal would

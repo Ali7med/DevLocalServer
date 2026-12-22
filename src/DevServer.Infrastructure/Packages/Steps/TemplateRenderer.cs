@@ -119,7 +119,8 @@ internal static class TemplateRenderer
         string content,
         string label,
         ILogger log,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        byte[]? userSection = null)
     {
         var directory = Path.GetDirectoryName(target);
 
@@ -136,7 +137,8 @@ internal static class TemplateRenderer
         {
             Directory.CreateDirectory(directory);
 
-            await File.WriteAllTextAsync(temporary, content, NoByteOrderMark, cancellationToken)
+            await File.WriteAllBytesAsync(
+                temporary, [.. NoByteOrderMark.GetBytes(content), .. userSection ?? []], cancellationToken)
                 .ConfigureAwait(false);
 
             File.Move(temporary, target, overwrite: true);

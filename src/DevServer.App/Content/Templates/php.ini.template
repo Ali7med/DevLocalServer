@@ -11,7 +11,8 @@
 ; text and the renderer cannot tell a comment from a directive, so an example of a
 ; placeholder can only ever be written without its braces.
 ;
-; Repair rewrites this file. Anything added here by hand is replaced.
+; Repair and update rewrite everything down to the dividing line at the end of this file.
+; Put your own settings below that line: they are kept, and they win over what is above.
 
 extension_dir = "{extensionDir}"
 
@@ -34,6 +35,11 @@ extension=pdo_mysql
 extension=pdo_sqlite
 extension=zip
 
+; Without a list of certificate authorities PHP refuses every https:// address. curl and the
+; stream functions each read their own setting.
+curl.cainfo = "{trustedCertificates}"
+openssl.cafile = "{trustedCertificates}"
+
 ; Development defaults: report everything, and show it. A local development
 ; environment that hides errors is the opposite of useful.
 error_reporting = E_ALL
@@ -46,3 +52,7 @@ upload_max_filesize = 64M
 post_max_size = 64M
 
 date.timezone = UTC
+
+; ==== YOUR SETTINGS: DevServer keeps everything below this line ====
+; For example: memory_limit = 1G
+; Restart PHP after a change. If PHP will not start, remove what you last added here.

@@ -27,26 +27,22 @@ namespace DevServer.ServiceHost;
 /// </para>
 /// <para>
 /// <b>The signal is sent to process group 0</b> — every process on this console, which
-/// includes this host. That is why the event is preceded by installing the "ignore"
-/// handler and followed by removing it: the host must survive the signal it sends. The
-/// ignore flag is set only for the duration of the call and never before the child is
-/// started, because a child inherits the flag from its parent and a child that inherited
-/// "ignore console events" could never be asked to stop at all. Moving this call earlier
-/// would break the stop relay silently.
+/// includes this host. So the host first tells Windows to ignore it here, and leaves that in
+/// place: the event arrives on another thread, and this process only has its own exit left.
+/// It is never set before the child starts, because a child inherits it and could then not
+/// be asked to stop at all.
 /// </para>
 /// <para>
-/// <b>CTRL_BREAK rather than CTRL_C.</b> CTRL_C is the event a user produces at a keyboard
-/// and the one runtimes intercept for interactive purposes — .NET's own console lifetime
-/// among them. CTRL_BREAK is the unambiguous "you are being managed, stop" event; a
-/// program with no handler for it terminates, exactly as with CTRL_C, and a program that
-/// distinguishes the two treats BREAK as the deliberate one. One event for every tool, and
-/// no tool gets its own.
+/// <b>CTRL_C rather than CTRL_BREAK</b>, changed 2026-12-22 after watching both. BREAK looks
+/// like the deliberate one and is not: Apache restarts on it, so it never stopped and was
+/// killed. CTRL_C ends nginx, Apache, MariaDB and MySQL cleanly; MySQL also needs the two
+/// options its declaration carries.
 /// </para>
 /// <para>
 /// <b>One consequence, admitted rather than hidden:</b> group 0 is the console, not the
 /// child. Run as a service the console holds nothing but this host and its child, so the
 /// distinction is theoretical. Run by hand from a terminal the console is shared with the
-/// shell that launched it, and the shell receives the break as well. That is a property of
+/// shell that launched it, and the shell receives it as well. That is a property of
 /// running a service host by hand, not something to design around — the fix would be to
 /// give the child a console of its own, which is precisely what makes it unreachable.
 /// </para>
@@ -58,7 +54,7 @@ namespace DevServer.ServiceHost;
 /// </remarks>
 internal static partial class ConsoleSignal
 {
-    private const uint CtrlBreakEvent = 1;
+    private const uint CtrlCEvent = 0;
     private const uint AllProcessesOnThisConsole = 0;
 
     /// <summary>
@@ -72,6 +68,10 @@ internal static partial class ConsoleSignal
     /// </returns>
     internal static bool TryEnsureConsole()
     {
+        // Whoever started this host may have passed on "ignore CTRL_C", and the child would
+        // inherit it from here.
+        SetConsoleCtrlHandler(IntPtr.Zero, add: false);
+
         // Run from a shell there is already one, shared with the shell, and allocating a
         // second fails.
         //
@@ -102,21 +102,8 @@ internal static partial class ConsoleSignal
     /// </returns>
     internal static bool TryRequestStop()
     {
-        if (!SetConsoleCtrlHandler(IntPtr.Zero, add: true))
-        {
-            // Sending the event without surviving it would take the host down with the
-            // child and leave the SCM to interpret a process that vanished mid-stop.
-            return false;
-        }
-
-        try
-        {
-            return GenerateConsoleCtrlEvent(CtrlBreakEvent, AllProcessesOnThisConsole);
-        }
-        finally
-        {
-            SetConsoleCtrlHandler(IntPtr.Zero, add: false);
-        }
+        return SetConsoleCtrlHandler(IntPtr.Zero, add: true)
+            && GenerateConsoleCtrlEvent(CtrlCEvent, AllProcessesOnThisConsole);
     }
 
     [LibraryImport("kernel32.dll", SetLastError = true)]

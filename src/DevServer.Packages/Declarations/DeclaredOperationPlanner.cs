@@ -112,6 +112,7 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
                     // into a URL would be deciding where artifacts come from in the layer
                     // furthest from the repository definitions.
                     Location = version.Source,
+                    AlternativeLocations = version.Alternatives,
                     IntegrityReference = version.Reference,
                     Plan = plan,
                     DeclarationRevision = declaration.Revision,
@@ -150,6 +151,7 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
                         Version = version.Version,
                         PackagesRoot = request.PackagesRoot,
                         Location = version.Source,
+                        AlternativeLocations = version.Alternatives,
                         IntegrityReference = version.Reference,
                         Plan = plan,
                         DeclarationRevision = declaration.Revision,
@@ -219,6 +221,7 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
             artifact = new DeclaredArtifact
             {
                 Location = installed.Source,
+                AlternativeLocations = installed.Alternatives,
                 IntegrityReference = installed.Reference,
             };
         }

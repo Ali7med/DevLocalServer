@@ -76,6 +76,18 @@ public sealed class UserServiceRegistryTests : IDisposable
     }
 
     [Fact]
+    public async Task Everything_running_can_be_stopped_at_once_before_an_update()
+    {
+        await Register(Waits, "/T", "600", "DevServerTest" + Guid.NewGuid().ToString("N"));
+        Assert.True((await Registry().StartAsync(_name)).IsSuccess);
+
+        var stopped = await Registry().StopAllAsync();
+
+        Assert.True(stopped.IsSuccess, Describe(stopped));
+        Assert.Equal(ServiceRunState.Stopped, Registry().Query(_name).State);
+    }
+
+    [Fact]
     public async Task A_tool_that_will_not_run_is_reported_with_its_own_words()
     {
         await Register(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c", "echo port is taken>&2 & exit 3");

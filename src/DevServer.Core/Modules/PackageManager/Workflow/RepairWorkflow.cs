@@ -246,6 +246,7 @@ internal sealed class RepairWorkflow
                         // root — an update performed under the name of a repair (§10.4, CR-14).
                         Version = record.Version,
                         Location = artifact.Location,
+                        AlternativeLocations = artifact.AlternativeLocations,
                         IntegrityReference = artifact.IntegrityReference,
                     },
                     progress: null,

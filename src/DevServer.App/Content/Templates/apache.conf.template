@@ -87,8 +87,12 @@ DocumentRoot "{documentRoot}"
 # because where the runtime listens is a fact about an installation, not a constant — a
 # literal here would be right on the machine it was written on and wrong on every other.
 <FilesMatch "\.php$">
-    SetHandler "proxy:fcgi://{runtimeAddress}"
+    SetHandler "proxy:fcgi://{runtimeAddress}/"
 </FilesMatch>
+
+# On Windows a script's path starts with a drive letter. The slash above keeps it out of the
+# address, and this takes the address back off the path that PHP is given to open.
+ProxyFCGISetEnvIf "reqenv('SCRIPT_FILENAME') =~ m#^proxy:fcgi://[^/]*/(.*)$#" SCRIPT_FILENAME "$1"
 
 # Never serve what a version control system or an editor left behind.
 <FilesMatch "^\.|~$">

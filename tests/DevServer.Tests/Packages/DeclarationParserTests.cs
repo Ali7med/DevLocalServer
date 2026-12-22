@@ -1,4 +1,5 @@
 using DevServer.Core.Domain;
+using DevServer.Core.Results;
 using DevServer.Packages.Declarations;
 using Xunit;
 
@@ -293,6 +294,44 @@ public sealed class DeclarationParserTests
         Assert.True(result.IsSuccess);
         Assert.Empty(result.Value!.DependsOn);
     }
+
+    [Fact]
+    public void Alternative_addresses_are_read_in_order_and_are_optional()
+    {
+        var declared = Alternatives("""["https://a.example/runtime.zip", "https://b.example/runtime.zip"]""");
+
+        Assert.True(declared.IsSuccess);
+        Assert.Equal(
+            ["https://a.example/runtime.zip", "https://b.example/runtime.zip"],
+            declared.Value!.Versions[0].Alternatives);
+
+        Assert.Empty(DeclarationParser.Parse(ArchiveShape, "test").Value!.Versions[0].Alternatives);
+    }
+
+    [Theory]
+    [InlineData("""["http://a.example/runtime.zip"]""")]
+    [InlineData("""["runtime-copy.zip"]""")]
+    [InlineData("""[""]""")]
+    [InlineData("""[7]""")]
+    [InlineData("""[null]""")]
+    [InlineData(""" "https://a.example/runtime.zip" """)]
+    [InlineData("""["https://a.example/runtime.zip", "https://a.example/runtime.zip"]""")]
+    public void An_unusable_alternative_address_is_rejected(string alternatives)
+    {
+        var result = Alternatives(alternatives);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains(result.Problems, p => p.Code == ProblemCodes.DeclarationAlternativeInvalid);
+    }
+
+    /// <summary>Parses the archive shape with the given <c>alternatives</c> value.</summary>
+    private static OperationResult<PackageDeclaration> Alternatives(string json) =>
+        DeclarationParser.Parse(
+            ArchiveShape.Replace(
+                "\"source\": \"runtime.zip\",",
+                $"\"source\": \"runtime.zip\", \"alternatives\": {json},",
+                StringComparison.Ordinal),
+            "test");
 
     [Fact]
     public void Parsing_reads_identity_and_discovery_faithfully()

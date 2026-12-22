@@ -163,8 +163,8 @@ within scope; the machine `PATH` is outside it.
 
 ## 3.2 Versions
 
-Each entry declares one installable version: its `version`, its `source`, and the
-integrity `reference`.
+Each entry declares one installable version: its `version`, its `source`, the
+integrity `reference`, and optionally its `alternatives`.
 
 **`source` is an absolute `https://` URL at the vendor's own distribution point**
 (`14` CR-6). Not a file name, not a path relative to some base this application would
@@ -173,6 +173,27 @@ application composing a download location is the application deciding where code
 from — a decision the declaration is supposed to make in the open, where it can be read.
 An `http://` location is **refused, not upgraded**: silently repairing a declaration
 hides that the declaration said something it should not have.
+
+**`alternatives` is an optional ordered list of other addresses for the same file.** Each
+one is an absolute `https://` URL, operated by the vendor or linked from the vendor's own
+site, and may not repeat another address of the same version.
+
+```
+"source": "https://nginx.org/download/nginx-1.30.4.zip",
+"alternatives": ["https://github.com/nginx/nginx/releases/download/release-1.30.4/nginx-1.30.4.zip"],
+"reference": "nginx/1.30.4"
+```
+
+- They are tried in order when an address does not give the file: an HTTP error, an
+  unreachable host, an interrupted transfer, a web page, or a wrong size or digest.
+- The digest is the one `reference` names, whichever address answered. An alternative
+  adds a place to download from, never a second source of trust.
+- Cancelling stops the retrieval, and so does a failure of this machine, such as a full
+  disk. Neither moves on to the next address.
+- A version with no qualifying second address declares none.
+
+`installer/check-links.ps1` checks every declared address and runs weekly in
+`.github/workflows/check-links.yml`.
 
 The integrity reference **names the entry in the shipped index** that holds the
 expected hash — it does not carry the hash itself. `14` C45: a declaration that

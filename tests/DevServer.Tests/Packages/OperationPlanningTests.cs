@@ -747,6 +747,53 @@ public sealed class OperationPlanningTests
 
     [Theory]
     [MemberData(nameof(EveryShippedVersion))]
+    public void The_alternative_addresses_reach_every_request_that_retrieves(string package, string version)
+    {
+        using var temporary = new TemporaryDirectory();
+
+        var (planner, _, catalog) = Shipped();
+        var record = Record(Id(package), version, temporary);
+        var packages = Path.Combine(temporary.Path, "packages");
+
+        var declared = catalog.Declarations
+            .Single(candidate => candidate.Id.Value == package)
+            .Versions.Single(candidate => candidate.Version == version);
+
+        var install = planner.PlanInstall(new InstallPlanRequest
+        {
+            PackageId = record.PackageId,
+            Version = version,
+            PackagesRoot = packages,
+            SuppliedValues = Supplied,
+            DataDirectory = record.DataDirectory,
+        }).Value!;
+
+        var update = planner.PlanUpdate(new UpdatePlanRequest
+        {
+            Current = record,
+            TargetVersion = version,
+            PackagesRoot = packages,
+            SuppliedValues = Supplied,
+        }).Value!;
+
+        var repair = planner.PlanRepair(new RepairPlanRequest
+        {
+            InstallationRecord = record,
+            SuppliedValues = Supplied,
+        }).Value!;
+
+        Assert.Equal(declared.Alternatives, install.AlternativeLocations);
+        Assert.Equal(declared.Alternatives, update.Target.AlternativeLocations);
+
+        // A repair that extracts nothing retrieves nothing and names no artifact.
+        if (repair.Artifact is { } artifact)
+        {
+            Assert.Equal(declared.Alternatives, artifact.AlternativeLocations);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryShippedVersion))]
     public async Task A_planned_repair_is_refused_or_verifiable_exactly_as_the_shipped_index_says(
         string package,
         string version)

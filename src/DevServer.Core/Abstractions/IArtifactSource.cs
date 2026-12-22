@@ -71,6 +71,15 @@ public sealed record ArtifactRequest
     public required string Location { get; init; }
 
     /// <summary>
+    /// Other addresses serving the same file, tried in order when <see cref="Location"/> fails.
+    /// </summary>
+    /// <remarks>
+    /// Held to the same HTTPS rule and verified against the same
+    /// <see cref="IntegrityReference"/>: which address answered changes nothing about trust.
+    /// </remarks>
+    public IReadOnlyList<string> AlternativeLocations { get; init; } = [];
+
+    /// <summary>
     /// The entry in the shipped integrity index holding the expected hash.
     /// </summary>
     /// <remarks>
@@ -174,4 +183,7 @@ public sealed record ArtifactIntegrity
     /// about why.
     /// </remarks>
     public long? SizeInBytes { get; init; }
+
+    /// <summary>The vendor's signature, checked as well as the hash when the index records one.</summary>
+    public ArtifactSignature? Signature { get; init; }
 }

@@ -150,8 +150,27 @@ public static class DeclarationParser
         {
             Version = GetString(element, "version") ?? string.Empty,
             Source = GetString(element, "source") ?? string.Empty,
+            Alternatives = ReadAlternatives(element),
             Reference = GetString(element, "reference") ?? string.Empty,
         })];
+    }
+
+    /// <summary>Reads the optional alternative addresses of one version.</summary>
+    /// <remarks>
+    /// Anything that is not a list of strings becomes an empty address, which the validator
+    /// refuses. A dropped entry would be a fallback the author believes exists.
+    /// </remarks>
+    private static IReadOnlyList<string> ReadAlternatives(JsonElement version)
+    {
+        if (!version.TryGetProperty("alternatives", out var alternatives))
+        {
+            return [];
+        }
+
+        return alternatives.ValueKind == JsonValueKind.Array
+            ? [.. alternatives.EnumerateArray().Select(element =>
+                element.ValueKind == JsonValueKind.String ? element.GetString()! : string.Empty)]
+            : [string.Empty];
     }
 
     /// <summary>

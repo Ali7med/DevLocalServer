@@ -22,6 +22,9 @@ A single per-user installer, `artifacts\DevServer-<version>-win-x64-setup.exe`:
     `DOTNET_ROOT`).
   - `Content\` — shipped declarations, templates and the integrity index.
 - Adds a Start Menu shortcut (and an optional, unchecked desktop shortcut).
+- Runs `DevServer.exe --shutdown` before replacing or removing files. That closes the window
+  and stops every service properly, so no database is killed to free a file. If something will
+  not stop, setup says so and changes nothing.
 - Uninstalls cleanly: it removes the program directory and **leaves the user's data**
   at `%LOCALAPPDATA%\DevServer` (installed tools, databases, configuration) untouched
   — that data is the user's, and the app treats it that way.

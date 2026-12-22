@@ -222,4 +222,10 @@ public sealed record StepResolutionRequest
     /// §12.6).
     /// </remarks>
     public string? ArtifactPath { get; init; }
+
+    /// <summary>
+    /// The installed root an update replaces, so what the user wrote there can be carried on.
+    /// Null for every other operation.
+    /// </summary>
+    public string? PreviousRoot { get; init; }
 }

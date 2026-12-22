@@ -1,0 +1,52 @@
+# End-to-end run
+
+Installs the newest MariaDB, PHP and nginx from the shipped catalogue, runs them, and removes
+them. The unit tests replace downloading, service registration and starting programs with
+stand-ins, so they can all pass while the product cannot do any of those. This program uses the
+real ones.
+
+## Run it
+
+From the repository root:
+
+```
+dotnet run --project tests/DevServer.EndToEnd -- --cache D:\devserver-cache
+```
+
+| Option | Meaning |
+|---|---|
+| `--cache <dir>` | Keep downloads here and reuse them. The application still verifies each one. Never deleted. |
+| `--root <dir>` | Where to install. It must not exist yet, or be left over from an earlier run, in which case it is replaced. Default: a new folder under `%TEMP%`. |
+| `--keep` | Keep the root folder: logs, database files, settings. The packages are still removed. |
+
+It takes 15 to 25 seconds once the archives are in the cache. The first run also downloads about
+135 MB. It is not part of `dotnet test`, does not ask for administrator rights, and does not
+change PATH. Ctrl+C stops it and cleans up.
+
+Exit codes: `0` every check passed or was skipped, `1` a check failed, `2` bad arguments,
+`130` interrupted.
+
+## What it proves
+
+- The three packages download or come from the cache, install, and register as services.
+- They start, and a PHP page served by nginx writes a row to MariaDB.
+- PHP runs as the current user, not `SYSTEM`.
+- PHP opens a trusted HTTPS site, and refuses a self-signed certificate. The first is `SKIP`
+  when this machine cannot reach the site either.
+- They stop, start again, and the row is still there.
+- PHP with two files deleted is repaired, and the page works again.
+- Removing each package leaves no install folder, no registration and no process.
+
+Everything is composed as the application composes it, except the approval prompt, which always
+answers yes, and the two PATH registries, which do nothing.
+
+## What it does not cover
+
+- The application's screens. Nothing here opens a window or clicks a button.
+- The installer, and a clean machine. This one has the .NET SDK, and may have the Visual C++
+  runtime that PHP and MariaDB need.
+- Updating a package, projects, environments, and the other packages.
+- PATH changes.
+
+If the program is killed outright, Windows ends everything it started, but the folder stays.
+Delete it, or give the same `--root` again.

@@ -89,6 +89,17 @@ public sealed class InstallationTests
             NullLogger<PackageManagerModule>.Instance);
 
     [Fact]
+    public async Task An_installation_passes_the_alternative_addresses_to_retrieval()
+    {
+        var artifacts = new FakeRepositoryOperations();
+
+        await Build(artifacts: artifacts).InstallAsync(
+            Request() with { AlternativeLocations = ["https://mirror.example/sample-1.0.0.zip"] });
+
+        Assert.Equal(["https://mirror.example/sample-1.0.0.zip"], artifacts.Requests[0].AlternativeLocations);
+    }
+
+    [Fact]
     public async Task An_installation_runs_its_steps_and_records_what_it_did()
     {
         var executor = new FakeStepExecutor();

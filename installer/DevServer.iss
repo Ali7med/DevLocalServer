@@ -148,3 +148,30 @@ Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; F
 ;  it. If a future "remove my data too" option is wanted, it belongs behind an
 ;  explicit, opt-in prompt — never as a silent side effect of uninstall.
 ; ---------------------------------------------------------------------------
+
+[Code]
+// DevServer's services keep running after its window closes, and they hold ServiceHost\ open.
+// "--shutdown" closes the window and stops them properly, so that no database is killed to
+// free a file.
+function CloseDevServer(): Boolean;
+var
+  ExitCode: Integer;
+begin
+  Result := not FileExists(ExpandConstant('{app}\{#AppExeName}'));
+  if not Result then
+    Result := Exec(ExpandConstant('{app}\{#AppExeName}'), '--shutdown', '', SW_HIDE, ewWaitUntilTerminated, ExitCode) and (ExitCode = 0);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if not CloseDevServer() then
+    Result := 'DevServer or one of its services is still running. Stop them in DevServer, then try again.';
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  Result := CloseDevServer();
+  if not Result then
+    SuppressibleMsgBox('DevServer or one of its services is still running. Stop them in DevServer, then try again.', mbError, MB_OK, IDOK);
+end;

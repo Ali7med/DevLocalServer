@@ -64,7 +64,8 @@ public sealed class UpdateTests
         FakeInstalledPackageStore? store = null,
         FakeApprovalService? approval = null,
         FakeRestorePointService? points = null,
-        FakeOperationHistory? history = null) =>
+        FakeOperationHistory? history = null,
+        FakeStepPlanResolver? resolver = null) =>
         new PackageManagerModule(
             new FakeStepExecutor(),
             approval ?? FakeApprovalService.Approving(),
@@ -74,7 +75,7 @@ public sealed class UpdateTests
             new FakeInstallationRemover(),
             new FakeInstallationVerifier(),
             new FakeRepositoryOperations(),
-            new FakeStepPlanResolver(),
+            resolver ?? new FakeStepPlanResolver(),
             configuration,
             store ??= new FakeInstalledPackageStore().With("sample", "1.0.0"),
             new VersionManagerModule(store, new FakeDeclaredRequirementSource(), new FakeUserPathRegistry()),
@@ -102,6 +103,20 @@ public sealed class UpdateTests
             record.InstallRoot);
 
         return store;
+    }
+
+    [Fact]
+    public async Task An_update_names_the_installation_it_replaces_so_its_settings_can_be_carried_on()
+    {
+        var resolver = new FakeStepPlanResolver();
+
+        await Build(ConfiguredWith(("port", "8080")), resolver: resolver).UpdateAsync(new UpdateRequest
+        {
+            Current = Current(),
+            Target = Target(),
+        });
+
+        Assert.Equal(Current().InstallRoot, Assert.Single(resolver.Requests).PreviousRoot);
     }
 
     // ---- CR-25: the three cases ----

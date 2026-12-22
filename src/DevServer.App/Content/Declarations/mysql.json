@@ -4,12 +4,12 @@
   "type": "DatabaseServer",
   "placement": "Managed",
   "descriptionCode": "PackageDescription_MySql",
-  "revision": "1",
+  "revision": "2",
 
   "versions": [
     {
       "version": "8.4.11",
-      "source": "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.11-winx64.zip",
+      "source": "https://cdn.mysql.com/archives/mysql-8.4/mysql-8.4.11-winx64.zip",
       "reference": "mysql/8.4.11"
     }
   ],
@@ -50,7 +50,7 @@
       {
         "kind": "defineService",
         "executable": "bin/mysqld.exe",
-        "arguments": ["--defaults-file={root}/my.ini"],
+        "arguments": ["--defaults-file={root}/my.ini", "--no-monitor", "--console"],
         "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
       }
     ],
@@ -66,7 +66,7 @@
       {
         "kind": "defineService",
         "executable": "bin/mysqld.exe",
-        "arguments": ["--defaults-file={root}/my.ini"],
+        "arguments": ["--defaults-file={root}/my.ini", "--no-monitor", "--console"],
         "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
       }
     ],
@@ -82,7 +82,7 @@
       {
         "kind": "defineService",
         "executable": "bin/mysqld.exe",
-        "arguments": ["--defaults-file={root}/my.ini"],
+        "arguments": ["--defaults-file={root}/my.ini", "--no-monitor", "--console"],
         "readiness": { "kind": "port", "port": "{port}", "timeout": "00:00:30" }
       }
     ]

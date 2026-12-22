@@ -169,6 +169,13 @@ internal sealed class ShippedIntegrityIndex : IIntegrityIndex
             return Invalid(reference, "The recorded size is negative.");
         }
 
+        ArtifactSignature? signature = null;
+
+        if (entry.Signature is { } recorded && !TryReadSignature(recorded, out signature, out var reason))
+        {
+            return Invalid(reference, reason);
+        }
+
         return OperationResult<ArtifactIntegrity>.Success(new ArtifactIntegrity
         {
             Reference = reference,
@@ -179,7 +186,46 @@ internal sealed class ShippedIntegrityIndex : IIntegrityIndex
             // sides look interchangeable when only one of them is under our control.
             Hash = hash.ToLowerInvariant(),
             SizeInBytes = entry.SizeInBytes,
+            Signature = signature,
         });
+    }
+
+    /// <summary>Reads the key an entry names from beside the index.</summary>
+    /// <remarks>
+    /// An entry that asks for a signature check it cannot have is unusable. Falling back to
+    /// the hash alone would drop the check without anyone being told.
+    /// </remarks>
+    private bool TryReadSignature(IndexSignature recorded, out ArtifactSignature? signature, out string reason)
+    {
+        signature = null;
+
+        if (string.IsNullOrWhiteSpace(recorded.Value) ||
+            string.IsNullOrWhiteSpace(recorded.Fingerprint) ||
+            string.IsNullOrWhiteSpace(recorded.Key) ||
+            Path.GetFileName(recorded.Key) != recorded.Key)
+        {
+            reason = "The recorded signature is incomplete.";
+            return false;
+        }
+
+        try
+        {
+            signature = new ArtifactSignature
+            {
+                Value = recorded.Value,
+                Fingerprint = recorded.Fingerprint,
+                PublicKey = File.ReadAllText(
+                    Path.Combine(_paths.InstallationContentDirectory, IntegrityFolder, recorded.Key)),
+            };
+
+            reason = string.Empty;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            reason = $"The key '{recorded.Key}' could not be read: {ex.Message}";
+            return false;
+        }
     }
 
     /// <summary>Reports an entry that exists but cannot be used.</summary>
@@ -360,5 +406,18 @@ internal sealed class ShippedIntegrityIndex : IIntegrityIndex
 
         /// <summary>The expected size in bytes, when it is recorded.</summary>
         public long? SizeInBytes { get; init; }
+
+        /// <summary>The vendor's signature, when the vendor signs instead of publishing a digest.</summary>
+        public IndexSignature? Signature { get; init; }
+    }
+
+    /// <summary>A recorded signature. The key is a file beside the index.</summary>
+    internal sealed record IndexSignature
+    {
+        public string? Key { get; init; }
+
+        public string? Fingerprint { get; init; }
+
+        public string? Value { get; init; }
     }
 }

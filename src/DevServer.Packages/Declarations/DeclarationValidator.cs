@@ -170,11 +170,33 @@ public static class DeclarationValidator
             problems.Add(Problem.Error(ProblemCodes.DeclarationSourceMissing, component, version.Version));
         }
 
+        ValidateAlternatives(version, component, problems);
+
         if (string.IsNullOrWhiteSpace(version.Reference))
         {
             // No reference means no integrity check, and an artifact that is retrieved
             // but never verified is the remote-code-execution path C45 exists to close.
             problems.Add(Problem.Error(ProblemCodes.DeclarationIntegrityReferenceMissing, component, version.Version));
+        }
+    }
+
+    /// <summary>An alternative is an absolute HTTPS address that is not already listed.</summary>
+    private static void ValidateAlternatives(DeclaredVersion version, string component, List<Problem> problems)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal) { version.Source };
+
+        foreach (var alternative in version.Alternatives)
+        {
+            var usable = Uri.TryCreate(alternative, UriKind.Absolute, out var uri) &&
+                         uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+
+            if (!usable || !seen.Add(alternative))
+            {
+                problems.Add(Problem.Error(
+                    ProblemCodes.DeclarationAlternativeInvalid,
+                    component,
+                    $"{version.Version}: '{alternative}'"));
+            }
         }
     }
 

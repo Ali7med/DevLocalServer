@@ -66,18 +66,25 @@ internal sealed class HttpArtifactSource : IArtifactSource
 
     private readonly ILogger<HttpArtifactSource> _log;
 
+    /// <summary>How long a server may send nothing before its address is given up.</summary>
+    private readonly TimeSpan _stallLimit;
+
     /// <summary>Creates the source over an already-configured transport.</summary>
     /// <remarks>
     /// The client is injected rather than constructed here so that the composition root
     /// owns its lifetime and its timeout. A client created per retrieval exhausts sockets;
     /// a timeout chosen here would apply to every download regardless of size.
+    /// <paramref name="stallLimit"/> is not such a timeout: it bounds the silence between two
+    /// pieces of data, so a slow download of any length continues and a dead one ends.
     /// </remarks>
     public HttpArtifactSource(
         HttpClient http,
         IIntegrityIndex index,
         IAppPaths paths,
-        ILogger<HttpArtifactSource> log)
+        ILogger<HttpArtifactSource> log,
+        TimeSpan? stallLimit = null)
     {
+        _stallLimit = stallLimit ?? TimeSpan.FromSeconds(60);
         _http = http;
         _index = index;
 
@@ -105,9 +112,18 @@ internal sealed class HttpArtifactSource : IArtifactSource
 
         var component = $"{request.PackageId.Value} {request.Version}";
 
-        if (!TryResolveLocation(request.Location, component, out var location, out var locationProblem))
+        // Every address is checked before any is used, so one that breaks the HTTPS rule is
+        // reported even on a run that would never have reached it.
+        var locations = new List<Uri>();
+
+        foreach (var declared in request.AlternativeLocations.Prepend(request.Location))
         {
-            return OperationResult<RetrievedArtifact>.Failure(locationProblem);
+            if (!TryResolveLocation(declared, component, out var location, out var locationProblem))
+            {
+                return OperationResult<RetrievedArtifact>.Failure(locationProblem);
+            }
+
+            locations.Add(location);
         }
 
         var lookup = await _index.LookupAsync(request.IntegrityReference, cancellationToken)
@@ -161,9 +177,79 @@ internal sealed class HttpArtifactSource : IArtifactSource
                 cachePath, integrity, component, progress, cancellationToken).ConfigureAwait(false);
         }
 
-        return await DownloadAndVerifyAsync(
-            location, cachePath, integrity, component, progress, cancellationToken).ConfigureAwait(false);
+        return await DownloadFromFirstUsableAsync(
+            locations, cachePath, integrity, component, progress, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Tries each address in order until one gives the file the index describes.</summary>
+    /// <remarks>
+    /// Every attempt is verified against the same entry. Two outcomes end the sequence early:
+    /// cancellation, and a failure of this machine that no other address would change.
+    /// </remarks>
+    private async Task<OperationResult<RetrievedArtifact>> DownloadFromFirstUsableAsync(
+        IReadOnlyList<Uri> locations,
+        string cachePath,
+        ArtifactIntegrity integrity,
+        string component,
+        IProgress<RetrievalProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var failures = new List<Problem>();
+        var tried = new List<string>();
+
+        foreach (var location in locations)
+        {
+            var attempt = await DownloadAndVerifyAsync(
+                location, cachePath, integrity, component, progress, cancellationToken).ConfigureAwait(false);
+
+            if (attempt.IsSuccess || attempt.IsCancelled)
+            {
+                return attempt;
+            }
+
+            // The user may have cancelled while the attempt was failing for its own reason.
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return OperationResult<RetrievedArtifact>.Cancelled();
+            }
+
+            if (locations.Count == 1 || attempt.Problems.Any(IsLocalFailure))
+            {
+                return attempt;
+            }
+
+            var codes = string.Join(", ", attempt.Problems.Select(problem => problem.Code));
+
+            _log.LogWarning(
+                "Artifact {Reference} could not be obtained from {Location}: {Codes}",
+                integrity.Reference, location, codes);
+
+            failures.AddRange(attempt.Problems);
+            tried.Add($"{location} ({codes})");
+        }
+
+        var summary = Problem.Error(
+            ProblemCodes.RepositoryAllLocationsFailed,
+            component: component,
+            detail: $"Tried {tried.Count} addresses: {string.Join("; ", tried)}.");
+
+        // The first problem is the one the user reads. A file that is not the vendor's
+        // carries a warning the summary would hide, so it stays in front.
+        return OperationResult<RetrievedArtifact>.Failure(
+        [
+            .. failures.Where(IsNotTheVendorsFile),
+            summary,
+            .. failures.Where(problem => !IsNotTheVendorsFile(problem)),
+        ]);
+    }
+
+    /// <summary>Whether an address served something other than what the vendor released.</summary>
+    private static bool IsNotTheVendorsFile(Problem problem) =>
+        problem.Code is ProblemCodes.RepositoryHashMismatch or ProblemCodes.RepositorySignatureInvalid;
+
+    /// <summary>Whether a failure belongs to this machine rather than to the address.</summary>
+    private static bool IsLocalFailure(Problem problem) =>
+        problem.Code is ProblemCodes.RepositoryCacheWriteFailed or ProblemCodes.RepositoryUnsupportedAlgorithm;
 
     /// <summary>
     /// Verifies an already-cached file, or reports why it will not be served.
@@ -252,8 +338,8 @@ internal sealed class HttpArtifactSource : IArtifactSource
         // another's file and produce a hash mismatch neither download deserved.
         var partialPath = $"{cachePath}{PartialSuffix}-{Guid.NewGuid():N}";
 
-        var download = await DownloadAsync(location, partialPath, component, progress, cancellationToken)
-            .ConfigureAwait(false);
+        var download = await DownloadAsync(
+            location, partialPath, integrity, component, progress, cancellationToken).ConfigureAwait(false);
 
         if (!download.IsSuccess)
         {
@@ -294,7 +380,8 @@ internal sealed class HttpArtifactSource : IArtifactSource
                 detail: ex.Message));
         }
 
-        _log.LogInformation("Artifact {Reference} retrieved and verified", integrity.Reference);
+        _log.LogInformation(
+            "Artifact {Reference} retrieved from {Location} and verified", integrity.Reference, location);
 
         return OperationResult<RetrievedArtifact>.Success(new RetrievedArtifact
         {
@@ -313,14 +400,18 @@ internal sealed class HttpArtifactSource : IArtifactSource
     private async Task<OperationResult> DownloadAsync(
         Uri location,
         string partialPath,
+        ArtifactIntegrity integrity,
         string component,
         IProgress<RetrievalProgress>? progress,
         CancellationToken cancellationToken)
     {
+        using var stalled = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        stalled.CancelAfter(_stallLimit);
+
         try
         {
             using var response = await _http
-                .GetAsync(location, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .GetAsync(location, HttpCompletionOption.ResponseHeadersRead, stalled.Token)
                 .ConfigureAwait(false);
 
             // The transport is re-checked on the response, not only on the request. The
@@ -351,10 +442,35 @@ internal sealed class HttpArtifactSource : IArtifactSource
                     detail: $"HTTP {(int)response.StatusCode} for {location}."));
             }
 
+            // A withdrawn file is sometimes answered with 200 and a web page.
+            if (response.Content.Headers.ContentType?.MediaType is "text/html")
+            {
+                _log.LogError("The distribution point answered with a web page for {Location}", location);
+
+                return OperationResult.Failure(Problem.Error(
+                    ProblemCodes.RepositoryRetrievalFailed,
+                    component: component,
+                    detail: $"A web page was served instead of the file for {location}."));
+            }
+
             var total = response.Content.Headers.ContentLength;
 
+            // Refused before the transfer: the bytes could not verify, and downloading them
+            // first would delay the next address by the length of a whole archive.
+            if (integrity.SizeInBytes is { } expected && total is { } announced && announced != expected)
+            {
+                _log.LogError(
+                    "{Location} announces {Actual} bytes; the index records {Expected}",
+                    location, announced, expected);
+
+                return OperationResult.Failure(Problem.Error(
+                    ProblemCodes.RepositorySizeMismatch,
+                    component: component,
+                    detail: $"Expected {expected} bytes, {location} announces {announced}."));
+            }
+
             await using var source = await response.Content
-                .ReadAsStreamAsync(cancellationToken)
+                .ReadAsStreamAsync(stalled.Token)
                 .ConfigureAwait(false);
 
             await using var target = new FileStream(
@@ -373,7 +489,24 @@ internal sealed class HttpArtifactSource : IArtifactSource
                     return OperationResult.Cancelled();
                 }
 
-                var read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+                int read;
+
+                try
+                {
+                    stalled.CancelAfter(_stallLimit);
+                    read = await source.ReadAsync(buffer, stalled.Token).ConfigureAwait(false);
+                }
+                catch (IOException ex)
+                {
+                    // Caught here so that a dropped connection is not reported below as a
+                    // file this machine could not write.
+                    _log.LogError(ex, "The transfer from {Location} was interrupted", location);
+
+                    return OperationResult.Failure(Problem.Error(
+                        ProblemCodes.RepositoryRetrievalFailed,
+                        component: component,
+                        detail: ex.Message));
+                }
 
                 if (read == 0)
                 {
@@ -407,7 +540,7 @@ internal sealed class HttpArtifactSource : IArtifactSource
             return OperationResult.Failure(Problem.Error(
                 ProblemCodes.RepositoryRetrievalFailed,
                 component: component,
-                detail: $"The transfer from {location} did not complete within the configured timeout."));
+                detail: $"{location} sent nothing for {_stallLimit.TotalSeconds:F0} seconds."));
         }
         catch (HttpRequestException ex)
         {
@@ -529,7 +662,55 @@ internal sealed class HttpArtifactSource : IArtifactSource
                 detail: $"Expected {integrity.Hash}, computed {actual}."));
         }
 
+        if (integrity.Signature is { } signature &&
+            await RefuseUnsignedAsync(path, signature, integrity.Reference, component, cancellationToken)
+                .ConfigureAwait(false) is { } refusal)
+        {
+            return refusal;
+        }
+
         return OperationResult<string>.Success(actual);
+    }
+
+    /// <summary>Answers with the refusal when the vendor did not sign these bytes, or null when it did.</summary>
+    private async Task<OperationResult<string>?> RefuseUnsignedAsync(
+        string path,
+        ArtifactSignature signature,
+        string reference,
+        string component,
+        CancellationToken cancellationToken)
+    {
+        string detail;
+
+        try
+        {
+            await using var stream = new FileStream(
+                path, FileMode.Open, FileAccess.Read, FileShare.Read,
+                TransferBufferSize, useAsync: true);
+
+            if (await OpenPgpSignature.VerifyAsync(stream, signature, cancellationToken).ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            detail = $"The signature does not verify against key {signature.Fingerprint}.";
+        }
+        catch (OperationCanceledException)
+        {
+            return OperationResult<string>.Cancelled();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException
+                                       or CryptographicException or OverflowException)
+        {
+            detail = ex.Message;
+        }
+
+        _log.LogError("Artifact {Reference} is not signed by its vendor: {Detail}", reference, detail);
+
+        return OperationResult<string>.Failure(Problem.Error(
+            ProblemCodes.RepositorySignatureInvalid,
+            component: component,
+            detail: detail));
     }
 
     /// <summary>Computes the digest named by the entry, or nothing when it is not implemented.</summary>

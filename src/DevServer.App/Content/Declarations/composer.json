@@ -10,11 +10,13 @@
     {
       "version": "2.10.2",
       "source": "https://getcomposer.org/download/2.10.2/composer.phar",
+      "alternatives": ["https://github.com/composer/composer/releases/download/2.10.2/composer.phar"],
       "reference": "composer/2.10.2"
     },
     {
       "version": "2.2.29",
       "source": "https://getcomposer.org/download/2.2.29/composer.phar",
+      "alternatives": ["https://github.com/composer/composer/releases/download/2.2.29/composer.phar"],
       "reference": "composer/2.2.29"
     }
   ],

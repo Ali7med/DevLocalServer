@@ -1,0 +1,71 @@
+namespace DevServer.EndToEnd;
+
+/// <summary>What the command line asked for.</summary>
+internal sealed record RunOptions(string Root, string? Cache, bool Keep)
+{
+    public const string Usage =
+        """
+        Usage: DevServer.EndToEnd [--root <dir>] [--cache <dir>] [--keep]
+
+          --root <dir>   Where everything is installed. Must not exist yet, or must be left
+                         over from an earlier run of this program. Default: a new folder
+                         under %TEMP%.
+          --cache <dir>  Keep downloaded archives here and reuse them. Never deleted.
+          --keep         Do not delete the root folder at the end.
+        """;
+
+    /// <summary>Reads the arguments, or returns null and says what is wrong with them.</summary>
+    public static RunOptions? Parse(string[] args, out string error)
+    {
+        string? root = null;
+        string? cache = null;
+        var keep = false;
+        error = string.Empty;
+
+        for (var index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--keep":
+                    keep = true;
+                    break;
+
+                case "--root" or "--cache" when index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal):
+                    error = $"{args[index]} needs a folder.";
+                    return null;
+
+                case "--root":
+                    root = Path.GetFullPath(args[++index]);
+                    break;
+
+                case "--cache":
+                    cache = Path.GetFullPath(args[++index]);
+                    break;
+
+                default:
+                    error = $"Unknown argument: {args[index]}";
+                    return null;
+            }
+        }
+
+        // The space is deliberate: a path with one is ordinary on Windows and easy to break.
+        root ??= Path.Combine(Path.GetTempPath(), $"DevServer e2e {Guid.NewGuid():N}"[..22]);
+
+        if (cache is not null && IsInside(cache, root))
+        {
+            error = "--cache must be outside --root, which is deleted at the end.";
+            return null;
+        }
+
+        return new RunOptions(root, cache, keep);
+    }
+
+    private static bool IsInside(string path, string folder)
+    {
+        var relative = Path.GetRelativePath(folder, path);
+
+        return !Path.IsPathRooted(relative) &&
+            relative != ".." &&
+            !relative.StartsWith(@"..\", StringComparison.Ordinal);
+    }
+}

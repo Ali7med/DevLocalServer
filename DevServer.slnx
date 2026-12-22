@@ -8,6 +8,7 @@
     <Project Path="src/DevServer.ServiceHost/DevServer.ServiceHost.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/DevServer.EndToEnd/DevServer.EndToEnd.csproj" />
     <Project Path="tests/DevServer.Tests/DevServer.Tests.csproj" />
   </Folder>
 </Solution>

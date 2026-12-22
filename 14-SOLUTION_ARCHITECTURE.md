@@ -206,6 +206,7 @@ boundary exists because it prevents a specific rule violation.
 | 3 | `DevServer.Infrastructure` | Infrastructure / platform adapters | Windows |
 | 4 | `DevServer.App` | Presentation + Composition Root | Windows + WPF |
 | 5 | `DevServer.Tests` | Verification and architecture conformance (authorized — CR-9 answered) | Test host |
+| 6 | `DevServer.EndToEnd` | Verification by running the real programs; not part of `dotnet test`, never shipped | Windows |
 
 `DevServer.Core` and `DevServer.Packages` are deliberately built without access to
 Windows-only or UI APIs. This is the structural enforcement of Rule 3 described
@@ -3426,10 +3427,12 @@ the one CR-32 describes and the shadowing is reported rather than resolved.
 
 **CR-31 — MySQL has no digest this build can use, and it is not installable because of it.**
 
-> **Answered by the owner 2026-12-22: verify Oracle's own PGP signature.** Not built yet; MySQL
-> keeps refusing to install until it is. The public key ships with the application and its
-> fingerprint is checked against Oracle's documentation, never fetched beside the download. MD5
-> stays rejected.
+> **Answered by the owner 2026-12-22: verify Oracle's own PGP signature. Built the same day.**
+> The public key ships with the application and its fingerprint was checked against Oracle's
+> documentation, never fetched beside the download. MD5 stays rejected. An index entry may carry
+> a `signature`; `HttpArtifactSource` then requires both the SHA-256 and the signature, on every
+> download and every cache hit. `OpenPgpSignature` reads only what Oracle produces (version 4,
+> RSA, SHA-256) and refuses the rest.
 
 
 Raised 2026-08-01 while adding MySQL to the shipped catalog at the owner's request.
@@ -3917,6 +3920,12 @@ elevated helper. This reopens the name-resolution half of CR-16 for that step on
 `09` to 1.1 and narrows R6 in `13`. The remaining order of work is `22`.
 
 ## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
+
+> **Reopened by the owner 2026-12-22: Apache installs, from Apache Lounge.** The digest is the
+> one Apache Lounge publishes. Finding 2 below still holds, and it happened to the version this
+> catalog declared: 2.4.68 was gone by that day. So `apache.json` names 2.4.72, and has to move
+> with each release. Finding 3 is handled: a web page in place of the file is now reported as a
+> failed download, not as a mismatch.
 
 **Answered 2026-08-01 under a standing instruction, not a fresh choice.** Asked who the
 vendor should be, the owner did not pick from the three options. They gave a test: *find where

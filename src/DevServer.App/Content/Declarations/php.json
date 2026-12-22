@@ -3,27 +3,31 @@
   "name": "PHP",
   "type": "Runtime",
   "descriptionCode": "PackageDescription_Php",
-  "revision": "3",
+  "revision": "4",
 
   "versions": [
     {
       "version": "8.5.9",
       "source": "https://downloads.php.net/~windows/releases/archives/php-8.5.9-nts-Win32-vs17-x64.zip",
+      "alternatives": ["https://windows.php.net/downloads/releases/archives/php-8.5.9-nts-Win32-vs17-x64.zip"],
       "reference": "php/8.5.9"
     },
     {
       "version": "8.4.24",
       "source": "https://downloads.php.net/~windows/releases/archives/php-8.4.24-nts-Win32-vs17-x64.zip",
+      "alternatives": ["https://windows.php.net/downloads/releases/archives/php-8.4.24-nts-Win32-vs17-x64.zip"],
       "reference": "php/8.4.24"
     },
     {
       "version": "8.3.33",
       "source": "https://downloads.php.net/~windows/releases/archives/php-8.3.33-nts-Win32-vs16-x64.zip",
+      "alternatives": ["https://windows.php.net/downloads/releases/archives/php-8.3.33-nts-Win32-vs16-x64.zip"],
       "reference": "php/8.3.33"
     },
     {
       "version": "8.2.33",
       "source": "https://downloads.php.net/~windows/releases/archives/php-8.2.33-nts-Win32-vs16-x64.zip",
+      "alternatives": ["https://windows.php.net/downloads/releases/archives/php-8.2.33-nts-Win32-vs16-x64.zip"],
       "reference": "php/8.2.33"
     }
   ],
@@ -49,9 +53,15 @@
       { "kind": "extractArchive", "strip": 0 },
       {
         "kind": "renderTemplate",
+        "template": "cacert.pem",
+        "target": "{root}/cacert.pem",
+        "values": {}
+      },
+      {
+        "kind": "renderTemplate",
         "template": "php.ini.template",
         "target": "{root}/php.ini",
-        "values": { "extensionDir": "{root}/ext" }
+        "values": { "extensionDir": "{root}/ext", "trustedCertificates": "{root}/cacert.pem" }
       },
       {
         "kind": "defineService",
@@ -69,9 +79,15 @@
       { "kind": "extractArchive", "strip": 0 },
       {
         "kind": "renderTemplate",
+        "template": "cacert.pem",
+        "target": "{root}/cacert.pem",
+        "values": {}
+      },
+      {
+        "kind": "renderTemplate",
         "template": "php.ini.template",
         "target": "{root}/php.ini",
-        "values": { "extensionDir": "{root}/ext" }
+        "values": { "extensionDir": "{root}/ext", "trustedCertificates": "{root}/cacert.pem" }
       },
       {
         "kind": "defineService",
@@ -89,9 +105,15 @@
       { "kind": "extractArchive", "strip": 0 },
       {
         "kind": "renderTemplate",
+        "template": "cacert.pem",
+        "target": "{root}/cacert.pem",
+        "values": {}
+      },
+      {
+        "kind": "renderTemplate",
         "template": "php.ini.template",
         "target": "{root}/php.ini",
-        "values": { "extensionDir": "{root}/ext" }
+        "values": { "extensionDir": "{root}/ext", "trustedCertificates": "{root}/cacert.pem" }
       },
       {
         "kind": "defineService",

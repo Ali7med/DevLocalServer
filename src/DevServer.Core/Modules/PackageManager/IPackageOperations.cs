@@ -316,6 +316,9 @@ public sealed record InstallRequest
     /// <summary>Where the artifact lives, as the declaration names it (CR-6).</summary>
     public required string Location { get; init; }
 
+    /// <summary>Other addresses serving the same file, in the order they are tried.</summary>
+    public IReadOnlyList<string> AlternativeLocations { get; init; } = [];
+
     /// <summary>The entry in the shipped integrity index holding the expected hash.</summary>
     public required string IntegrityReference { get; init; }
 
@@ -358,6 +361,11 @@ public sealed record InstallRequest
     /// the operational store to describe something already derivable.
     /// </remarks>
     public IReadOnlyList<string> ExternalPaths { get; init; } = [];
+
+    /// <summary>
+    /// The installed root this replaces, set by an update and null for a first installation.
+    /// </summary>
+    public string? PreviousRoot { get; init; }
 }
 
 /// <summary>What an installation did.</summary>
@@ -736,6 +744,9 @@ public sealed record DeclaredArtifact
     /// where artifacts come from in the layer furthest from those definitions.
     /// </remarks>
     public required string Location { get; init; }
+
+    /// <summary>Other addresses serving the same file, in the order they are tried.</summary>
+    public IReadOnlyList<string> AlternativeLocations { get; init; } = [];
 
     /// <summary>The entry in the shipped integrity index holding the expected hash.</summary>
     /// <remarks>

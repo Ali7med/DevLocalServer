@@ -55,6 +55,7 @@ public static class StepResolver
     public static class Parameters
     {
         public const string Root = "root";
+        public const string PreviousRoot = "previousRoot";
         public const string Archive = "archive";
         public const string Artifact = "artifact";
         public const string Strip = "strip";
@@ -350,6 +351,11 @@ public static class StepResolver
             [Parameters.Target] = target,
         };
 
+        if (context.PreviousRoot is { } previousRoot)
+        {
+            parameters[Parameters.PreviousRoot] = previousRoot;
+        }
+
         foreach (var (name, value) in step.Values)
         {
             if (!TrySubstitute(value, context, out var resolved, problems))
@@ -611,6 +617,9 @@ public static class StepResolver
 /// </remarks>
 public sealed record StepResolutionContext
 {
+    /// <summary>The installed root an update replaces, or null for every other operation.</summary>
+    public string? PreviousRoot { get; init; }
+
     /// <summary>The versioned root this operation targets, absolute.</summary>
     public required string VersionedRoot { get; init; }
 

@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A program that installs and runs the real packages. See README.md. It is not a test
+       project: it downloads files and opens ports, so `dotnet test` must not start it. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <RootNamespace>DevServer.EndToEnd</RootNamespace>
+    <IsTestProject>false</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DevServer.Core\DevServer.Core.csproj" />
+    <ProjectReference Include="..\..\src\DevServer.Packages\DevServer.Packages.csproj" />
+    <ProjectReference Include="..\..\src\DevServer.Infrastructure\DevServer.Infrastructure.csproj" />
+
+    <!-- Build order only. The target below lays it out, as DevServer.App.csproj does. -->
+    <ProjectReference Include="..\..\src\DevServer.ServiceHost\DevServer.ServiceHost.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The shipped declarations, templates and integrity index, not copies of them. -->
+    <Content Include="..\..\src\DevServer.App\Content\**\*"
+             LinkBase="Content"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+  </ItemGroup>
+
+  <Target Name="CopyServiceHost" AfterTargets="Build">
+    <ItemGroup>
+      <ServiceHostOutput Include="$(MSBuildThisFileDirectory)..\..\src\DevServer.ServiceHost\bin\$(Configuration)\$(TargetFramework)\**\*" />
+    </ItemGroup>
+
+    <Error Condition="'@(ServiceHostOutput)' == ''"
+           Text="The service host output was not found. The ProjectReference above exists to build it first." />
+
+    <Copy SourceFiles="@(ServiceHostOutput)"
+          DestinationFolder="$(OutDir)ServiceHost\%(RecursiveDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>
