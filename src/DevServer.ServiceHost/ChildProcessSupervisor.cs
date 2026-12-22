@@ -145,6 +145,10 @@ public sealed class ChildProcessSupervisor : BackgroundService
     private readonly Queue<string> _recentErrors = new(KeptErrorLines);
     private readonly Lock _recentErrorsGate = new();
 
+    /// <summary>How long a child that has already ended may take to deliver its last words.</summary>
+    /// <remarks>Bounded, because a worker it left behind can hold the pipe open for good.</remarks>
+    private static readonly TimeSpan ErrorDrain = TimeSpan.FromSeconds(2);
+
     private Process? _child;
     private bool _stopCanBeRequested;
 
@@ -333,6 +337,10 @@ public sealed class ChildProcessSupervisor : BackgroundService
 
         if (child.WaitForExit((int)StartSettle.TotalMilliseconds))
         {
+            // The wait above ends with the process and not with its error output, which
+            // arrives on another thread. This one ends with both.
+            child.WaitForExitAsync().Wait(ErrorDrain);
+
             // Thrown, not reported: this runs inside the service's start, and an exception
             // here is what turns it into a failed start rather than a start the SCM
             // believes in. The message is the whole diagnosis, so the child's own words go

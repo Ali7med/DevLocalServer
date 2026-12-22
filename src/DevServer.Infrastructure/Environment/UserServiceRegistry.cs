@@ -298,12 +298,23 @@ public sealed class UserServiceRegistry : IServiceRegistry
         return $@"Local\{name}_{Convert.ToHexString(directory, 0, 8)}";
     }
 
-    /// <summary>The host's last words, which is where it puts the tool's own error output.</summary>
+    /// <summary>
+    /// The host's last error, which is where it puts the tool's own error output, or its last
+    /// line when it recorded none. A host whose tool died goes on to say it is shutting down.
+    /// </summary>
     private static string? LastLine(string path)
     {
         try
         {
-            return File.ReadLines(path).LastOrDefault();
+            // Shared for writing as well: the host still has this open when it is only slow to
+            // start, and for a moment after Windows has reported that it ended.
+            using var reader = new StreamReader(
+                new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+
+            var lines = reader.ReadToEnd().Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+
+            return lines.LastOrDefault(line => line.Contains(" [Error] ", StringComparison.Ordinal))
+                ?? lines.LastOrDefault();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
