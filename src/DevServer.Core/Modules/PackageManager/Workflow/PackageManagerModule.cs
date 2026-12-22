@@ -71,7 +71,7 @@ public sealed class PackageManagerModule : IPackageOperations
         // Repair takes the retrieval and resolution contracts installation takes, because
         // CR-28 makes it the same operation shape: its declared steps act on the artifact,
         // so it retrieves through the same Repository Manager edge and resolves late.
-        _repair = new RepairWorkflow(_pipeline, repository, resolver, verifier, services, log);
+        _repair = new RepairWorkflow(_pipeline, repository, resolver, verifier, configuration, services, log);
         _installation = new InstallationWorkflow(
             _pipeline, repository, resolver, configuration, installed, versions, userPath, services, clock, log);
         _update = new UpdateWorkflow(_installation, configuration, log);

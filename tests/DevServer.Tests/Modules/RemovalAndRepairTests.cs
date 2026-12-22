@@ -252,6 +252,55 @@ public sealed class RemovalAndRepairTests
     }
 
     [Fact]
+    public async Task A_repair_saves_the_settings_it_applied_and_keeps_the_rest()
+    {
+        // The service's port is read back from here, so a repair that moved it and did not
+        // say so leaves the application watching a port nothing listens on.
+        var record = Record();
+        var configuration = Saved(record);
+
+        var report = await Build(configuration: configuration).RepairAsync(new RepairRequest
+        {
+            InstallationRecord = record,
+            Steps = [Step("render")],
+            ConfigurationValues = new Dictionary<string, string> { ["port"] = "9090" },
+        });
+
+        Assert.True(report.Result.IsSuccess);
+
+        var written = Assert.Single(configuration.Writes);
+        Assert.Equal("9090", written.Values["port"]);
+        Assert.Equal("the user's own", written.Values["note"]);
+    }
+
+    [Fact]
+    public async Task A_declined_repair_leaves_the_saved_settings_alone()
+    {
+        var record = Record();
+        var configuration = Saved(record);
+
+        await Build(approval: FakeApprovalService.Refusing(), configuration: configuration).RepairAsync(new RepairRequest
+        {
+            InstallationRecord = record,
+            Steps = [Step("render")],
+            ConfigurationValues = new Dictionary<string, string> { ["port"] = "9090" },
+        });
+
+        Assert.Empty(configuration.Writes);
+    }
+
+    private static FakePackageConfigurationStore Saved(InstallationRecord record) =>
+        new FakePackageConfigurationStore().With(
+            new PackageConfiguration
+            {
+                PackageId = record.PackageId,
+                Version = record.Version,
+                Values = new Dictionary<string, string> { ["port"] = "8080", ["note"] = "the user's own" },
+                DeclarationRevision = record.DeclarationRevision,
+            },
+            record.InstallRoot);
+
+    [Fact]
     public async Task A_declined_repair_still_reports_what_is_missing()
     {
         // The damage is still there and the list of it is exactly what the user needs in

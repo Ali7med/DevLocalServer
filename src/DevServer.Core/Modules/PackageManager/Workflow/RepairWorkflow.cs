@@ -1,4 +1,5 @@
 using DevServer.Core.Abstractions;
+using DevServer.Core.Domain;
 using DevServer.Core.Modules.RepositoryManager;
 using DevServer.Core.Results;
 using Microsoft.Extensions.Logging;
@@ -78,6 +79,9 @@ internal sealed class RepairWorkflow
 
     private readonly IInstallationVerifier _verifier;
 
+    /// <summary>Where the values the repair applied are kept for the next operation (CR-5).</summary>
+    private readonly IPackageConfigurationStore _configuration;
+
     /// <summary>The service entry, re-established when the repair finds it gone (CR-3).</summary>
     private readonly ServiceRegistrar _services;
 
@@ -88,6 +92,7 @@ internal sealed class RepairWorkflow
         IRepositoryOperations repository,
         IStepPlanResolver resolver,
         IInstallationVerifier verifier,
+        IPackageConfigurationStore configuration,
         ServiceRegistrar services,
         ILogger log)
     {
@@ -95,6 +100,7 @@ internal sealed class RepairWorkflow
         _repository = repository;
         _resolver = resolver;
         _verifier = verifier;
+        _configuration = configuration;
         _services = services;
         _log = log;
     }
@@ -151,13 +157,18 @@ internal sealed class RepairWorkflow
         // fixed the files and could not re-register is not a failed repair.
         if (result.IsSuccess)
         {
-            var registration = await _services
-                .EnsureAsync(record, request.ConfigurationValues, cancellationToken)
-                .ConfigureAwait(false);
+            IReadOnlyList<Problem> after =
+            [
+                .. await SaveConfigurationAsync(record, request.ConfigurationValues, cancellationToken)
+                    .ConfigureAwait(false),
+                .. await _services
+                    .EnsureAsync(record, request.ConfigurationValues, cancellationToken)
+                    .ConfigureAwait(false),
+            ];
 
-            if (registration.Count > 0)
+            if (after.Count > 0)
             {
-                result = OperationResult.SuccessWithProblems([.. result.Problems, .. registration]);
+                result = OperationResult.SuccessWithProblems([.. result.Problems, .. after]);
             }
         }
 
@@ -179,6 +190,52 @@ internal sealed class RepairWorkflow
             Result = result,
             StillMissing = missing,
         };
+    }
+
+    /// <summary>Records the values the repair rendered, over the ones already kept.</summary>
+    /// <remarks>
+    /// A file that is there and cannot be read is left alone: it is a finding of its own
+    /// (`07`), and what the user wrote in it is not this operation's to discard.
+    /// </remarks>
+    private async Task<IReadOnlyList<Problem>> SaveConfigurationAsync(
+        InstallationRecord record,
+        IReadOnlyDictionary<string, string> applied,
+        CancellationToken cancellationToken)
+    {
+        if (applied.Count == 0)
+        {
+            return [];
+        }
+
+        var read = await _configuration
+            .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (read.Value is null && read.Problems.All(problem => problem.Code != ProblemCodes.PackageConfigurationMissing))
+        {
+            return [];
+        }
+
+        var values = new Dictionary<string, string>(
+            read.Value?.Values ?? new Dictionary<string, string>(), StringComparer.Ordinal);
+
+        foreach (var (name, value) in applied)
+        {
+            values[name] = value;
+        }
+
+        var written = await _configuration.WriteAsync(
+            new PackageConfiguration
+            {
+                PackageId = record.PackageId,
+                Version = record.Version,
+                Values = values,
+                DeclarationRevision = read.Value?.DeclarationRevision ?? record.DeclarationRevision,
+            },
+            record.InstallRoot,
+            cancellationToken).ConfigureAwait(false);
+
+        return written.Problems;
     }
 
     /// <summary>

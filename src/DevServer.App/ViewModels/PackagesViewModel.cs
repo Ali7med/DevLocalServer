@@ -1505,9 +1505,21 @@ public sealed partial class PackagesViewModel : ObservableObject
     partial void OnSelectedPackageChanged(PackageListItem? value)
     {
         SelectedVersion = value?.Versions.FirstOrDefault();
-        SelectedInstalledVersion = value?.InstalledVersions.FirstOrDefault();
 
-        PublishRequiredValues(value?.PackageId);
+        // Cleared first, because a version that reads the same as the last one raises no
+        // change — and what belongs to it has to be read again for this Package, and after
+        // every operation.
+        SelectedInstalledVersion = null;
+
+        if (value?.InstalledVersions.FirstOrDefault() is { } installed)
+        {
+            // Builds the fields too, and fills them with what this version is using.
+            SelectedInstalledVersion = installed;
+        }
+        else
+        {
+            PublishRequiredValues(value?.PackageId);
+        }
 
         // What the last operation came to belonged to the Package it ran against. Left in
         // place across a selection change it becomes a report about the Package now on
@@ -1734,6 +1746,10 @@ public sealed partial class PackagesViewModel : ObservableObject
             return;
         }
 
+        // Back to the suggestions, so a version whose own settings cannot be read is never
+        // offered the ones of the version chosen before it.
+        PublishRequiredValues(package.PackageId);
+
         // Not awaited, because a property change notification cannot be. Every failure is
         // handled inside, so nothing escapes to the unobserved-task handler; the field is a
         // read-only convenience and no operation depends on it having arrived.
@@ -1776,6 +1792,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         }
 
         _loadedPackageConfiguration = configuration;
+        ShowInstalledValues(configuration);
 
         foreach (var (key, value2) in configuration.Values.OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
@@ -1785,6 +1802,22 @@ public sealed partial class PackagesViewModel : ObservableObject
         // The collection carries no change notification a command can subscribe to, so its
         // own command is told explicitly here and after every Add/Remove below.
         AddPackageConfigurationValueCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>Fills the fields with what the installed version is using.</summary>
+    /// <remarks>
+    /// Over the declaration's suggestion, not only where there is none: a repair renders
+    /// what these fields hold, and a suggested port would replace the one in use.
+    /// </remarks>
+    private void ShowInstalledValues(PackageConfiguration configuration)
+    {
+        foreach (var field in RequiredValues)
+        {
+            if (configuration.Values.TryGetValue(field.Name, out var value) && !string.IsNullOrWhiteSpace(value))
+            {
+                field.Text = value;
+            }
+        }
     }
 
     private bool CanAddPackageConfigurationValue =>
@@ -1851,6 +1884,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         if (written.IsSuccess)
         {
             _loadedPackageConfiguration = updated;
+            ShowInstalledValues(updated);
             PackageConfigurationMessage = string.Empty;
         }
         else

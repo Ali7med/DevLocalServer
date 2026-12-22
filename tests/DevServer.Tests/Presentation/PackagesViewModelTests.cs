@@ -918,31 +918,36 @@ public sealed class PackagesViewModelTests
         // that may since have been removed, and the difference is invisible except in when
         // the question is asked.
         var (repositories, packages, versions) = Installed();
+        var whenRemoving = 0;
 
         var removing = new FakePackageOperations
         {
             Installed = packages.Installed,
-            Removing = (request, _) => Task.FromResult(new RemovalReport
+            Removing = (request, _) =>
             {
-                PackageId = request.InstallationRecord.PackageId,
-                Version = request.InstallationRecord.Version,
-                Result = OperationResult.Success(),
-            }),
+                whenRemoving = versions.Queries.Count;
+
+                return Task.FromResult(new RemovalReport
+                {
+                    PackageId = request.InstallationRecord.PackageId,
+                    Version = request.InstallationRecord.Version,
+                    Result = OperationResult.Success(),
+                });
+            },
         };
 
         var screen = Screen(repositories, removing, versions: versions);
 
         await screen.LoadCommand.ExecuteAsync(null);
 
-        // Selecting a row now reads the record once, to report where the version is
-        // installed. That is a display read and it is why this assertion counts rather than
-        // requiring none: the property under test is that the operation reads it *again*,
-        // not that nothing ever reads it early.
+        // Selecting a row reads the record for display, before the operation and again after
+        // it. So this counts at the moment of removal: the property under test is that the
+        // operation reads it *again*, not that nothing else ever does.
         var beforeOperation = versions.Queries.Count;
 
         await screen.RemoveCommand.ExecuteAsync(null);
 
-        Assert.Equal(beforeOperation + 1, versions.Queries.Count);
+        Assert.Equal(beforeOperation + 1, whenRemoving);
     }
 
     [Fact]
@@ -2113,6 +2118,50 @@ public sealed class PackagesViewModelTests
         Assert.Equal("port", entry.Key);
         Assert.Equal("9000", entry.Value);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("8080")]
+    public async Task An_installed_package_offers_the_settings_it_was_installed_with(string? suggestion)
+    {
+        // The suggestion would have a repair move the port without saying so, and a blank
+        // would withhold the repair and the removal both.
+        var (repositories, packages, versions) = Installed();
+        var configuration = InstalledOnPort("9090");
+
+        var screen = Screen(
+            repositories,
+            packages,
+            new FakePackageOperationPlanner { Requires = Suggesting("port", suggestion) },
+            versions,
+            configuration: configuration);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal("9090", Assert.Single(screen.RequiredValues).Text);
+        Assert.True(screen.RemoveCommand.CanExecute(null));
+        Assert.True(screen.RepairCommand.CanExecute(null));
+
+        // Reading the list again rebuilds the fields, and what an operation saved since is
+        // what they have to show.
+        InstalledOnPort("9191", configuration);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal("9191", Assert.Single(screen.RequiredValues).Text);
+        Assert.Equal("9191", Assert.Single(screen.PackageConfigurationValues).Value);
+    }
+
+    private static FakePackageConfigurationStore InstalledOnPort(
+        string port, FakePackageConfigurationStore? store = null) =>
+        (store ?? new FakePackageConfigurationStore()).With(
+            new PackageConfiguration
+            {
+                PackageId = Id("php"),
+                Version = "8.3.14",
+                Values = new Dictionary<string, string>(StringComparer.Ordinal) { ["port"] = port },
+                DeclarationRevision = "1",
+            },
+            "packages/php/8.3.14");
 
     [Fact]
     public async Task No_configuration_on_disk_reports_rather_than_shows_a_blank_editor()
