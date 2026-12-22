@@ -495,7 +495,7 @@
     <value>انتهت إحدى خطوات التثبيت وأبلغت أنها لم تنجح.</value>
   </data>
   <data name="Problem_StepServiceDefinitionInvalid" xml:space="preserve">
-    <value>وصف خدمة Windows في هذه الحزمة غير صالح كما كُتب، فلم تُهيَّأ الخدمة.</value>
+    <value>وصف الخدمة في هذه الحزمة غير صالح كما كُتب، فلم تُهيَّأ الخدمة.</value>
   </data>
 
   <data name="Problem_PackageConfigurationMissing" xml:space="preserve">
@@ -1449,10 +1449,10 @@
     <value>خادم ويب خفيف للتطوير المحلي. ينشر مجلد مشروعك ويُحيل الصفحات التي تحتاج PHP إلى بيئة تشغيل PHP.</value>
   </data>
   <data name="Approval_Effect_RegisterService" xml:space="preserve">
-    <value>• ستُسجَّل خدمة ويندوز وستستمر في العمل بعد إغلاق هذا التطبيق: {0}</value>
+    <value>• ستُعَدّ خدمة تعمل بحسابك أنت. بعد تشغيلها تستمر في العمل حتى بعد إغلاق هذا التطبيق، إلى أن توقفها أو تسجّل الخروج: {0}</value>
   </data>
   <data name="Approval_Effect_DeregisterService" xml:space="preserve">
-    <value>• سيُزال تسجيل خدمة ويندوز الخاص بهذا الإصدار: {0}</value>
+    <value>• ستُزال الخدمة المُعدّة لهذا الإصدار: {0}</value>
   </data>
   <data name="Problem_DeclarationServiceStartTypeInvalid" xml:space="preserve">
     <value>تطلب هذه الحزمة وضع تشغيل ليس من بين «يدوي» أو «تلقائي» أو «معطَّل»، لذا لن تبدأ إلا عند الطلب.</value>
@@ -1476,10 +1476,10 @@
     <value>تعذَّر تسجيل الخدمة. أما بقية التثبيت فهي في مكانها وتعمل.</value>
   </data>
   <data name="Problem_ServiceRegistrationRolledBack" xml:space="preserve">
-    <value>لم يكتمل تسجيل الخدمة، وتعذَّر التراجع عن المُدخل الناقص. ابحث عنه في قائمة خدمات ويندوز.</value>
+    <value>لم يكتمل تسجيل الخدمة، وتعذَّر التراجع عن المُدخل الناقص. أزِل الحزمة ثم ثبِّتها من جديد.</value>
   </data>
   <data name="Problem_ServiceDeregistrationFailed" xml:space="preserve">
-    <value>تعذَّرت إزالة تسجيل الخدمة، فلم يُحذف شيء. لولا ذلك لظل ويندوز يحاول تشغيلها عند كل إقلاع.</value>
+    <value>تعذَّرت إزالة تسجيل الخدمة، فلم يُحذف شيء. أوقف الخدمة ثم حاول مجدداً.</value>
   </data>
   <data name="Problem_ServiceStartFailed" xml:space="preserve">
     <value>لم يقم ويندوز بتشغيل الخدمة.</value>

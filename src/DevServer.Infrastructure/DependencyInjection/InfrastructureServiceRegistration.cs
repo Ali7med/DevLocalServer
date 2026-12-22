@@ -128,12 +128,8 @@ public static class InfrastructureServiceRegistration
         // every call may raise a consent prompt and may be declined.
         services.TryAddSingleton<IMachinePathRegistry, ElevatedMachinePathRegistry>();
 
-        // CR-3. Registering and deregistering go through the same helper and may be declined;
-        // reading, starting and stopping do not, because the registration granted control to
-        // the account that asked for it. One contract rather than two, because a caller has to
-        // choose between a prompting member and a silent one deliberately, and each member
-        // says which it is.
-        services.TryAddSingleton<IServiceRegistry, ElevatedServiceRegistry>();
+        // CR-49. Services are the user's own programs: no member of this elevates or prompts.
+        services.TryAddSingleton<IServiceRegistry, UserServiceRegistry>();
 
         // Port-conflict detection, `07`. Reads the machine's listener table and binds
         // nothing — a probe that bound the port to test it would become the conflict.

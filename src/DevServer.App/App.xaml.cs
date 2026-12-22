@@ -550,20 +550,9 @@ public partial class App : Application
             // finds an operation that cannot be safely interrupted, which cannot happen
             // before stage 2 has operations to find.
 
-            // Stage 4 — services (CR-4, and CR-4 revision 2). CR-4's rule is unchanged for
-            // child processes the application owns for the length of a session: stop those
-            // and only those. **This build owns none.** CR-3 made a controllable service a
-            // registered Windows service, and CR-4 revision 2 says in terms that one of
-            // those is left alone: the application installed it, Windows owns its lifetime,
-            // and its start type is a choice the operating system records as the user's.
-            // Stopping a database the user set to start at boot because they closed a window
-            // would be this application overruling that choice.
-            //
-            // So this stage is empty by decision and not by omission, and it is the only
-            // stage in this sequence whose correct implementation is to do nothing. The call
-            // stays, with the reason in it, so that the day something is genuinely owned for
-            // the length of a session there is a stage to put it in — and so that nobody
-            // reads the absence as the Service Manager having been forgotten.
+            // Stage 4 — services. Left running on purpose (CR-4 revision 2, CR-49): closing a
+            // window is not a request to take somebody's database down, and the next run finds
+            // them again. The stage stays so the absence does not read as an oversight.
             RunBounded("services", static () => { });
 
             // Stage 5 — presentation. Unhooking before disposal, so nothing arrives at a

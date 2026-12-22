@@ -17,6 +17,11 @@ namespace DevServer.Infrastructure.Discovery;
 /// </summary>
 /// <remarks>
 /// <para>
+/// <b>Not what the application uses today.</b> CR-49 runs services under the user's own account,
+/// through <see cref="UserServiceRegistry"/>. This stays for the day a Windows service is offered
+/// as a choice, and must not be wired up while declarations still ask for <c>LocalSystem</c>.
+/// </para>
+/// <para>
 /// CR-3 and CR-13 revision 2. The application itself stays a standard user; the privilege
 /// lives in a separate image with its own manifest, and this class is the seam — the same
 /// position <c>ElevatedMachinePathRegistry</c> occupies, launched the same way, for the same
@@ -46,9 +51,10 @@ public sealed class ElevatedServiceRegistry : IServiceRegistry
     /// The helper checks for it too and refuses without it. Checking here as well is not
     /// duplication for its own sake: it is the difference between telling the user the
     /// capability is missing before a consent prompt, and raising a prompt that can only be
-    /// answered by a failure.
+    /// answered by a failure. The path must match the helper's own constant, subdirectory
+    /// included; <c>IsolatedExecutableBehaviourTests</c> compares the two.
     /// </remarks>
-    private const string ServiceHostName = "DevServer.ServiceHost.exe";
+    internal const string ServiceHostName = @"ServiceHost\DevServer.ServiceHost.exe";
 
     /// <summary>The token the helper reads as "grant control to nobody".</summary>
     private const string NoController = "-";

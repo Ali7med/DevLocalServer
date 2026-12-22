@@ -2121,6 +2121,9 @@ every time they close this one. So:
 - **Registered services are left alone.** Whether one runs is answered in the Service
   Manager, deliberately, and not as a side effect of closing the window.
 
+**CR-49 changes the mechanism and not this rule.** Services are the user's own programs now, and
+they still outlive the window. They end when the user stops them or signs out.
+
 Stage 4 is therefore **empty by decision**, and it is the only stage in this sequence whose
 correct implementation is to do nothing. The stage remains in the sequence with the reason
 in it, so that nothing owned for the length of a session ever has to invent a place to be
@@ -3423,6 +3426,12 @@ the one CR-32 describes and the shadowing is reported rather than resolved.
 
 **CR-31 — MySQL has no digest this build can use, and it is not installable because of it.**
 
+> **Answered by the owner 2026-12-22: verify Oracle's own PGP signature.** Not built yet; MySQL
+> keeps refusing to install until it is. The public key ships with the application and its
+> fingerprint is checked against Oracle's documentation, never fetched beside the download. MD5
+> stays rejected.
+
+
 Raised 2026-08-01 while adding MySQL to the shipped catalog at the owner's request.
 
 Oracle publishes an **MD5** digest for the Windows ZIP on its download page, and no SHA-256
@@ -3454,6 +3463,8 @@ the *user's* `PATH` — which is what a developer's shell reads anyway, and whic
 privilege to set or to undo.
 
 ## CR-3 — registered Windows services, through the elevated helper
+
+> **Superseded 2026-12-22 by CR-49.** Services run under the user's own account.
 
 **Answered by the owner on 2026-08-01.** The earlier proposed answer was "child processes",
 and its whole argument was *"a Windows service cannot be registered without elevation, so
@@ -3858,6 +3869,52 @@ occupied for the life of the process, because `AllocConsole` offers nothing to c
 Counted answered on the same basis CR-33 and CR-41 are: a decision is recorded, and here it is
 also built and its identifier now matches the register. If the owner prefers (2), the change is
 to this file first and `ConsoleSignal` second — the recommendation was taken, not ratified.
+
+## CR-49 — services run under the user's own account
+
+**Raised and answered by the owner 2026-12-22.** Supersedes **CR-3** (registered Windows
+services) for everything this build starts, and leaves **CR-36** with nothing to protect.
+
+**Why it was reopened.** The first page ever served through a registered service reported its
+own identity: `nt authority\system`. Every line of a developer's PHP ran with full control of
+the machine. CR-36 had closed the neighbouring hole, a swapped binary, and not this one.
+
+**The answer.** A service is a normal program of the signed-in user, supervised by the same
+`DevServer.ServiceHost` image (CR-34 stands: one host, no per-tool variation).
+
+- **Registration is a file** under `{DataDirectory}\services`. No elevation, no prompt.
+- **Running is a named event the host holds** for as long as the tool is up. Windows removes it
+  when the host dies, however it dies, so the answer cannot go stale the way a process id can.
+  Setting the event is how a stop is asked for, and any later run of the application can do it.
+- **Closing the application leaves services running**, as CR-4 revision 2 already said.
+  **Signing out of Windows ends them.** Nothing starts at boot.
+- **The installed root is no longer locked** against its own user, so `php.ini` can be edited.
+
+**What it costs.** Sites do not survive a sign-out, and an `automatic` start type has nobody to
+honour it, so it is stored as `manual`. No shipped declaration asks for it. A declaration's
+`account` applies only to a registered Windows service and is ignored here.
+
+**What is kept and not offered.** `ElevatedServiceRegistry` and the helper's two service verbs
+still build and are still tested. Offering a Windows service as a choice needs a restricted
+account first; it must never come back as `LocalSystem`.
+
+**Nothing to migrate.** Until 2026-12-22 the application looked for the service host in the
+wrong folder and refused every registration, so no installation can own a Windows service.
+
+## CR-50 — local addresses: `.localhost` first, `.test` second
+
+**Answered by the owner 2026-12-22.** A Project is served at `{name}.localhost`. Browsers send
+that name to this machine by themselves, so it needs no administrator rights and no change to
+Windows. Programs other than browsers may not resolve it; that has to be measured when it is
+built, not assumed.
+
+`.test` comes second, as a choice, because it means editing the Windows hosts file through the
+elevated helper. This reopens the name-resolution half of CR-16 for that step only.
+
+## CR-51 — Local Sites and Local HTTPS join Version 1
+
+**Answered by the owner 2026-12-22**, giving effect to decision 1 of `21`. Amends `01` and
+`09` to 1.1 and narrows R6 in `13`. The remaining order of work is `22`.
 
 ## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
 
@@ -4323,6 +4380,9 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-46** | **What activating an Environment actually means — order, failure, and whether a partial start is undone.** Raised 2026-08-13 while auditing Wave 3's remaining rows, and raised because the refusal it explains had been pointing at an answered request for twelve days. `IEnvironmentOperations.ActivateAsync` and `DeactivateAsync` refuse with `environment.activation_unavailable`, and the board still recorded the reason as **CR-3** — "CR-3 decides what a service is". CR-3 was answered 2026-08-01: a service is a registered Windows service, the Service Manager exists, and `IServiceOperations.StartAsync` starts one. **The refusal is still correct and the stated reason is not.** What no document settles is that an Environment supplies *several* Packages (`DevelopmentEnvironment.Supplies`), so activation is not one start but an ordered several, and three things are unstated: **the order** — a runtime's gateway before the web server that forwards to it is not the same as the reverse, and `SuppliedPackage` carries no rank and no declared dependency between the members of one Environment; **the failure semantics** — what an activation reports when the third of four services fails, given that `05`'s five states are closed and none of them says "partly running"; and **whether a partial start is rolled back** — stopping the two that came up is defensible and so is leaving them, but silently choosing either makes it this application's answer rather than the owner's, in the module least able to report what it did. **This is not CR-43 in different words.** CR-43 asks *which module may obtain* the `InstallationRecord` and resolved configuration a `ServiceSubject` needs; this asks *what the workflow does with them once it has them* — answering CR-43 alone leaves activation a loop with no stated order and no failure story, which is exactly the shape Rule 10 calls "added on assumption". Both must be answered before T-309 or T-308's Project half can be built, and they can be answered independently. **Shipped meanwhile as an honest refusal** with a stable code and a test, the shape the operation pipeline used for update, repair and remove while CR-23 was open; the contract's own remarks already carry this reasoning, so what this CR adds is the number that reasoning never had. | Yes — Phase 3 (slices 3.8 and 3.9) | new |
 | **CR-47** | **The service host never starts on a real machine: `AllocConsole` hangs in Session 0.** Found 2026-08-02 by the first real service registration and start ever attempted on an actual machine, not by review — and **raised then under the number 43**, colliding with the CR-43 this register already held; renumbered 2026-08-13, which is why this row is new while the request is not. A throwaway service registered cleanly through the elevated helper and appeared in `services.msc` exactly as declared, and **failed to start on every attempt**, with the Service Control Manager's own event 7009 — *"A timeout was reached (30000 milliseconds) while waiting for the … service to connect"* — preceded by no crash event and followed by nothing in the Application log, though the host writes there. `AllocConsole()` runs inside the hosted service's `StartAsync` so the CTRL_BREAK stop relay has a console to attach to; .NET's generic host does not report `SERVICE_RUNNING` until every `StartAsync` returns; and Session 0, where every Windows service runs, has no interactive window station, so the call can block indefinitely rather than fail cleanly. **No registered service could start at all, on any machine, for any tool** — it blocked every consequence of CR-3, CR-34, CR-36, CR-37, CR-40 and CR-42 that depends on a service actually running. Two ways out, both compatible with CR-34's "no per-tool variation": move console allocation off the startup-blocking path and degrade the stop relay to the CR-37 Job Object's termination when no console can be had; or replace the relay's dependence on a real console entirely, at the cost of it no longer being tool-agnostic by construction. **Recommended: the first.** | Yes — every service start, on every machine | new |
 | **CR-48** | **Should a Project's Stop skip services that another still-running Project shares?** Raised 2026-08-13 while building CR-43's and CR-46's answers, and raised rather than settled inside them. A Project owns no service of its own: starting it starts the services its assigned Environment supplies (`04`, `05`), and stopping it stops the same ones. **CR-24 permits several Projects to reference one Environment**, so the two facts compose into a case neither document addresses — two Projects share an Environment, both are running, and stopping one takes the other's runtime down with it. Today `ProjectStarter.StopAsync` **stops them plainly**, which is the honest reading of `08` Workflow 5 ("stop all components started for that Project — and only those": they *were* started for it) and is what CR-4 already does at exit. The alternative is not free either: a Stop that quietly skipped a shared service would report success while the Project's runtime is still up, which is a Stop whose effect the user cannot see — §17.4 rule 1 and Rule 12's exact shape, and worse than a visible consequence. **Two ways out, and both are product answers.** Either Stop keeps its current meaning and the *screen* warns before it acts, naming the other Projects it will affect — consent before the effect, the pattern removal already uses (CR-14 rule 5, CR-29a) — or Stop is redefined as reference-counted, stopping only what no other running Project needs, which makes a Project's Stop depend on other Projects' states and needs its own answer for what it reports when it stops nothing. **Not blocking**: the current behaviour is complete, tested and visible, and nothing here is a regression — this is a question about which behaviour is right, not a gap that refuses work. | No | new |
+| **CR-49** | **Which account services run under.** The user's PHP ran as `LocalSystem`. **ANSWERED by the owner 2026-12-22: the user's own account**, supervised by the same host. Supersedes CR-3 | No — answered | — |
+| **CR-50** | **Local addresses.** **ANSWERED by the owner 2026-12-22: `.localhost` first, `.test` second** as an elevated choice | No — answered | — |
+| **CR-51** | **Local Sites and Local HTTPS in Version 1.** **ANSWERED by the owner 2026-12-22: yes**; `01` and `09` amended to 1.1, R6 narrowed | No — answered | — |
 | **CR-27** | **Whether the Local Cache Repository's directory is relocatable by the user.** CR-6 defines the Local Cache Repository as "the application's own download directory" — singular, and the application's — while the Repository Definitions format carries a per-repository `directory` that a user edits by hand, and `06` puts repository storage implementation out of scope. The two cannot both be taken at face value. If the directory is configurable then "the cache" is not one place: several `LocalCache` definitions may each name a different one, and nothing in the approved documents says which of them a *download* is written into — which the single `IArtifactCache` registration and §12.6's "one type decides the layout" both assume has an answer. If it is not configurable, the field exists only to state where artifacts are kept, and any other value is a configuration error. **Version 1 takes the second reading and reports the first**: a `LocalCache` definition naming any other folder is refused with `repository_definitions.cache_directory_unsupported`, because the previous behaviour — accepting the value and never reading it — was a setting the application honoured silently in the negative (§17.4 rule 1, Rule 12). What is needed is the product decision: may a user relocate the cache, and if so, which of several named directories receives a download. Not blocking: the reporting behaviour is complete and the default configuration is unaffected. | No | new |
 
 ---

@@ -1,6 +1,8 @@
 # 09 - Implementation Roadmap
 
-Version: 1.0 Status: LOCKED
+Version: 1.1 Status: LOCKED
+
+Amended 2026-12-22 by the owner (CR-51): Local Sites phase added.
 
 ------------------------------------------------------------------------
 
@@ -94,6 +96,21 @@ Objectives:
 Completion Criteria:
 
 -   Supported problems can be detected and repaired.
+
+------------------------------------------------------------------------
+
+# Phase 5a - Local Sites
+
+Objectives:
+
+-   One site per Project
+-   Local Addresses
+-   Local HTTPS
+
+Completion Criteria:
+
+-   Several Projects are served at the same time, each at its own address.
+-   Removing the application removes any certificate it made trusted.
 
 ------------------------------------------------------------------------
 

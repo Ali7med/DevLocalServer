@@ -1,6 +1,8 @@
 # 01 - Product Vision
 
-Version: 1.0 Status: LOCKED
+Version: 1.1 Status: LOCKED
+
+Amended 2026-12-22 by the owner (CR-51): Local Sites and Local HTTPS added to Version 1 Scope.
 
 ------------------------------------------------------------------------
 
@@ -70,6 +72,8 @@ The product SHALL provide:
 -   Repair Operations
 -   Development Profiles
 -   Logging
+-   Local Sites (one address and folder per project)
+-   Local HTTPS
 
 ------------------------------------------------------------------------
 

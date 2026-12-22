@@ -534,7 +534,7 @@
     <value>A step of this installation finished and reported that it did not succeed.</value>
   </data>
   <data name="Problem_StepServiceDefinitionInvalid" xml:space="preserve">
-    <value>This package's Windows service description cannot be used as written, so the service was not set up.</value>
+    <value>This package's service description cannot be used as written, so the service was not set up.</value>
   </data>
 
   <!--
@@ -1532,10 +1532,10 @@
     <value>A light web server for local development. It serves your project's folder and hands pages that need PHP to the PHP runtime.</value>
   </data>
   <data name="Approval_Effect_RegisterService" xml:space="preserve">
-    <value>• A Windows service will be registered and will keep running after this application closes: {0}</value>
+    <value>• A service will be set up under your own account. Once started, it keeps running after this application closes, until you stop it or sign out: {0}</value>
   </data>
   <data name="Approval_Effect_DeregisterService" xml:space="preserve">
-    <value>• The Windows service entry for this version will be removed: {0}</value>
+    <value>• The service set up for this version will be removed: {0}</value>
   </data>
   <data name="Problem_DeclarationServiceStartTypeInvalid" xml:space="preserve">
     <value>This package asks for a start setting that is not one of manual, automatic or disabled, so it will start only when asked.</value>
@@ -1559,10 +1559,10 @@
     <value>The service could not be registered. Everything else about the installation is in place.</value>
   </data>
   <data name="Problem_ServiceRegistrationRolledBack" xml:space="preserve">
-    <value>Registering the service did not finish and the half-made entry could not be taken back. Look for it in the Windows Services list.</value>
+    <value>Registering the service did not finish and the half-made entry could not be taken back. Remove the package and install it again.</value>
   </data>
   <data name="Problem_ServiceDeregistrationFailed" xml:space="preserve">
-    <value>The service entry could not be removed, so nothing was deleted. Windows would otherwise keep trying to start it at every boot.</value>
+    <value>The service entry could not be removed, so nothing was deleted. Stop the service, then try again.</value>
   </data>
   <data name="Problem_ServiceStartFailed" xml:space="preserve">
     <value>Windows did not start the service.</value>

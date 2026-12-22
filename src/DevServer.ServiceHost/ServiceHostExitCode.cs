@@ -41,4 +41,7 @@ public static class ServiceHostExitCode
     /// stopping was chosen over restarting.
     /// </summary>
     public const int ChildExited = 5;
+
+    /// <summary>Another host already holds the stop event, so this service is already running.</summary>
+    public const int AlreadyRunning = 6;
 }

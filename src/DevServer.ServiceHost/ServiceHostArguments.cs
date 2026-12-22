@@ -62,8 +62,12 @@ public sealed class ServiceHostArguments
         string childExecutablePath,
         string workingDirectory,
         IReadOnlyList<string> childArguments,
-        IReadOnlyDictionary<string, string> environment)
+        IReadOnlyDictionary<string, string> environment,
+        string? stopEvent,
+        string? logFile)
     {
+        StopEvent = stopEvent;
+        LogFile = logFile;
         ChildExecutablePath = childExecutablePath;
         WorkingDirectory = workingDirectory;
         ChildArguments = childArguments;
@@ -112,7 +116,22 @@ public sealed class ServiceHostArguments
     /// <summary>The grammar, in the form it has to be written into the service image path.</summary>
     public static string Usage =>
         $"{ChildOption} <executable> {WorkingDirectoryOption} <directory> " +
-        $"[{EnvironmentOption} NAME=VALUE...] [{ChildArgumentSeparator} <argument>...]";
+        $"[{EnvironmentOption} NAME=VALUE...] [{StopEventOption} <name>] [{LogOption} <file>] [{ChildArgumentSeparator} <argument>...]";
+
+    /// <summary>The option naming the event that means "running", and whose setting means "stop".</summary>
+    public const string StopEventOption = "--stop-event";
+
+    /// <summary>The option naming the file this host writes its own log to.</summary>
+    public const string LogOption = "--log";
+
+    /// <summary>
+    /// The named event this host holds while its child runs, or <see langword="null"/> when the
+    /// Service Control Manager is the one starting and stopping it (CR-49).
+    /// </summary>
+    public string? StopEvent { get; }
+
+    /// <summary>Where this host logs, or <see langword="null"/> for the event log or console.</summary>
+    public string? LogFile { get; }
 
     /// <summary>Reads the service arguments, or says why they cannot be read.</summary>
     /// <param name="arguments">The arguments as the process received them.</param>
@@ -135,6 +154,8 @@ public sealed class ServiceHostArguments
 
         string? childExecutablePath = null;
         string? workingDirectory = null;
+        string? stopEvent = null;
+        string? logFile = null;
         var childArguments = new List<string>();
         var environment = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -174,6 +195,22 @@ public sealed class ServiceHostArguments
                     }
 
                     if (!TryTakeValue(arguments, ref index, WorkingDirectoryOption, out workingDirectory, out error))
+                    {
+                        return false;
+                    }
+
+                    break;
+
+                case StopEventOption:
+                    if (!TryTakeValue(arguments, ref index, StopEventOption, out stopEvent, out error))
+                    {
+                        return false;
+                    }
+
+                    break;
+
+                case LogOption:
+                    if (!TryTakeValue(arguments, ref index, LogOption, out logFile, out error))
                     {
                         return false;
                     }
@@ -241,7 +278,8 @@ public sealed class ServiceHostArguments
             return false;
         }
 
-        parsed = new ServiceHostArguments(childExecutablePath, workingDirectory, childArguments, environment);
+        parsed = new ServiceHostArguments(
+            childExecutablePath, workingDirectory, childArguments, environment, stopEvent, logFile);
         return true;
     }
 

@@ -1818,6 +1818,10 @@ this risk from mitigated into guaranteed.
 
 ## R6 — Scope creep through "obvious" additions
 
+> **Narrowed 2026-12-22 by the owner (CR-51).** Virtual hosts and local HTTPS are Version 1
+> scope now (`01` 1.1). Opening a terminal was already accepted (`21`, decision 11). The risk
+> itself stands for everything else.
+
 **Risk:** local development tooling invites adjacent features — virtual hosts,
 SSL certificates, database clients, terminal integration. Rules 9 and 10 forbid
 them in Version 1.

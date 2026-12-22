@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -69,7 +70,17 @@ internal static class Program
             DisableDefaults = true,
         });
 
-        builder.Services.AddLogging(Configure);
+        // A log file is named only by a start under the user's own account (CR-49), where there
+        // is no event log to write to and no console anyone can see.
+        builder.Services.AddLogging(logging =>
+        {
+            Configure(logging);
+
+            if (arguments!.LogFile is { } file)
+            {
+                logging.AddProvider(new FileLoggerProvider(file));
+            }
+        });
 
         // Answers the SCM when this image is running as a service, and does nothing at all
         // when it is not — which is what makes it runnable by hand.
@@ -102,7 +113,30 @@ internal static class Program
             return ServiceHostExitCode.ChildNotStarted;
         }
 
+        // CR-49. Created once the child is up and held until this process ends, so its existence
+        // is the answer to "is it running" and Windows withdraws that answer if this host dies.
+        // Setting it is the request to stop.
+        var created = true;
+
+        using var stop = arguments!.StopEvent is { } name
+            ? new EventWaitHandle(false, EventResetMode.ManualReset, name, out created)
+            : null;
+
+        if (!created)
+        {
+            logger.LogError("'{Executable}' is already being supervised by another host.", arguments.ChildExecutablePath);
+            await host.StopAsync().ConfigureAwait(false);
+            return ServiceHostExitCode.AlreadyRunning;
+        }
+
+        var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
+        var waiting = stop is null
+            ? null
+            : ThreadPool.RegisterWaitForSingleObject(
+                stop, (_, _) => lifetime.StopApplication(), null, Timeout.Infinite, executeOnlyOnce: true);
+
         await host.WaitForShutdownAsync().ConfigureAwait(false);
+        waiting?.Unregister(null);
 
         // Zero unless the supervisor set it because the child died unasked. The exit code
         // is what the SCM sees, and therefore what a configured recovery action reacts to.

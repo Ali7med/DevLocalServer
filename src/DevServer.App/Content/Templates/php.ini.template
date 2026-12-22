@@ -15,10 +15,23 @@
 
 extension_dir = "{extensionDir}"
 
+; Every copy of one PHP version run by one user shares a single OPcache unless told apart.
+; A second copy, from another tool or another folder, then refuses to start with "Opcode
+; handlers are unusable due to ASLR". This gives each installation a cache of its own; the
+; value only has to be different per installation, and this path is.
+opcache.cache_id = "{extensionDir}"
+
+; What Laravel and WordPress expect to find. exif needs mbstring, so it comes after it.
 extension=curl
+extension=fileinfo
+extension=gd
+extension=intl
 extension=mbstring
+extension=exif
+extension=mysqli
 extension=openssl
 extension=pdo_mysql
+extension=pdo_sqlite
 extension=zip
 
 ; Development defaults: report everything, and show it. A local development

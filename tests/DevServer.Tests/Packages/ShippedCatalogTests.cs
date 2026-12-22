@@ -115,6 +115,17 @@ public sealed class ShippedCatalogTests
     }
 
     [Fact]
+    public void Php_is_fetched_from_the_folder_its_vendor_does_not_empty()
+    {
+        // releases/ holds only the newest patch of each branch, so a pinned version answers
+        // 404 there after the next release; releases/archives/ keeps every build.
+        var php = PackageCatalog.Load(ShippedDocuments()).Declarations.Single(d => d.Id.Value == "php");
+
+        Assert.All(php.Versions, version => Assert.StartsWith(
+            "https://downloads.php.net/~windows/releases/archives/", version.Source, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Every_template_a_declaration_renders_is_shipped_beside_it()
     {
         // A declaration naming a template that was not packaged fails at install, on the

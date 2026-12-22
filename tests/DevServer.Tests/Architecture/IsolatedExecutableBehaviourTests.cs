@@ -134,6 +134,35 @@ public sealed class IsolatedExecutableBehaviourTests
         Assert.True(separatorAt > environmentAt, "the environment option must precede the child-argument separator");
     }
 
+    // ---- CR-34: the application and its helper look for the service host in one place ----
+
+    [Fact]
+    public void The_application_and_the_elevated_helper_agree_on_where_the_service_host_is()
+    {
+        // The two hold the path separately because nothing is shared between the images, and
+        // they disagreed: the application looked beside itself while the build and the helper
+        // both used ServiceHost\. Every registration was refused before a consent prompt was
+        // ever raised, so no service could be registered from the application at all.
+        const BindingFlags constant = BindingFlags.NonPublic | BindingFlags.Static;
+
+        var helper = (string)Assembly(Elevation)
+            .GetType("DevServer.Elevation.Program", throwOnError: true)!
+            .GetField("ServiceHostName", constant)!
+            .GetRawConstantValue()!;
+
+        var application = (string)typeof(DevServer.Infrastructure.Discovery.ElevatedServiceRegistry)
+            .GetField("ServiceHostName", constant)!
+            .GetRawConstantValue()!;
+
+        Assert.Equal(helper, application);
+
+        // Agreeing with each other is half of it. The build has to put the image there.
+        var built = new DirectoryInfo(AppContext.BaseDirectory);
+        var app = Path.Combine(SolutionRoot, "src", "DevServer.App", "bin", built.Parent!.Name, built.Name);
+
+        Assert.True(File.Exists(Path.Combine(app, application)), $"The build left no {application} in {app}.");
+    }
+
     // ---- CR-36: register-tightens / deregister-loosens leaves the root writable ----
 
     [Fact]
