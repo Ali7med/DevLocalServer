@@ -83,17 +83,26 @@ internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Repo
         var shop = Path.Combine(work, "shop");
         Write(Path.Combine(shop, "public"), "index.php", "shop");
         File.WriteAllText(Path.Combine(shop, ".env"), "SECRET=1");
+        File.WriteAllText(Path.Combine(shop, "artisan"), "#!/usr/bin/env php");
+        File.WriteAllText(Path.Combine(shop, "composer.json"), """{ "require": { "laravel/framework": "^13.0" } }""");
         var arabic = Write(Path.Combine(work, "متجر"), "index.php", "arabic");
         var blog = Write(Path.Combine(work, "blog"), "index.php", "blog");
         File.WriteAllText(Path.Combine(blog, ".htaccess"), Rewrite);
         Directory.CreateDirectory(Path.Combine(blog, ".git"));
         File.WriteAllText(Path.Combine(blog, ".git", "config"), "SECRET=1");
 
-        var nginxNewer = await EnvironmentAsync("nginx, newer PHP", cancellationToken, newer, nginx);
+        // The way the application does it: the folder says what it is, and nobody makes an environment.
+        var shopId = await RegisterAsRecognisedAsync("Shop", shop, "Laravel", cancellationToken);
+        var given = await _services.GetRequiredService<IProjectEnvironmentSetup>().SetUpAsync(shopId, cancellationToken);
+        var expected = $"PHP {newer.Installation.Version}, nginx {nginx.Installation.Version}";
+        Require(_report.Check(
+            "Shop is given an environment by itself, with the newest PHP",
+            given.Value?.EnvironmentName == expected,
+            given.Value?.EnvironmentName ?? Describe(given.Problems)));
+
         var nginxOlder = await EnvironmentAsync("nginx, older PHP", cancellationToken, older, nginx);
         var apacheOlder = await EnvironmentAsync("Apache, older PHP", cancellationToken, older, apache);
 
-        var shopId = await RegisterAsync("Shop", shop, nginxNewer, cancellationToken);
         var arabicId = await RegisterAsync("متجر", arabic, nginxOlder, cancellationToken);
         var blogId = await RegisterAsync("My Blog", blog, apacheOlder, cancellationToken);
 
@@ -266,6 +275,18 @@ internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Repo
         Require(registered.IsSuccess || _report.Check($"register: {name}", false, Describe(registered.Problems)));
         await AssignAsync(registered.Value!.Id, environment, cancellationToken);
         return registered.Value.Id;
+    }
+
+    private async Task<ProjectId> RegisterAsRecognisedAsync(string name, string location, string kind, CancellationToken cancellationToken)
+    {
+        var recognised = await Projects.IdentifyTypeAsync(location, cancellationToken);
+        Require(_report.Check($"{name} is recognised as {kind}", recognised.TypeName == kind, recognised.TypeName ?? "not recognised"));
+
+        var registered = await Projects.RegisterAsync(
+            new ProjectRegistrationRequest { Name = name, Location = location, Type = recognised.Type!.Value }, cancellationToken);
+
+        Require(registered.IsSuccess || _report.Check($"register: {name}", false, Describe(registered.Problems)));
+        return registered.Value!.Id;
     }
 
     private async Task AssignAsync(ProjectId project, EnvironmentId environment, CancellationToken cancellationToken)

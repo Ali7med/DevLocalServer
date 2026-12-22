@@ -1710,7 +1710,7 @@
     <value>المشاريع</value>
   </data>
   <data name="Projects_Description" xml:space="preserve">
-    <value>سجّل أو استورد مشروعاً محلياً، وعيّن له البيئة التي يحتاجها، وتحقّق من أن كل ما يعتمد عليه جاهز.</value>
+    <value>اختر مجلد المشروع، فيمنحه DevServer ما يحتاجه من الحزم التي ثبّتها، وعنواناً خاصاً به.</value>
   </data>
   <data name="Projects_Refresh" xml:space="preserve">
     <value>تحديث</value>
@@ -2041,5 +2041,17 @@
   </data>
   <data name="Problem_ProjectTypesUnreadable" xml:space="preserve">
     <value>تعذّرت قراءة قائمة أنواع المشاريع المرفقة مع DevServer. إعادة تثبيت DevServer تصلح ذلك.</value>
+  </data>
+  <data name="Projects_ReadyToStart" xml:space="preserve">
+    <value>{0} جاهز. يستخدم {1}. اضغط «تشغيل» ثم «فتح الموقع».</value>
+  </data>
+  <data name="Projects_NeedsPackages" xml:space="preserve">
+    <value>يحتاج {0} إلى ما هو غير مثبّت: {1}. ثبّته من صفحة الحزم، ثم اضغط «تشغيل» هنا.</value>
+  </data>
+  <data name="Projects_NeedsPackages_And" xml:space="preserve">
+    <value>، و</value>
+  </data>
+  <data name="Projects_NeedsPackages_Or" xml:space="preserve">
+    <value> أو </value>
   </data>
 </root>

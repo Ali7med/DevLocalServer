@@ -4043,6 +4043,25 @@ and are renewed at a start in the last 60 days.
 
 **Open:** PHP does not trust the authority, so a site that calls another over HTTPS is refused.
 
+## CR-57 — a Project is given its Environment
+
+**Answered by the owner 2026-12-23**, who asked for it. Registering a Project used to leave the user
+to create an Environment, fill it and assign it.
+
+**What a kind needs is data**, beside its marks in `Content/ProjectTypes.json` (CR-26). `needs` lists
+what the Project cannot run without, `uses` what it is given as well when installed. Each entry
+names alternatives, the preferred first: WordPress prefers Apache, because its plugins write
+`.htaccess`, and it needs a database.
+
+**One is reused before one is made.** An Environment fits when it covers every need. Where a need has
+alternatives, any the user chose is accepted. Where it has one, the version must be the default or
+the newest, so that a new Project does not start on an old PHP. Of several, the closest and then the
+smallest is taken, because everything in it is started with the Project.
+
+**It never decides over the user.** An assigned Environment is kept, nothing is installed, and a kind
+typed by hand is left alone. When something is missing nothing is created: the screen names it, and
+pressing Start later sets the Project up.
+
 ## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
 
 > **Reopened by the owner 2026-12-22: Apache installs, from Apache Lounge.** The digest is the
@@ -4520,6 +4539,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-53** | **One site per Project.** Carries out CR-50 and CR-51. **BUILT 2026-12-23** | No | — |
 | **CR-54** | **New versions come from each Package's own provider.** The owner's instruction. Verified against what the provider publishes at the time; MySQL by its signature. **BUILT 2026-12-23** | No | — |
 | **CR-55** | **Ports 80 and 443, and local HTTPS.** Carries out CR-51. **BUILT 2026-12-23** | No | — |
+| **CR-57** | **A Project is given its Environment from what is installed.** **ANSWERED by the owner 2026-12-23 and built** | No — answered | — |
 | **CR-27** | **Whether the Local Cache Repository's directory is relocatable by the user.** CR-6 defines the Local Cache Repository as "the application's own download directory" — singular, and the application's — while the Repository Definitions format carries a per-repository `directory` that a user edits by hand, and `06` puts repository storage implementation out of scope. The two cannot both be taken at face value. If the directory is configurable then "the cache" is not one place: several `LocalCache` definitions may each name a different one, and nothing in the approved documents says which of them a *download* is written into — which the single `IArtifactCache` registration and §12.6's "one type decides the layout" both assume has an answer. If it is not configurable, the field exists only to state where artifacts are kept, and any other value is a configuration error. **Version 1 takes the second reading and reports the first**: a `LocalCache` definition naming any other folder is refused with `repository_definitions.cache_directory_unsupported`, because the previous behaviour — accepting the value and never reading it — was a setting the application honoured silently in the negative (§17.4 rule 1, Rule 12). What is needed is the product decision: may a user relocate the cache, and if so, which of several named directories receives a download. Not blocking: the reporting behaviour is complete and the default configuration is unaffected. | No | new |
 
 ---

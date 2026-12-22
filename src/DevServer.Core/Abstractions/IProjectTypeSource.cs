@@ -30,6 +30,15 @@ public sealed record ProjectTypeMarks
 
     /// <summary>A manifest that must name a package among the ones it requires, or null.</summary>
     public RequiredPackage? Requires { get; init; }
+
+    /// <summary>
+    /// What such a Project cannot run without (CR-57). Each entry is one need, met by any one of
+    /// its Packages, the preferred first.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<PackageId>> Needs { get; init; } = [];
+
+    /// <summary>What it is given as well when installed. Each entry reads like one of <see cref="Needs"/>.</summary>
+    public IReadOnlyList<IReadOnlyList<PackageId>> Uses { get; init; } = [];
 }
 
 /// <summary>A JSON manifest and a package its <c>require</c> section has to name.</summary>

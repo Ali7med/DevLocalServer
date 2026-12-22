@@ -1,4 +1,5 @@
 using DevServer.App.Presentation;
+using DevServer.App.Resources;
 using DevServer.App.ViewModels;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager;
@@ -43,11 +44,13 @@ public sealed class ProjectsViewModelTests
         FakeProjectOperations projects,
         FakeEnvironmentOperations? environments = null,
         FakeDialogService? dialogs = null,
-        FakeProjectSites? sites = null) =>
+        FakeProjectSites? sites = null,
+        FakeProjectEnvironmentSetup? setup = null) =>
         new(
             projects,
             environments ?? new FakeEnvironmentOperations(),
             sites ?? new FakeProjectSites(),
+            setup ?? new FakeProjectEnvironmentSetup(),
             dialogs ?? new FakeDialogService(),
             NullLogger<ProjectsViewModel>.Instance);
 
@@ -339,6 +342,42 @@ public sealed class ProjectsViewModelTests
         Assert.Equal(("notes", string.Empty), (screen.NewProjectName, screen.NewProjectType));
         Assert.Equal(string.Empty, screen.RecognitionMessage);
         Assert.False(screen.RegisterCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Registering_says_what_the_project_uses()
+    {
+        var setup = new FakeProjectEnvironmentSetup { Outcome = new() { EnvironmentName = "PHP 8.5.9, nginx 1.31.3" } };
+        var screen = Screen(new FakeProjectOperations(), setup: setup);
+        screen.NewProjectLocation = @"D:\work\shop";
+        screen.NewProjectType = "laravel";
+
+        await screen.RegisterCommand.ExecuteAsync(null);
+
+        Assert.Single(setup.Asked);
+        Assert.Equal("shop", screen.Selected?.Name);
+        Assert.Contains("PHP 8.5.9, nginx 1.31.3", screen.NoticeMessage, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, screen.StatusMessage);
+    }
+
+    [Fact]
+    public async Task Starting_a_project_that_lacks_a_package_says_which_and_starts_nothing()
+    {
+        var projects = new FakeProjectOperations().With(SampleProject());
+        var setup = new FakeProjectEnvironmentSetup { Outcome = new() { Missing = [["PHP"], ["nginx", "Apache"]] } };
+        var screen = Screen(projects, setup: setup);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        await screen.StartCommand.ExecuteAsync(null);
+
+        Assert.Empty(projects.Operations);
+        Assert.Contains(
+            $"PHP{Strings.Projects_NeedsPackages_And}nginx{Strings.Projects_NeedsPackages_Or}Apache", screen.StatusMessage, StringComparison.Ordinal);
+
+        // Once they are installed, the same button sets the project up and starts it.
+        setup.Outcome = new() { EnvironmentName = "PHP, nginx" };
+        await screen.StartCommand.ExecuteAsync(null);
+        Assert.Single(projects.Operations);
     }
 
     [Fact]

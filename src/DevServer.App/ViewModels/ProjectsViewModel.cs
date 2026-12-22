@@ -46,6 +46,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
     private readonly IProjectOperations _projects;
     private readonly IEnvironmentOperations _environments;
     private readonly IProjectSites _sites;
+    private readonly IProjectEnvironmentSetup _setup;
     private readonly IDialogService _dialogs;
     private readonly ILogger<ProjectsViewModel> _log;
 
@@ -53,12 +54,14 @@ public sealed partial class ProjectsViewModel : ObservableObject
         IProjectOperations projects,
         IEnvironmentOperations environments,
         IProjectSites sites,
+        IProjectEnvironmentSetup setup,
         IDialogService dialogs,
         ILogger<ProjectsViewModel> log)
     {
         _projects = projects;
         _environments = environments;
         _sites = sites;
+        _setup = setup;
         _dialogs = dialogs;
         _log = log;
 
@@ -112,6 +115,10 @@ public sealed partial class ProjectsViewModel : ObservableObject
 
     [ObservableProperty]
     private string statusMessage = string.Empty;
+
+    /// <summary>What went well and is worth knowing, apart from <see cref="StatusMessage"/>'s problems.</summary>
+    [ObservableProperty]
+    private string noticeMessage = string.Empty;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
@@ -191,6 +198,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
     {
         IsLoading = true;
         StatusMessage = string.Empty;
+        NoticeMessage = string.Empty;
 
         try
         {
@@ -446,6 +454,28 @@ public sealed partial class ProjectsViewModel : ObservableObject
             : string.Empty;
     }
 
+    /// <summary>Says what a Project was given, or what to install so that it can be given one.</summary>
+    private void Report(string project, OperationResult<ProjectEnvironmentOutcome> setUp)
+    {
+        if (setUp.Value is not { } outcome)
+        {
+            // Registered all the same, and an Environment can still be assigned by hand.
+            StatusMessage = OperationText.Describe(setUp, Strings.Projects_AssignFailed);
+        }
+        else if (outcome.Missing.Count > 0)
+        {
+            StatusMessage = Strings.Format(nameof(Strings.Projects_NeedsPackages), project, Alternatives(outcome.Missing));
+        }
+        else if (outcome.EnvironmentName is { } environment)
+        {
+            NoticeMessage = Strings.Format(nameof(Strings.Projects_ReadyToStart), project, environment);
+        }
+    }
+
+    private static string Alternatives(IReadOnlyList<IReadOnlyList<string>> missing) => string.Join(
+        Strings.Projects_NeedsPackages_And,
+        missing.Select(group => string.Join(Strings.Projects_NeedsPackages_Or, group)));
+
     private static string FolderNameOf(string location) =>
         location.TrimEnd('\\', '/').Split('\\', '/')[^1];
 
@@ -493,9 +523,13 @@ public sealed partial class ProjectsViewModel : ObservableObject
             NewProjectLocation = string.Empty;
             NewProjectType = _suggestedType = string.Empty;
 
+            var project = result.Value!;
+            var setUp = await _setup.SetUpAsync(project.Id, cancellationToken).ConfigureAwait(true);
+
             await LoadAsync(cancellationToken).ConfigureAwait(true);
 
-            Selected = Projects.FirstOrDefault(p => p.Id == result.Value!.Id);
+            Selected = Projects.FirstOrDefault(p => p.Id == project.Id);
+            Report(project.Name, setUp);
         }
         catch (OperationCanceledException)
         {
@@ -608,11 +642,39 @@ public sealed partial class ProjectsViewModel : ObservableObject
     /// which Project asked.
     /// </remarks>
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanActOnSelected))]
-    private Task StartAsync(CancellationToken cancellationToken) =>
-        ControlAsync(
+    private async Task StartAsync(CancellationToken cancellationToken)
+    {
+        // A Project registered before its web server was installed, or before this existed.
+        if (Selected is { HasAssignedEnvironment: false } project)
+        {
+            OperationResult<ProjectEnvironmentOutcome> setUp;
+            IsBusy = true;
+
+            try
+            {
+                setUp = await _setup.SetUpAsync(project.Id, cancellationToken).ConfigureAwait(true);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+
+            if (setUp.Value is { Missing.Count: > 0 })
+            {
+                Report(project.Name, setUp);
+                return;
+            }
+        }
+
+        await ControlAsync(
             (id, token) => _projects.StartAsync(id, token),
             Strings.Projects_StartFailed,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(true);
+    }
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanActOnSelected))]
     private Task StopAsync(CancellationToken cancellationToken) =>

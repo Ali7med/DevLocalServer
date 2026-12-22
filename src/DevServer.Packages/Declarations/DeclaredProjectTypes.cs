@@ -55,7 +55,9 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
                 string.IsNullOrWhiteSpace(entry.Name) ||
                 (all.Count == 0 && any.Count == 0 && entry.Requires is null) ||
                 entry.Requires is { Package: null or "" } ||
-                !files.All(IsInsideTheProject))
+                !files.All(IsInsideTheProject) ||
+                !TryReadPackages(entry.Needs, out var needs) ||
+                !TryReadPackages(entry.Uses, out var uses))
             {
                 return Refused(entry.Id ?? "?");
             }
@@ -67,12 +69,47 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
                 All = all,
                 Any = any,
                 Requires = entry.Requires,
+                Needs = needs,
+                Uses = uses,
             });
         }
 
         return types.Count > 0
             ? OperationResult<IReadOnlyList<ProjectTypeMarks>>.Success(types)
             : Refused("empty");
+    }
+
+    private static bool TryReadPackages(
+        IReadOnlyList<IReadOnlyList<string>>? declared,
+        out IReadOnlyList<IReadOnlyList<PackageId>> groups)
+    {
+        var read = new List<IReadOnlyList<PackageId>>();
+        groups = read;
+
+        foreach (var group in declared ?? [])
+        {
+            var packages = new List<PackageId>();
+
+            foreach (var name in group)
+            {
+                if (!PackageId.TryCreate(name, out var package))
+                {
+                    return false;
+                }
+
+                packages.Add(package.Value);
+            }
+
+            // A need nothing can meet would leave every such Project waiting for it.
+            if (packages.Count == 0)
+            {
+                return false;
+            }
+
+            read.Add(packages);
+        }
+
+        return true;
     }
 
     private static bool IsInsideTheProject(string? file) =>
@@ -86,5 +123,11 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
     private sealed record TypesDocument(IReadOnlyList<TypeEntry>? Types);
 
     private sealed record TypeEntry(
-        string? Id, string? Name, IReadOnlyList<string>? All, IReadOnlyList<string>? Any, RequiredPackage? Requires);
+        string? Id,
+        string? Name,
+        IReadOnlyList<string>? All,
+        IReadOnlyList<string>? Any,
+        RequiredPackage? Requires,
+        IReadOnlyList<IReadOnlyList<string>>? Needs,
+        IReadOnlyList<IReadOnlyList<string>>? Uses);
 }

@@ -136,6 +136,10 @@ public static class CoreServiceRegistration
         // server serves out-of-date sites.
         services.TryAddSingleton<IProjectSites, ProjectSites>();
 
+        // CR-57. A capability, because choosing an Environment for a Project needs the Version
+        // Manager, which the Project Manager has no edge to (§6.11).
+        services.TryAddSingleton<IProjectEnvironmentSetup, ProjectEnvironmentSetup>();
+
         return services;
     }
 }

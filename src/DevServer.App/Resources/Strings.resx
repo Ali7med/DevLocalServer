@@ -1793,7 +1793,7 @@
     <value>Projects</value>
   </data>
   <data name="Projects_Description" xml:space="preserve">
-    <value>Register or import a local project, assign it the environment it needs, and check that everything it depends on is ready.</value>
+    <value>Choose a project's folder. DevServer gives it what it needs from the packages you have installed, and an address of its own.</value>
   </data>
   <data name="Projects_Refresh" xml:space="preserve">
     <value>Refresh</value>
@@ -2124,5 +2124,17 @@
   </data>
   <data name="Problem_ProjectTypesUnreadable" xml:space="preserve">
     <value>The list of project types that comes with DevServer could not be read. Installing DevServer again fixes it.</value>
+  </data>
+  <data name="Projects_ReadyToStart" xml:space="preserve">
+    <value>{0} is ready. It uses {1}. Press Start, then Open site.</value>
+  </data>
+  <data name="Projects_NeedsPackages" xml:space="preserve">
+    <value>{0} needs something that is not installed: {1}. Install it from Packages, then press Start here.</value>
+  </data>
+  <data name="Projects_NeedsPackages_And" xml:space="preserve">
+    <value>, and </value>
+  </data>
+  <data name="Projects_NeedsPackages_Or" xml:space="preserve">
+    <value> or </value>
   </data>
 </root>

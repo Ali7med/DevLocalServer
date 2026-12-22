@@ -57,8 +57,21 @@ public sealed class ShippedProjectTypesTests : IDisposable
     [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["../secret"] } ] }""")]
     [InlineData("""{ "types": [ { "id": "x", "name": "x", "any": ["C:/Windows/win.ini"] } ] }""")]
     [InlineData("""{ "types": [ { "id": "x", "name": "x", "requires": { "file": "a.json" } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "needs": [[]] } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "uses": [["Not An Id"]] } ] }""")]
     public void A_wrong_list_is_refused_as_a_whole(string content) =>
         Assert.Equal(ProblemCodes.ProjectTypesUnreadable, Assert.Single(DeclaredProjectTypes.Parse(content).Problems).Code);
+
+    [Fact]
+    public void Every_package_a_kind_needs_is_in_the_catalogue()
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "Content", "Declarations");
+        var shipped = Directory.GetFiles(folder, "*.json").Select(Path.GetFileNameWithoutExtension).ToHashSet();
+
+        Assert.All(
+            Shipped().SelectMany(type => type.Needs.Concat(type.Uses)).SelectMany(group => group),
+            package => Assert.Contains(package.Value, shipped));
+    }
 
     private static IReadOnlyList<ProjectTypeMarks> Shipped()
     {

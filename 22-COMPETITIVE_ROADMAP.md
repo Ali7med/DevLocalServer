@@ -182,7 +182,7 @@ deferred under CR-33. Apache left that list on 2026-12-22 (CR-41).
 ruled out virtual hosts and HTTPS, and `01` and `09` did not list them.
 
 **Numbering:** `21` reserved CR-43 to CR-53, but CR-43 to CR-48 have since been used for other
-questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; sites took CR-53; provider versions took CR-54; HTTPS took CR-55 and CR-56 is reserved; new requests start at **CR-57**.
+questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; sites took CR-53; provider versions took CR-54; HTTPS took CR-55 and CR-56 is reserved; automatic environments took CR-57; new requests start at **CR-58**.
 
 ---
 

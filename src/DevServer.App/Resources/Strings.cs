@@ -405,6 +405,10 @@ public static class Strings
     public static string Settings_Https_Refused => Get(nameof(Settings_Https_Refused));
     public static string Settings_Https_TurnedOn => Get(nameof(Settings_Https_TurnedOn));
     public static string Settings_Https_TurnedOff => Get(nameof(Settings_Https_TurnedOff));
+    public static string Projects_ReadyToStart => Get(nameof(Projects_ReadyToStart));
+    public static string Projects_NeedsPackages => Get(nameof(Projects_NeedsPackages));
+    public static string Projects_NeedsPackages_And => Get(nameof(Projects_NeedsPackages_And));
+    public static string Projects_NeedsPackages_Or => Get(nameof(Projects_NeedsPackages_Or));
     public static string Projects_Recognised => Get(nameof(Projects_Recognised));
     public static string Projects_Field_Address => Get(nameof(Projects_Field_Address));
     public static string Projects_NoAddress => Get(nameof(Projects_NoAddress));

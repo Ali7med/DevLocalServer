@@ -4,17 +4,22 @@
       "id": "laravel",
       "name": "Laravel",
       "all": ["artisan"],
-      "requires": { "file": "composer.json", "package": "laravel/framework" }
+      "requires": { "file": "composer.json", "package": "laravel/framework" },
+      "needs": [["php"], ["nginx", "apache"]],
+      "uses": [["mariadb", "mysql"]]
     },
     {
       "id": "wordpress",
       "name": "WordPress",
-      "all": ["wp-load.php", "wp-includes/version.php"]
+      "all": ["wp-load.php", "wp-includes/version.php"],
+      "needs": [["php"], ["apache", "nginx"], ["mariadb", "mysql"]]
     },
     {
       "id": "php",
       "name": "PHP",
-      "any": ["index.php", "public/index.php", "composer.json"]
+      "any": ["index.php", "public/index.php", "composer.json"],
+      "needs": [["php"], ["nginx", "apache"]],
+      "uses": [["mariadb", "mysql"]]
     },
     {
       "id": "node",
@@ -24,7 +29,8 @@
     {
       "id": "static",
       "name": "Static website",
-      "any": ["index.html", "public/index.html"]
+      "any": ["index.html", "public/index.html"],
+      "needs": [["nginx", "apache"]]
     }
   ]
 }

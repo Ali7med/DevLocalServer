@@ -4246,3 +4246,19 @@ host started its program and put it in the job object a moment later, so a host 
 left PHP or a database running with its port held: 10 times in 40 when aimed at. The host now joins
 the job before starting anything, and the program is born into it. The test aims at that moment
 eight times and recognises its own child by its parent.
+
+---
+
+# 2026-12-23 — adding a project is choosing its folder
+
+**Decision:** CR-57 · **Suite:** 1729/1729, 0 warnings
+
+Registering a project now gives it an environment made of what is installed, or one that already
+fits. If something is missing the screen names it, and pressing Start once it is installed finishes
+the job.
+
+**Proven with the real programs:** the `--sites` run, 58 checks, registers a folder with Laravel's
+marks and does nothing else. It is recognised, given the newest PHP and nginx, started, and answers
+at its address.
+
+**Not proven:** the same by clicking in the application's window.

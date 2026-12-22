@@ -42,6 +42,7 @@ With `--sites` it proves this instead, in about 25 seconds once cached:
 
 - Three projects answer at their own `.localhost` addresses at once, two of them on different PHP
   versions behind one nginx, one behind Apache.
+- A folder with Laravel's files is recognised and given its environment without being told.
 - A `public` folder, an Arabic name, page addresses through `.htaccess`, and large uploads work.
 - Files such as `.env` and `.git/config` are not given out.
 - Changing one project's PHP version changes only that project.

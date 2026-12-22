@@ -130,6 +130,9 @@
             <TextBlock Text="{Binding StatusMessage}"
                        Style="{StaticResource StatusLine}"
                        Foreground="{DynamicResource WarningBrush}"/>
+            <TextBlock Text="{Binding NoticeMessage}"
+                       Style="{StaticResource StatusLine}"
+                       Foreground="{DynamicResource SuccessBrush}"/>
 
             <!-- Register or import -->
             <Border Style="{StaticResource SectionCard}">
