@@ -24,4 +24,9 @@ internal sealed class FakeDialogService : IDialogService
     public bool Confirm(string title, string message) => ConfirmResult;
 
     public string? PickFolder(string title, string? initialDirectory = null) => PickedFolder;
+
+    /// <summary>The pages opened in the browser, in order.</summary>
+    public List<Uri> OpenedPages { get; } = [];
+
+    public void OpenPage(Uri page) => OpenedPages.Add(page);
 }

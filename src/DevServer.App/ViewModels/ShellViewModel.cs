@@ -23,8 +23,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private NavigationItem? selectedItem;
 
-    public ShellViewModel(INavigationService navigation)
+    public ShellViewModel(INavigationService navigation, UpdateViewModel update)
     {
+        Update = update;
         _navigation = navigation;
         _navigation.Navigated += OnNavigated;
 
@@ -61,6 +62,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     public ObservableCollection<NavigationItem> NavigationItems { get; }
+
+    /// <summary>The offer of a newer DevServer, hidden while there is none.</summary>
+    public UpdateViewModel Update { get; }
 
     public string Title { get; }
 
@@ -132,6 +136,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         _navigation.Navigated -= OnNavigated;
+        Update.Dispose();
         _disposed = true;
     }
 }

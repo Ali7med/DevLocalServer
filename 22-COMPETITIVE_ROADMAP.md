@@ -20,11 +20,11 @@ Tested on 2026-12-22 on the owner's machine, not taken from the board.
 |---|---|
 | PHP 8.5.9 page through nginx, both as real Windows services | ✅ HTTP 200, two start/stop rounds, clean removal |
 | Install and repair of all four PHP and both nginx versions | ✅ |
-| Test suite | ✅ 1546 of 1546 |
+| Test suite | ✅ 1570 of 1570 |
 | Registering any service from the application | 🔧 Was impossible. Wrong path to the service host; fixed today, not committed |
 | Downloading PHP | 🔧 All four links returned 404. Moved to `archives/`; fixed today, not committed |
 | Account that runs the user's PHP code | 🔧 Was `nt authority\system`. Now the user's own account (CR-49), not committed |
-| Building the installer | 🔧 Publish profile corrected to .NET 11; the installer itself has not been built |
+| Installer | ✅ Built, 78 MB. Installing, updating and uninstalling work while DevServer and a service are running, and keep the user's data |
 | PHP, nginx and MariaDB together under the user's account | ✅ PHP wrote to the database, and the data was there after a stop and restart |
 | Apache, PHP and MySQL together under the user's account | ✅ The same test, the same result |
 | The same flow by clicking through the application's screens | ❔ Not tested; the proof used the application's own modules |
@@ -69,8 +69,8 @@ Size: S small, M medium, L large. A phase closes only when its gate has been run
 | 0.5 | MariaDB for real: start, write data, stop, restart, data still there — **proven 2026-12-22** with 11.8.8 | M |
 | 0.6 | PHP extensions real projects need: `mysqli`, `fileinfo`, `gd`, `intl`, `pdo_sqlite`, `exif` — **on since 2026-12-22**. The user's own settings survive a repair and an update — **done** | M |
 | 0.6a | PHP could not open any HTTPS address: it ships without a list of trusted certificates — **fixed 2026-12-22**, on all four versions. The list ages, so replacing `Content/Templates/cacert.pem` is a step of every release | S |
-| 0.6b | Clean up `.partial` files left by a download that was killed. A damaged file in the cache stops the install on purpose, so that nobody replaces it silently; trying again downloads it afresh | S |
-| 0.7 | Build the installer, test on clean Windows 10 and 11 | M |
+| 0.6b | Clean up `.partial` files left by a download that was killed — **done 2026-12-23**. A damaged file in the cache stops the install on purpose, so that nobody replaces it silently; trying again downloads it afresh | S |
+| 0.7 | Build the installer — **done 2026-12-23**. Still open: test it on clean Windows 10 and 11 | M |
 | 0.8 | Correct `README.md` — **done 2026-12-22** | S |
 
 **Gate:** on a clean machine, using only the screens, a PHP page reads a row from MariaDB in
@@ -106,7 +106,7 @@ HTTPS for a full working week with no manual file edits.
 | 2.2 | New Laravel or WordPress project in one click, with its database | M |
 | 2.3 | MySQL — **done 2026-12-22**, checked against Oracle's signature. PostgreSQL next | M |
 | 2.4 | Scheduled database backup and restore | M |
-| 2.5 | Self-update and code signing (CR-8). `DevServer.exe --shutdown` already stops everything first | M |
+| 2.5 | Self-update — **built 2026-12-23**, one click from a GitHub release (CR-52). Still open: a Windows certificate, so that Windows stops saying "unknown publisher" (CR-8) | M |
 
 **Gate:** five people who are not the author move a real project over without help.
 
@@ -182,7 +182,7 @@ deferred under CR-33. Apache left that list on 2026-12-22 (CR-41).
 ruled out virtual hosts and HTTPS, and `01` and `09` did not list them.
 
 **Numbering:** `21` reserved CR-43 to CR-53, but CR-43 to CR-48 have since been used for other
-questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; new requests start at **CR-52**.
+questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; new requests start at **CR-53**.
 
 ---
 

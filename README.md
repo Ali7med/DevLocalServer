@@ -7,7 +7,7 @@ administrator rights for the servers.
 In **English and Arabic**, with full right-to-left layout.
 
 > **Status: working preview, not released.** PHP, nginx and MariaDB install, run and talk to
-> each other. There is no published installer yet, and each web server serves one folder, not
+> each other. There is no published release yet, and each web server serves one folder, not
 > one site per project. What comes next is in the
 > [roadmap](22-COMPETITIVE_ROADMAP.md).
 
@@ -21,6 +21,7 @@ In **English and Arabic**, with full right-to-left layout.
 | Run | PHP, the web servers and the databases run under **your own Windows account**. They keep running when the window closes, and end when you stop them or sign out |
 | Your settings | Anything below the dividing line in `php.ini` or `my.ini` survives a repair and an update |
 | Diagnose | Port conflicts, damaged installations, unreadable configuration, stopped services. Two of these can be repaired from the screen |
+| Update | When a newer version is published, a button appears; one click installs it |
 | Projects | Register a folder, assign it an environment, start and stop what it needs |
 
 **Not yet:** one address per project, local HTTPS, one-click project creation, importing from

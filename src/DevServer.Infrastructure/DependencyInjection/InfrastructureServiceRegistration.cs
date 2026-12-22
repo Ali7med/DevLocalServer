@@ -8,6 +8,7 @@ using DevServer.Infrastructure.Recovery;
 using DevServer.Infrastructure.Repository;
 using DevServer.Infrastructure.Paths;
 using DevServer.Infrastructure.Storage;
+using DevServer.Infrastructure.Updates;
 using DevServer.Infrastructure.Time;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -157,6 +158,9 @@ public static class InfrastructureServiceRegistration
         // part-way through a download that was working. Per-operation cancellation already
         // travels on the caller's token, which is the bound that belongs to the caller.
         services.TryAddSingleton(_ => new HttpClient { Timeout = Timeout.InfiniteTimeSpan });
+
+        // CR-52. Newer releases of this application itself.
+        services.TryAddSingleton<IApplicationUpdater, GitHubApplicationUpdater>();
 
         return services;
     }

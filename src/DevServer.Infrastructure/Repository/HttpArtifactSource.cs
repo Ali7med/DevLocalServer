@@ -194,6 +194,8 @@ internal sealed class HttpArtifactSource : IArtifactSource
         IProgress<RetrievalProgress>? progress,
         CancellationToken cancellationToken)
     {
+        DiscardAbandonedTransfers(cachePath);
+
         var failures = new List<Problem>();
         var tried = new List<string>();
 
@@ -241,6 +243,36 @@ internal sealed class HttpArtifactSource : IArtifactSource
             summary,
             .. failures.Where(problem => !IsNotTheVendorsFile(problem)),
         ]);
+    }
+
+    /// <summary>Removes what earlier transfers of this file left when the application was killed.</summary>
+    /// <remarks>
+    /// Only files untouched for an hour, so a transfer running at this moment is never one of
+    /// them. Nothing depends on this succeeding.
+    /// </remarks>
+    private void DiscardAbandonedTransfers(string cachePath)
+    {
+        try
+        {
+            var directory = new DirectoryInfo(Path.GetDirectoryName(cachePath)!);
+
+            if (!directory.Exists)
+            {
+                return;
+            }
+
+            foreach (var file in directory.EnumerateFiles($"{Path.GetFileName(cachePath)}{PartialSuffix}-*"))
+            {
+                if (DateTime.UtcNow - file.LastWriteTimeUtc > TimeSpan.FromHours(1))
+                {
+                    TryDelete(file.FullName);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogDebug(ex, "Abandoned transfers beside {Path} could not be listed", cachePath);
+        }
     }
 
     /// <summary>Whether an address served something other than what the vendor released.</summary>

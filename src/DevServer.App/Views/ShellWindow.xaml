@@ -3,6 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:DevServer.App.ViewModels"
         xmlns:views="clr-namespace:DevServer.App.Views"
+        xmlns:res="clr-namespace:DevServer.App.Resources"
+        xmlns:pres="clr-namespace:DevServer.App.Presentation"
         Title="{Binding Title}"
         Height="680" Width="1060"
         MinHeight="560" MinWidth="900"
@@ -89,6 +91,24 @@
                                Style="{StaticResource CaptionText}"
                                Margin="{StaticResource Space.TightGap}"/>
                 </StackPanel>
+
+                <!-- Only there while a newer DevServer exists, below everything the user navigates to. -->
+                <Button DockPanel.Dock="Bottom"
+                        Content="{Binding Update.Label}"
+                        Command="{Binding Update.InstallCommand}"
+                        ToolTip="{x:Static res:Strings.Update_Tooltip}"
+                        pres:Glyph.Data="{StaticResource Icon.Download}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Update.IsAvailable}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
 
                 <ListBox ItemsSource="{Binding NavigationItems}"
                          SelectedItem="{Binding SelectedItem, Mode=TwoWay}"

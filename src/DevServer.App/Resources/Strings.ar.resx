@@ -1907,4 +1907,37 @@
   <data name="Unmet_VersionOutOfRange" xml:space="preserve">
     <value>{0}: مثبَّتة بإصدار {1}، وهو خارج المدى المطلوب.</value>
   </data>
+  <data name="Update_Available" xml:space="preserve">
+    <value>التحديث إلى {0}</value>
+  </data>
+  <data name="Update_Downloading" xml:space="preserve">
+    <value>جارٍ التنزيل {0}%</value>
+  </data>
+  <data name="Update_Installing" xml:space="preserve">
+    <value>جارٍ التثبيت…</value>
+  </data>
+  <data name="Update_Tooltip" xml:space="preserve">
+    <value>يتوفر إصدار أحدث من DevServer</value>
+  </data>
+  <data name="Update_Confirm_Title" xml:space="preserve">
+    <value>هل تريد تحديث DevServer إلى {0}؟</value>
+  </data>
+  <data name="Update_Confirm_Message" xml:space="preserve">
+    <value>سينزّل DevServer الإصدار الجديد ثم يُغلَق ويحدّث نفسه ويُفتَح من جديد. تتوقف الخدمات العاملة أولاً، فشغّلها مجدداً بعد التحديث. تبقى حزمك وقواعد بياناتك وإعداداتك كما هي.</value>
+  </data>
+  <data name="Update_Failed_Title" xml:space="preserve">
+    <value>لم يُحدَّث DevServer</value>
+  </data>
+  <data name="Problem_ApplicationUpdateCheckFailed" xml:space="preserve">
+    <value>تعذّر على DevServer البحث عن إصدار أحدث. تحقّق من اتصالك بالإنترنت.</value>
+  </data>
+  <data name="Problem_ApplicationUpdateNotInstallable" xml:space="preserve">
+    <value>لا يمكن تثبيت هذا الإصدار من هنا. نزّله من صفحة الإصدار.</value>
+  </data>
+  <data name="Problem_ApplicationUpdateNotTrusted" xml:space="preserve">
+    <value>التحديث الذي نُزِّل غير موقَّع من ناشر DevServer، فحُذف ولم يتغيّر شيء. لا تثبّته يدوياً.</value>
+  </data>
+  <data name="Problem_ApplicationUpdateFailed" xml:space="preserve">
+    <value>تعذّر تنزيل التحديث أو تشغيله، ولم يتغيّر شيء. تحقّق من اتصالك بالإنترنت ثم حاول مجدداً.</value>
+  </data>
 </root>

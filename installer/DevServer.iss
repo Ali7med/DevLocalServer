@@ -134,6 +134,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Tasks: deskto
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; An update started from inside DevServer runs silently and opens the new version afterwards.
+Filename: "{app}\{#AppExeName}"; Flags: nowait; Check: StartedByDevServer
 
 ; ---------------------------------------------------------------------------
 ;  UNINSTALL — removes the program, LEAVES the user's data. Deliberate.
@@ -162,11 +164,23 @@ begin
     Result := Exec(ExpandConstant('{app}\{#AppExeName}'), '--shutdown', '', SW_HIDE, ewWaitUntilTerminated, ExitCode) and (ExitCode = 0);
 end;
 
+function StartedByDevServer(): Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ExitCode: Integer;
 begin
   Result := '';
   if not CloseDevServer() then
+  begin
     Result := 'DevServer or one of its services is still running. Stop them in DevServer, then try again.';
+    // The window may already be closed by now, and nothing else would bring it back.
+    if StartedByDevServer() then
+      Exec(ExpandConstant('{app}\{#AppExeName}'), '', '', SW_SHOWNORMAL, ewNoWait, ExitCode);
+  end;
 end;
 
 function InitializeUninstall(): Boolean;

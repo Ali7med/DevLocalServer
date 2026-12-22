@@ -41,4 +41,7 @@ public interface IDialogService
     /// the Project Manager's own inspector, never by this service.
     /// </remarks>
     string? PickFolder(string title, string? initialDirectory = null);
+
+    /// <summary>Opens a web page in the user's own browser.</summary>
+    void OpenPage(Uri page);
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using DevServer.App.Presentation;
@@ -75,6 +76,17 @@ internal sealed class DialogService : IDialogService
     /// is shown, and an ownerless dialog is still better than a silent failure. Without an
     /// owner there is nothing to centre on, so it centres on the screen instead.
     /// </remarks>
+    public void OpenPage(Uri page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        // The shell would run a file: address, so only a web page reaches it.
+        if (page.Scheme == Uri.UriSchemeHttps)
+        {
+            Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+        }
+    }
+
     private bool? Show(DialogContent content)
     {
         var owner = ActiveOwner();

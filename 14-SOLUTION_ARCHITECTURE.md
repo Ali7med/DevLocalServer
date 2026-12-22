@@ -3919,6 +3919,25 @@ elevated helper. This reopens the name-resolution half of CR-16 for that step on
 **Answered by the owner 2026-12-22**, giving effect to decision 1 of `21`. Amends `01` and
 `09` to 1.1 and narrows R6 in `13`. The remaining order of work is `22`.
 
+## CR-52 — DevServer updates itself from GitHub releases
+
+**Answered by the owner 2026-12-23.** Reopens the part of CR-8 that deferred self-update. A button
+appears in the navigation rail when a newer release is published; one click and one confirmation
+download it, close DevServer, replace it and open it again.
+
+**Trust does not come from GitHub.** CR-8 held self-update back because an updater runs code under
+the publisher's signature and there was none. There is one now, separate from a Windows
+certificate: an ECDSA key the publisher holds. The public half ships in
+`Content/Update/publisher.pem`, and an installer without a matching signature is deleted, never
+run. GitHub's own digest is not used, because it has the same origin as the file (C45). The signed
+text names the version, so an old installer cannot be offered again as a new one.
+
+**Consequences.** The private key must never enter the repository and must be backed up: installed
+copies trust only it, so losing it means every user installs the next version by hand. A copy that
+was not installed by the installer, or a release without a signature, gets the button too, and it
+opens the release page instead. Windows still says "unknown publisher"; CR-8's certificate
+question stays open.
+
 ## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
 
 > **Reopened by the owner 2026-12-22: Apache installs, from Apache Lounge.** The digest is the
@@ -4392,6 +4411,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-49** | **Which account services run under.** The user's PHP ran as `LocalSystem`. **ANSWERED by the owner 2026-12-22: the user's own account**, supervised by the same host. Supersedes CR-3 | No — answered | — |
 | **CR-50** | **Local addresses.** **ANSWERED by the owner 2026-12-22: `.localhost` first, `.test` second** as an elevated choice | No — answered | — |
 | **CR-51** | **Local Sites and Local HTTPS in Version 1.** **ANSWERED by the owner 2026-12-22: yes**; `01` and `09` amended to 1.1, R6 narrowed | No — answered | — |
+| **CR-52** | **Self-update from GitHub releases.** **ANSWERED by the owner 2026-12-23: yes**, with the publisher's own signature on every installer | No — answered | — |
 | **CR-27** | **Whether the Local Cache Repository's directory is relocatable by the user.** CR-6 defines the Local Cache Repository as "the application's own download directory" — singular, and the application's — while the Repository Definitions format carries a per-repository `directory` that a user edits by hand, and `06` puts repository storage implementation out of scope. The two cannot both be taken at face value. If the directory is configurable then "the cache" is not one place: several `LocalCache` definitions may each name a different one, and nothing in the approved documents says which of them a *download* is written into — which the single `IArtifactCache` registration and §12.6's "one type decides the layout" both assume has an answer. If it is not configurable, the field exists only to state where artifacts are kept, and any other value is a configuration error. **Version 1 takes the second reading and reports the first**: a `LocalCache` definition naming any other folder is refused with `repository_definitions.cache_directory_unsupported`, because the previous behaviour — accepting the value and never reading it — was a setting the application honoured silently in the negative (§17.4 rule 1, Rule 12). What is needed is the product decision: may a user relocate the cache, and if so, which of several named directories receives a download. Not blocking: the reporting behaviour is complete and the default configuration is unaffected. | No | new |
 
 ---

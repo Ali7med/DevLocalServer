@@ -357,6 +357,29 @@ public sealed class ArtifactSourceTests
     }
 
     [Fact]
+    public async Task What_a_killed_download_left_is_cleared_and_a_running_one_is_not_touched()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var file = ExpectedCachePath(paths);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+
+        var abandoned = file + ".partial-old";
+        var running = file + ".partial-new";
+        await File.WriteAllTextAsync(abandoned, "half");
+        await File.WriteAllTextAsync(running, "half");
+        File.SetLastWriteTimeUtc(abandoned, DateTime.UtcNow.AddHours(-2));
+
+        var result = await CreateSource(
+            paths, StubIntegrityIndex.Answering(IntegrityFor(Content)), new StubHandler(_ => Ok(Content)))
+            .RetrieveAsync(RequestFor());
+
+        Assert.True(result.IsSuccess);
+        Assert.False(File.Exists(abandoned));
+        Assert.True(File.Exists(running));
+    }
+
+    [Fact]
     public async Task A_server_that_goes_silent_is_given_up_and_the_next_address_is_used()
     {
         using var directory = new TemporaryDirectory();

@@ -4139,3 +4139,24 @@ about 18 seconds once the files are cached.
 
 **Not proven:** the same flow through the application's screens, a clean machine, and the compiled
 installer.
+
+---
+
+# 2026-12-23 — the installer, and one-click updates
+
+**Decision:** CR-52 · **Suite:** 1570/1570, 0 warnings
+
+**The installer exists.** 78 MB, installs in 10 seconds without administrator rights. Tested for
+real on the owner's machine: a first install, an update over a running window and service, and an
+uninstallation with both running. Each closed them properly first and left the user's packages,
+databases and settings alone.
+
+**DevServer updates itself.** Proven with two real installers and a local server standing in for
+GitHub: 0.1.0 showed "Update to 0.2.0", one click and one confirmation later 0.2.0 was running,
+17 seconds in all, and the button was gone. Tests cover an installer signed by someone else, one
+changed after signing, and an old one offered under a new number: none of them runs.
+
+**Also:** transfers left by a killed download are cleared from the cache.
+
+**Not proven:** a clean machine, and an update from the real GitHub, because no release has been
+published yet.

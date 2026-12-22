@@ -430,4 +430,12 @@ public static class Strings
     public static string Error_Fatal_Title => Get(nameof(Error_Fatal_Title));
     public static string Error_Fatal_Storage => Get(nameof(Error_Fatal_Storage));
     public static string Error_Fatal_Paths => Get(nameof(Error_Fatal_Paths));
+
+    public static string Update_Available => Get(nameof(Update_Available));
+    public static string Update_Downloading => Get(nameof(Update_Downloading));
+    public static string Update_Installing => Get(nameof(Update_Installing));
+    public static string Update_Tooltip => Get(nameof(Update_Tooltip));
+    public static string Update_Confirm_Title => Get(nameof(Update_Confirm_Title));
+    public static string Update_Confirm_Message => Get(nameof(Update_Confirm_Message));
+    public static string Update_Failed_Title => Get(nameof(Update_Failed_Title));
 }

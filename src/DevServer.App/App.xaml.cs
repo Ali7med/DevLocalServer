@@ -6,6 +6,7 @@ using DevServer.App.Presentation;
 using DevServer.App.Resources;
 using DevServer.App.Services;
 using DevServer.App.Startup;
+using DevServer.App.ViewModels;
 using DevServer.App.Views;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Configuration;
@@ -413,6 +414,13 @@ public partial class App : Application
         // momentarily without one — which would end the session under the default
         // shutdown mode.
         previous?.Close();
+
+        // Never awaited: it runs for as long as this window does, and reports nothing.
+        if (window.DataContext is ShellViewModel shell)
+        {
+            window.Closed += (_, _) => shell.Update.Dispose();
+            _ = shell.Update.WatchAsync();
+        }
     }
 
     /// <summary>

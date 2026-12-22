@@ -150,7 +150,8 @@ $iscc = $null
 $cmd = Get-Command 'ISCC.exe' -ErrorAction SilentlyContinue
 if ($cmd) { $iscc = $cmd.Source }
 if (-not $iscc) {
-    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+    # The last one is where a per-user installation goes, which needs no administrator.
+    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, (Join-Path $env:LOCALAPPDATA "Programs"))) {
         if ([string]::IsNullOrWhiteSpace($base)) { continue }
         $candidate = Join-Path $base 'Inno Setup 6\ISCC.exe'
         if (Test-Path $candidate) { $iscc = $candidate; break }
@@ -191,3 +192,29 @@ if ($LASTEXITCODE -ne 0) { Fail "ISCC.exe failed with exit code $LASTEXITCODE." 
 $setup = Join-Path $ArtifactsDir "DevServer-$version-win-x64-setup.exe"
 Write-Host ''
 Write-Ok "Installer built: $setup"
+
+# --- 6. Sign it for the application's own updater (CR-52) ------------------------
+# Installed copies refuse an update without this signature. It is not a Windows code
+# signature and does not change what SmartScreen says.
+$updateKey = if ($env:DEVSERVER_UPDATE_KEY) { $env:DEVSERVER_UPDATE_KEY } else { Join-Path $env:USERPROFILE ".devserver\update-key.pem" }
+$publicKey = Join-Path $RepoRoot "src\DevServer.App\Content\Update\publisher.pem"
+
+if ((Test-Path $updateKey) -and (Test-Path $publicKey)) {
+    Write-Step "Signing the installer for updates"
+    & dotnet run (Join-Path $InstallerDir "update-key.cs") -- sign $updateKey $setup $version
+    if ($LASTEXITCODE -ne 0) { Fail "The installer could not be signed." }
+    Write-Host ""
+    Write-Ok "Publish both files in a GitHub release tagged v$($version):"
+    Write-Ok "    $setup"
+    Write-Ok "    $setup.sig"
+}
+elseif (Test-Path $publicKey) {
+    # The key exists somewhere else. A new one would lock out every copy already installed.
+    Fail ("The installer is built but NOT signed: no private key at $updateKey.`n" +
+          "       Set DEVSERVER_UPDATE_KEY to the file that matches publisher.pem. Do not create a new key.")
+}
+else {
+    Write-Host "No update key, so installed copies will show this release and not install it themselves." -ForegroundColor Yellow
+    Write-Host "Create one once, and keep a backup of the private file:" -ForegroundColor Yellow
+    Write-Host "    dotnet run installer\update-key.cs -- new `"$updateKey`" `"$publicKey`"" -ForegroundColor Yellow
+}

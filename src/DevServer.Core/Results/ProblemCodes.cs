@@ -1885,4 +1885,16 @@ public static class ProblemCodes
     /// </para>
     /// </remarks>
     public const string ServiceRequirementNotRunning = "service.requirement_not_running";
+
+    /// <summary>The newest release could not be looked up. Ordinary when offline.</summary>
+    public const string ApplicationUpdateCheckFailed = "application.update_check_failed";
+
+    /// <summary>The release has no signed installer this copy could use.</summary>
+    public const string ApplicationUpdateNotInstallable = "application.update_not_installable";
+
+    /// <summary>The installer is not signed with this application's publisher key, and was deleted.</summary>
+    public const string ApplicationUpdateNotTrusted = "application.update_not_trusted";
+
+    /// <summary>The update could not be downloaded or started. Nothing was changed.</summary>
+    public const string ApplicationUpdateFailed = "application.update_failed";
 }

@@ -60,7 +60,7 @@ corrected first (`13` §16).
 
 | Wave | Phase | Done | Partial | Open | Blocked | Total |
 |---|---|---|---|---|---|---|
-| 0 | Decisions | **41** | — | 6 | 4 | 51 |
+| 0 | Decisions | **42** | — | 6 | 4 | 52 |
 | 1 | Foundation | **16** | 0 | 0 | 0 | 16 |
 | 2 | Package Management | **15** | 0 | 0 | 0 | 15 |
 | 3 | Project Management | **9** | 1 | 0 | 1 | 11 |
@@ -259,8 +259,8 @@ fail, each on an open decision rather than on missing work.
 
 # Wave 0 — Decisions
 
-**2026-12-22 — four answers:** CR-31, CR-49, CR-50 and CR-51. That makes 41 of 51 answered, four
-blocking (CR-8, CR-21, CR-26, CR-44) and six not. **CR-41 was reopened the same day**: `apache`
+**2026-12-22 — four answers:** CR-31, CR-49, CR-50 and CR-51. CR-52 followed on 2026-12-23.
+That makes 42 of 52 answered, four blocking (CR-8, CR-21, CR-26, CR-44) and six not. **CR-41 was reopened the same day**: `apache`
 and `mysql` both install now. The counts and the Apache and MySQL text below predate this.
 
 `DEC` · Not code. These are the questions `14` §21 records, ordered by the wave they
@@ -400,6 +400,7 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-49** | **Which account services run under** | Wave 3 | ✅ **Answered by the owner 2026-12-22 — the user's own account, not `LocalSystem`.** Supersedes CR-3. Same service host, registration is a file, no elevation. See `14` CR-49 |
 | **CR-50** | **Local addresses** | Wave 5a | ✅ **Answered by the owner 2026-12-22 — `.localhost` first, `.test` second.** See `14` CR-50 |
 | **CR-51** | **Local Sites and Local HTTPS in Version 1** | Wave 5a | ✅ **Answered by the owner 2026-12-22 — yes.** `01` and `09` amended to 1.1, R6 narrowed. See `14` CR-51 |
+| **CR-52** | **Self-update from GitHub releases** | Wave 6 | ✅ **Answered by the owner 2026-12-23 and built.** A button in the rail, a signed installer, one click. See `14` CR-52 |
 | CR-10 | Invalid declaration policy at startup | Wave 2 | ⬜ Not blocking |
 | CR-19 | Data-access approach | Wave 2 | ⬜ Not blocking |
 | **CR-27** | **Is the Local Cache Repository's folder relocatable by the user?** | Wave 2 | ⬜ **Not blocking — raised 2026-08-01 while fixing the cache directory.** CR-6 defines the cache as "the application's own download directory", singular; the definitions file carries a per-repository `directory` a user edits. Version 1 takes CR-6 at its word and **reports** the other reading: a `LocalCache` naming any other folder is refused rather than accepted and ignored. The open question is whether relocation is permitted, and which of several named directories a download goes into. Default configuration unaffected |

@@ -87,3 +87,31 @@ on is uncommenting and supplying a thumbprint — no restructuring:
 Until then the deliverable is unsigned and will draw a SmartScreen "unknown publisher"
 prompt on first run — expected, and the reason signing is the next step once a
 certificate (OV, EV, or Azure Trusted Signing) is in hand.
+
+## Publishing a release that installed copies update to
+
+**Once, before the first release**, create the key that signs updates:
+
+```powershell
+dotnet run installer/update-key.cs -- new "$env:USERPROFILE\.devserver\update-key.pem" "src\DevServer.App\Content\Update\publisher.pem"
+```
+
+- Back up `update-key.pem` somewhere safe and show it to nobody. Installed copies trust only this
+  key: without it they can never update themselves again, and whoever has it can update them.
+- The private file may live anywhere outside this repository. If it is not at the path above, set
+  `DEVSERVER_UPDATE_KEY` to its full path before running `build-installer.ps1`, which otherwise
+  stops without signing.
+- Commit `publisher.pem`. It is the public half, and every copy needs it.
+
+**For each release:**
+
+1. Raise `<Version>` in `Directory.Build.props`.
+2. Run `build-installer.ps1`. It writes the installer and its `.sig` to `artifacts\`.
+3. On GitHub, create a release tagged `v` and the version, for example `v0.2.0`, and attach
+   **both files without renaming them**.
+
+Installed copies look when they start and every six hours, then show "Update to 0.2.0". Drafts
+and pre-releases are not offered. Without the `.sig`, the button only opens the release page.
+
+Copies older than the first release with `publisher.pem` in it have no button and are updated by
+running the new installer once.

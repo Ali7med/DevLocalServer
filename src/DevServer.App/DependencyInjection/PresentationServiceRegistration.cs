@@ -52,6 +52,7 @@ public static class PresentationServiceRegistration
         // Per view. The shell is resolved again whenever the language changes and the
         // window is rebuilt, so each instance is short-lived by design.
         services.TryAddTransient<ShellViewModel>();
+        services.TryAddTransient<UpdateViewModel>();
         services.TryAddTransient<HomeViewModel>();
 
         // Transient like the rest, and it matters more here: the package list is read when
