@@ -7,7 +7,7 @@
         xmlns:pres="clr-namespace:DevServer.App.Presentation"
         Title="{Binding Title}"
         Height="680" Width="1060"
-        MinHeight="560" MinWidth="900"
+        MinHeight="640" MinWidth="960"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBrush}"
         FontFamily="{StaticResource Font.Family}"

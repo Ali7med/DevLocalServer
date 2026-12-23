@@ -21,6 +21,12 @@ public partial class ShellWindow : Window
 
         InitializeComponent();
 
+        // A small screen, or a large one at 200 %, can be smaller than what this window asks for.
+        // It then gets the screen, rather than edges nobody can reach.
+        var screen = SystemParameters.WorkArea;
+        (MinWidth, MinHeight) = (Math.Min(MinWidth, screen.Width), Math.Min(MinHeight, screen.Height));
+        (Width, Height) = (Math.Min(Width, screen.Width), Math.Min(Height, screen.Height));
+
         DataContext = viewModel;
 
         // The theme was applied before this window existed — it is applied during startup,

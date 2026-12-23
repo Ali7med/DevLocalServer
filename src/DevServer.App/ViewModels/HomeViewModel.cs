@@ -532,8 +532,6 @@ public sealed partial class HomeViewModel : ObservableObject
         HomeServiceItem item, string activity, bool shouldRun, Func<Task<ServiceReport>> control)
     {
         IsBusy = true;
-        item.WasPressed = true;
-        Arrange();
 
         try
         {
@@ -626,12 +624,6 @@ public sealed partial class HomeViewModel : ObservableObject
             foreach (var item in Services.Where(service => service.IsRunning).ToArray())
             {
                 item.Take(await _services.StopAsync(item.Subject, cancellationToken).ConfigureAwait(true));
-            }
-
-            // All of them together are one press further on, as "Start again".
-            foreach (var item in Services)
-            {
-                item.WasPressed = false;
             }
         }
         catch (OperationCanceledException)
@@ -833,7 +825,7 @@ public sealed partial class HomeViewModel : ObservableObject
 
         NothingInstalled = Tools.Count == 0;
         NothingControllable = Services.Count == 0;
-        Arrange();
+        Group(summaries);
         await DescribeServicesAsync(cancellationToken).ConfigureAwait(true);
         HasLoaded = true;
         await OfferFixesAsync().ConfigureAwait(true);

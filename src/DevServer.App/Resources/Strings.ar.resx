@@ -3051,12 +3051,6 @@ cloudflare.com/website-terms</value>
   <data name="Home_Services_Running" xml:space="preserve">
     <value>{0} تعمل</value>
   </data>
-  <data name="Home_Services_ShowResting" xml:space="preserve">
-    <value>إظهار المتوقفة ({0})</value>
-  </data>
-  <data name="Home_Services_HideResting" xml:space="preserve">
-    <value>إخفاء المتوقفة</value>
-  </data>
   <data name="Home_Services_NoneRunning" xml:space="preserve">
     <value>لا شيء يعمل الآن. والمشروع يشغّل ما يحتاجه بنفسه.</value>
   </data>
@@ -3069,10 +3063,19 @@ cloudflare.com/website-terms</value>
   <data name="Home_Services_UsedBy" xml:space="preserve">
     <value>يستخدمها {0}</value>
   </data>
-  <data name="Home_Services_UsedByMore" xml:space="preserve">
-    <value>يستخدمها {0} و{1} غيرها</value>
+  <data name="Home_Services_Versions" xml:space="preserve">
+    <value>{0} إصدارات</value>
+  </data>
+  <data name="Home_Services_NamesMore" xml:space="preserve">
+    <value>{0} و{1} غيرها</value>
   </data>
   <data name="Home_Services_Unused" xml:space="preserve">
-    <value>لا يستخدم أي مشروع هذا الإصدار</value>
+    <value>غير مستخدم</value>
+  </data>
+  <data name="Home_Services_Older" xml:space="preserve">
+    <value>أقدم</value>
+  </data>
+  <data name="Home_Services_Start" xml:space="preserve">
+    <value>تشغيل {0} {1}</value>
   </data>
 </root>

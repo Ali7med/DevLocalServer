@@ -68,6 +68,39 @@
             </Style.Triggers>
         </Style>
 
+        <!-- One application after the other, each with its versions under it (CR-83). -->
+        <CollectionViewSource x:Key="ByPackage" Source="{Binding Services}">
+            <CollectionViewSource.GroupDescriptions>
+                <PropertyGroupDescription PropertyName="PackageName"/>
+            </CollectionViewSource.GroupDescriptions>
+        </CollectionViewSource>
+
+        <DataTemplate x:Key="PackageHeader">
+            <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.ItemGap}">
+                <Path DataContext="{Binding Items[0]}"
+                      Style="{StaticResource PackageIcon}"
+                      VerticalAlignment="Center"
+                      Margin="{StaticResource Space.InlineGapEnd}"/>
+                <TextBlock Text="{Binding Name, Mode=OneTime}"
+                           Style="{StaticResource BodyText}"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding ItemCount, StringFormat={x:Static res:Strings.Home_Services_Versions}}"
+                           VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                            <Setter Property="Margin" Value="{StaticResource Space.InlineGap}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ItemCount}" Value="1">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </DataTemplate>
+
         <!--
             One service. What it is, what it is doing and what can be done about it are on one
             line, so the usual visit needs no selection, no scrolling and no second card. The rest
@@ -86,29 +119,23 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <Path Grid.Column="0"
-                          Style="{StaticResource PackageIcon}"
-                          VerticalAlignment="Center"
-                          Margin="{StaticResource Space.InlineGapWideEnd}"/>
+                    <Border Grid.Column="0"
+                            Style="{StaticResource ServiceDot}"
+                            VerticalAlignment="Center"
+                            Margin="{StaticResource Space.InlineGapEnd}"/>
 
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <WrapPanel>
-                            <TextBlock Text="{Binding PackageName, Mode=OneTime}"
-                                       Style="{StaticResource BodyText}"
-                                       FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding Version, Mode=OneTime}"
-                                       Style="{StaticResource PathText}"
-                                       VerticalAlignment="Center"
-                                       Margin="{StaticResource Space.InlineGap}"/>
-                        </WrapPanel>
-                        <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.TightGap}">
-                            <Border Style="{StaticResource ServiceDot}" Margin="{StaticResource Space.InlineGapEnd}"/>
-                            <TextBlock Text="{Binding State}" Style="{StaticResource ServiceStateText}"/>
-                            <TextBlock Text="{Binding PortText, Mode=OneTime}"
-                                       Style="{StaticResource CaptionText}"
-                                       Margin="{StaticResource Space.InlineGapWide}"/>
-                        </StackPanel>
-                    </StackPanel>
+                    <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Version, Mode=OneTime}"
+                                   Style="{StaticResource PathText}"
+                                   VerticalAlignment="Center"
+                                   Margin="{StaticResource Space.InlineGapWideEnd}"/>
+                        <TextBlock Text="{Binding State}"
+                                   Style="{StaticResource ServiceStateText}"
+                                   Margin="{StaticResource Space.InlineGapWideEnd}"/>
+                        <TextBlock Text="{Binding PortText, Mode=OneTime}"
+                                   Style="{StaticResource CaptionText}"
+                                   VerticalAlignment="Center"/>
+                    </WrapPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Content="{x:Static res:Strings.Services_Start}"
@@ -274,11 +301,17 @@
                                 Style="{StaticResource SubtleButton}"/>
                     </Grid>
 
-                    <ListBox ItemsSource="{Binding Services}"
+                    <!-- Not synchronised: a view would choose its first row, and that opens it. -->
+                    <ListBox ItemsSource="{Binding Source={StaticResource ByPackage}}"
                              SelectedItem="{Binding Selected, Mode=TwoWay}"
+                             IsSynchronizedWithCurrentItem="False"
                              ItemTemplate="{StaticResource ServiceRow}"
                              Style="{StaticResource SelectionList}"
-                             Margin="{StaticResource Space.ItemGap}"/>
+                             Margin="{StaticResource Space.ItemGap}">
+                        <ListBox.GroupStyle>
+                            <GroupStyle HeaderTemplate="{StaticResource PackageHeader}"/>
+                        </ListBox.GroupStyle>
+                    </ListBox>
                 </StackPanel>
             </Border>
 

@@ -4597,6 +4597,23 @@ each server, what runs was hard to find among what rests.
 
 CR-81 belongs to other work.
 
+## CR-83 — One card for each application, whatever versions it has
+
+Built 2026-12-23. The owner has four versions of PHP, and every one was a row of its own with the same name. Three designs
+were shown, and the owner chose the first.
+
+- **On the overview an application is one card.** A version that runs is a line in it, with its port, its projects and its links.
+  One that rests is a button with its number, and a press starts it. Several can run at once, as projects need them.
+- **The button says whom the version is for**: a project, "unused", or "older" where a newer one of the same release line is
+  installed beside it. That one can usually go.
+- **Applications with something running come first**, and the order then stays until the page is read again. A card that moved
+  when it was pressed would be lost. This replaces the fold with the stopped ones (CR-82).
+- **On the Services page the versions stand under their application**, each a row as before, because that page is for each of them.
+
+**The window has a real minimum size**, 960 by 640, which is as wide as half of a Full HD screen, and less only where the screen itself is
+smaller. It was 900 by 560, where the overview's second column left the first no room for names. In a narrow window that column
+now goes below.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -5154,6 +5171,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-79** | **Node.js and other programs have an address.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-80** | **Laravel for Rust.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-82** | **Active services are the active ones.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-83** | **One card for each application, whatever versions it has.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

@@ -762,12 +762,14 @@ public static class Strings
     public static string NewProject_TakesLong => Get(nameof(NewProject_TakesLong));
 
     public static string Home_Services_Running => Get(nameof(Home_Services_Running));
-    public static string Home_Services_ShowResting => Get(nameof(Home_Services_ShowResting));
-    public static string Home_Services_HideResting => Get(nameof(Home_Services_HideResting));
     public static string Home_Services_NoneRunning => Get(nameof(Home_Services_NoneRunning));
     public static string Home_Services_Last => Get(nameof(Home_Services_Last));
     public static string Home_Services_StartAgain => Get(nameof(Home_Services_StartAgain));
     public static string Home_Services_UsedBy => Get(nameof(Home_Services_UsedBy));
-    public static string Home_Services_UsedByMore => Get(nameof(Home_Services_UsedByMore));
+
+    public static string Home_Services_Versions => Get(nameof(Home_Services_Versions));
+    public static string Home_Services_NamesMore => Get(nameof(Home_Services_NamesMore));
     public static string Home_Services_Unused => Get(nameof(Home_Services_Unused));
+    public static string Home_Services_Older => Get(nameof(Home_Services_Older));
+    public static string Home_Services_Start => Get(nameof(Home_Services_Start));
 }

@@ -4690,3 +4690,13 @@ database in one address. Some programs write a terminal's colours into their log
 
 On the owner's remark that this list could be smarter. Checked by tests and by drawing the page in both languages and
 themes, and not yet by hand in the running window.
+
+---
+
+# 2026-12-23 — one card for each application, and a real minimum size
+
+**Decision:** CR-83 · **Suite:** 2540/2540, 0 warnings
+
+Checked in a real window of 960 by 640, on a copy with four versions of PHP and two each of MySQL, nginx and Node.js: all
+twelve pages were visited in English and in Arabic, and every text, button and field was measured. The first pass found the
+drop-downs of an open project cut off, and by eye the edge of the package panel, which no text shows. Both now fit.

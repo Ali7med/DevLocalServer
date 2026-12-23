@@ -134,13 +134,8 @@
                 </TextBlock>
 
                 <!-- What it runs on. A drop-down, because one is in use at a time. -->
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" MaxWidth="{StaticResource Size.FormField}"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel Grid.Column="0">
+                <WrapPanel>
+                    <StackPanel Width="300" Margin="{StaticResource Space.InlineGapWideEnd}">
                         <TextBlock Text="{x:Static res:Strings.Projects_Field_Environment}"
                                    Style="{StaticResource FieldLabel}"/>
                         <ComboBox ItemsSource="{Binding DataContext.AvailableEnvironments, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -153,17 +148,16 @@
                     </StackPanel>
 
                     <!-- What the project's code runs on. Only here when its environment has something. -->
-                    <ItemsControl Grid.Column="1"
-                                  ItemsSource="{Binding DataContext.Runtimes, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                    <ItemsControl ItemsSource="{Binding DataContext.Runtimes, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                   Focusable="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal"/>
+                                <WrapPanel/>
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:ProjectRuntimeChoice}">
-                                <StackPanel Margin="{StaticResource Space.InlineGapWide}">
+                                <StackPanel Margin="{StaticResource Space.InlineGapWideEnd}">
                                     <TextBlock Text="{Binding Name, Mode=OneTime}" Style="{StaticResource FieldLabel}"/>
                                     <ComboBox ItemsSource="{Binding Versions, Mode=OneTime}"
                                               SelectedItem="{Binding Version, Mode=TwoWay}"
@@ -176,7 +170,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                </Grid>
+                </WrapPanel>
 
                 <TextBlock Text="{x:Static res:Strings.Projects_NoEnvironment}">
                     <TextBlock.Style>

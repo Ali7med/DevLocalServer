@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
+using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Modules.ServiceManager;
@@ -11,23 +12,15 @@ using Microsoft.Extensions.Logging;
 namespace DevServer.App.ViewModels;
 
 /// <summary>
-/// What is going on, apart from what is merely installed (CR-82).
+/// What is going on, apart from what is merely installed (CR-82), one card for each application (CR-83).
 /// </summary>
-/// <remarks>
-/// Several versions side by side are what this application is for, and most of them rest. Listed
-/// together, the three that run are hard to find among the nine that do not.
-/// </remarks>
 public sealed partial class HomeViewModel
 {
-    /// <summary>What runs, what stopped by itself, and what was pressed here.</summary>
-    public ObservableCollection<HomeServiceItem> ActiveServices { get; } = [];
-
-    /// <summary>The rest of <see cref="Services"/>, one press away.</summary>
-    public ObservableCollection<HomeServiceItem> RestingServices { get; } = [];
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RestingText))]
-    private bool isRestingOpen;
+    /// <summary>
+    /// The applications, those with something running first. Their order is made when the page is
+    /// read and kept from then on: a card that moved when it was pressed would be lost.
+    /// </summary>
+    public ObservableCollection<HomeServiceGroup> ServiceGroups { get; } = [];
 
     /// <summary>How many run, beside the heading. Empty when none does.</summary>
     [ObservableProperty]
@@ -41,15 +34,6 @@ public sealed partial class HomeViewModel
     [NotifyCanExecuteChangedFor(nameof(StartAgainCommand))]
     private bool hasLastSet;
 
-    public bool HasResting => RestingServices.Count > 0;
-
-    public string RestingText => IsRestingOpen
-        ? Strings.Home_Services_HideResting
-        : Strings.Format(nameof(Strings.Home_Services_ShowResting), RestingServices.Count);
-
-    [RelayCommand]
-    private void ToggleResting() => IsRestingOpen = !IsRestingOpen;
-
     private bool CanStartAgain => IsIdle && HasLastSet;
 
     /// <summary>Starts what ran before everything was stopped, or before the computer was turned off.</summary>
@@ -61,13 +45,6 @@ public sealed partial class HomeViewModel
 
         try
         {
-            foreach (var item in set)
-            {
-                item.WasPressed = true;
-            }
-
-            Arrange();
-
             // One after the other: each is seen to answer, and two never reach for one port.
             foreach (var item in set)
             {
@@ -168,7 +145,6 @@ public sealed partial class HomeViewModel
         }
 
         await RememberAsync(cancellationToken).ConfigureAwait(true);
-        IsRestingOpen = ActiveServices.Count == 0 && !HasLastSet;
     }
 
     /// <summary>
@@ -196,16 +172,34 @@ public sealed partial class HomeViewModel
     private HomeServiceItem[] LastSet() =>
         [.. Services.Where(service => service is { IsRegistered: true, IsRunning: false } && _uses.Last.Contains(service.ServiceName))];
 
-    /// <summary>Puts every row where its state belongs. A row that stays where it is, is not touched.</summary>
-    private void Arrange()
+    /// <summary>One card for each application, for a page that has just been read.</summary>
+    private void Group(IReadOnlyList<PackageSummary> packages)
     {
-        foreach (var item in Services)
+        ServiceGroups.Clear();
+
+        foreach (var group in Services
+            .GroupBy(service => service.Subject.Installation.PackageId)
+            .Select(versions => new HomeServiceGroup(
+                [.. versions], packages.FirstOrDefault(package => package.PackageId == versions.Key)?.ReleaseLine))
+            .OrderByDescending(group => Services.Any(service => service.IsActive && group.Contains(service))))
         {
-            item.ShowUses();
+            ServiceGroups.Add(group);
         }
 
-        Show(ActiveServices, [.. Services.Where(service => service.IsActive)]);
-        Show(RestingServices, [.. Services.Where(service => !service.IsActive)]);
+        Arrange();
+    }
+
+    private void Arrange()
+    {
+        if (Services.Count == 0)
+        {
+            ServiceGroups.Clear();
+        }
+
+        foreach (var group in ServiceGroups)
+        {
+            group.Arrange();
+        }
 
         var running = Services.Count(service => service.IsRunning);
         var last = running == 0 ? LastSet() : [];
@@ -216,24 +210,5 @@ public sealed partial class HomeViewModel
             : last.Length > 0 ? Strings.Format(
                 nameof(Strings.Home_Services_Last), string.Join(", ", last.Select(item => $"{item.PackageName} {item.Version}")))
             : Strings.Home_Services_NoneRunning;
-
-        OnPropertyChanged(nameof(HasResting));
-        OnPropertyChanged(nameof(RestingText));
-    }
-
-    private static void Show(ObservableCollection<HomeServiceItem> shown, List<HomeServiceItem> wanted)
-    {
-        foreach (var gone in shown.Except(wanted).ToArray())
-        {
-            shown.Remove(gone);
-        }
-
-        for (var index = 0; index < wanted.Count; index++)
-        {
-            if (index >= shown.Count || !ReferenceEquals(shown[index], wanted[index]))
-            {
-                shown.Insert(index, wanted[index]);
-            }
-        }
     }
 }

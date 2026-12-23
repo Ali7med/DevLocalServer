@@ -166,7 +166,7 @@
             card's own colour has no edge to be read against.
         -->
         <DataTemplate x:Key="ServiceRow" DataType="{x:Type vm:HomeServiceItem}">
-            <Border Style="{StaticResource NestedRow}">
+            <Border Margin="{StaticResource Space.ItemGap}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -184,13 +184,8 @@
 
                     <Border Grid.Row="0" Grid.Column="0"
                             Style="{StaticResource ServiceDot}"
+                            VerticalAlignment="Center"
                             Margin="{StaticResource Space.InlineGapEnd}"/>
-
-                    <TextBlock Grid.Row="0" Grid.Column="1"
-                               Text="{Binding PackageName, Mode=OneTime}"
-                               Style="{StaticResource BodyText}"
-                               FontWeight="SemiBold"
-                               TextWrapping="Wrap"/>
 
                     <!--
                         A word, not a picture. There is no glyph to explain and no automation
@@ -199,7 +194,7 @@
                     -->
                     <StackPanel Grid.Row="0" Grid.Column="2" Grid.RowSpan="2"
                                 Orientation="Horizontal"
-                                VerticalAlignment="Center">
+                                VerticalAlignment="Top">
                         <Button Content="{x:Static res:Strings.Home_Services_Info}"
                                 Command="{Binding ToggleInfoCommand}"
                                 Style="{StaticResource LinkButton}"
@@ -217,8 +212,7 @@
                     </StackPanel>
 
                     <!-- On two lines in a narrow window: a port that is cut off is a wrong port. -->
-                    <WrapPanel Grid.Row="1" Grid.Column="1"
-                               Margin="{StaticResource Space.TightGap}">
+                    <WrapPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Version, Mode=OneTime}"
                                    Style="{StaticResource PathText}"
                                    Margin="{StaticResource Space.InlineGapWideEnd}"/>
@@ -241,8 +235,14 @@
                                Margin="{StaticResource Space.TightGap}"/>
 
                     <!-- Why it is here: the projects it is for, and the pages that show what is in it. -->
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding UsedBy}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource ServiceNote}">
+                                <Setter Property="Margin" Value="{StaticResource Space.TightGap}"/>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                     <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2">
-                        <TextBlock Text="{Binding UsedBy}" Style="{StaticResource ServiceNote}"/>
                         <ItemsControl ItemsSource="{Binding Tools}"
                                       Style="{StaticResource WhenRunningTools}">
                             <ItemsControl.ItemsPanel>
@@ -291,6 +291,110 @@
                     </StackPanel>
 
                 </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- A version that rests. Its button is all of it: there is nothing to say but that it can be started. -->
+        <DataTemplate x:Key="VersionButton" DataType="{x:Type vm:HomeServiceItem}">
+            <Button pres:Glyph.Data="{StaticResource Icon.Play}"
+                    Command="{Binding DataContext.StartServiceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                    CommandParameter="{Binding}"
+                    ToolTip="{Binding StartText}"
+                    AutomationProperties.Name="{Binding StartText}"
+                    Margin="{StaticResource Space.WrapItemGap}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                        <Setter Property="MinWidth" Value="0"/>
+                        <Setter Property="MinHeight" Value="28"/>
+                        <Setter Property="Padding" Value="8,2"/>
+                    </Style>
+                </Button.Style>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding Version, Mode=OneTime}" Style="{StaticResource PathText}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding RestingNote}" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                                <Setter Property="Margin" Value="{StaticResource Space.InlineGap}"/>
+                                <Setter Property="MaxWidth" Value="140"/>
+                                <Setter Property="TextWrapping" Value="NoWrap"/>
+                                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding RestingNote}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+
+        <DataTemplate x:Key="RestingVersions" DataType="{x:Type vm:HomeServiceGroup}">
+            <ItemsControl ItemsSource="{Binding Resting}" ItemTemplate="{StaticResource VersionButton}" Focusable="False" Margin="0,0,0,-8">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </DataTemplate>
+
+        <!--
+            One application with every version of it (CR-83). What runs is a line, because it has
+            something to say; what rests is a button. With nothing running the buttons stand beside
+            the name, so an application at rest takes one line of the page.
+        -->
+        <DataTemplate x:Key="ServiceGroup" DataType="{x:Type vm:HomeServiceGroup}">
+            <Border Style="{StaticResource NestedRow}">
+                <StackPanel>
+                    <WrapPanel>
+                        <StackPanel Orientation="Horizontal" MinHeight="28" Margin="{StaticResource Space.InlineGapWideEnd}">
+                            <Path Style="{StaticResource PackageIcon}"
+                                  VerticalAlignment="Center"
+                                  Margin="{StaticResource Space.InlineGapEnd}"/>
+                            <TextBlock Text="{Binding Name, Mode=OneTime}"
+                                       Style="{StaticResource BodyText}"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding VersionsText, Mode=OneTime}"
+                                       Style="{StaticResource CaptionText}"
+                                       VerticalAlignment="Center"
+                                       Margin="{StaticResource Space.InlineGap}"/>
+                        </StackPanel>
+                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RestingVersions}" Focusable="False">
+                            <ContentControl.Style>
+                                <Style TargetType="ContentControl">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasActive}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ContentControl.Style>
+                        </ContentControl>
+                    </WrapPanel>
+
+                    <ItemsControl ItemsSource="{Binding Active}" ItemTemplate="{StaticResource ServiceRow}" Focusable="False"/>
+
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RestingVersions}" Focusable="False">
+                        <ContentControl.Style>
+                            <Style TargetType="ContentControl">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Setter Property="Margin" Value="{StaticResource Space.ItemGap}"/>
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding HasActive}" Value="True"/>
+                                            <Condition Binding="{Binding HasResting}" Value="True"/>
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ContentControl.Style>
+                    </ContentControl>
+                </StackPanel>
             </Border>
         </DataTemplate>
 
@@ -606,15 +710,14 @@
                 standing in for the first card of both columns, and a column that later
                 begins with something other than a card would silently keep a gap that no
                 longer belongs to anything.
+
+                In a narrow window the second goes below the first. The first holds rows with a
+                name and buttons, and side by side it was the one that ran out of room.
             -->
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+            <pres:AsidePanel AsideWidth="{StaticResource Size.SidePanel}">
 
                 <!-- Leading column: the projects, what they run on, and what is on the machine. -->
-                <StackPanel Grid.Column="0">
+                <StackPanel>
 
                     <Border Style="{StaticResource LeadCard}">
                         <StackPanel>
@@ -717,39 +820,10 @@
 
                             <TextBlock Text="{Binding RestingNotice}" Style="{StaticResource ServiceNote}"/>
 
-                            <ItemsControl ItemsSource="{Binding ActiveServices}"
-                                          ItemTemplate="{StaticResource ServiceRow}"
+                            <ItemsControl ItemsSource="{Binding ServiceGroups}"
+                                          ItemTemplate="{StaticResource ServiceGroup}"
+                                          Focusable="False"
                                           Margin="{StaticResource Space.ListInset}"/>
-
-                            <!-- What is installed and rests: other versions, mostly. -->
-                            <Button Content="{Binding RestingText}"
-                                    Command="{Binding ToggleRestingCommand}"
-                                    HorizontalAlignment="Left"
-                                    Margin="{StaticResource Space.BlockGap}">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource LinkButton}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasResting}" Value="False">
-                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                            <ItemsControl ItemsSource="{Binding RestingServices}"
-                                          ItemTemplate="{StaticResource ServiceRow}"
-                                          Margin="{StaticResource Space.ListInset}">
-                                <ItemsControl.Style>
-                                    <Style TargetType="ItemsControl">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsRestingOpen}" Value="True">
-                                                <Setter Property="Visibility" Value="Visible"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ItemsControl.Style>
-                            </ItemsControl>
                         </StackPanel>
                     </Border>
 
@@ -812,9 +886,7 @@
                 </StackPanel>
 
                 <!-- Trailing column: where to go, where things are, and how the application came up. -->
-                <StackPanel Grid.Column="1"
-                            Width="{StaticResource Size.SidePanel}"
-                            Margin="{StaticResource Space.ColumnGap}">
+                <StackPanel>
 
                     <Border Style="{StaticResource LeadCard}">
                         <StackPanel>
@@ -1032,7 +1104,7 @@
                     </Border>
 
                 </StackPanel>
-            </Grid>
+            </pres:AsidePanel>
 
         </StackPanel>
     </ScrollViewer>

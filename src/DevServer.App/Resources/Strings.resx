@@ -3129,12 +3129,6 @@ Cloudflare's program is downloaded first, about 55 MB.</value>
   <data name="Home_Services_Running" xml:space="preserve">
     <value>{0} running</value>
   </data>
-  <data name="Home_Services_ShowResting" xml:space="preserve">
-    <value>Show stopped ({0})</value>
-  </data>
-  <data name="Home_Services_HideResting" xml:space="preserve">
-    <value>Hide stopped</value>
-  </data>
   <data name="Home_Services_NoneRunning" xml:space="preserve">
     <value>Nothing is running. A project starts what it needs by itself.</value>
   </data>
@@ -3147,10 +3141,19 @@ Cloudflare's program is downloaded first, about 55 MB.</value>
   <data name="Home_Services_UsedBy" xml:space="preserve">
     <value>Used by {0}</value>
   </data>
-  <data name="Home_Services_UsedByMore" xml:space="preserve">
-    <value>Used by {0} and {1} more</value>
+  <data name="Home_Services_Versions" xml:space="preserve">
+    <value>{0} versions</value>
+  </data>
+  <data name="Home_Services_NamesMore" xml:space="preserve">
+    <value>{0} +{1}</value>
   </data>
   <data name="Home_Services_Unused" xml:space="preserve">
-    <value>No project uses this version</value>
+    <value>unused</value>
+  </data>
+  <data name="Home_Services_Older" xml:space="preserve">
+    <value>older</value>
+  </data>
+  <data name="Home_Services_Start" xml:space="preserve">
+    <value>Start {0} {1}</value>
   </data>
 </root>

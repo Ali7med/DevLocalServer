@@ -28,15 +28,20 @@ public sealed partial class HomeServiceItem(ServiceSubject subject, string packa
     /// <summary>The pages that show what is inside it, while it runs.</summary>
     public ObservableCollection<HomeServiceTool> Tools { get; } = [];
 
-    /// <summary>
-    /// Whether it was pressed since the page was opened. Such a row stays where it is, because the
-    /// next press is often on the same one.
-    /// </summary>
-    internal bool WasPressed { get; set; }
+    /// <summary>Whether a newer one of the same release line is installed beside it.</summary>
+    internal bool IsOlder { get; set; }
 
-    /// <summary>Whether it belongs among what is going on, and not among what is merely installed.</summary>
+    /// <summary>What its button says beside the version: whom it is for, or that it is for nobody.</summary>
+    [ObservableProperty]
+    private string restingNote = string.Empty;
+
+    /// <summary>What its button does, in full, for the pointer and for a screen reader.</summary>
+    [ObservableProperty]
+    private string startText = string.Empty;
+
+    /// <summary>Whether it has more to say than that it can be started.</summary>
     internal bool IsActive =>
-        IsRunning || TerminatedUnexpectedly || Indicator is ServiceIndicator.Settling || Failure.Length > 0 || WasPressed;
+        IsRunning || TerminatedUnexpectedly || Indicator is ServiceIndicator.Settling || Failure.Length > 0;
 
     [RelayCommand]
     private void ToggleInfo() => IsInfoOpen = !IsInfoOpen;
@@ -62,13 +67,27 @@ public sealed partial class HomeServiceItem(ServiceSubject subject, string packa
         ShowUses();
     }
 
-    /// <summary>Words it again, because "nobody uses it" is only said of a version that rests.</summary>
-    internal void ShowUses() => UsedBy =
-        _projects.Count > MostNames
-            ? Strings.Format(nameof(Strings.Home_Services_UsedByMore), string.Join(", ", _projects.Take(MostNames)), _projects.Count - MostNames)
-            : _projects.Count > 0
-                ? Strings.Format(nameof(Strings.Home_Services_UsedBy), string.Join(", ", _projects))
-                : _isAnyProject && !IsActive ? Strings.Home_Services_Unused : string.Empty;
+    private void ShowUses()
+    {
+        var names = _projects.Count > MostNames
+            ? Strings.Format(nameof(Strings.Home_Services_NamesMore), string.Join(", ", _projects.Take(MostNames)), _projects.Count - MostNames)
+            : string.Join(", ", _projects);
+
+        UsedBy = names.Length > 0 ? Strings.Format(nameof(Strings.Home_Services_UsedBy), names) : string.Empty;
+
+        // A button has room for one name. Whoever wants the others points at it.
+        RestingNote = _projects.Count switch
+        {
+            0 when IsOlder => Strings.Home_Services_Older,
+            0 => _isAnyProject ? Strings.Home_Services_Unused : string.Empty,
+            1 => _projects[0],
+            _ => Strings.Format(nameof(Strings.Home_Services_NamesMore), _projects[0], _projects.Count - 1),
+        };
+
+        StartText = string.Join(
+            Environment.NewLine,
+            new[] { Strings.Format(nameof(Strings.Home_Services_Start), PackageName, Version), PortText, UsedBy }.Where(line => line.Length > 0));
+    }
 
     internal void Offer(IReadOnlyList<WebTool> tools)
     {
