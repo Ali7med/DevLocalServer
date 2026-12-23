@@ -28,6 +28,7 @@ public sealed class WebToolSites : IWebToolSites
     private readonly IServiceEndpointSource _endpoints;
     private readonly IPackageIndexSource _catalog;
     private readonly IJsonFileStore _files;
+    private readonly IServiceRegistry _registry;
 
     public WebToolSites(
         IDeclaredToolSource tools,
@@ -36,7 +37,8 @@ public sealed class WebToolSites : IWebToolSites
         IPackageConfigurationStore configuration,
         IServiceEndpointSource endpoints,
         IPackageIndexSource catalog,
-        IJsonFileStore files)
+        IJsonFileStore files,
+        IServiceRegistry registry)
     {
         _tools = tools;
         _dependencies = dependencies;
@@ -45,6 +47,7 @@ public sealed class WebToolSites : IWebToolSites
         _endpoints = endpoints;
         _catalog = catalog;
         _files = files;
+        _registry = registry;
     }
 
     public async Task<IReadOnlyList<WebToolSite>> PrepareAsync(CancellationToken cancellationToken = default)
@@ -88,7 +91,10 @@ public sealed class WebToolSites : IWebToolSites
 
     private async Task WriteConnectionsAsync(DeclaredTool tool, CancellationToken cancellationToken)
     {
+        // One for each port. An update keeps the port, so the version before it has the same one, and
+        // only one of the two can be behind it: the one that is running, otherwise the newest.
         var connections = new List<Connection>();
+        var running = new HashSet<int>();
         var catalog = await _catalog.ReadAsync(cancellationToken).ConfigureAwait(false);
 
         foreach (var declared in tool.Connections)
@@ -102,7 +108,19 @@ public sealed class WebToolSites : IWebToolSites
 
                 if (_endpoints.Endpoints(declared.Database, subject.ConfigurationValues) is [{ } endpoint, ..])
                 {
-                    connections.Add(new Connection
+                    var known = connections.FindIndex(connection => connection.Port == endpoint.Port);
+
+                    if (known >= 0 && (!IsRunning(record) || running.Contains(endpoint.Port)))
+                    {
+                        continue;
+                    }
+
+                    if (IsRunning(record))
+                    {
+                        running.Add(endpoint.Port);
+                    }
+
+                    var connection = new Connection
                     {
                         Name = $"{name} {record.Version}",
                         Host = Loopback,
@@ -110,7 +128,16 @@ public sealed class WebToolSites : IWebToolSites
                         User = declared.User,
                         Open = declared.Open.Replace(
                             "{port}", endpoint.Port.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal),
-                    });
+                    };
+
+                    if (known >= 0)
+                    {
+                        connections[known] = connection;
+                    }
+                    else
+                    {
+                        connections.Add(connection);
+                    }
                 }
             }
         }
@@ -121,13 +148,27 @@ public sealed class WebToolSites : IWebToolSites
             .ConfigureAwait(false);
     }
 
-    /// <summary>The newest installed runtime the page declares it supports.</summary>
+    /// <summary>
+    /// The runtime for the page, of those it declares it supports: one that is running, then the
+    /// version the user made the default, then the newest.
+    /// </summary>
+    /// <remarks>
+    /// This is also written when the web server is started by itself, and nothing starts the runtime
+    /// then. Taking the newest sent both pages to a version that had been installed and never
+    /// started, while another one was running. Asked of the registry and not of the Service Manager,
+    /// which asks this class.
+    /// </remarks>
     private async Task<(ServiceSubject Subject, int Port)?> RuntimeAsync(
         PackageId tool,
         CancellationToken cancellationToken)
     {
+        (ServiceSubject, int)? chosen = null;
+        var chosenIsDefault = false;
+
         foreach (var requirement in _dependencies.Own(tool).Value?.Requires ?? [])
         {
+            var preferred = await _versions.DefaultVersionAsync(requirement.PackageId, cancellationToken).ConfigureAwait(false);
+
             foreach (var record in await _versions.InstalledAsync(requirement.PackageId, cancellationToken).ConfigureAwait(false))
             {
                 if (!PackageVersion.Satisfies(record.Version, requirement.Minimum, requirement.Maximum))
@@ -137,15 +178,31 @@ public sealed class WebToolSites : IWebToolSites
 
                 var subject = await SubjectAsync(record, cancellationToken).ConfigureAwait(false);
 
-                if (_endpoints.Endpoints(record.PackageId, subject.ConfigurationValues) is [{ } endpoint, ..])
+                if (_endpoints.Endpoints(record.PackageId, subject.ConfigurationValues) is not [{ } endpoint, ..])
+                {
+                    continue;
+                }
+
+                if (IsRunning(record))
                 {
                     return (subject, endpoint.Port);
+                }
+
+                var isDefault = string.Equals(record.Version, preferred, StringComparison.Ordinal);
+
+                if (chosen is null || (isDefault && !chosenIsDefault))
+                {
+                    chosen = (subject, endpoint.Port);
+                    chosenIsDefault = isDefault;
                 }
             }
         }
 
-        return null;
+        return chosen;
     }
+
+    private bool IsRunning(InstallationRecord record) =>
+        _registry.Query(ServiceName.Derive(record.PackageId, record.Version)).State == ServiceRunState.Running;
 
     private async Task<ServiceSubject> SubjectAsync(InstallationRecord record, CancellationToken cancellationToken)
     {

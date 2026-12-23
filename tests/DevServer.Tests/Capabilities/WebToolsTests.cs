@@ -17,6 +17,8 @@ public sealed class WebToolsTests
     private readonly FakeInstalledPackageStore _installed = new();
     private readonly FakePackageConfigurationStore _configuration = new();
     private readonly Files _files = new();
+    private readonly FakeServiceRegistry _registry = new();
+    private readonly FakeUserPathRegistry _path = new();
 
     private readonly FakeDeclaredDependencySource _dependencies = new FakeDeclaredDependencySource().Declaring(
         Id("page"),
@@ -35,11 +37,11 @@ public sealed class WebToolsTests
     }
 
     private VersionManagerModule Versions() =>
-        new(_installed, new FakeDeclaredRequirementSource(), new FakeUserPathRegistry());
+        new(_installed, new FakeDeclaredRequirementSource(), _path);
 
     private WebToolSites Sites() => new(
         new Page(), _dependencies, Versions(), _configuration, new PortIsTheEndpoint(),
-        new FakePackageIndexSource(), _files);
+        new FakePackageIndexSource(), _files, _registry);
 
     private WebTools Tools() => new(
         Sites(), new Page(), new WebServer(), new Publisher(() => _secure, () => _folders), _services, _installed, Versions(),
@@ -84,6 +86,30 @@ public sealed class WebToolsTests
         Assert.Contains("server=3310", content, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(null, "store 2.0")]
+    [InlineData("1.0", "store 1.0")]
+    [InlineData("2.0", "store 2.0")]
+    public async Task Two_versions_on_one_port_are_one_database_named_after_the_one_running(string? running, string name)
+    {
+        // What an update leaves behind: the new version on the port of the old one.
+        await InstallAsync("page", "1.0", port: null);
+        await InstallAsync("runtime", "8.4", "9000");
+        await InstallAsync("store", "1.0", "3308");
+        await InstallAsync("store", "2.0", "3308");
+
+        if (running is not null)
+        {
+            _registry.Seed(ServiceName.Derive(Id("store"), running), ServiceRunState.Running);
+        }
+
+        await Sites().PrepareAsync();
+
+        var (_, content) = Assert.Single(_files.Written);
+        Assert.Contains($"\"Name\":\"{name}\"", content, StringComparison.Ordinal);
+        Assert.Equal(2, content.Split("\"Port\":3308").Length);
+    }
+
     [Fact]
     public async Task The_page_runs_on_the_newest_runtime_it_supports()
     {
@@ -96,6 +122,34 @@ public sealed class WebToolsTests
 
         Assert.Equal("127.0.0.1:9002", site.Site.RuntimeAddress);
         Assert.Equal("page.localhost", site.Site.Host);
+    }
+
+    [Theory]
+    [InlineData(null, null, "9002")]
+    [InlineData("8.4", null, "9001")]
+    [InlineData(null, "8.4", "9001")]
+    [InlineData("8.5.9", "8.4", "9001")]
+    [InlineData("8.4", "9.0", "9001")]
+    public async Task A_runtime_that_is_running_comes_before_the_default_and_the_newest(
+        string? theDefault, string? running, string port)
+    {
+        // The web server is also started by itself, and then nothing starts the runtime.
+        await InstallAsync("page", "1.0", port: null);
+        await InstallAsync("runtime", "8.4", "9001");
+        await InstallAsync("runtime", "8.5.9", "9002");
+        await InstallAsync("runtime", "9.0", "9003");
+
+        if (theDefault is not null)
+        {
+            _path.Register((await _installed.GetAllAsync()).Single(record => record.Version == theDefault).InstallRoot);
+        }
+
+        if (running is not null)
+        {
+            _registry.Seed(ServiceName.Derive(Id("runtime"), running), ServiceRunState.Running);
+        }
+
+        Assert.Equal($"127.0.0.1:{port}", Assert.Single(await Sites().PrepareAsync()).Site.RuntimeAddress);
     }
 
     [Fact]
