@@ -38,7 +38,7 @@ public sealed class HomeViewModelTests
         return id.Value;
     }
 
-    private static PackageSummary Summary(
+    internal static PackageSummary Summary(
         string packageId,
         string name,
         PackageType type = PackageType.DatabaseServer) => new()
@@ -50,7 +50,7 @@ public sealed class HomeViewModelTests
             Versions = [],
         };
 
-    private static UpdateAvailability NoUpdate(string packageId) => new()
+    internal static UpdateAvailability NoUpdate(string packageId) => new()
     {
         PackageId = Id(packageId),
         Reason = UpdateAvailabilityReason.AlreadyNewest,
@@ -83,7 +83,7 @@ public sealed class HomeViewModelTests
         Newer = [],
     };
 
-    private static HomeViewModel Screen(
+    internal static HomeViewModel Screen(
         FakePackageIndexSource? catalog = null,
         FakeVersionManager? versions = null,
         FakePackageOperations? packages = null,
@@ -93,12 +93,16 @@ public sealed class HomeViewModelTests
         StartupReport? report = null,
         FakeDiskUsageReporter? diskUsage = null,
         FakeFixes? fixes = null,
-        ProjectsViewModel? projects = null) =>
+        ProjectsViewModel? projects = null,
+        FakeServiceUses? uses = null,
+        FakeWebTools? tools = null,
+        FakeDialogService? dialogs = null,
+        FakePackageConfigurationStore? configuration = null) =>
         new(
             catalog ?? new FakePackageIndexSource(),
             versions ?? new FakeVersionManager(),
             packages ?? new FakePackageOperations(),
-            new FakePackageConfigurationStore(),
+            configuration ?? new FakePackageConfigurationStore(),
             services ?? new FakeServiceOperations(),
             userPath ?? new FakeUserPathRegistry(),
             navigation ?? new FakeNavigationService(),
@@ -106,6 +110,9 @@ public sealed class HomeViewModelTests
             new OverviewPaths(),
             diskUsage ?? new FakeDiskUsageReporter(),
             fixes ?? new FakeFixes(),
+            uses ?? new FakeServiceUses(),
+            tools ?? new FakeWebTools(),
+            dialogs ?? new FakeDialogService(),
             projects ?? ProjectsViewModelTests.Screen(new FakeProjectOperations()),
             NullLogger<HomeViewModel>.Instance);
 

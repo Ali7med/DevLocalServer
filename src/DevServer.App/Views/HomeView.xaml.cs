@@ -1,4 +1,6 @@
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using DevServer.App.ViewModels;
 
 namespace DevServer.App.Views;
@@ -36,5 +38,17 @@ public partial class HomeView : UserControl
         };
 
         Unloaded += (_, _) => (DataContext as HomeViewModel)?.Detach();
+
+        // Only while somebody can see it: a window in the taskbar asks nothing.
+        var look = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(5) };
+        look.Tick += async (_, _) =>
+        {
+            if (DataContext is HomeViewModel viewModel && IsVisible && Window.GetWindow(this)?.WindowState is not (null or WindowState.Minimized))
+            {
+                await viewModel.LookAgainAsync().ConfigureAwait(true);
+            }
+        };
+        Loaded += (_, _) => look.Start();
+        Unloaded += (_, _) => look.Stop();
     }
 }

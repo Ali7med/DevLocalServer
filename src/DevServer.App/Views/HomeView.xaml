@@ -46,6 +46,21 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="WhenRunningTools" TargetType="ItemsControl">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Margin" Value="{StaticResource Space.TightGap}"/>
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsRunning}" Value="True"/>
+                        <Condition Binding="{Binding HasItems, RelativeSource={RelativeSource Self}}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible"/>
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="WhenRowNotices" TargetType="TextBlock" BasedOn="{StaticResource FieldLabel}">
             <Setter Property="Visibility" Value="Collapsed"/>
             <Style.Triggers>
@@ -209,6 +224,10 @@
                         <TextBlock Text="{Binding State}"
                                    Style="{StaticResource ServiceStateText}"
                                    Margin="{StaticResource Space.InlineGapWide}"/>
+                        <TextBlock Text="{Binding PortText, Mode=OneTime}"
+                                   Style="{StaticResource CaptionText}"
+                                   VerticalAlignment="Center"
+                                   Margin="{StaticResource Space.InlineGapWide}"/>
                     </StackPanel>
 
                     <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
@@ -221,7 +240,26 @@
                                Style="{StaticResource WhenImpaired}"
                                Margin="{StaticResource Space.TightGap}"/>
 
+                    <!-- Why it is here: the projects it is for, and the pages that show what is in it. -->
                     <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2">
+                        <TextBlock Text="{Binding UsedBy}" Style="{StaticResource ServiceNote}"/>
+                        <ItemsControl ItemsSource="{Binding Tools}"
+                                      Style="{StaticResource WhenRunningTools}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:HomeServiceTool}">
+                                    <Button Content="{Binding Text, Mode=OneTime}"
+                                            Command="{Binding DataContext.OpenToolCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{StaticResource LinkButton}"
+                                            Margin="{StaticResource Space.InlineGapEnd}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <TextBlock Text="{Binding Failure}" Style="{StaticResource ServiceFailure}"/>
                         <Button Style="{StaticResource FixButton}"/>
                     </StackPanel>
@@ -621,10 +659,14 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Grid.Column="0"
-                                           Text="{x:Static res:Strings.Home_Services_Heading}"
-                                           Style="{StaticResource CardHeading}"
-                                           VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Static res:Strings.Home_Services_Heading}"
+                                               Style="{StaticResource CardHeading}"/>
+                                    <TextBlock Text="{Binding RunningText}"
+                                               Style="{StaticResource CaptionText}"
+                                               VerticalAlignment="Center"
+                                               Margin="{StaticResource Space.InlineGapWide}"/>
+                                </StackPanel>
 
                                 <!--
                                     The trailing column of the section header, which is the
@@ -638,17 +680,76 @@
                                 <Button Grid.Column="1"
                                         Content="{x:Static res:Strings.Home_Services_StopAll}" pres:Glyph.Data="{StaticResource Icon.Stop}"
                                         Command="{Binding StopAllCommand}"
-                                        Style="{StaticResource DangerButton}"
                                         VerticalAlignment="Center"
-                                        Margin="{StaticResource Space.InlineGapWide}"/>
+                                        Margin="{StaticResource Space.InlineGapWide}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource DangerButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding AnyServiceRunning}" Value="False">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+
+                                <!-- In the same place, because it undoes the other. -->
+                                <Button Grid.Column="1"
+                                        Content="{x:Static res:Strings.Home_Services_StartAgain}" pres:Glyph.Data="{StaticResource Icon.Play}"
+                                        Command="{Binding StartAgainCommand}"
+                                        VerticalAlignment="Center"
+                                        Margin="{StaticResource Space.InlineGapWide}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasLastSet}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
                             </Grid>
 
                             <TextBlock Text="{x:Static res:Strings.Home_Services_Empty}"
                                        Style="{StaticResource WhenNoServices}"/>
 
-                            <ItemsControl ItemsSource="{Binding Services}"
+                            <TextBlock Text="{Binding RestingNotice}" Style="{StaticResource ServiceNote}"/>
+
+                            <ItemsControl ItemsSource="{Binding ActiveServices}"
                                           ItemTemplate="{StaticResource ServiceRow}"
                                           Margin="{StaticResource Space.ListInset}"/>
+
+                            <!-- What is installed and rests: other versions, mostly. -->
+                            <Button Content="{Binding RestingText}"
+                                    Command="{Binding ToggleRestingCommand}"
+                                    HorizontalAlignment="Left"
+                                    Margin="{StaticResource Space.BlockGap}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource LinkButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasResting}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <ItemsControl ItemsSource="{Binding RestingServices}"
+                                          ItemTemplate="{StaticResource ServiceRow}"
+                                          Margin="{StaticResource Space.ListInset}">
+                                <ItemsControl.Style>
+                                    <Style TargetType="ItemsControl">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsRestingOpen}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ItemsControl.Style>
+                            </ItemsControl>
                         </StackPanel>
                     </Border>
 

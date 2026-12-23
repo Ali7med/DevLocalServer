@@ -77,6 +77,9 @@ public sealed class ServiceManagerModule : IServiceOperations
     private readonly IClock _clock;
     private readonly ILogger<ServiceManagerModule> _log;
 
+    /// <summary>The starts whose unexpected end is in the log already.</summary>
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _saidGone = new(StringComparer.Ordinal);
+
     /// <summary>What this session started, keyed by the derived service name.</summary>
     private readonly ConcurrentDictionary<string, StartedService> _started =
         new(StringComparer.OrdinalIgnoreCase);
@@ -330,14 +333,19 @@ public sealed class ServiceManagerModule : IServiceOperations
             entry.IsRegistered &&
             entry.State is ServiceRunState.Stopped;
 
-        if (terminated)
+        // Once: a page that is open looks every few seconds.
+        if (terminated && (!_saidGone.TryGetValue(name.Value, out var said) || said != record!.At))
         {
+            _saidGone[name.Value] = record!.At;
             _log.LogWarning(
                 "Service {Service} for {Package} {Version} is no longer running and nothing stopped it",
                 name.Value,
                 subject.Installation.PackageId.Value,
                 subject.Installation.Version);
+        }
 
+        if (terminated)
+        {
             problems.Add(Problem.Error(ProblemCodes.ServiceTerminatedUnexpectedly, name.Value));
         }
 

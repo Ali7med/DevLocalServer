@@ -81,6 +81,9 @@ public sealed record ApplicationSettings
     /// <summary>Whether what pages show with dump() is caught (CR-72).</summary>
     public bool CatchDumps { get; init; }
 
+    /// <summary>The services that ran when the overview last looked (CR-82).</summary>
+    public IReadOnlyList<string> LastServices { get; init; } = [];
+
     /// <summary>The settings schema version this build writes.</summary>
     public const int CurrentSettingsVersion = 1;
 
@@ -114,6 +117,7 @@ public sealed record ApplicationSettings
         BackupsKept == other.BackupsKept &&
         BackupFolder == other.BackupFolder &&
         CatchDumps == other.CatchDumps &&
+        LastServices.SequenceEqual(other.LastServices, StringComparer.Ordinal) &&
         VisiblePackages.SequenceEqual(other.VisiblePackages, StringComparer.Ordinal);
 
     public override int GetHashCode()
@@ -131,7 +135,7 @@ public sealed record ApplicationSettings
         hash.Add(BackupFolder);
         hash.Add(CatchDumps);
 
-        foreach (var package in VisiblePackages)
+        foreach (var package in LastServices.Concat(VisiblePackages))
         {
             hash.Add(package, StringComparer.Ordinal);
         }

@@ -4581,6 +4581,22 @@ Node.js, and on Windows that is usually an evening.
 Mail does not go to Mailpit: this version of Laravel cannot send to a mail server yet. Behind HTTPS it writes its own full
 links with `http://` until the project trusts the web server (`trust_proxies`), which is the project's code.
 
+## CR-82 — Active services are the active ones
+
+Built 2026-12-23. The overview listed every installed version under "Active services". With two or three versions of
+each server, what runs was hard to find among what rests.
+
+- **Listed is what runs, what ended by itself, and what was pressed on this page.** The rest is one press away, with a
+  number. The first time, when nothing has run yet, all of it is open to choose from.
+- **A row says why it matters**: its port, the projects that are given this version, and for a database the pages that show
+  it. A resting version nobody is given says that too, which helps when old ones are to be removed.
+- **"Start again" brings back the last set**, after everything was stopped or the computer was turned off. It is what ran when the
+  page was opened or something was started, so whoever stops three one after the other gets three back.
+- **The page looks again every five seconds** while it can be seen, and draws only what changed. An unexpected end is written to
+  the log once and not at every look.
+
+CR-81 belongs to other work.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -5137,6 +5153,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-78** | **Commands that run with a Project.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-79** | **Node.js and other programs have an address.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-80** | **Laravel for Rust.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-82** | **Active services are the active ones.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

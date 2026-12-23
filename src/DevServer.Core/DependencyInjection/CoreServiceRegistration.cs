@@ -154,6 +154,7 @@ public static class CoreServiceRegistration
         // for by the Service Manager and opening them asks it in turn.
         services.TryAddSingleton<IWebToolSites, WebToolSites>();
         services.TryAddSingleton<IWebTools, WebTools>();
+        services.TryAddSingleton<IServiceUses, ServiceUses>();
 
         // CR-65. The databases inside the installed servers.
         services.TryAddSingleton<IDatabases, Databases>();

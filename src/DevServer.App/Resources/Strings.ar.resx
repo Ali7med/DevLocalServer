@@ -3048,4 +3048,31 @@ cloudflare.com/website-terms</value>
   <data name="NewProject_TakesLong" xml:space="preserve">
     <value>يحتاج هذا النوع من 5 إلى 10 دقائق ونحو 2 غيغابايت، لأن مكتباته تُنزَّل وتُترجَم على هذا الجهاز.</value>
   </data>
+  <data name="Home_Services_Running" xml:space="preserve">
+    <value>{0} تعمل</value>
+  </data>
+  <data name="Home_Services_ShowResting" xml:space="preserve">
+    <value>إظهار المتوقفة ({0})</value>
+  </data>
+  <data name="Home_Services_HideResting" xml:space="preserve">
+    <value>إخفاء المتوقفة</value>
+  </data>
+  <data name="Home_Services_NoneRunning" xml:space="preserve">
+    <value>لا شيء يعمل الآن. والمشروع يشغّل ما يحتاجه بنفسه.</value>
+  </data>
+  <data name="Home_Services_Last" xml:space="preserve">
+    <value>لا شيء يعمل الآن. آخر ما كان يعمل: {0}.</value>
+  </data>
+  <data name="Home_Services_StartAgain" xml:space="preserve">
+    <value>شغّلها من جديد</value>
+  </data>
+  <data name="Home_Services_UsedBy" xml:space="preserve">
+    <value>يستخدمها {0}</value>
+  </data>
+  <data name="Home_Services_UsedByMore" xml:space="preserve">
+    <value>يستخدمها {0} و{1} غيرها</value>
+  </data>
+  <data name="Home_Services_Unused" xml:space="preserve">
+    <value>لا يستخدم أي مشروع هذا الإصدار</value>
+  </data>
 </root>

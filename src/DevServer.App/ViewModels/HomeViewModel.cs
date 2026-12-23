@@ -108,6 +108,9 @@ public sealed partial class HomeViewModel : ObservableObject
     private readonly IDiskUsageReporter _diskUsage;
 
     private readonly IFixes _fixes;
+    private readonly IServiceUses _uses;
+    private readonly IWebTools _tools;
+    private readonly IDialogService _dialogs;
     private readonly ILogger<HomeViewModel> _log;
 
     /// <summary>Everything the modules answered about one installed Package, before it is a row.</summary>
@@ -133,6 +136,9 @@ public sealed partial class HomeViewModel : ObservableObject
         IAppPaths paths,
         IDiskUsageReporter diskUsage,
         IFixes fixes,
+        IServiceUses uses,
+        IWebTools tools,
+        IDialogService dialogs,
         ProjectsViewModel projectList,
         ILogger<HomeViewModel> log)
     {
@@ -149,6 +155,9 @@ public sealed partial class HomeViewModel : ObservableObject
         _paths = paths;
         _diskUsage = diskUsage;
         _fixes = fixes;
+        _uses = uses;
+        _tools = tools;
+        _dialogs = dialogs;
         _log = log;
         ProjectList = projectList;
         ProjectList.PropertyChanged += OnProjectsChanged;
@@ -256,7 +265,7 @@ public sealed partial class HomeViewModel : ObservableObject
         // A project was started or stopped here, and that is done to the servers below.
         if (e.PropertyName == nameof(ProjectsViewModel.IsBusy) && !ProjectList.IsBusy && IsIdle && HasLoaded)
         {
-            _ = RefreshServiceStatesAsync();
+            _ = FollowProjectsAsync();
         }
     }
 
@@ -285,6 +294,8 @@ public sealed partial class HomeViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(StartServiceCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopServiceCommand))]
     [NotifyCanExecuteChangedFor(nameof(FixCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StartAgainCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenToolCommand))]
     private bool isLoading;
 
     /// <summary>Whether a stop, or a change of which version resolves, is running right now.</summary>
@@ -300,6 +311,8 @@ public sealed partial class HomeViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(StartServiceCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopServiceCommand))]
     [NotifyCanExecuteChangedFor(nameof(FixCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StartAgainCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenToolCommand))]
     private bool isBusy;
 
     /// <summary>Whether a read has completed, whatever it found.</summary>
@@ -519,6 +532,8 @@ public sealed partial class HomeViewModel : ObservableObject
         HomeServiceItem item, string activity, bool shouldRun, Func<Task<ServiceReport>> control)
     {
         IsBusy = true;
+        item.WasPressed = true;
+        Arrange();
 
         try
         {
@@ -531,6 +546,12 @@ public sealed partial class HomeViewModel : ObservableObject
 
         // Every row, because one service can change what another one is missing (CR-40).
         await RefreshServiceStatesAsync().ConfigureAwait(true);
+
+        if (shouldRun)
+        {
+            await RememberAsync().ConfigureAwait(true);
+        }
+
         await ReadProjectsAsync().ConfigureAwait(true);
     }
 
@@ -604,7 +625,13 @@ public sealed partial class HomeViewModel : ObservableObject
         {
             foreach (var item in Services.Where(service => service.IsRunning).ToArray())
             {
-                item.Apply(await _services.StopAsync(item.Subject, cancellationToken).ConfigureAwait(true));
+                item.Take(await _services.StopAsync(item.Subject, cancellationToken).ConfigureAwait(true));
+            }
+
+            // All of them together are one press further on, as "Start again".
+            foreach (var item in Services)
+            {
+                item.WasPressed = false;
             }
         }
         catch (OperationCanceledException)
@@ -800,12 +827,14 @@ public sealed partial class HomeViewModel : ObservableObject
 
             var item = new HomeServiceItem(subjects[index], owners[index]);
 
-            item.Apply(report);
+            item.Take(report);
             Services.Add(item);
         }
 
         NothingInstalled = Tools.Count == 0;
         NothingControllable = Services.Count == 0;
+        Arrange();
+        await DescribeServicesAsync(cancellationToken).ConfigureAwait(true);
         HasLoaded = true;
         await OfferFixesAsync().ConfigureAwait(true);
     }
@@ -988,7 +1017,7 @@ public sealed partial class HomeViewModel : ObservableObject
 
             for (var index = 0; index < reports.Count && index < Services.Count; index++)
             {
-                Services[index].Apply(reports[index]);
+                Services[index].Take(reports[index]);
             }
 
             await OfferFixesAsync().ConfigureAwait(true);
@@ -1030,7 +1059,11 @@ public sealed partial class HomeViewModel : ObservableObject
     }
 
     /// <summary>Recomputes whether there is anything a stop could act on.</summary>
-    private void RefreshRunning() => AnyServiceRunning = Services.Any(service => service.IsRunning);
+    private void RefreshRunning()
+    {
+        AnyServiceRunning = Services.Any(service => service.IsRunning);
+        Arrange();
+    }
 
     /// <summary>Turns the reported conditions into distinct sentences.</summary>
     /// <remarks>
