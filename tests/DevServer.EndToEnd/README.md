@@ -20,6 +20,7 @@ dotnet run --project tests/DevServer.EndToEnd -- --cache D:\devserver-cache
 | `--sites` | The run for project addresses instead: PHP twice, nginx and Apache. See below. |
 | `--new <db>` | The run for new projects instead: Laravel and WordPress from nothing, on `mysql`, `mariadb` or `postgresql`. Needs the internet, and takes 5 to 10 minutes. |
 | `--databases` | The run for backups instead: a database on each of the three servers is saved, damaged, restored and scheduled. About 3 minutes. |
+| `--import <dir>` | The run for importing instead, from an unpacked portable XAMPP. It is copied first. The preparation takes a few minutes. |
 | `--keep` | Keep the root folder: logs, database files, settings. The packages are still removed. |
 
 It takes 15 to 25 seconds once the archives are in the cache. The first run also downloads about

@@ -55,13 +55,40 @@ internal static class ProjectSettingsText
         return quoted.Append('"').ToString();
     }
 
+    /// <summary>What the text says for these names. A comment and a name it does not have say nothing.</summary>
+    public static IReadOnlyDictionary<string, string> Read(string text, ProjectSettingsFormat format, IReadOnlyList<string> names)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var name in names)
+        {
+            var found = format == ProjectSettingsFormat.Env
+                ? Regex.Match(text, $@"^[ \t]*{Regex.Escape(name)}[ \t]*=[ \t]*(?<value>[^\r\n]*?)[ \t]*\r?$", RegexOptions.Multiline)
+                : DefineOf(text, name);
+
+            if (found.Success)
+            {
+                values[name] = Unquoted(found.Groups["value"].Value);
+            }
+        }
+
+        return values;
+    }
+
+    private static string Unquoted(string value) =>
+        value.Length > 1 && value[0] is '"' or '\'' && value.EndsWith(value[0])
+            ? Regex.Replace(value[1..^1], @"\\(.)", "$1")
+            : value;
+
+    private static Match DefineOf(string text, string name) => Regex.Match(
+        text,
+        $@"^[ \t]*define\(\s*(['""]){Regex.Escape(name)}\1\s*,\s*(?<value>'(?:[^'\\]|\\.)*'|""(?:[^""\\]|\\.)*""|[^)\r\n]*?)\s*\)\s*;",
+        RegexOptions.Multiline);
+
     private static string WriteDefine(string text, string name, string value, string line)
     {
         var escaped = value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("'", "\\'", StringComparison.Ordinal);
-        var there = Regex.Match(
-            text,
-            $@"^[ \t]*define\(\s*(['""]){Regex.Escape(name)}\1\s*,\s*(?<value>'(?:[^'\\]|\\.)*'|""(?:[^""\\]|\\.)*""|[^)\r\n]*?)\s*\)\s*;",
-            RegexOptions.Multiline);
+        var there = DefineOf(text, name);
 
         if (there.Success)
         {

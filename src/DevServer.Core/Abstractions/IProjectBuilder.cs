@@ -24,6 +24,21 @@ public interface IProjectBuilder
         IProgress<string>? activity = null,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Copies everything in one folder into another, and changes nothing in the first (CR-67).</summary>
+    /// <param name="activity">Told how much is copied.</param>
+    Task<OperationResult> CopyAsync(
+        string source,
+        string folder,
+        IProgress<string>? activity = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>What the settings file says for these names. Those it does not name are left out.</summary>
+    Task<IReadOnlyDictionary<string, string>> ReadSettingsAsync(
+        string folder,
+        ProjectSettingsFile file,
+        IReadOnlyList<string> names,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Writes these values into the settings file, and leaves the rest of it as it is.</summary>
     Task<OperationResult> WriteSettingsAsync(
         string folder,

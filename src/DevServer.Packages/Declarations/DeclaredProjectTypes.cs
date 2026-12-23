@@ -120,6 +120,7 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
             From = entry.From,
             Format = format,
             Values = entry.Values ?? NoValues,
+            Moved = entry.Moved ?? NoValues,
             Secrets = entry.Secrets ?? [],
             With = with,
         };
@@ -254,6 +255,7 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
         string? From,
         string? Format,
         IReadOnlyDictionary<string, string>? Values,
+        IReadOnlyDictionary<string, string>? Moved,
         IReadOnlyList<string>? Secrets,
         IReadOnlyList<PackageSettingsEntry>? With);
 

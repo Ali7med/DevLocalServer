@@ -280,6 +280,23 @@
 
         <DataTemplate x:Key="NoDetails"/>
 
+        <!-- One thing to bring over. The name is not the box's content, which would take a "_" for a shortcut. -->
+        <DataTemplate x:Key="ImportChoiceRow" DataType="{x:Type vm:ImportChoice}">
+            <CheckBox IsChecked="{Binding IsChosen, Mode=TwoWay}"
+                      IsEnabled="{Binding CanChoose, Mode=OneTime}"
+                      Style="{StaticResource FluentCheckBox}"
+                      Margin="{StaticResource Space.TightGap}"
+                      AutomationProperties.Name="{Binding Name, Mode=OneTime}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding Name, Mode=OneTime}" Style="{StaticResource BodyText}"/>
+                    <TextBlock Text="{Binding Detail, Mode=OneTime}"
+                               Style="{StaticResource CaptionText}"
+                               VerticalAlignment="Center"
+                               Margin="{StaticResource Space.InlineGapWide}"/>
+                </StackPanel>
+            </CheckBox>
+        </DataTemplate>
+
         <!-- One Project: what it is, what it is doing, where it answers and what can be done next. -->
         <DataTemplate x:Key="ProjectRow" DataType="{x:Type vm:ProjectListItem}">
             <Grid>
@@ -488,6 +505,168 @@
                 </StackPanel>
             </Border>
 
+            <!-- Bring projects from another tool (CR-67) -->
+            <Border DataContext="{Binding Import}">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource SectionCard}">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <TextBlock Text="{x:Static res:Strings.Import_Heading}"
+                               Style="{StaticResource CardHeading}"/>
+                    <TextBlock Text="{x:Static res:Strings.Import_Help}"
+                               Style="{StaticResource CaptionText}"
+                               Margin="{StaticResource Space.TightGap}"
+                               TextWrapping="Wrap"/>
+
+                    <StackPanel IsEnabled="{Binding CanEdit}">
+                        <ItemsControl ItemsSource="{Binding Sources}"
+                                      Focusable="False"
+                                      Margin="{StaticResource Space.ItemGap}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ImportSourceItem}">
+                                    <RadioButton Content="{Binding Name, Mode=OneTime}"
+                                                 ToolTip="{Binding Folder, Mode=OneTime}"
+                                                 GroupName="ImportSource"
+                                                 IsChecked="{Binding IsChosen, Mode=OneWay}"
+                                                 Command="{Binding DataContext.ChooseCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                 CommandParameter="{Binding}"
+                                                 Style="{StaticResource SegmentedOption}"
+                                                 Margin="{StaticResource Space.WrapItemGap}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="{x:Static res:Strings.Import_ChooseTool}"
+                                Command="{Binding ChooseToolFolderCommand}"
+                                Style="{StaticResource LinkButton}"
+                                HorizontalAlignment="Left"/>
+
+                        <StackPanel>
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasSource}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+
+                            <TextBlock Text="{x:Static res:Strings.Import_Sites}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource ControlLabel}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasSites}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ItemsControl ItemsSource="{Binding Sites}"
+                                          ItemTemplate="{StaticResource ImportChoiceRow}"
+                                          Focusable="False"/>
+
+                            <TextBlock Text="{x:Static res:Strings.Nav_Databases}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource ControlLabel}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasDatabases}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ItemsControl ItemsSource="{Binding Databases}"
+                                          ItemTemplate="{StaticResource ImportChoiceRow}"
+                                          Focusable="False"/>
+
+                            <TextBlock Text="{x:Static res:Strings.Import_Field_Parent}"
+                                       Style="{StaticResource ControlLabel}"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBox Text="{Binding Parent, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="{x:Static res:Strings.Import_Field_Parent}"
+                                         Style="{StaticResource FormInput}"/>
+                                <Button Content="{x:Static res:Strings.Projects_Browse}"
+                                        pres:Glyph.Data="{StaticResource Icon.Folder}"
+                                        Command="{Binding BrowseCommand}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Margin="{StaticResource Space.InlineGap}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Message}"
+                               Style="{StaticResource StatusLine}"
+                               Foreground="{DynamicResource WarningBrush}"/>
+
+                    <ItemsControl ItemsSource="{Binding Results}" Focusable="False" Margin="{StaticResource Space.StackGap}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Mode=OneTime}"
+                                           Style="{StaticResource BodyText}"
+                                           TextWrapping="Wrap"
+                                           Margin="{StaticResource Space.TightGap}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel Margin="{StaticResource Space.ItemGap}">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsWorking}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="{Binding Activity}"
+                                   Style="{StaticResource BodyText}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                        <ProgressBar Style="{StaticResource OperationProgress}"
+                                     IsIndeterminate="{Binding IsWorking, Mode=OneWay}"
+                                     Margin="{StaticResource Space.StackGap}"
+                                     AutomationProperties.Name="{Binding Activity}"/>
+                    </StackPanel>
+
+                    <StackPanel Style="{StaticResource ActionRow}">
+                        <Button Content="{x:Static res:Strings.Import_Start}"
+                                pres:Glyph.Data="{StaticResource Icon.Import}"
+                                Command="{Binding ImportCommand}"
+                                Style="{StaticResource PrimaryButton}"/>
+                        <Button Margin="{StaticResource Space.InlineGap}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                    <Setter Property="Content" Value="{x:Static res:Strings.Common_Close}"/>
+                                    <Setter Property="Command" Value="{Binding CloseCommand}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsWorking}" Value="True">
+                                            <Setter Property="Content" Value="{x:Static res:Strings.Common_Cancel}"/>
+                                            <Setter Property="Command" Value="{Binding ImportCancelCommand}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <!-- Add a project -->
             <Border>
                 <Border.Style>
@@ -575,6 +754,7 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0"
                                    Text="{Binding Summary}"
@@ -611,6 +791,22 @@
                                     <Setter Property="Visibility" Value="Visible"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsAdding}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Grid.Column="4"
+                                Content="{x:Static res:Strings.Import_Open}"
+                                pres:Glyph.Data="{StaticResource Icon.Import}"
+                                Command="{Binding ShowImportCommand}"
+                                Margin="{StaticResource Space.InlineGap}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Import.IsOpen}" Value="True">
                                             <Setter Property="Visibility" Value="Collapsed"/>
                                         </DataTrigger>
                                     </Style.Triggers>

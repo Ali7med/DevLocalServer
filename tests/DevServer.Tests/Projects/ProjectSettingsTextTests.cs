@@ -64,6 +64,17 @@ public sealed class ProjectSettingsTextTests
     }
 
     [Fact]
+    public void Values_are_read_back_as_they_are_meant()
+    {
+        Assert.Equal(
+            new Dictionary<string, string> { ["A"] = "shop", ["B"] = "a b", ["C"] = "it's" },
+            ProjectSettingsText.Read("A=shop \r\n#D=no\r\nB=\"a b\"\r\nC='it\\'s'\r\n", ProjectSettingsFormat.Env, ["A", "B", "C", "D", "E"]));
+        Assert.Equal(
+            new Dictionary<string, string> { ["DB_NAME"] = "it's", ["DB_HOST"] = "localhost" },
+            ProjectSettingsText.Read("define( 'DB_NAME', 'it\\'s' );\n// define('X','y');\ndefine(\"DB_HOST\",\"localhost\");", ProjectSettingsFormat.Defines, ["DB_NAME", "DB_HOST", "X"]));
+    }
+
+    [Fact]
     public void A_quote_in_a_constant_cannot_end_it() =>
         Assert.Equal("define( 'A', 'it\\'s \\\\ $1' );", Defines("define( 'A', '' );", "A", "it's \\ $1"));
 }

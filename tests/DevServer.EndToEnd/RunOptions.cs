@@ -1,7 +1,7 @@
 namespace DevServer.EndToEnd;
 
 /// <summary>What the command line asked for.</summary>
-internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases)
+internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases, string? Import)
 {
     public const string Usage =
         """
@@ -17,6 +17,8 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
           --new <db>     Make a new Laravel and a new WordPress project instead, with their
                          databases in mysql, mariadb or postgresql.
           --databases    Back up and restore a database of each server instead.
+          --import <dir> Bring sites and databases from this XAMPP folder instead. It is copied
+                         first and never changed.
         """;
 
     /// <summary>Reads the arguments, or returns null and says what is wrong with them.</summary>
@@ -28,6 +30,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
         var sites = false;
         string? newProjects = null;
         var databases = false;
+        string? import = null;
         error = string.Empty;
 
         for (var index = 0; index < args.Length; index++)
@@ -42,12 +45,16 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
                     sites = true;
                     break;
 
-                case "--root" or "--cache" or "--new" when index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal):
+                case "--root" or "--cache" or "--new" or "--import" when index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal):
                     error = $"{args[index]} needs a value.";
                     return null;
 
                 case "--databases":
                     databases = true;
+                    break;
+
+                case "--import":
+                    import = Path.GetFullPath(args[++index]);
                     break;
 
                 case "--new":
@@ -77,7 +84,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
             return null;
         }
 
-        return new RunOptions(root, cache, keep, sites, newProjects, databases);
+        return new RunOptions(root, cache, keep, sites, newProjects, databases, import);
     }
 
     private static bool IsInside(string path, string folder)

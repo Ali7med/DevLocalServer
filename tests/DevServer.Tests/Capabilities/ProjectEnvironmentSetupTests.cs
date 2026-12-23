@@ -98,6 +98,24 @@ public sealed class ProjectEnvironmentSetupTests
     }
 
     [Fact]
+    public async Task A_server_that_already_holds_the_projects_data_is_taken_even_where_another_would_do()
+    {
+        Install("runtime", "8.5");
+        Install("server-a", "1.0");
+        Install("server-b", "2.0", "1.9");
+        Have("With the other", ("runtime", "8.5"), ("server-a", "1.0"));
+        var project = await RegisterAsync("site");
+
+        var result = await Setup().SetUpAsync(project, new SuppliedPackage { PackageId = Id("server-b"), Version = "1.9" });
+
+        Assert.NotEqual("With the other", result.Value!.EnvironmentName);
+        var assigned = (await _projects.AssignedEnvironmentAsync(project)).Value;
+        var environment = (await _environments.ListAsync()).Single(candidate => candidate.Id == assigned);
+        Assert.Contains(environment.Supplies, supplied => supplied.PackageId == Id("server-b") && supplied.Version == "1.9");
+        Assert.DoesNotContain(environment.Supplies, supplied => supplied.PackageId == Id("server-a"));
+    }
+
+    [Fact]
     public async Task The_smallest_fitting_environment_is_chosen_because_everything_in_it_is_started()
     {
         Install("runtime", "8.5");

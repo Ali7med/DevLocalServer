@@ -597,4 +597,29 @@ public static class Strings
     public static string Databases_Delete_Message => Get(nameof(Databases_Delete_Message));
     public static string Databases_DeleteFailed => Get(nameof(Databases_DeleteFailed));
     public static string Databases_LoadFailed => Get(nameof(Databases_LoadFailed));
+
+    public static string Import_Open => Get(nameof(Import_Open));
+    public static string Import_Heading => Get(nameof(Import_Heading));
+    public static string Import_Help => Get(nameof(Import_Help));
+    public static string Import_Looking => Get(nameof(Import_Looking));
+    public static string Import_NoneFound => Get(nameof(Import_NoneFound));
+    public static string Import_ChooseTool => Get(nameof(Import_ChooseTool));
+    public static string Import_Tool_Title => Get(nameof(Import_Tool_Title));
+    public static string Import_NotATool => Get(nameof(Import_NotATool));
+    public static string Import_Sites => Get(nameof(Import_Sites));
+    public static string Import_SiteUnknown => Get(nameof(Import_SiteUnknown));
+    public static string Import_Field_Parent => Get(nameof(Import_Field_Parent));
+    public static string Import_Parent_Title => Get(nameof(Import_Parent_Title));
+    public static string Import_Start => Get(nameof(Import_Start));
+    public static string Import_Working => Get(nameof(Import_Working));
+    public static string Import_Stage_Reading => Get(nameof(Import_Stage_Reading));
+    public static string Import_Stage_Database => Get(nameof(Import_Stage_Database));
+    public static string Import_Stage_Site => Get(nameof(Import_Stage_Site));
+    public static string Import_Stage_SiteFiles => Get(nameof(Import_Stage_SiteFiles));
+    public static string Import_NeedsServer => Get(nameof(Import_NeedsServer));
+    public static string Import_SiteDone => Get(nameof(Import_SiteDone));
+    public static string Import_SiteDoneCheck => Get(nameof(Import_SiteDoneCheck));
+    public static string Import_DatabaseDone => Get(nameof(Import_DatabaseDone));
+    public static string Import_ItemFailed => Get(nameof(Import_ItemFailed));
+    public static string Import_Failed => Get(nameof(Import_Failed));
 }

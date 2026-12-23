@@ -2546,4 +2546,88 @@
   <data name="Problem_DatabaseBackupNotDeleted" xml:space="preserve">
     <value>تعذّر حذف ملف النسخة.</value>
   </data>
+  <data name="Problem_ImportToolRunning" xml:space="preserve">
+    <value>خادم قواعد البيانات في البرنامج الآخر ما زال يعمل. أوقف MySQL هناك ثم حاول مجدداً.</value>
+  </data>
+  <data name="Problem_ImportNoSpace" xml:space="preserve">
+    <value>لا توجد مساحة كافية لنسخ قواعد البيانات.</value>
+  </data>
+  <data name="Problem_ImportNotReadable" xml:space="preserve">
+    <value>تعذّر فتح قواعد البيانات. السبب موجود في سجل DevServer.</value>
+  </data>
+  <data name="Problem_ImportCopyFailed" xml:space="preserve">
+    <value>تعذّر نسخ الملفات بالكامل. السبب موجود في سجل DevServer.</value>
+  </data>
+  <data name="Import_Open" xml:space="preserve">
+    <value>استيراد</value>
+  </data>
+  <data name="Import_Heading" xml:space="preserve">
+    <value>انقل مشاريعك من برنامج آخر</value>
+  </data>
+  <data name="Import_Help" xml:space="preserve">
+    <value>من XAMPP أو Laragon. يُنسخ كل شيء، ولا يتغيّر أي شيء في البرنامج الآخر.</value>
+  </data>
+  <data name="Import_Looking" xml:space="preserve">
+    <value>جارٍ البحث عن برامج أخرى…</value>
+  </data>
+  <data name="Import_NoneFound" xml:space="preserve">
+    <value>لم يُعثر على XAMPP أو Laragon في أماكنهما المعتادة. إن كان لديك أحدهما فاختر مجلده.</value>
+  </data>
+  <data name="Import_ChooseTool" xml:space="preserve">
+    <value>اختر مجلده بنفسك</value>
+  </data>
+  <data name="Import_Tool_Title" xml:space="preserve">
+    <value>اختر مجلد XAMPP أو Laragon</value>
+  </data>
+  <data name="Import_NotATool" xml:space="preserve">
+    <value>هذا المجلد ليس XAMPP ولا Laragon. اختر المجلد الذي يحتوي على «htdocs» أو «www».</value>
+  </data>
+  <data name="Import_Sites" xml:space="preserve">
+    <value>المواقع</value>
+  </data>
+  <data name="Import_SiteUnknown" xml:space="preserve">
+    <value>ليس من أنواع المشاريع التي يعرفها DevServer</value>
+  </data>
+  <data name="Import_Field_Parent" xml:space="preserve">
+    <value>نسخ المواقع إلى</value>
+  </data>
+  <data name="Import_Parent_Title" xml:space="preserve">
+    <value>اختر مكان المواقع</value>
+  </data>
+  <data name="Import_Start" xml:space="preserve">
+    <value>استيراد</value>
+  </data>
+  <data name="Import_Working" xml:space="preserve">
+    <value>جارٍ العمل…</value>
+  </data>
+  <data name="Import_Stage_Reading" xml:space="preserve">
+    <value>جارٍ نسخ قواعد بياناته لقراءتها بأمان…</value>
+  </data>
+  <data name="Import_Stage_Database" xml:space="preserve">
+    <value>جارٍ نقل قاعدة البيانات {0}…</value>
+  </data>
+  <data name="Import_Stage_Site" xml:space="preserve">
+    <value>جارٍ نسخ {0}…</value>
+  </data>
+  <data name="Import_Stage_SiteFiles" xml:space="preserve">
+    <value>جارٍ نسخ {0}: ‏{1} ملف…</value>
+  </data>
+  <data name="Import_NeedsServer" xml:space="preserve">
+    <value>تحتاج قواعد البيانات إلى خادم تُنقل إليه. ثبّت {0} من صفحة الحزم، أو استورد المواقع وحدها.</value>
+  </data>
+  <data name="Import_SiteDone" xml:space="preserve">
+    <value>نُسخ {0} وهو يستخدم قاعدة بياناته الجديدة.</value>
+  </data>
+  <data name="Import_SiteDoneCheck" xml:space="preserve">
+    <value>نُسخ {0}. إن كان يستخدم قاعدة بيانات فتحقق من المنفذ في إعداداته.</value>
+  </data>
+  <data name="Import_DatabaseDone" xml:space="preserve">
+    <value>قاعدة البيانات {0} أصبحت {1} على {2}.</value>
+  </data>
+  <data name="Import_ItemFailed" xml:space="preserve">
+    <value>لم يُستورد {0}. {1}</value>
+  </data>
+  <data name="Import_Failed" xml:space="preserve">
+    <value>لم يكتمل الاستيراد. السبب موجود في سجل DevServer.</value>
+  </data>
 </root>

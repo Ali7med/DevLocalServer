@@ -114,6 +114,7 @@ public static class InfrastructureServiceRegistration
         // CR-65. What making a new Project does on disk.
         services.TryAddSingleton<IDatabaseCommands, Databases.DatabaseCommands>();
         services.TryAddSingleton<IProjectBuilder, ProjectBuilder>();
+        services.TryAddSingleton<IOtherToolReader, OtherToolReader>();
         services.TryAddSingleton<IDatabaseBackupFiles, Databases.DatabaseBackupFiles>();
 
         // CR-53. Writes the Projects' sites into a web server's settings.

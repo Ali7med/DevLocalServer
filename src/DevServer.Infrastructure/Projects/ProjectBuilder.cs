@@ -418,6 +418,85 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
         }
     }
 
+    /// <inheritdoc />
+    public Task<OperationResult> CopyAsync(
+        string source,
+        string folder,
+        IProgress<string>? activity = null,
+        CancellationToken cancellationToken = default) => Task.Run(() =>
+    {
+        const int Every = 200;
+
+        try
+        {
+            var copied = 0;
+            var from = new DirectoryInfo(source);
+
+            // A link is left out: what it points to is not in the folder, and may be the folder itself.
+            foreach (var entry in from.EnumerateFileSystemInfos("*", new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+            }))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var target = Path.Combine(folder, Path.GetRelativePath(from.FullName, entry.FullName));
+
+                if (entry is not FileInfo file)
+                {
+                    Directory.CreateDirectory(target);
+                    continue;
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                file.CopyTo(target);
+
+                if (++copied % Every == 0)
+                {
+                    activity?.Report(copied.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                }
+            }
+
+            return OperationResult.Success();
+        }
+        catch (OperationCanceledException)
+        {
+            return OperationResult.Cancelled();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogError(ex, "{Source} could not be copied", source);
+            return OperationResult.Failure(Problem.Error(ProblemCodes.ImportCopyFailed, detail: ex.Message));
+        }
+    }, CancellationToken.None);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<string, string>> ReadSettingsAsync(
+        string folder,
+        ProjectSettingsFile file,
+        IReadOnlyList<string> names,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        return Task.Run<IReadOnlyDictionary<string, string>>(() =>
+        {
+            try
+            {
+                var path = Path.Combine(folder, file.File);
+                return File.Exists(path)
+                    ? ProjectSettingsText.Read(File.ReadAllText(path), file.Format, names)
+                    : new Dictionary<string, string>(StringComparer.Ordinal);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log.LogWarning(ex, "{File} in {Folder} could not be read", file.File, folder);
+                return new Dictionary<string, string>(StringComparer.Ordinal);
+            }
+        }, cancellationToken);
+    }
+
     private static void Stop(Process process)
     {
         try

@@ -34,6 +34,14 @@ internal sealed class FakeProjectBuilder : IProjectBuilder
         return Task.FromResult(cancellationToken.IsCancellationRequested ? OperationResult.Cancelled() : Done(name));
     }
 
+    public Task<OperationResult> CopyAsync(
+        string source, string folder, IProgress<string>? activity = null, CancellationToken cancellationToken = default) => Task.FromResult(Done("copy"));
+
+    public Task<IReadOnlyDictionary<string, string>> ReadSettingsAsync(
+        string folder, ProjectSettingsFile file, IReadOnlyList<string> names, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyDictionary<string, string>>(
+            new Dictionary<string, string>());
+
     public Task<OperationResult> WriteSettingsAsync(
         string folder, ProjectSettingsFile file, IReadOnlyDictionary<string, string> values, CancellationToken cancellationToken = default)
     {

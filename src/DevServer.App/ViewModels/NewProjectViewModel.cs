@@ -96,11 +96,14 @@ public sealed partial class NewProjectViewModel : ObservableObject
 
         if (Parent.Length == 0)
         {
-            Parent = _settings.Current.ProjectsFolder is { Length: > 0 } last
-                ? last
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), DefaultFolder);
+            Parent = UsualFolder(_settings);
         }
     }
+
+    /// <summary>Where the last Project went, or a folder of the user's own before there is one.</summary>
+    internal static string UsualFolder(IApplicationSettingsService settings) => settings.Current.ProjectsFolder is { Length: > 0 } last
+        ? last
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), DefaultFolder);
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private void Close()

@@ -61,6 +61,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         ITerminalService terminal,
         IDialogService dialogs,
         NewProjectViewModel newProject,
+        ImportViewModel import,
         ILogger<ProjectsViewModel> log)
     {
         _projects = projects;
@@ -74,6 +75,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
 
         New = newProject;
         New.Created += async (_, made) => await ShowNewAsync(made).ConfigureAwait(true);
+        Import = import;
+        Import.Imported += async (_, _) => await LoadAsync(CancellationToken.None).ConfigureAwait(true);
 
         Title = Strings.Projects_Title;
         Description = Strings.Projects_Description;
@@ -81,6 +84,9 @@ public sealed partial class ProjectsViewModel : ObservableObject
 
     /// <summary>The form that makes a Project from nothing.</summary>
     public NewProjectViewModel New { get; }
+
+    /// <summary>The form that brings Projects over from another tool.</summary>
+    public ImportViewModel Import { get; }
 
     public string Title { get; }
 
@@ -685,20 +691,38 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [RelayCommand]
     private void ShowAdding()
     {
-        if (New.CloseCommand.CanExecute(null))
-        {
-            New.CloseCommand.Execute(null);
-        }
-
+        CloseForms();
         IsAdding = true;
     }
 
     [RelayCommand]
     private Task ShowNewAsync()
     {
+        CloseForms();
+        return New.OpenCommand.ExecuteAsync(null);
+    }
+
+    [RelayCommand]
+    private Task ShowImportAsync()
+    {
+        CloseForms();
+        return Import.OpenCommand.ExecuteAsync(null);
+    }
+
+    /// <summary>One form at a time. One that is at work stays, because its progress is in it.</summary>
+    private void CloseForms()
+    {
         CancelAdding();
 
-        return New.OpenCommand.ExecuteAsync(null);
+        if (New.CloseCommand.CanExecute(null))
+        {
+            New.CloseCommand.Execute(null);
+        }
+
+        if (Import.CloseCommand.CanExecute(null))
+        {
+            Import.CloseCommand.Execute(null);
+        }
     }
 
     /// <summary>Puts a Project that was just made on the list, starts it and opens it in the browser.</summary>

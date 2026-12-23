@@ -53,6 +53,10 @@ public sealed record ProjectSettingsFile
     public IReadOnlyDictionary<string, string> Values { get; init; } =
         new Dictionary<string, string>(StringComparer.Ordinal);
 
+    /// <summary>Written instead of <see cref="Values"/> for a Project that was used elsewhere (CR-67).</summary>
+    public IReadOnlyDictionary<string, string> Moved { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
     /// <summary>Names that get a random text of their own.</summary>
     public IReadOnlyList<string> Secrets { get; init; } = [];
 

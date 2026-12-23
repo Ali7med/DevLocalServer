@@ -1,4 +1,5 @@
 using DevServer.Core.Domain;
+using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Results;
 
 namespace DevServer.Core.Abstractions;
@@ -12,6 +13,15 @@ public interface IProjectEnvironmentSetup
     /// </summary>
     Task<OperationResult<ProjectEnvironmentOutcome>> SetUpAsync(
         ProjectId projectId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The same, with this Package where any of its kind would do. For a Project whose data is already
+    /// on one of the installed servers (CR-67).
+    /// </summary>
+    Task<OperationResult<ProjectEnvironmentOutcome>> SetUpAsync(
+        ProjectId projectId,
+        SuppliedPackage chosen,
         CancellationToken cancellationToken = default);
 
     /// <summary>The runtime of the Project's Environment and the versions it could use, or null (CR-60).</summary>

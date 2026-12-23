@@ -193,6 +193,9 @@ public sealed class ProjectCreatorTests
             return OperationResult<ProjectEnvironmentOutcome>.Success(new ProjectEnvironmentOutcome { EnvironmentName = "All" });
         }
 
+        public Task<OperationResult<ProjectEnvironmentOutcome>> SetUpAsync(
+            ProjectId projectId, SuppliedPackage chosen, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         public Task<ProjectRuntime?> RuntimeAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
             Task.FromResult<ProjectRuntime?>(null);
 

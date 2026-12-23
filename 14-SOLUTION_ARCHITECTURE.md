@@ -4256,6 +4256,31 @@ shown under the version that replaced it.
 
 **A server whose account was given a password is not backed up**, and says so on its page.
 
+## CR-67 — Sites and databases are brought over from XAMPP and Laragon
+
+Built 2026-12-23, on the owner's instruction (`22`, 2.1).
+
+**The other tool is only read.** Its sites are copied, and used from the copy. Its databases are read by
+its own server, on a copy of its data: opened in place, even to read, they would be changed. While its
+server runs the import is refused, because files copied in the middle of a write do not belong together.
+
+**The copy asks for no password and listens on no network**, only on a pipe with a random name. The user's
+old password may be lost, and the files are the user's anyway. The copy is deleted at the end, and at the
+next import if the application was ended in the middle.
+
+**A site is told where its database is now** when it is of a kind whose settings are known: Laravel and
+WordPress. Its name, its keys and its mail are the user's and stay. WordPress gets its new address in its
+settings file; links that somebody typed into an article still name the old one, and that is not said to
+be done.
+
+**One that fails does not stop the others**, and is named with its reason. A name that is taken gets a
+number, so nothing the user already has here is replaced. Half a database is removed.
+
+**Which tools, and where they keep things, is content** (`ProjectTypes.json`, `tools`).
+
+**Nobody connects before the server says it is ready.** MariaDB 10.4, which XAMPP brings, ends when it is
+spoken to while it starts.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -4798,6 +4823,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-61** | **A service is controlled on its own row, on Home too.** **ANSWERED by the owner 2026-12-23 and built** | No — answered | — |
 | **CR-65** | **A new Laravel or WordPress project in one step.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-66** | **Databases are backed up on a schedule and restored.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-67** | **Sites and databases are brought over from XAMPP and Laragon.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

@@ -4462,3 +4462,21 @@ schedule made what was missing, once. It is now part of the end-to-end run (`--d
 **CR-65 on MySQL too:** a new Laravel and a new WordPress project, 32 checks.
 
 **Not proven:** the page in the application's own window, and a schedule left alone for days.
+
+---
+
+# 2026-12-23 — projects from XAMPP and Laragon
+
+**Decision:** CR-67 · **Suite:** 2129/2129, 0 warnings · **Roadmap:** `22`, 2.1
+
+**Proven with the official XAMPP 8.2.12** and its own MariaDB 10.4: a finished WordPress and a database
+with a view, a procedure, an old table type and Arabic text came over in 38 seconds. The site answered at
+its new address with its own title, and not one file of XAMPP had changed. It is part of the end-to-end
+run (`--import`).
+
+**Laragon was proven with a folder laid out as Laragon lays it out**, around a real MySQL 8.4. The
+application itself is an installer and was not run.
+
+**Found on the way:** MariaDB 10.4 ends when somebody connects while it starts.
+
+**Not proven:** the form in the application's own window, and a real Laragon.

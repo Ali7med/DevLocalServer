@@ -50,8 +50,8 @@ public sealed class ProjectSettings : IProjectSettings
     /// <inheritdoc />
     public async Task<OperationResult> WriteAsync(
         ProjectId projectId,
-        string? database,
-        bool withSecrets,
+        ProjectDatabase? database,
+        ProjectSettingsUse use,
         CancellationToken cancellationToken = default)
     {
         var project = await _projects.GetAsync(projectId, cancellationToken).ConfigureAwait(false);
@@ -81,37 +81,42 @@ public sealed class ProjectSettings : IProjectSettings
             ? (await _environments.GetAsync(id, cancellationToken).ConfigureAwait(false)).Value
             : null;
 
-        foreach (var supplied in environment?.Supplies ?? [])
+        // Of a Project that was used elsewhere only the database is set: its mail is the user's.
+        foreach (var supplied in use == ProjectSettingsUse.New ? environment?.Supplies ?? [] : [])
         {
-            if (await _databases.ServerAsync(supplied.PackageId, supplied.Version, cancellationToken).ConfigureAwait(false) is { } server)
+            if (await _databases.ServerAsync(supplied.PackageId, supplied.Version, cancellationToken).ConfigureAwait(false) is null)
             {
-                // Without a database of its own the Project keeps the one its file already names.
-                if (database is null)
-                {
-                    continue;
-                }
-
-                values["database"] = database;
-                values["user"] = server.Declared.User;
-            }
-
-            var subject = await ServiceSubjectFactory
-                .ResolveAsync(supplied.PackageId, supplied.Version, _versions, _configuration, Component, cancellationToken)
-                .ConfigureAwait(false);
-
-            if (subject.Value is { } resolved)
-            {
-                packages.Add((supplied.PackageId, resolved.ConfigurationValues));
+                await AddAsync(supplied.PackageId, supplied.Version).ConfigureAwait(false);
             }
         }
 
-        var written = new Dictionary<string, string>(ProjectSettingsValues.Of(file, values, packages), StringComparer.Ordinal);
+        if (database is not null &&
+            await _databases.ServerAsync(database.Package, database.Version, cancellationToken).ConfigureAwait(false) is { } server)
+        {
+            values["database"] = database.Name;
+            values["user"] = server.Declared.User;
+            await AddAsync(database.Package, database.Version).ConfigureAwait(false);
+        }
 
-        foreach (var secret in withSecrets ? file.Secrets : [])
+        var written = new Dictionary<string, string>(ProjectSettingsValues.Of(file, use == ProjectSettingsUse.Moved ? file.Moved : file.Values, values, packages), StringComparer.Ordinal);
+
+        foreach (var secret in use == ProjectSettingsUse.New ? file.Secrets : [])
         {
             written[secret] = RandomNumberGenerator.GetString(SecretLetters, SecretLength);
         }
 
         return await _builder.WriteSettingsAsync(known.Location, file, written, cancellationToken).ConfigureAwait(false);
+
+        async Task AddAsync(PackageId package, string version)
+        {
+            var subject = await ServiceSubjectFactory
+                .ResolveAsync(package, version, _versions, _configuration, Component, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (subject.Value is { } resolved)
+            {
+                packages.Add((package, resolved.ConfigurationValues));
+            }
+        }
     }
 }

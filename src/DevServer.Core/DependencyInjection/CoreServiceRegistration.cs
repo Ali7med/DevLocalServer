@@ -152,6 +152,9 @@ public static class CoreServiceRegistration
         services.TryAddSingleton<IDatabases, Databases>();
         services.TryAddSingleton<IProjectSettings, ProjectSettings>();
 
+        // CR-67. Sites and databases from another tool.
+        services.TryAddSingleton<IProjectImporter, ProjectImporter>();
+
         // CR-66. Copies of them, made on request and on a schedule.
         services.TryAddSingleton<IDatabaseBackups, DatabaseBackups>();
         services.TryAddSingleton<IProjectCreator, ProjectCreator>();

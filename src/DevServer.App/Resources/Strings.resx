@@ -2629,4 +2629,88 @@
   <data name="Problem_DatabaseBackupNotDeleted" xml:space="preserve">
     <value>The backup file could not be deleted.</value>
   </data>
+  <data name="Problem_ImportToolRunning" xml:space="preserve">
+    <value>Its database server is still running. Stop MySQL in the other program, then try again.</value>
+  </data>
+  <data name="Problem_ImportNoSpace" xml:space="preserve">
+    <value>There is not enough free space for a copy of its databases.</value>
+  </data>
+  <data name="Problem_ImportNotReadable" xml:space="preserve">
+    <value>Its databases could not be opened. The reason is in the DevServer log.</value>
+  </data>
+  <data name="Problem_ImportCopyFailed" xml:space="preserve">
+    <value>The files could not be copied completely. The reason is in the DevServer log.</value>
+  </data>
+  <data name="Import_Open" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="Import_Heading" xml:space="preserve">
+    <value>Bring your projects from another tool</value>
+  </data>
+  <data name="Import_Help" xml:space="preserve">
+    <value>From XAMPP or Laragon. Everything is copied, and nothing in the other tool is changed.</value>
+  </data>
+  <data name="Import_Looking" xml:space="preserve">
+    <value>Looking for other tools…</value>
+  </data>
+  <data name="Import_NoneFound" xml:space="preserve">
+    <value>XAMPP and Laragon were not found in their usual places. If you have one, choose its folder.</value>
+  </data>
+  <data name="Import_ChooseTool" xml:space="preserve">
+    <value>Choose its folder yourself</value>
+  </data>
+  <data name="Import_Tool_Title" xml:space="preserve">
+    <value>Choose the folder of XAMPP or Laragon</value>
+  </data>
+  <data name="Import_NotATool" xml:space="preserve">
+    <value>That folder is neither XAMPP nor Laragon. Choose the one that holds "htdocs" or "www".</value>
+  </data>
+  <data name="Import_Sites" xml:space="preserve">
+    <value>Sites</value>
+  </data>
+  <data name="Import_SiteUnknown" xml:space="preserve">
+    <value>Not a kind of project DevServer knows</value>
+  </data>
+  <data name="Import_Field_Parent" xml:space="preserve">
+    <value>Copy the sites to</value>
+  </data>
+  <data name="Import_Parent_Title" xml:space="preserve">
+    <value>Choose where the sites go</value>
+  </data>
+  <data name="Import_Start" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="Import_Working" xml:space="preserve">
+    <value>Working…</value>
+  </data>
+  <data name="Import_Stage_Reading" xml:space="preserve">
+    <value>Copying its databases, so that they can be read safely…</value>
+  </data>
+  <data name="Import_Stage_Database" xml:space="preserve">
+    <value>Bringing the database {0}…</value>
+  </data>
+  <data name="Import_Stage_Site" xml:space="preserve">
+    <value>Copying {0}…</value>
+  </data>
+  <data name="Import_Stage_SiteFiles" xml:space="preserve">
+    <value>Copying {0}: {1} files…</value>
+  </data>
+  <data name="Import_NeedsServer" xml:space="preserve">
+    <value>Databases need a server to go to. Install {0} from Packages, or import the sites alone.</value>
+  </data>
+  <data name="Import_SiteDone" xml:space="preserve">
+    <value>{0} is copied and uses its new database.</value>
+  </data>
+  <data name="Import_SiteDoneCheck" xml:space="preserve">
+    <value>{0} is copied. If it uses a database, check the port in its settings.</value>
+  </data>
+  <data name="Import_DatabaseDone" xml:space="preserve">
+    <value>The database {0} is now {1} on {2}.</value>
+  </data>
+  <data name="Import_ItemFailed" xml:space="preserve">
+    <value>{0} was not imported. {1}</value>
+  </data>
+  <data name="Import_Failed" xml:space="preserve">
+    <value>The import did not complete. The reason is in the DevServer log.</value>
+  </data>
 </root>

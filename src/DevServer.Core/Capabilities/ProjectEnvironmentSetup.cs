@@ -31,9 +31,25 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
     }
 
     /// <inheritdoc />
-    public async Task<OperationResult<ProjectEnvironmentOutcome>> SetUpAsync(
+    public Task<OperationResult<ProjectEnvironmentOutcome>> SetUpAsync(
         ProjectId projectId,
+        CancellationToken cancellationToken = default) => ChooseAsync(projectId, chosen: null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<OperationResult<ProjectEnvironmentOutcome>> SetUpAsync(
+        ProjectId projectId,
+        SuppliedPackage chosen,
         CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(chosen);
+
+        return ChooseAsync(projectId, chosen, cancellationToken);
+    }
+
+    private async Task<OperationResult<ProjectEnvironmentOutcome>> ChooseAsync(
+        ProjectId projectId,
+        SuppliedPackage? chosen,
+        CancellationToken cancellationToken)
     {
         var project = await _projects.GetAsync(projectId, cancellationToken).ConfigureAwait(false);
         var assigned = await _projects.AssignedEnvironmentAsync(projectId, cancellationToken).ConfigureAwait(false);
@@ -62,7 +78,7 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
 
         foreach (var group in kind.Needs)
         {
-            if (await PickAsync(group, cancellationToken).ConfigureAwait(false) is { } pick)
+            if (await PickAsync(group, chosen, cancellationToken).ConfigureAwait(false) is { } pick)
             {
                 needed.Add(pick);
             }
@@ -84,7 +100,7 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
 
         foreach (var group in kind.Uses)
         {
-            if (await PickAsync(group, cancellationToken).ConfigureAwait(false) is { } pick)
+            if (await PickAsync(group, chosen, cancellationToken).ConfigureAwait(false) is { } pick)
             {
                 needed.Add(pick);
             }
@@ -272,8 +288,17 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
     }
 
     /// <summary>The first of these Packages that is installed, at its default version or its newest.</summary>
-    private async Task<Pick?> PickAsync(IReadOnlyList<PackageId> alternatives, CancellationToken cancellationToken)
+    private async Task<Pick?> PickAsync(
+        IReadOnlyList<PackageId> alternatives,
+        SuppliedPackage? chosen,
+        CancellationToken cancellationToken)
     {
+        // Alone among its alternatives, so that an Environment with another one does not fit.
+        if (chosen is not null && alternatives.Contains(chosen.PackageId))
+        {
+            return new Pick(chosen.PackageId, chosen.Version, [chosen.PackageId]);
+        }
+
         foreach (var package in alternatives)
         {
             var installed = await _versions.InstalledAsync(package, cancellationToken).ConfigureAwait(false);

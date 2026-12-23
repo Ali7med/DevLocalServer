@@ -124,6 +124,25 @@ public sealed class ProjectBuilderTests
         Assert.Equal(2, Directory.GetFiles(directory.Path).Length);
     }
 
+    [Fact]
+    public async Task A_site_is_copied_whole_and_the_original_stays()
+    {
+        using var directory = new TemporaryDirectory();
+        var from = Path.Combine(directory.Path, "from");
+        Directory.CreateDirectory(Path.Combine(from, "a", "empty"));
+        File.WriteAllText(Path.Combine(from, "a", ".hidden"), "one");
+        File.SetAttributes(Path.Combine(from, "a", ".hidden"), FileAttributes.Hidden);
+        File.WriteAllText(Path.Combine(from, "index.php"), "two");
+        var to = Path.Combine(directory.Path, "to");
+
+        Assert.True((await Builder().CopyAsync(from, to)).IsSuccess);
+
+        Assert.Equal("one", File.ReadAllText(Path.Combine(to, "a", ".hidden")));
+        Assert.True(Directory.Exists(Path.Combine(to, "a", "empty")));
+        Assert.Equal("two", File.ReadAllText(Path.Combine(from, "index.php")));
+        Assert.Equal(ProblemCodes.ImportCopyFailed, Assert.Single((await Builder().CopyAsync(from, to)).Problems).Code);
+    }
+
     private static byte[] Zip(params (string Name, string Text)[] files)
     {
         using var stream = new MemoryStream();

@@ -10,13 +10,29 @@ public interface IProjectSettings
     /// Writes the address, the database and what its Environment supplies. A kind without such a
     /// file is left alone and succeeds.
     /// </summary>
-    /// <param name="database">Null leaves the database settings as they are.</param>
-    /// <param name="withSecrets">
-    /// Also writes new random keys. Only for a new Project: they would sign everyone out of a used one.
+    /// <param name="database">
+    /// The Project's own database and the server that holds it, which need not be the one its
+    /// Environment would give it. Null leaves the database settings as they are.
     /// </param>
+    /// <param name="use">What of the file is this application's to decide.</param>
     Task<OperationResult> WriteAsync(
         ProjectId projectId,
-        string? database,
-        bool withSecrets,
+        ProjectDatabase? database,
+        ProjectSettingsUse use,
         CancellationToken cancellationToken = default);
+}
+
+/// <summary>A database, and the installed server it is on.</summary>
+public sealed record ProjectDatabase(PackageId Package, string Version, string Name);
+
+public enum ProjectSettingsUse
+{
+    /// <summary>A new Project: everything, with random keys of its own.</summary>
+    New = 0,
+
+    /// <summary>
+    /// One that was used elsewhere: its address and its database. Its name, its mail and its keys are
+    /// the user's, and new keys would sign everyone out.
+    /// </summary>
+    Moved = 1,
 }

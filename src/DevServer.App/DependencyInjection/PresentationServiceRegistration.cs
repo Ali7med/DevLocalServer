@@ -82,6 +82,7 @@ public static class PresentationServiceRegistration
         // one's assigned Environment and its verification result when the view appears.
         services.TryAddTransient<ProjectsViewModel>();
         services.TryAddTransient<NewProjectViewModel>();
+        services.TryAddTransient<ImportViewModel>();
 
         // Transient, and for the strongest form of the same reason: it runs a diagnostic
         // pass across the machine the moment the view appears (T-501/T-503), which a

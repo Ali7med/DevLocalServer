@@ -169,7 +169,11 @@ public sealed class ProjectCreator : IProjectCreator
                 return Ended(database);
             }
 
-            var written = await _settings.WriteAsync(project.Id, made.Database, withSecrets: true, cancellationToken).ConfigureAwait(false);
+            var written = await _settings.WriteAsync(
+                project.Id,
+                made is { Server: { } server, Database: { } name } ? new ProjectDatabase(server.PackageId, server.Version, name) : null,
+                ProjectSettingsUse.New,
+                cancellationToken).ConfigureAwait(false);
 
             if (!written.IsSuccess)
             {

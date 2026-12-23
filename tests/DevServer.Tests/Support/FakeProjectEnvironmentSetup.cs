@@ -1,5 +1,6 @@
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
+using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Results;
 
 namespace DevServer.Tests.Support;
@@ -32,6 +33,16 @@ internal sealed class FakeProjectEnvironmentSetup : IProjectEnvironmentSetup
 
         Runtime = Runtime! with { Version = version };
         return Task.FromResult(OperationResult<ProjectEnvironmentOutcome>.Success(new ProjectEnvironmentOutcome { EnvironmentName = version }));
+    }
+
+    /// <summary>The Package asked for by name, with its version.</summary>
+    public string? Chosen { get; private set; }
+
+    public Task<OperationResult<ProjectEnvironmentOutcome>> SetUpAsync(
+        ProjectId projectId, SuppliedPackage chosen, CancellationToken cancellationToken = default)
+    {
+        Chosen = $"{chosen.PackageId.Value} {chosen.Version}";
+        return SetUpAsync(projectId, cancellationToken);
     }
 
     public Task<OperationResult<ProjectEnvironmentOutcome>> SetUpAsync(ProjectId projectId, CancellationToken cancellationToken = default)

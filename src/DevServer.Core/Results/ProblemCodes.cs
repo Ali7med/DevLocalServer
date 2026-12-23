@@ -1925,6 +1925,18 @@ public static class ProblemCodes
 
     public const string DatabaseBackupNotDeleted = "database.backup_not_deleted";
 
+    /// <summary>The other tool's database server is running, so its files cannot be copied as one.</summary>
+    public const string ImportToolRunning = "import.tool_running";
+
+    /// <summary>There is no room for a copy of the other tool's databases.</summary>
+    public const string ImportNoSpace = "import.no_space";
+
+    /// <summary>The other tool's databases could not be opened. The detail is what its server said.</summary>
+    public const string ImportNotReadable = "import.not_readable";
+
+    /// <summary>A site could not be copied completely.</summary>
+    public const string ImportCopyFailed = "import.copy_failed";
+
     /// <summary>A declaration names a log outside the installation and its data.</summary>
     public const string DeclarationLogInvalid = "declaration.log_invalid";
 

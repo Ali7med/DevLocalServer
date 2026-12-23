@@ -203,12 +203,16 @@ internal sealed class DatabaseCommands : IDatabaseCommands
             {
                 // Read apart from the writing: a damaged file must not pass for a program that stopped.
                 var buffer = new byte[81920];
+                var first = true;
 
                 while (await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false) is > 0 and var count)
                 {
+                    var from = first ? LengthOfSafetyLine(buffer.AsSpan(0, count)) : 0;
+                    first = false;
+
                     try
                     {
-                        await process.StandardInput.BaseStream.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
+                        await process.StandardInput.BaseStream.WriteAsync(buffer.AsMemory(from, count - from), cancellationToken).ConfigureAwait(false);
                     }
                     catch (IOException)
                     {
@@ -229,6 +233,14 @@ internal sealed class DatabaseCommands : IDatabaseCommands
             }
         }
     }
+
+    /// <summary>
+    /// Some servers begin a file with a line that tells their own client to run no commands from it.
+    /// Another server's client stops at it. Nothing here runs a file that was not written by a server
+    /// of the user's, so it is left out.
+    /// </summary>
+    private static int LengthOfSafetyLine(ReadOnlySpan<byte> start) =>
+        start.StartsWith("/*M!999999\\-"u8) && start.IndexOf((byte)'\n') is >= 0 and var end ? end + 1 : 0;
 
     /// <summary>The start of what it complained about, and the rest read so that it cannot get stuck.</summary>
     private static async Task<string> ReadErrorsAsync(StreamReader reader, CancellationToken cancellationToken)

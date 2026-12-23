@@ -59,6 +59,8 @@ public sealed class ProjectsViewModelTests
             dialogs ?? new FakeDialogService(),
             new NewProjectViewModel(
                 creator ?? new FakeProjectCreator(), new FakeApplicationSettingsService(), new FakeDialogService(), NullLogger<NewProjectViewModel>.Instance),
+            new ImportViewModel(
+                new FakeProjectImporter(), new FakeApplicationSettingsService(), new FakeDialogService(), NullLogger<ImportViewModel>.Instance),
             NullLogger<ProjectsViewModel>.Instance);
 
     [Fact]

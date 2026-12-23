@@ -12,6 +12,7 @@
         "from": ".env.example",
         "format": "env",
         "values": { "APP_NAME": "{name}", "APP_URL": "{address}" },
+        "moved": { "APP_URL": "{address}" },
         "with": [
           {
             "packages": ["mariadb", "mysql"],
@@ -68,6 +69,7 @@
         "file": "wp-config.php",
         "from": "wp-config-sample.php",
         "format": "defines",
+        "moved": { "WP_HOME": "{address}", "WP_SITEURL": "{address}" },
         "with": [
           {
             "packages": ["mariadb", "mysql"],
@@ -111,6 +113,45 @@
       "name": "Static website",
       "any": ["index.html", "public/index.html"],
       "needs": [["nginx", "apache"]]
+    }
+  ],
+
+  "tools": [
+    {
+      "name": "XAMPP",
+      "places": ["xampp"],
+      "marks": ["htdocs", "xampp-control.exe"],
+      "sites": "htdocs",
+      "skip": ["dashboard", "img", "webalizer", "xampp"],
+      "databases": [
+        {
+          "programs": "mysql/bin",
+          "settings": "my.ini",
+          "data": "mysql/data",
+          "server": ["mysqld.exe", "mariadbd.exe"],
+          "dump": ["mysqldump.exe", "mariadb-dump.exe"],
+          "client": ["mysql.exe", "mariadb.exe"],
+          "own": ["information_schema", "mysql", "performance_schema", "phpmyadmin", "sys"],
+          "into": ["mariadb", "mysql"]
+        }
+      ]
+    },
+    {
+      "name": "Laragon",
+      "places": ["laragon"],
+      "marks": ["laragon.exe", "www"],
+      "sites": "www",
+      "databases": [
+        {
+          "programs": "bin/mysql/*/bin",
+          "settings": "../my.ini",
+          "server": ["mysqld.exe", "mariadbd.exe"],
+          "dump": ["mysqldump.exe", "mariadb-dump.exe"],
+          "client": ["mysql.exe", "mariadb.exe"],
+          "own": ["information_schema", "mysql", "performance_schema", "sys"],
+          "into": ["mysql", "mariadb"]
+        }
+      ]
     }
   ]
 }
