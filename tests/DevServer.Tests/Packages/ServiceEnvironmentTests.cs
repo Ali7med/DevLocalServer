@@ -139,6 +139,49 @@ public sealed class ServiceEnvironmentTests
     }
 
     [Fact]
+    public void A_server_that_cannot_be_given_a_path_with_a_space_is_started_in_its_folder()
+    {
+        // RustFS splits the path of its data at every space (CR-81), and names of people have them.
+        var directory = Path.Combine(AppContext.BaseDirectory, "Content", "Declarations");
+        var provider = new PackageCatalogProvider();
+        provider.Set(PackageCatalog.Load(
+            Directory.GetFiles(directory, "*.json").ToDictionary(file => Path.GetFileName(file), File.ReadAllText, StringComparer.Ordinal)));
+
+        InstallationRecord Record(string id) => new()
+        {
+            PackageId = Id(id),
+            Version = "1.1.0",
+            InstallRoot = @"C:\Users\Sara Ahmed\packages",
+            DataDirectory = @"C:\Users\Sara Ahmed\data",
+            DeclarationRevision = "1",
+            InstalledAt = DateTimeOffset.UnixEpoch,
+            CreatedPaths = [],
+        };
+
+        var source = new DeclaredServiceSource(provider, TestAppPaths.At(@"C:\DevServer"));
+        var values = new Dictionary<string, string>(StringComparer.Ordinal) { ["port"] = "9001", ["filesPort"] = "9000" };
+        var files = source.Service(Record("rustfs"), values)!;
+
+        Assert.Equal(@"C:\Users\Sara Ahmed\data\1", Path.GetFullPath(files.WorkingDirectory!));
+        Assert.DoesNotContain(files.Arguments, argument => argument.Contains(' ', StringComparison.Ordinal));
+
+        // Every other one is started in its installed root.
+        Assert.Null(source.Service(Record("mailpit"), new Dictionary<string, string>(values) { ["mailPort"] = "1025" })!.WorkingDirectory);
+    }
+
+    [Theory]
+    [InlineData("C:/Windows")]
+    [InlineData("{dataDir}/../..")]
+    [InlineData("{bogus}")]
+    public void A_service_is_not_started_in_a_folder_outside_its_own(string folder)
+    {
+        var refused = DeclarationParser.Parse(
+            WithEnvironment.Replace("\"arguments\": [\"-b\"", $"\"workingDirectory\": \"{folder}\", \"arguments\": [\"-b\"", StringComparison.Ordinal), "test");
+
+        Assert.False(refused.IsSuccess);
+    }
+
+    [Fact]
     public void The_shipped_php_declaration_sets_the_recycle_count_to_zero()
     {
         // The user-facing point of CR-42: php-cgi exits after a built-in number of requests

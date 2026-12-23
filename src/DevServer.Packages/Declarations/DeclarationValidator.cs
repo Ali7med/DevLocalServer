@@ -50,7 +50,7 @@ public static class DeclarationValidator
     private static readonly string[] KnownPlaceholders =
     [
         "{root}", "{dataDir}", "{version}", "{line}", "{port}", "{mailPort}", "{documentRoot}", "{runtimeAddress}",
-        "{extensions}", "{programs}",
+        "{extensions}", "{programs}", "{filesPort}",
     ];
 
     /// <summary>
@@ -537,6 +537,19 @@ public static class DeclarationValidator
                 // first-start failure pointing nowhere near the declaration that caused it,
                 // which is exactly what the placeholder rule exists to prevent everywhere else.
                 RequireKnownPlaceholders(service.Environment.Values, component, problems);
+
+                if (service.WorkingDirectory.Length > 0)
+                {
+                    RequireContainedPath(service.WorkingDirectory, component, problems);
+                    RequireKnownPlaceholders([service.WorkingDirectory], component, problems);
+
+                    if (!service.WorkingDirectory.StartsWith("{root}", StringComparison.Ordinal) &&
+                        !service.WorkingDirectory.StartsWith("{dataDir}", StringComparison.Ordinal))
+                    {
+                        problems.Add(Problem.Error(ProblemCodes.DeclarationPathEscapesRoot, component, service.WorkingDirectory));
+                    }
+                }
+
                 RequirePositiveTimeout(service.Readiness.Timeout, component, problems);
 
                 if (service.Readiness.Kind == ReadinessKind.Port &&

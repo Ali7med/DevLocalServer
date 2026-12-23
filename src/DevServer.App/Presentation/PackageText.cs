@@ -145,10 +145,13 @@ internal static class PackageText
     /// <summary>The setting that names the port mail is sent to.</summary>
     internal const string MailPort = "mailPort";
 
+    /// <summary>The setting that names the port files are sent to.</summary>
+    internal const string FilesPort = "filesPort";
+
     /// <summary>What can be checked about it, and which buttons belong beside it.</summary>
     public static PackageValueKind ValueKind(string name) => name switch
     {
-        "port" or MailPort => PackageValueKind.Port,
+        "port" or MailPort or FilesPort => PackageValueKind.Port,
         "documentRoot" => PackageValueKind.Folder,
         "runtimeAddress" => PackageValueKind.Address,
         "extensions" => PackageValueKind.Modules,

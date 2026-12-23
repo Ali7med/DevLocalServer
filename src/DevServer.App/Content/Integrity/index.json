@@ -438,6 +438,30 @@
       "hash": "36c0f9080e85780baac1eafa9236b942c7b9691e458d212af054eea7f1b81097",
       "sizeInBytes": 1437707,
       "publishedBy": "https://api.github.com/repos/laravel/cli-releases/releases/tags/v0.5.5"
+    },
+    {
+      "reference": "meilisearch/1.60.2",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "30420749cf7b1f571f8225a56288871b8c33e2b7fb7e7f36ef2c138880c7e12f",
+      "sizeInBytes": 351625728,
+      "publishedBy": "https://api.github.com/repos/meilisearch/meilisearch/releases/tags/v1.60.2"
+    },
+    {
+      "reference": "rustfs/1.1.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "4252b25f06682cd08de9b4a97ed5aed95dad3fa0c8cb0cf46b7f08a7276ac664",
+      "sizeInBytes": 222638299,
+      "publishedBy": "https://api.github.com/repos/rustfs/rustfs/releases/tags/1.1.0"
+    },
+    {
+      "reference": "wp-cli/3.0.1",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "9fa301a5a49818abc77f5a0c70656978487cefc53150c1abc3ac2562d733a161",
+      "sizeInBytes": 5828830,
+      "publishedBy": "https://api.github.com/repos/wp-cli/wp-cli/releases/tags/v3.0.1"
     }
   ]
 }

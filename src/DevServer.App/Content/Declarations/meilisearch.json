@@ -1,0 +1,128 @@
+{
+  "id": "meilisearch",
+  "name": "Meilisearch",
+  "type": "DevelopmentTool",
+  "placement": "Managed",
+  "descriptionCode": "PackageDescription_Meilisearch",
+  "revision": "1",
+  "versions": [
+    {
+      "version": "1.60.2",
+      "source": "https://github.com/meilisearch/meilisearch/releases/download/v1.60.2/meilisearch-windows-amd64.exe",
+      "reference": "meilisearch/1.60.2"
+    }
+  ],
+  "updates": {
+    "lists": [
+      "https://api.github.com/repos/meilisearch/meilisearch/releases?per_page=5"
+    ],
+    "pattern": "\"name\":\\s*\"meilisearch-windows-amd64\\.exe\".{0,3000}?\"digest\":\\s*\"sha256:(?<sha256>[0-9a-f]{64})\".{0,3000}?/releases/download/v(?<version>\\d+\\.\\d+\\.\\d+)/meilisearch-windows-amd64\\.exe",
+    "line": 1,
+    "source": "https://github.com/meilisearch/meilisearch/releases/download/v{version}/meilisearch-windows-amd64.exe"
+  },
+  "defaults": {
+    "port": "7700"
+  },
+  "page": "/",
+  "operations": {
+    "install": [
+      {
+        "kind": "placeArtifact",
+        "target": "meilisearch.exe"
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{dataDir}/{line}"
+      },
+      {
+        "kind": "defineService",
+        "executable": "meilisearch.exe",
+        "arguments": [
+          "--http-addr",
+          "127.0.0.1:{port}",
+          "--env",
+          "development",
+          "--no-analytics",
+          "--upgrade-db",
+          "--db-path",
+          "{dataDir}/{line}/data.ms",
+          "--dump-dir",
+          "{dataDir}/{line}/dumps",
+          "--snapshot-dir",
+          "{dataDir}/{line}/snapshots"
+        ],
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:01:00"
+        }
+      }
+    ],
+    "update": [
+      {
+        "kind": "placeArtifact",
+        "target": "meilisearch.exe"
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{dataDir}/{line}"
+      },
+      {
+        "kind": "defineService",
+        "executable": "meilisearch.exe",
+        "arguments": [
+          "--http-addr",
+          "127.0.0.1:{port}",
+          "--env",
+          "development",
+          "--no-analytics",
+          "--upgrade-db",
+          "--db-path",
+          "{dataDir}/{line}/data.ms",
+          "--dump-dir",
+          "{dataDir}/{line}/dumps",
+          "--snapshot-dir",
+          "{dataDir}/{line}/snapshots"
+        ],
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:01:00"
+        }
+      }
+    ],
+    "repair": [
+      {
+        "kind": "placeArtifact",
+        "target": "meilisearch.exe"
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{dataDir}/{line}"
+      },
+      {
+        "kind": "defineService",
+        "executable": "meilisearch.exe",
+        "arguments": [
+          "--http-addr",
+          "127.0.0.1:{port}",
+          "--env",
+          "development",
+          "--no-analytics",
+          "--upgrade-db",
+          "--db-path",
+          "{dataDir}/{line}/data.ms",
+          "--dump-dir",
+          "{dataDir}/{line}/dumps",
+          "--snapshot-dir",
+          "{dataDir}/{line}/snapshots"
+        ],
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:01:00"
+        }
+      }
+    ]
+  }
+}

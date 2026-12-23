@@ -280,6 +280,11 @@ public static class Strings
     public static string Packages_CancelOperation => Get(nameof(Packages_CancelOperation));
     public static string Packages_Place_Mail => Get(nameof(Packages_Place_Mail));
     public static string Packages_Place_Mail_Hint => Get(nameof(Packages_Place_Mail_Hint));
+    public static string Packages_Place_Files => Get(nameof(Packages_Place_Files));
+    public static string Packages_Place_Files_Hint => Get(nameof(Packages_Place_Files_Hint));
+    public static string PackageDescription_Meilisearch => Get(nameof(PackageDescription_Meilisearch));
+    public static string PackageDescription_RustFs => Get(nameof(PackageDescription_RustFs));
+    public static string PackageDescription_WpCli => Get(nameof(PackageDescription_WpCli));
     public static string Packages_Update_To => Get(nameof(Packages_Update_To));
     public static string Packages_Places_Heading => Get(nameof(Packages_Places_Heading));
     public static string Packages_Place_Address => Get(nameof(Packages_Place_Address));

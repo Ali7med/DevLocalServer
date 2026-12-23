@@ -69,6 +69,9 @@ public sealed class ServiceRegistrationConformanceTests
         // reviewed act this test exists to force — editing this list, not adding a field to a
         // record because it seemed convenient. The absence CR-34 protects is the absence of a
         // *kind*, and that absence is intact.
+        //
+        // WORKINGDIRECTORY WAS ADDED 2026-12-23 (CR-81), on the same terms. The host was always told a
+        // folder; a tool that splits its data path at every space needs it to be the data folder.
         var declared = typeof(DefineServiceStep)
             .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Select(property => property.Name)
@@ -76,7 +79,7 @@ public sealed class ServiceRegistrationConformanceTests
             .ToArray();
 
         Assert.Equal(
-            new[] { "Account", "Arguments", "DisplayName", "Environment", "Executable", "Kind", "Readiness", "StartType" },
+            new[] { "Account", "Arguments", "DisplayName", "Environment", "Executable", "Kind", "Readiness", "StartType", "WorkingDirectory" },
             declared);
     }
 

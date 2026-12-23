@@ -122,7 +122,7 @@ internal sealed class ServiceRegistrar
                 // The installed root. A Windows service inherits the system directory, so a
                 // tool resolving a relative path out of its own configuration would resolve
                 // it there — which is a failure that looks like a corrupt installation.
-                WorkingDirectory = record.InstallRoot,
+                WorkingDirectory = service.WorkingDirectory ?? record.InstallRoot,
             },
             cancellationToken).ConfigureAwait(false);
 

@@ -507,6 +507,7 @@ public static class DeclarationParser
                     Executable = GetString(element, "executable") ?? string.Empty,
                     Arguments = ReadStrings(element, "arguments"),
                     Environment = ReadEnvironment(element),
+                    WorkingDirectory = GetString(element, "workingDirectory") ?? string.Empty,
                     DisplayName = GetString(element, "displayName") ?? string.Empty,
                     StartType = ReadStartType(element, component, problems),
                     Account = ReadAccount(element, component, problems),

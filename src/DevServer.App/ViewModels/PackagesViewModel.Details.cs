@@ -111,7 +111,11 @@ public sealed partial class PackagesViewModel
         {
             if (HasPageAddress)
             {
-                Add(Strings.Packages_Place_Address, PageAddress, PackagePlaceKind.Page);
+                Add(
+                    Strings.Packages_Place_Address,
+                    PageAddress,
+                    PackagePlaceKind.Page,
+                    PackageText.AddressHint(package.PackageId.Value, _loadedPackageConfiguration?.Values.GetValueOrDefault(PortName) ?? string.Empty));
             }
 
             if (_loadedPackageConfiguration?.Values.GetValueOrDefault(PortName) is { Length: > 0 } port)
@@ -140,6 +144,15 @@ public sealed partial class PackagesViewModel
                     $"127.0.0.1:{mail}",
                     PackagePlaceKind.Text,
                     Strings.Format(nameof(Strings.Packages_Place_Mail_Hint), mail));
+            }
+
+            if (_loadedPackageConfiguration?.Values.GetValueOrDefault(PackageText.FilesPort) is { Length: > 0 } files)
+            {
+                Add(
+                    Strings.Packages_Place_Files,
+                    $"127.0.0.1:{files}",
+                    PackagePlaceKind.Text,
+                    Strings.Format(nameof(Strings.Packages_Place_Files_Hint), files));
             }
 
             foreach (var file in _settingsFiles.Among(_planner.SettingsFiles(record)))

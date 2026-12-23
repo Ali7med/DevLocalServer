@@ -68,7 +68,7 @@ public sealed class ShippedCatalogTests
 
         var ids = catalog.Declarations.Select(d => d.Id.Value).ToArray();
 
-        Assert.Equal(22, catalog.Count);
+        Assert.Equal(25, catalog.Count);
         Assert.Contains("rust", ids);
         Assert.Contains("w64devkit", ids);
         Assert.Contains("laravel-cli", ids);
@@ -114,6 +114,11 @@ public sealed class ShippedCatalogTests
         Assert.Contains("dotnet", ids);
         Assert.Contains("phpredis", ids);
         Assert.Contains("php-mongodb", ids);
+
+        // Search, file storage and the command line of WordPress (CR-81).
+        Assert.Contains("meilisearch", ids);
+        Assert.Contains("rustfs", ids);
+        Assert.Contains("wp-cli", ids);
 
         // Gives a site a public address (CR-73).
         Assert.Contains("cloudflared", ids);

@@ -101,6 +101,9 @@ public sealed class StepVocabularyTests
         // like the others, so it is saved, undone and carried through an update the way they are; what
         // it may hold is words, and the renderer writes a line only for one whose file is there.
         //
+        // ELEVEN ON 2026-12-23 (CR-81): `{filesPort}`. A file store listens twice, for its page and for the
+        // files, as a mail catcher does.
+        //
         // Read by reflection because the field is private, and it is private because
         // nothing outside the validator may decide what a declaration is allowed to name.
         var known = typeof(DeclarationValidator)
@@ -110,7 +113,7 @@ public sealed class StepVocabularyTests
         Assert.NotNull(known);
 
         Assert.Equal(
-            new[] { "{dataDir}", "{documentRoot}", "{extensions}", "{line}", "{mailPort}", "{port}", "{programs}", "{root}", "{runtimeAddress}", "{version}" },
+            new[] { "{dataDir}", "{documentRoot}", "{extensions}", "{filesPort}", "{line}", "{mailPort}", "{port}", "{programs}", "{root}", "{runtimeAddress}", "{version}" },
             known!.OrderBy(name => name, StringComparer.Ordinal).ToArray());
     }
 

@@ -3078,4 +3078,39 @@ cloudflare.com/website-terms</value>
   <data name="Home_Services_Start" xml:space="preserve">
     <value>تشغيل {0} {1}</value>
   </data>
+  <data name="PackageDescription_Meilisearch" xml:space="preserve">
+    <value>بحث سريع لمواقعك، يجد الكلمات حتى مع أخطاء الكتابة. يعمل مع Laravel Scout.</value>
+  </data>
+  <data name="PackageDescription_RustFs" xml:space="preserve">
+    <value>يخزّن الملفات كما يفعل Amazon S3، لكن على هذا الجهاز. جرّب رفع الملفات بدون حساب Amazon.</value>
+  </data>
+  <data name="PackageDescription_WpCli" xml:space="preserve">
+    <value>تحكّم في WordPress من الطرفية بالأمر wp. يشغّله PHP، لذلك يجب أن يكون PHP مثبّتاً.</value>
+  </data>
+  <data name="Packages_Value_FilesPort" xml:space="preserve">
+    <value>منفذ الملفات</value>
+  </data>
+  <data name="Packages_Value_FilesPort_Hint" xml:space="preserve">
+    <value>حيث ترسل مواقعك الملفات. لا تغيّره إلا إن احتاج برنامج آخر هذا الرقم.</value>
+  </data>
+  <data name="Packages_Place_Files" xml:space="preserve">
+    <value>تخزين الملفات لمواقعك</value>
+  </data>
+  <data name="Packages_Place_Files_Hint" xml:space="preserve">
+    <value>أنشئ في صفحته أولاً حاوية (bucket) باسم files. وفي Laravel، ثبّت ⁦league/flysystem-aws-s3-v3⁩ بواسطة Composer، ثم ضع هذا في ملف ⁦‎.env‎⁩:
+⁦AWS_ACCESS_KEY_ID=devserver⁩
+⁦AWS_SECRET_ACCESS_KEY=devserver⁩
+⁦AWS_DEFAULT_REGION=us-east-1⁩
+⁦AWS_BUCKET=files⁩
+⁦AWS_ENDPOINT=http://127.0.0.1:{0}⁩
+⁦AWS_USE_PATH_STYLE_ENDPOINT=true⁩</value>
+  </data>
+  <data name="Packages_Place_Address_Rustfs_Hint" xml:space="preserve">
+    <value>سجّل الدخول بالمفتاح devserver والسر devserver.</value>
+  </data>
+  <data name="Packages_Place_Address_Meilisearch_Hint" xml:space="preserve">
+    <value>لا يحتاج إلى مفتاح. لاستعماله مع Laravel Scout، ضع هذا في ملف ⁦‎.env‎⁩:
+⁦SCOUT_DRIVER=meilisearch⁩
+⁦MEILISEARCH_HOST=http://127.0.0.1:{0}⁩</value>
+  </data>
 </root>

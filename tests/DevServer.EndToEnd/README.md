@@ -23,6 +23,7 @@ dotnet run --project tests/DevServer.EndToEnd -- --cache D:\devserver-cache
 | `--import <dir>` | The run for importing instead, from an unpacked portable XAMPP. It is copied first. The preparation takes a few minutes. |
 | `--blueprint` | The run for `devserver.json` instead: a Laravel project is described, everything is removed, and a copy as a repository would hold it is set up from the file. Needs the internet, about 5 minutes. |
 | `--data` | The run for the other data servers instead: a page keeps things in Garnet and MongoDB, which are stopped, killed and started again. MongoDB is a download of about 1 GB. |
+| `--storage` | The run for search and files instead: a page searches in Meilisearch and keeps a file in RustFS, which are stopped, killed and started again. Then WordPress is made with `wp` alone. The downloads are about 600 MB. |
 | `--dumps` | The run for the Dumps page instead: pages call `dump()` and `dd()` with and without the library, one is too large, and strangers talk to the port. Needs the internet. About a minute. |
 | `--share` | The run for sharing instead: a site is opened to others through nginx and Apache, closed, and lost. A small program stands in for Cloudflare, so nothing goes on the internet. Under a minute. |
 | `--mcp` | The run for AI tools instead: the program they start is started and asked for everything it offers. Under a minute. |

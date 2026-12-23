@@ -49,6 +49,20 @@
           {
             "packages": ["garnet"],
             "values": { "REDIS_HOST": "127.0.0.1", "REDIS_PORT": "{port}" }
+          },
+          {
+            "packages": ["meilisearch"],
+            "values": { "SCOUT_DRIVER": "meilisearch", "MEILISEARCH_HOST": "http://127.0.0.1:{port}" }
+          },
+          {
+            "packages": ["rustfs"],
+            "values": {
+              "AWS_ACCESS_KEY_ID": "devserver",
+              "AWS_SECRET_ACCESS_KEY": "devserver",
+              "AWS_BUCKET": "files",
+              "AWS_ENDPOINT": "http://127.0.0.1:{filesPort}",
+              "AWS_USE_PATH_STYLE_ENDPOINT": "true"
+            }
           }
         ]
       },

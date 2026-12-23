@@ -858,6 +858,32 @@ public sealed class PackagesViewModelTests
         Assert.DoesNotContain(screen.Places, place => place.Value == "127.0.0.1:8025");
     }
 
+    [Fact]
+    public async Task The_address_for_files_is_shown_with_what_to_do_with_it()
+    {
+        var (repositories, packages, versions) = Installed("rustfs", "1.1.0");
+        var store = new FakePackageConfigurationStore().With(
+            new PackageConfiguration
+            {
+                PackageId = Id("rustfs"),
+                Version = "1.1.0",
+                DeclarationRevision = "1",
+                Values = new Dictionary<string, string> { ["port"] = "9001", ["filesPort"] = "9005" },
+            },
+            "packages/rustfs/1.1.0");
+        var screen = Screen(
+            repositories, packages, versions: versions, configuration: store, tools: new FakeWebTools { Pages = { Id("rustfs") } });
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.ShowingPage;
+
+        var files = Assert.Single(screen.Places, place => place.Value == "127.0.0.1:9005");
+        Assert.Contains("AWS_ENDPOINT=http://127.0.0.1:9005", files.Hint, StringComparison.Ordinal);
+
+        // Its page asks who is there.
+        Assert.Contains(screen.Places, place => place.Kind == PackagePlaceKind.Page && place.Hint.Contains("devserver", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("9000", "9000", null, "9001")]   // the other version has it
     [InlineData("9000", "9500", null, "9500")]

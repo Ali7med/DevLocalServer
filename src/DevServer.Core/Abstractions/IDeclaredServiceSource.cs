@@ -84,6 +84,9 @@ public sealed record DeclaredService
     /// </remarks>
     public int? ReadinessPort { get; init; }
 
+    /// <summary>The folder it is started in, or null for the installed root (CR-81).</summary>
+    public string? WorkingDirectory { get; init; }
+
     /// <summary>How long readiness may take before the start counts as unproven.</summary>
     public required TimeSpan ReadinessTimeout { get; init; }
 }

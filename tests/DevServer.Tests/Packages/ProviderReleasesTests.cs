@@ -407,6 +407,15 @@ public sealed class ProviderReleasesTests
             // The file has no version in its name, so it comes from the address after the digest.
             ["https://api.github.com/repos/axllent/mailpit/releases?per_page=5"] =
                 $"{{\"name\":\"mailpit-windows-amd64.zip\",\"digest\":\"sha256:{B}\",\"browser_download_url\":\"https://github.com/axllent/mailpit/releases/download/v1.99.0/mailpit-windows-amd64.zip\"}}",
+            ["https://api.github.com/repos/meilisearch/meilisearch/releases?per_page=5"] =
+                $"{{\"name\":\"meilisearch-enterprise-windows-amd64.exe\",\"digest\":\"sha256:{A}\",\"browser_download_url\":\"https://github.com/meilisearch/meilisearch/releases/download/v1.99.0/meilisearch-enterprise-windows-amd64.exe\"}}" +
+                $"{{\"name\":\"meilisearch-windows-amd64.exe\",\"digest\":\"sha256:{B}\",\"browser_download_url\":\"https://github.com/meilisearch/meilisearch/releases/download/v1.99.0/meilisearch-windows-amd64.exe\"}}",
+            ["https://api.github.com/repos/rustfs/rustfs/releases?per_page=5"] =
+                $"{{\"name\":\"rustfs-windows-x86_64-v2.0.0-preview.1.zip\",\"digest\":\"sha256:{A}\",\"browser_download_url\":\"https://github.com/rustfs/rustfs/releases/download/2.0.0-preview.1/rustfs-windows-x86_64-v2.0.0-preview.1.zip\"}}" +
+                $"{{\"name\":\"rustfs-windows-x86_64-latest.zip\",\"digest\":\"sha256:{A}\",\"browser_download_url\":\"https://github.com/rustfs/rustfs/releases/download/1.99.0/rustfs-windows-x86_64-latest.zip\"}}" +
+                $"{{\"name\":\"rustfs-windows-x86_64-v1.99.0.zip\",\"digest\":\"sha256:{B}\",\"browser_download_url\":\"https://github.com/rustfs/rustfs/releases/download/1.99.0/rustfs-windows-x86_64-v1.99.0.zip\"}}",
+            ["https://api.github.com/repos/wp-cli/wp-cli/releases?per_page=5"] =
+                $"{{\"name\":\"wp-cli-3.99.0.phar\",\"digest\":\"sha256:{A}\",\"browser_download_url\":\"https://github.com/wp-cli/wp-cli/releases/download/v3.99.0/wp-cli-3.99.0.phar\"}}",
             ["https://downloads.mongodb.org/current.json"] =
                 $"{{\"sha1\": \"x\", \"sha256\": \"{A}\", \"url\": \"https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.0.99.zip\"}}" +
                 $"{{\"sha256\": \"{A}\", \"url\": \"https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.2.99.zip\"}}",
@@ -424,6 +433,10 @@ public sealed class ProviderReleasesTests
         Assert.Equal(B, releases.Integrity("phpmyadmin/5.99.0")!.Hash);
         Assert.Equal(A, releases.Integrity("adminer/6.99.0")!.Hash);
         Assert.Equal(B, releases.Integrity("mailpit/1.99.0")!.Hash);
+        Assert.Equal(B, releases.Integrity("meilisearch/1.99.0")!.Hash);
+        Assert.Equal(B, releases.Integrity("rustfs/1.99.0")!.Hash);
+        Assert.Null(releases.Integrity("rustfs/2.0.0"));
+        Assert.Equal(A, releases.Integrity("wp-cli/3.99.0")!.Hash);
         Assert.Equal(A, releases.Integrity("mongodb/8.0.99")!.Hash);
         Assert.Equal(A + B, releases.Integrity("dotnet/10.0.99")!.Hash);
         Assert.Equal(B, releases.Integrity("phpredis/8.5.6.99.0")!.Hash);

@@ -1,0 +1,4 @@
+@ECHO OFF
+REM WP-CLI launcher written by DevServer. PHP is found on the search path, so a project's
+REM own version runs it (as with Composer, CR-32).
+php "%~dp0wp-cli.phar" %*

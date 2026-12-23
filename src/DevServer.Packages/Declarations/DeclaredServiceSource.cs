@@ -119,6 +119,7 @@ public sealed class DeclaredServiceSource : IDeclaredServiceSource
             Executable = step.Parameters[StepResolver.Parameters.Executable],
             Arguments = step.Arguments,
             Environment = EnvironmentOf(step),
+            WorkingDirectory = step.Parameters.GetValueOrDefault(StepResolver.Parameters.ServiceWorkingDirectory),
             ReadinessPort = ReadinessPortOf(step),
             ReadinessTimeout = declared.Readiness.Timeout,
         };

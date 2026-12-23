@@ -1,0 +1,123 @@
+{
+  "id": "rustfs",
+  "name": "RustFS",
+  "type": "DevelopmentTool",
+  "placement": "Managed",
+  "descriptionCode": "PackageDescription_RustFs",
+  "revision": "1",
+  "versions": [
+    {
+      "version": "1.1.0",
+      "source": "https://github.com/rustfs/rustfs/releases/download/1.1.0/rustfs-windows-x86_64-v1.1.0.zip",
+      "reference": "rustfs/1.1.0"
+    }
+  ],
+  "updates": {
+    "lists": [
+      "https://api.github.com/repos/rustfs/rustfs/releases?per_page=5"
+    ],
+    "pattern": "\"name\":\\s*\"rustfs-windows-x86_64-v\\d+\\.\\d+\\.\\d+\\.zip\".{0,3000}?\"digest\":\\s*\"sha256:(?<sha256>[0-9a-f]{64})\".{0,3000}?/releases/download/(?<version>\\d+\\.\\d+\\.\\d+)/rustfs-windows-x86_64-v\\d+\\.\\d+\\.\\d+\\.zip",
+    "line": 1,
+    "source": "https://github.com/rustfs/rustfs/releases/download/{version}/rustfs-windows-x86_64-v{version}.zip"
+  },
+  "defaults": {
+    "port": "9001",
+    "filesPort": "9000"
+  },
+  "page": "/rustfs/console/",
+  "operations": {
+    "install": [
+      {
+        "kind": "extractArchive"
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{dataDir}/{line}"
+      },
+      {
+        "kind": "defineService",
+        "executable": "rustfs.exe",
+        "arguments": [
+          "server",
+          "--address",
+          "127.0.0.1:{filesPort}",
+          "--console-address",
+          "127.0.0.1:{port}",
+          "."
+        ],
+        "environment": {
+          "RUSTFS_ACCESS_KEY": "devserver",
+          "RUSTFS_SECRET_KEY": "devserver"
+        },
+        "workingDirectory": "{dataDir}/{line}",
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:01:00"
+        }
+      }
+    ],
+    "update": [
+      {
+        "kind": "extractArchive"
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{dataDir}/{line}"
+      },
+      {
+        "kind": "defineService",
+        "executable": "rustfs.exe",
+        "arguments": [
+          "server",
+          "--address",
+          "127.0.0.1:{filesPort}",
+          "--console-address",
+          "127.0.0.1:{port}",
+          "."
+        ],
+        "environment": {
+          "RUSTFS_ACCESS_KEY": "devserver",
+          "RUSTFS_SECRET_KEY": "devserver"
+        },
+        "workingDirectory": "{dataDir}/{line}",
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:01:00"
+        }
+      }
+    ],
+    "repair": [
+      {
+        "kind": "extractArchive"
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{dataDir}/{line}"
+      },
+      {
+        "kind": "defineService",
+        "executable": "rustfs.exe",
+        "arguments": [
+          "server",
+          "--address",
+          "127.0.0.1:{filesPort}",
+          "--console-address",
+          "127.0.0.1:{port}",
+          "."
+        ],
+        "environment": {
+          "RUSTFS_ACCESS_KEY": "devserver",
+          "RUSTFS_SECRET_KEY": "devserver"
+        },
+        "workingDirectory": "{dataDir}/{line}",
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:01:00"
+        }
+      }
+    ]
+  }
+}

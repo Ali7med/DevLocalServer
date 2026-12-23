@@ -58,6 +58,7 @@ try
         { Rust: { } database } => new RustScenario(paths, processes, report, database),
         { Blueprint: true } => new BlueprintScenario(paths, processes, report),
         { Data: true } => new DataServersScenario(paths, processes, report),
+        { Storage: true } => new SearchAndFilesScenario(paths, processes, report),
         { Dumps: true } => new DumpsScenario(paths, processes, report),
         { Share: true } => new ShareScenario(paths, processes, report),
         { Mcp: true } => new McpScenario(paths, processes, report, folder.Path),

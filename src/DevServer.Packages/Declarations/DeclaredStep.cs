@@ -258,6 +258,12 @@ public sealed record DefineServiceStep : DeclaredStep
         new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <summary>
+    /// The folder it is started in, or nothing for the installed root. For a tool that cannot be given a
+    /// path with a space in it: it is started in its data folder and told to use the folder it is in (CR-81).
+    /// </summary>
+    public string WorkingDirectory { get; init; } = string.Empty;
+
+    /// <summary>
     /// What the Services applet shows, or nothing to use the Package's own display name.
     /// </summary>
     /// <remarks>

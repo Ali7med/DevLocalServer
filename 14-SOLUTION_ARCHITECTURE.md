@@ -4595,7 +4595,29 @@ each server, what runs was hard to find among what rests.
 - **The page looks again every five seconds** while it can be seen, and draws only what changed. An unexpected end is written to
   the log once and not at every look.
 
-CR-81 belongs to other work.
+## CR-81 — Search, file storage, and the command line of WordPress
+
+Built 2026-12-23. The owner chose three of the tools that were still missing: Meilisearch, a store that speaks Amazon's S3,
+and WP-CLI. All three are declarations, with one new name in the format.
+
+- **Meilisearch keeps its data through updates.** A new version comes every week and cannot read the files of the one before
+  unless it is told to convert them, so it is. All of 1.x share one data folder. After an update the older version no longer
+  reads it.
+- **It asks for no key**, as on its own when developing, and listens on this computer only. It sends no statistics.
+- **RustFS, and not MinIO or SeaweedFS.** MinIO no longer publishes free builds. SeaweedFS is a quarter of the size, but
+  opens many ports, and some of them take files without a key, which any open web page could use. RustFS opens two and wants a key on both. The key is
+  `devserver` for everybody: it is for test files on one computer and is shown beside the address.
+- **`{filesPort}` is new in the format.** A file store listens twice, for its page and for the files, as a mail catcher does (CR-64).
+- **A service may be started in its data folder** (`workingDirectory` of `defineService`). RustFS splits the path it is given at every
+  space, so it did not start for a user whose name has one. It is now started in the folder and told to use it.
+- **They are not added to projects by themselves.** Meilisearch and RustFS are large, so a project gets them when the user puts them into
+  its environment. A new Laravel project made with them has its settings filled in.
+- **WP-CLI is installed as Composer is**: one file that PHP runs, and a small `wp.bat`, so `wp` uses the project's PHP.
+
+**Known:** Meilisearch is 352 MB and RustFS 223 MB to download, and RustFS takes 700 MB once unpacked. RustFS asks its maker at each start whether there is
+a newer version, which sends its own version and nothing else, and has no switch for it. The `wp db` commands of WP-CLI 3.0.1 do not work
+when the path of the database has a space in it. Its makers have mended that after 3.0.1, and the next release comes by itself. RustFS does not make a bucket by itself; its page does. A project's settings do not follow
+when the files port is changed, as with the mail port.
 
 ## CR-83 — One card for each application, whatever versions it has
 
@@ -5170,6 +5192,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-78** | **Commands that run with a Project.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-79** | **Node.js and other programs have an address.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-80** | **Laravel for Rust.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-81** | **Search, file storage, and the command line of WordPress.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-82** | **Active services are the active ones.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-83** | **One card for each application, whatever versions it has.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |

@@ -128,6 +128,22 @@
         <PathGeometry Figures="M3.5,7 L12,13.5 L20.5,7"/>
     </GeometryGroup>
 
+    <!-- Looking through lines of text. -->
+    <GeometryGroup x:Key="PackageIcon.Meilisearch">
+        <PathGeometry Figures="M10.5,4 A6.5,6.5 0 1 1 10.49,4 Z"/>
+        <PathGeometry Figures="M15.3,15.3 L20.5,20.5 M7.8,9 L13.2,9 M7.8,12 L11.5,12"/>
+    </GeometryGroup>
+
+    <!-- A bucket, which is what its folders are called. -->
+    <GeometryGroup x:Key="PackageIcon.RustFs">
+        <PathGeometry Figures="M4,6.5 L20,6.5 L17.5,20 L6.5,20 Z"/>
+        <PathGeometry Figures="M5,12 L19,12"/>
+    </GeometryGroup>
+
+    <!-- A window with a W in it. -->
+    <PathGeometry x:Key="PackageIcon.WpCli"
+                  Figures="M3.5,5 L20.5,5 L20.5,19 L3.5,19 Z M7,9 L9.5,15 L12,10 L14.5,15 L17,9"/>
+
     <GeometryGroup x:Key="PackageIcon.Adminer">
         <PathGeometry Figures="M3.5,5 L20.5,5 L20.5,19 L3.5,19 Z M3.5,8.5 L20.5,8.5"/>
         <PathGeometry Figures="M7,11.5 L9.5,13.8 L7,16.1 M11.5,16 L16.5,16"/>
@@ -236,6 +252,18 @@
             </DataTrigger>
             <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="mailpit">
                 <Setter Property="Data" Value="{StaticResource PackageIcon.Mailpit}"/>
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="meilisearch">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.Meilisearch}"/>
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="rustfs">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.RustFs}"/>
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="wp-cli">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.WpCli}"/>
                 <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
             </DataTrigger>
             <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="adminer">

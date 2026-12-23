@@ -1,0 +1,72 @@
+{
+  "id": "wp-cli",
+  "name": "WP-CLI",
+  "type": "CommandLineTool",
+  "placement": "Shared",
+  "descriptionCode": "PackageDescription_WpCli",
+  "revision": "1",
+  "versions": [
+    {
+      "version": "3.0.1",
+      "source": "https://github.com/wp-cli/wp-cli/releases/download/v3.0.1/wp-cli-3.0.1.phar",
+      "reference": "wp-cli/3.0.1"
+    }
+  ],
+  "updates": {
+    "lists": [
+      "https://api.github.com/repos/wp-cli/wp-cli/releases?per_page=5"
+    ],
+    "pattern": "\"name\":\\s*\"wp-cli-\\d+\\.\\d+\\.\\d+\\.phar\".{0,3000}?\"digest\":\\s*\"sha256:(?<sha256>[0-9a-f]{64})\".{0,3000}?/releases/download/v(?<version>\\d+\\.\\d+\\.\\d+)/wp-cli-\\d+\\.\\d+\\.\\d+\\.phar\"",
+    "line": 1,
+    "source": "https://github.com/wp-cli/wp-cli/releases/download/v{version}/wp-cli-{version}.phar"
+  },
+  "dependsOn": [
+    {
+      "id": "php",
+      "minimum": "7.2.24"
+    }
+  ],
+  "discovery": {
+    "path": [
+      "wp.bat"
+    ]
+  },
+  "operations": {
+    "install": [
+      {
+        "kind": "placeArtifact",
+        "target": "wp-cli.phar"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "wp.bat.template",
+        "target": "{root}/wp.bat",
+        "values": {}
+      }
+    ],
+    "update": [
+      {
+        "kind": "placeArtifact",
+        "target": "wp-cli.phar"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "wp.bat.template",
+        "target": "{root}/wp.bat",
+        "values": {}
+      }
+    ],
+    "repair": [
+      {
+        "kind": "placeArtifact",
+        "target": "wp-cli.phar"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "wp.bat.template",
+        "target": "{root}/wp.bat",
+        "values": {}
+      }
+    ]
+  }
+}

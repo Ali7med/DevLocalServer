@@ -427,6 +427,7 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-78** | **Commands that run with a Project** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-78 |
 | **CR-79** | **Node.js and other programs have an address** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-79 |
 | **CR-80** | **Laravel for Rust** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-80 |
+| **CR-81** | **Search, file storage, and the command line of WordPress** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-81 |
 | **CR-82** | **Active services are the active ones** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-82 |
 | **CR-83** | **One card for each application, whatever versions it has** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-83 |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-64 |

@@ -1,7 +1,7 @@
 # DevServer
 
 A Windows desktop application that installs and runs a local web development environment:
-PHP, nginx, Apache, MariaDB, MySQL, PostgreSQL, MongoDB, Garnet (for what uses Redis), phpMyAdmin, Adminer, Mailpit, Node.js, Rust, Composer and Git, several versions side by side, without
+PHP, nginx, Apache, MariaDB, MySQL, PostgreSQL, MongoDB, Garnet (for what uses Redis), phpMyAdmin, Adminer, Mailpit, Meilisearch, RustFS (for what uses Amazon S3), Node.js, Rust, Composer, WP-CLI and Git, several versions side by side, without
 administrator rights for the servers.
 
 In **English and Arabic**, with full right-to-left layout.
@@ -17,7 +17,7 @@ In **English and Arabic**, with full right-to-left layout.
 
 | | |
 |---|---|
-| Install, update, repair and remove | PHP 7.4 to 8.6, nginx, Apache, MariaDB, MySQL, PostgreSQL, MongoDB, Garnet, phpMyAdmin, Adminer, Mailpit, Node.js, Rust with a C compiler, the Laravel CLI and Composer. Every download is checked against a digest shipped with the application, and MySQL also against Oracle's signature |
+| Install, update, repair and remove | PHP 7.4 to 8.6, nginx, Apache, MariaDB, MySQL, PostgreSQL, MongoDB, Garnet, phpMyAdmin, Adminer, Mailpit, Meilisearch, RustFS, Node.js, Rust with a C compiler, the Laravel CLI, WP-CLI and Composer. Every download is checked against a digest shipped with the application, and MySQL also against Oracle's signature |
 | Run | PHP, the web servers and the databases run under **your own Windows account**. They keep running when the window closes, and end when you stop them or sign out |
 | Your settings | Anything below the dividing line in `php.ini` or `my.ini` survives a repair and an update |
 | Services | Home shows what runs, on which port and for which projects, and starts the last set again with one press. Start and stop each one from there or from the Services page. A start that fails says why, on the service itself |
@@ -27,6 +27,7 @@ In **English and Arabic**, with full right-to-left layout.
 | Manage databases | On Services, choose a database and press Open: Adminer for PostgreSQL, MySQL and MariaDB, phpMyAdmin for the last two |
 | Back up databases | Every database once a day, the last seven kept, and restored from the Databases page. A restore keeps what it replaces |
 | Cache and queues | Garnet, by Microsoft, understands Redis commands and keeps its data. The `redis` and `mongodb` extensions of PHP are switched on in its details, and downloaded then |
+| Search and files | Meilisearch gives a site search that forgives typing mistakes. RustFS keeps uploads as Amazon S3 does, on this computer |
 | Share a site | One press gives a project a public address through Cloudflare, without an account, until you stop it or close DevServer |
 | AI tools | Claude Code, Cursor and others can start a project, open its pages and read their errors and dumps. Settings has the line to copy. They cannot install or delete |
 | Dumps | What your code passes to `dump()` and `dd()` appears on a page of DevServer, with its file and line, and the site stays as it is. Works with and without Laravel |

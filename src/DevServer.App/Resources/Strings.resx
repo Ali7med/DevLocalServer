@@ -3156,4 +3156,39 @@ Cloudflare's program is downloaded first, about 55 MB.</value>
   <data name="Home_Services_Start" xml:space="preserve">
     <value>Start {0} {1}</value>
   </data>
+  <data name="PackageDescription_Meilisearch" xml:space="preserve">
+    <value>Fast search for your sites, which also finds words with typing mistakes. Works with Laravel Scout.</value>
+  </data>
+  <data name="PackageDescription_RustFs" xml:space="preserve">
+    <value>Stores files as Amazon S3 does, on this computer. Test uploads without an Amazon account.</value>
+  </data>
+  <data name="PackageDescription_WpCli" xml:space="preserve">
+    <value>Manage WordPress from the terminal with the wp command. PHP runs it, so PHP has to be installed.</value>
+  </data>
+  <data name="Packages_Value_FilesPort" xml:space="preserve">
+    <value>Files port</value>
+  </data>
+  <data name="Packages_Value_FilesPort_Hint" xml:space="preserve">
+    <value>Where your sites send files. Change it only if another program needs this number.</value>
+  </data>
+  <data name="Packages_Place_Files" xml:space="preserve">
+    <value>File storage for your sites</value>
+  </data>
+  <data name="Packages_Place_Files_Hint" xml:space="preserve">
+    <value>First create a bucket named files on its page. For Laravel, install ⁦league/flysystem-aws-s3-v3⁩ with Composer and put this in .env:
+⁦AWS_ACCESS_KEY_ID=devserver⁩
+⁦AWS_SECRET_ACCESS_KEY=devserver⁩
+⁦AWS_DEFAULT_REGION=us-east-1⁩
+⁦AWS_BUCKET=files⁩
+⁦AWS_ENDPOINT=http://127.0.0.1:{0}⁩
+⁦AWS_USE_PATH_STYLE_ENDPOINT=true⁩</value>
+  </data>
+  <data name="Packages_Place_Address_Rustfs_Hint" xml:space="preserve">
+    <value>Sign in with the key devserver and the secret devserver.</value>
+  </data>
+  <data name="Packages_Place_Address_Meilisearch_Hint" xml:space="preserve">
+    <value>No key is needed. For Laravel Scout, put this in .env:
+⁦SCOUT_DRIVER=meilisearch⁩
+⁦MEILISEARCH_HOST=http://127.0.0.1:{0}⁩</value>
+  </data>
 </root>

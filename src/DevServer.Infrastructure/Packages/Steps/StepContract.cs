@@ -135,6 +135,9 @@ internal static class StepParameters
     /// <summary>What says the work is done already. Absent for a step that always runs.</summary>
     internal const string Unless = "unless";
 
+    /// <summary>The folder it is started in. Absent when that is the installed root (CR-81).</summary>
+    internal const string ServiceWorkingDirectory = "service.workingDirectory";
+
     /// <summary>What the Services applet shows. Absent when the declaration states none.</summary>
     internal const string ServiceDisplayName = "service.displayName";
 

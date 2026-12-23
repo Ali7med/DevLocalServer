@@ -629,7 +629,8 @@ internal sealed class StepExecutor : IStepExecutor
             // renderTemplate's values arrive in. Carried, not read: this records what the
             // process would be started with and starts nothing itself.
             Environment = DeclaredEnvironment(step),
-            WorkingDirectory = Path.GetFullPath(root),
+            WorkingDirectory = Path.GetFullPath(
+                TryParameter(step, StepParameters.ServiceWorkingDirectory, out var workingDirectory) ? workingDirectory : root),
 
             // Carried, not interpreted. Registration is an act of the operation rather than
             // of a step (CR-3(b)), so nothing here talks to the Service Control Manager —

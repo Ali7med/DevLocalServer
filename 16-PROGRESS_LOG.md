@@ -4700,3 +4700,21 @@ themes, and not yet by hand in the running window.
 Checked in a real window of 960 by 640, on a copy with four versions of PHP and two each of MySQL, nginx and Node.js: all
 twelve pages were visited in English and in Arabic, and every text, button and field was measured. The first pass found the
 drop-downs of an open project cut off, and by eye the edge of the package panel, which no text shows. Both now fit.
+
+---
+
+# 2026-12-23 — search, file storage, and the command line of WordPress
+
+**Decision:** CR-81 · **Suite:** 2582/2582, 0 warnings
+
+**Proven with real programs** (`--storage`): a PHP page found a word typed wrong and an Arabic word in Meilisearch, and put a file with an
+Arabic name into RustFS and read it back. Without a key, and with a wrong one, RustFS refused. All of it was there after a stop and after both
+were killed. Both listened on this computer only, and their pages opened. WordPress was downloaded, set up, installed and read with
+`wp` alone, in a folder with an Arabic name and a space. By hand, Meilisearch 1.60.2 took over the data of 1.59.0.
+
+**Found on the way:** RustFS did not start when the path of its data had a space in it, which no stand-in would have shown. It
+is now started in that folder.
+
+WP-CLI has the same fault in `wp db`, already mended by its makers for the next release.
+
+**Not proven:** Laravel Scout and Laravel's S3 driver themselves, uploading in the page of RustFS by hand, and the three in the running window.

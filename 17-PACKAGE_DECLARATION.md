@@ -302,6 +302,7 @@ arguments** — there is exactly one registration mechanism.
 executable    relative to the installed root, as before
 arguments     a list, as before
 environment   optional; a map of NAME to VALUE the service process is started with
+workingDirectory   optional; the folder it is started in, inside {root} or {dataDir}   ({root} when absent, `14` CR-81)
 readiness     as before
 displayName   optional; what the Services applet shows
 startType     optional; manual | automatic | disabled        (manual when absent)

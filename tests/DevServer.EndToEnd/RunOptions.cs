@@ -1,7 +1,7 @@
 namespace DevServer.EndToEnd;
 
 /// <summary>What the command line asked for.</summary>
-internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases, string? Import, bool Fixes, bool Blueprint, bool Data, bool Dumps, bool Share, bool Mcp, bool Update, string? Php, bool Apps, string? Rust)
+internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases, string? Import, bool Fixes, bool Blueprint, bool Data, bool Dumps, bool Share, bool Mcp, bool Update, string? Php, bool Apps, string? Rust, bool Storage)
 {
     public const string Usage =
         """
@@ -22,6 +22,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
           --databases    Back up and restore a database of each server instead.
           --blueprint    Describe a project in a file, and set up a copy of it from nothing instead.
           --data         Let a site use the Redis-compatible server and MongoDB instead.
+          --storage      Let a site search and keep files, and make WordPress with wp, instead.
           --dumps        Catch what pages show with dump() instead.
           --share        Open a site to others instead, with a stand-in for Cloudflare's servers.
           --mcp          Ask as an AI tool does instead.
@@ -52,6 +53,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
         string? php = null;
         var apps = false;
         string? rust = null;
+        var storage = false;
         error = string.Empty;
 
         for (var index = 0; index < args.Length; index++)
@@ -80,6 +82,10 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
 
                 case "--data":
                     data = true;
+                    break;
+
+                case "--storage":
+                    storage = true;
                     break;
 
                 case "--dumps":
@@ -145,7 +151,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
             return null;
         }
 
-        return new RunOptions(root, cache, keep, sites, newProjects, databases, import, fixes, blueprint, data, dumps, share, mcp, update, php, apps, rust);
+        return new RunOptions(root, cache, keep, sites, newProjects, databases, import, fixes, blueprint, data, dumps, share, mcp, update, php, apps, rust, storage);
     }
 
     private static bool IsInside(string path, string folder)

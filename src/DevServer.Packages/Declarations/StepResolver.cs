@@ -72,6 +72,7 @@ public static class StepResolver
         public const string ValuePrefix = "values.";
         public const string Executable = "executable";
         public const string Unless = "unless";
+        public const string ServiceWorkingDirectory = "service.workingDirectory";
         public const string ServiceDisplayName = "service.displayName";
         public const string ServiceStartType = "service.startType";
         public const string ServiceAccount = "service.account";
@@ -523,6 +524,16 @@ public static class StepResolver
             [Parameters.ReadinessKind] = step.Readiness.Kind == ReadinessKind.Port ? "port" : "processAlive",
             [Parameters.ReadinessTimeout] = step.Readiness.Timeout.ToString(),
         };
+
+        if (step.WorkingDirectory.Length > 0)
+        {
+            if (!TrySubstitute(step.WorkingDirectory, context, out var workingDirectory, problems))
+            {
+                return null;
+            }
+
+            parameters[Parameters.ServiceWorkingDirectory] = workingDirectory;
+        }
 
         // Emitted only when the declaration states one. An empty parameter would be a
         // display name of no characters rather than the absence of one, and the fallback to
