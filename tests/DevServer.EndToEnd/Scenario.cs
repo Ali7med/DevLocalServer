@@ -34,6 +34,10 @@ internal class Scenario : IAsyncDisposable
 
     protected readonly RunPaths _paths;
     private readonly ProcessGroup _processes;
+
+    /// <summary>The PHP to use where a run does not name one, or null for the newest.</summary>
+    public static string? PhpLine { get; set; }
+
     protected readonly Report _report;
     protected readonly ServiceProvider _services;
     protected readonly IPackageOperationPlanner _planner;
@@ -195,6 +199,11 @@ internal class Scenario : IAsyncDisposable
         IReadOnlyDictionary<string, string>? changed = null,
         bool hasService = true)
     {
+        if (package == Runtime && branch.Length == 0 && PhpLine is { } line)
+        {
+            branch = line;
+        }
+
         var id = Id(package);
         var listing = await _services.GetRequiredService<IRepositoryOperations>().VersionsAsync(id, cancellationToken);
 
@@ -318,8 +327,8 @@ internal class Scenario : IAsyncDisposable
 
         _report.Check(
             name,
-            written == rows && php == VersionOf(Runtime) && database.StartsWith(VersionOf(Database), StringComparison.Ordinal),
-            $"200, PHP {php}, {database}, rows {written} (expected {rows})");
+            written == rows && php == VersionOf(Runtime) && page.GetProperty("missing").GetString() == "" && database.StartsWith(VersionOf(Database), StringComparison.Ordinal),
+            $"200, PHP {php}, {database}, rows {written} (expected {rows}), missing: {page.GetProperty("missing").GetString()}");
 
         if (!checkUser)
         {

@@ -159,6 +159,7 @@ public sealed class CatalogIndexSource : IPackageIndexSource
             Version = entry.Declared.Version,
             Location = entry.Declared.Source,
             IntegrityReference = entry.Declared.Reference,
+            Ended = entry.Declared.Ended,
         })];
     }
 

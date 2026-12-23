@@ -53,6 +53,30 @@
       "publishedBy": "https://downloads.php.net/~windows/releases/sha256sum.txt"
     },
     {
+      "reference": "php/8.1.34",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "9cfe246cb144076c16f5913a3ef88a474c3dd7e60f0f0c8bb95faf68674016cc",
+      "sizeInBytes": 30822368,
+      "publishedBy": "https://downloads.php.net/~windows/releases/releases.json"
+    },
+    {
+      "reference": "php/8.0.30",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "dfb70498ffa2c617f2f655a155564697e3c9cca41709938fd1a5997d1d5b0785",
+      "sizeInBytes": 26766957,
+      "publishedBy": "https://downloads.php.net/~windows/releases/releases.json"
+    },
+    {
+      "reference": "php/7.4.33",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "14ae3250d4447c8ccfc4c45a70d90adfbcd61e728d85f0be56a7ddf8f9c8aace",
+      "sizeInBytes": 26132214,
+      "publishedBy": "https://downloads.php.net/~windows/releases/releases.json"
+    },
+    {
       "reference": "xdebug/8.5.3.5.3",
       "algorithm": "sha256",
       "status": "published",
@@ -83,6 +107,30 @@
       "hash": "b449eda7eeefc80c651fac334582c5f0877cd72cfe55fc1c5f0f98bf6a4edb94",
       "sizeInBytes": 330240,
       "publishedBy": "https://xdebug.org/download"
+    },
+    {
+      "reference": "xdebug/8.1.3.5.3",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "15bb3abcd0755af8378550793bcf7603636add31dc4a04d24bfd2a1f764399b4",
+      "sizeInBytes": 331264,
+      "publishedBy": "https://xdebug.org/download"
+    },
+    {
+      "reference": "xdebug/8.0.3.5.3",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "a3ffd4d5b1f9ca0766b1f3ed321246808a51ce4ba49dc32ae195bfafc4d4d9a2",
+      "sizeInBytes": 327680,
+      "publishedBy": "https://xdebug.org/download"
+    },
+    {
+      "reference": "xdebug/7.4.3.1.6",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "704a27985094e71803ab5dd2e75099d860d9fdb1de623013f567219c3d780721",
+      "sizeInBytes": 283648,
+      "publishedBy": "https://xdebug.org/download/historical"
     },
     {
       "reference": "mariadb/11.8.8",
@@ -285,6 +333,22 @@
       "publishedBy": "https://api.github.com/repos/phpredis/phpredis/releases/tags/6.4.0"
     },
     {
+      "reference": "phpredis/8.1.6.4.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "3881608ffec09d2a7edf39276475dbaf7f5f4530d9d61a56c962fdd2f5155586",
+      "sizeInBytes": 869320,
+      "publishedBy": "https://api.github.com/repos/phpredis/phpredis/releases/tags/6.4.0"
+    },
+    {
+      "reference": "phpredis/8.0.6.4.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "41a4b9f08f537c33dc70892575895db00d2ce3e9206df407946205de3f5e9415",
+      "sizeInBytes": 868799,
+      "publishedBy": "https://api.github.com/repos/phpredis/phpredis/releases/tags/6.4.0"
+    },
+    {
       "reference": "php-mongodb/8.5.2.6.0",
       "algorithm": "sha256",
       "status": "published",
@@ -311,6 +375,14 @@
       "status": "published",
       "hash": "b5cf517ac4d3a0be0bcaebdce42fb6e9d2add8deed9b4806030d42a7b662ec41",
       "publishedBy": "https://api.github.com/repos/mongodb/mongo-php-driver/releases/tags/2.6.0"
+    },
+    {
+      "reference": "php-mongodb/8.1.2.5.11",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "70667f1f34635cb01ef7780d97ec75565ccb95c95c7a13ac8e06dd5dae5426a7",
+      "sizeInBytes": 3580168,
+      "publishedBy": "https://api.github.com/repos/mongodb/mongo-php-driver/releases/tags/2.5.11"
     },
     {
       "reference": "cloudflared/2026.12.2",

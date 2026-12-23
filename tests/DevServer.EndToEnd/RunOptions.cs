@@ -1,7 +1,7 @@
 namespace DevServer.EndToEnd;
 
 /// <summary>What the command line asked for.</summary>
-internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases, string? Import, bool Fixes, bool Blueprint, bool Data, bool Dumps, bool Share, bool Mcp, bool Update)
+internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases, string? Import, bool Fixes, bool Blueprint, bool Data, bool Dumps, bool Share, bool Mcp, bool Update, string? Php)
 {
     public const string Usage =
         """
@@ -12,6 +12,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
                          under %TEMP%.
           --cache <dir>  Keep downloaded archives here and reuse them. Never deleted.
           --keep         Do not delete the root folder at the end.
+          --php <line>   Use this PHP, such as 7.4, where the run does not name one itself.
           --sites        Run projects at their own addresses, on two PHP versions and two web
                          servers, instead of the usual run.
           --new <db>     Make a new Laravel and a new WordPress project instead, with their
@@ -45,6 +46,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
         var share = false;
         var mcp = false;
         var update = false;
+        string? php = null;
         error = string.Empty;
 
         for (var index = 0; index < args.Length; index++)
@@ -59,7 +61,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
                     sites = true;
                     break;
 
-                case "--root" or "--cache" or "--new" or "--import" when index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal):
+                case "--root" or "--cache" or "--new" or "--import" or "--php" when index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal):
                     error = $"{args[index]} needs a value.";
                     return null;
 
@@ -99,6 +101,10 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
                     import = Path.GetFullPath(args[++index]);
                     break;
 
+                case "--php":
+                    php = args[++index];
+                    break;
+
                 case "--new":
                     newProjects = args[++index];
                     break;
@@ -126,7 +132,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
             return null;
         }
 
-        return new RunOptions(root, cache, keep, sites, newProjects, databases, import, fixes, blueprint, data, dumps, share, mcp, update);
+        return new RunOptions(root, cache, keep, sites, newProjects, databases, import, fixes, blueprint, data, dumps, share, mcp, update, php);
     }
 
     private static bool IsInside(string path, string folder)

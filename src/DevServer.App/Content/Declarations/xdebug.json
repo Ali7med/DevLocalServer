@@ -26,6 +26,21 @@
       "version": "8.2.3.5.3",
       "source": "https://xdebug.org/files/php_xdebug-3.5.3-8.2-nts-vs16-x86_64.dll",
       "reference": "xdebug/8.2.3.5.3"
+    },
+    {
+      "version": "8.1.3.5.3",
+      "source": "https://xdebug.org/files/php_xdebug-3.5.3-8.1-nts-vs16-x86_64.dll",
+      "reference": "xdebug/8.1.3.5.3"
+    },
+    {
+      "version": "8.0.3.5.3",
+      "source": "https://xdebug.org/files/php_xdebug-3.5.3-8.0-nts-vs16-x86_64.dll",
+      "reference": "xdebug/8.0.3.5.3"
+    },
+    {
+      "version": "7.4.3.1.6",
+      "source": "https://xdebug.org/files/php_xdebug-3.1.6-7.4-vc15-nts-x86_64.dll",
+      "reference": "xdebug/7.4.3.1.6"
     }
   ],
 

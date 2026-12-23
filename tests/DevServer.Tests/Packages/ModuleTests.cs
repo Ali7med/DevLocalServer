@@ -20,7 +20,7 @@ public sealed class ModuleTests : IDisposable
         <a title="SHA256:&nbsp;2222222222222222222222222222222222222222222222222222222222222222" href='/files/php_xdebug-3.9.0-8.5-ts-vs17-x86_64.dll'>x</a>
         <a title="SHA256:&nbsp;3333333333333333333333333333333333333333333333333333333333333333" href='/files/php_xdebug-4.0.0beta1-8.5-nts-vs17-x86_64.dll'>x</a>
         <a title="SHA256:&nbsp;4444444444444444444444444444444444444444444444444444444444444444" href='/files/php_xdebug-3.9.0-8.6-nts-vs18-x86_64.dll'>x</a>
-        <a title="SHA256:&nbsp;5555555555555555555555555555555555555555555555555555555555555555" href='/files/php_xdebug-3.9.0-8.0-nts-vs16-x86_64.dll'>x</a>
+        <a title="SHA256:&nbsp;5555555555555555555555555555555555555555555555555555555555555555" href='/files/php_xdebug-3.9.0-7.3-nts-vc15-x86_64.dll'>x</a>
         """;
 
     private readonly TemporaryDirectory _directory = new();
@@ -104,10 +104,11 @@ public sealed class ModuleTests : IDisposable
             var line = PackageVersion.LineOf(version.Version, 2);
 
             Assert.Equal("xdebug", addition.Name);
-            Assert.Contains($"-{line}-nts-", addition.Artifact.Location, StringComparison.Ordinal);
+            Assert.Contains($"-{line}-", addition.Artifact.Location, StringComparison.Ordinal);
+            Assert.Contains("-nts-", addition.Artifact.Location, StringComparison.Ordinal);
 
             // Built with the same compiler: another one does not load.
-            var compiler = version.Source[version.Source.IndexOf("-vs", StringComparison.Ordinal)..][..5];
+            var compiler = System.Text.RegularExpressions.Regex.Match(version.Source, @"-v[cs]\d+-").Value;
             Assert.Contains(compiler, addition.Artifact.Location, StringComparison.Ordinal);
         }
     }
@@ -121,6 +122,12 @@ public sealed class ModuleTests : IDisposable
 
         foreach (var version in Declared(catalog, "php").Versions)
         {
+            // Not made for every PHP that is no longer mended. The switch is then not there.
+            if (version.Ended && !For(catalog, version.Version, name).Any())
+            {
+                continue;
+            }
+
             var addition = Assert.Single(For(catalog, version.Version, name));
 
             // An archive with the library under a name that changes with every version.
@@ -129,6 +136,16 @@ public sealed class ModuleTests : IDisposable
             Assert.Equal($"ext/php_{name}.dll", addition.Target);
             Assert.Contains($"-{PackageVersion.LineOf(version.Version, 2)}-nts-", addition.Artifact.Location, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public async Task A_php_that_is_no_longer_mended_says_so_and_none_of_them_is_offered_first()
+    {
+        var listed = await new CatalogIndexSource(Shipped()).ReadAsync();
+        var versions = listed.Value!.Single(package => package.PackageId == Id("php")).Versions;
+
+        Assert.Equal(["8.1.34", "8.0.30", "7.4.33"], versions.Where(version => version.Ended).Select(version => version.Version));
+        Assert.False(versions[0].Ended);
     }
 
     [Fact]

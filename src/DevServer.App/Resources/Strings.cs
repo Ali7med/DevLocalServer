@@ -727,4 +727,6 @@ public static class Strings
     public static string Packages_Outcome_Projects_Line => Get(nameof(Packages_Outcome_Projects_Line));
     public static string Packages_Outcome_Projects_Failed => Get(nameof(Packages_Outcome_Projects_Failed));
     public static string Packages_Outcome_Updated_Replaced => Get(nameof(Packages_Outcome_Updated_Replaced));
+
+    public static string Packages_Version_Ended => Get(nameof(Packages_Version_Ended));
 }

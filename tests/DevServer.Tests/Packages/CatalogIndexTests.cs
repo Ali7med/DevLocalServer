@@ -106,7 +106,7 @@ public sealed class CatalogIndexTests
             PropertyNamesOf<PackageSummary>());
 
         Assert.Equal(
-            new[] { "IntegrityReference", "Location", "Version" },
+            new[] { "Ended", "IntegrityReference", "Location", "Version" },
             PropertyNamesOf<PackageVersionSummary>());
     }
 

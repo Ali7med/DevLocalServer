@@ -1,4 +1,5 @@
 using DevServer.App.Presentation;
+using DevServer.App.Resources;
 using DevServer.Core.Modules.RepositoryManager;
 
 namespace DevServer.App.ViewModels;
@@ -29,7 +30,9 @@ public sealed class PackageVersionItem
         ArgumentNullException.ThrowIfNull(version);
 
         Version = version.Version;
-        AvailabilityText = PackageText.Availability(version.Availability);
+        AvailabilityText = version.Ended
+            ? Strings.Format(nameof(Strings.Packages_Version_Ended), PackageText.Availability(version.Availability))
+            : PackageText.Availability(version.Availability);
         InLocalCache = version.InLocalCache;
 
         // The module's own reading of "can be had", not a second one: `Cached` is

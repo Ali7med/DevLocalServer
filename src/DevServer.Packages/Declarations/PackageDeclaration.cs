@@ -159,6 +159,9 @@ public static class OperationName
 /// <summary>One installable version.</summary>
 public sealed record DeclaredVersion
 {
+    /// <summary>Whether whoever makes it has stopped mending it (CR-76).</summary>
+    public bool Ended { get; init; }
+
     public required string Version { get; init; }
 
     /// <summary>The artifact to retrieve, named relative to the resolved repository.</summary>

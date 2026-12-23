@@ -3030,4 +3030,7 @@ Cloudflare's program is downloaded first, about 55 MB.</value>
   <data name="Packages_Outcome_Updated_Replaced" xml:space="preserve">
     <value>Version {1} replaced {0}.</value>
   </data>
+  <data name="Packages_Version_Ended" xml:space="preserve">
+    <value>{0} No longer gets security fixes: for old projects only.</value>
+  </data>
 </root>

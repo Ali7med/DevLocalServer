@@ -50,6 +50,8 @@ try
         .WriteTo.File(Path.Combine(paths.LogDirectory, "application.log"))
         .CreateLogger();
 
+    Scenario.PhpLine = options.Php;
+
     await using Scenario run = options switch
     {
         { NewProjects: { } database } => new NewProjectScenario(paths, processes, report, database),

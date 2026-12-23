@@ -24,6 +24,16 @@
       "version": "8.2.6.4.0",
       "source": "https://github.com/phpredis/phpredis/releases/download/6.4.0/php_redis-6.4.0-8.2-nts-vs16-x86_64.zip",
       "reference": "phpredis/8.2.6.4.0"
+    },
+    {
+      "version": "8.1.6.4.0",
+      "source": "https://github.com/phpredis/phpredis/releases/download/6.4.0/php_redis-6.4.0-8.1-nts-vs16-x86_64.zip",
+      "reference": "phpredis/8.1.6.4.0"
+    },
+    {
+      "version": "8.0.6.4.0",
+      "source": "https://github.com/phpredis/phpredis/releases/download/6.4.0/php_redis-6.4.0-8.0-nts-vs16-x86_64.zip",
+      "reference": "phpredis/8.0.6.4.0"
     }
   ],
   "updates": {

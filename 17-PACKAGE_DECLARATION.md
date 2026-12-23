@@ -621,6 +621,11 @@ and its `arguments`, where `{port}` is the server's own and `{database}` the nam
 has to use `{database}`. `list` writes one name on each line, `save` writes the database as text, and
 `load` reads that text.
 
+## 3.13 A version that has ended (CR-76)
+
+`"ended": true` on a version says that its makers no longer mend it. It can be installed, and the list says that it
+is for old projects only.
+
 ---
 
 # 4. The Proof

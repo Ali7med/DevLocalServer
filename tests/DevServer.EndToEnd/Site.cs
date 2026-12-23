@@ -12,7 +12,12 @@ internal static class Site
         $db->exec('CREATE TABLE IF NOT EXISTS proof.visit (id INT AUTO_INCREMENT PRIMARY KEY)');
         $db->exec('INSERT INTO proof.visit () VALUES ()');
         $user = (string) shell_exec(getenv('SystemRoot') . '\\System32\\whoami.exe /user /fo csv /nh');
+        // What sites use, by what it gives and not by its name: that differs between versions.
+        $wanted = ['curl_init', 'mb_strlen', 'mysqli_connect', 'imagecreatetruecolor', 'finfo_open', 'exif_read_data', 'openssl_encrypt'];
+        $missing = array_filter($wanted, function ($name) { return !function_exists($name); });
+        foreach (['ZipArchive', 'NumberFormatter', 'PDO'] as $name) { if (!class_exists($name)) { $missing[] = $name; } }
         echo json_encode([
+            'missing' => implode(', ', $missing),
             'php' => PHP_VERSION,
             'database' => $db->query('SELECT VERSION()')->fetchColumn(),
             'rows' => (int) $db->query('SELECT COUNT(*) FROM proof.visit')->fetchColumn(),

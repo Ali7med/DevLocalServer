@@ -2952,4 +2952,7 @@ cloudflare.com/website-terms</value>
   <data name="Packages_Outcome_Updated_Replaced" xml:space="preserve">
     <value>حلّ الإصدار {1} محلّ {0}.</value>
   </data>
+  <data name="Packages_Version_Ended" xml:space="preserve">
+    <value>{0} توقّفت إصلاحاته الأمنية: للمشاريع القديمة فقط.</value>
+  </data>
 </root>

@@ -3,7 +3,7 @@
   "name": "PHP",
   "type": "Runtime",
   "descriptionCode": "PackageDescription_Php",
-  "revision": "9",
+  "revision": "10",
 
   "versions": [
     {
@@ -29,6 +29,27 @@
       "source": "https://downloads.php.net/~windows/releases/archives/php-8.2.33-nts-Win32-vs16-x64.zip",
       "alternatives": ["https://windows.php.net/downloads/releases/archives/php-8.2.33-nts-Win32-vs16-x64.zip"],
       "reference": "php/8.2.33"
+    },
+    {
+      "version": "8.1.34",
+      "source": "https://downloads.php.net/~windows/releases/archives/php-8.1.34-nts-Win32-vs16-x64.zip",
+      "alternatives": ["https://windows.php.net/downloads/releases/archives/php-8.1.34-nts-Win32-vs16-x64.zip"],
+      "reference": "php/8.1.34",
+      "ended": true
+    },
+    {
+      "version": "8.0.30",
+      "source": "https://downloads.php.net/~windows/releases/archives/php-8.0.30-nts-Win32-vs16-x64.zip",
+      "alternatives": ["https://windows.php.net/downloads/releases/archives/php-8.0.30-nts-Win32-vs16-x64.zip"],
+      "reference": "php/8.0.30",
+      "ended": true
+    },
+    {
+      "version": "7.4.33",
+      "source": "https://downloads.php.net/~windows/releases/archives/php-7.4.33-nts-Win32-vc15-x64.zip",
+      "alternatives": ["https://windows.php.net/downloads/releases/archives/php-7.4.33-nts-Win32-vc15-x64.zip"],
+      "reference": "php/7.4.33",
+      "ended": true
     }
   ],
 
@@ -80,7 +101,7 @@
 
   "defaults": {
     "port": "9000",
-    "extensions": "curl,fileinfo,gd,intl,mbstring,exif,mysqli,openssl,pdo_mysql,pdo_pgsql,pgsql,pdo_sqlite,zip"
+    "extensions": "curl,fileinfo,gd,gd2,intl,mbstring,exif,mysqli,openssl,pdo_mysql,pdo_pgsql,pgsql,pdo_sqlite,zip"
   },
 
   "operations": {

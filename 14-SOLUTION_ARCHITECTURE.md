@@ -4487,6 +4487,21 @@ box of check marks that was under the list; those are on the page that shows the
 again, no longer holds: the list is narrowed from what was read. It looks in descriptions too, so whoever looks
 for Redis finds Garnet, and it also finds what the user chose not to list.
 
+## CR-76 — PHP 7.4, 8.0 and 8.1 for old projects
+
+Built 2026-12-23. Who comes from XAMPP or Laragon often brings a project that needs one of them, and Herd, Laragon and
+Open Server offer them.
+
+- They are the last versions php.net made, checked against the digests it publishes. A version its makers no longer
+  mend is marked `"ended": true` in the declaration, and the list says it is for old projects only. The newest is
+  still what is offered first.
+- What differs is in the data: the image library is `gd2` in 7.4 and `gd` after it, and both are asked for, because
+  a library that is not there is left out. `zip` is part of PHP before 8.2.
+- What DevServer runs before each page is written for 7.4, the oldest. A newer word in it would have broken every
+  page there.
+- Xdebug is offered for all three. The Redis driver is for 8.0 and 8.1 and the MongoDB driver for 8.1: nobody
+  publishes one that can be verified for the others, and the switch is then not there.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -5038,6 +5053,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-73** | **A Project's site can be opened to others for a while.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-74** | **AI tools can look after the Projects.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-75** | **Projects first, updates within a line, and a list that can be scanned.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-76** | **PHP 7.4, 8.0 and 8.1 for old projects.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

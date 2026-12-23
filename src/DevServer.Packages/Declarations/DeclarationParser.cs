@@ -191,6 +191,7 @@ public static class DeclarationParser
             Source = GetString(element, "source") ?? string.Empty,
             Alternatives = ReadAlternatives(element),
             Reference = GetString(element, "reference") ?? string.Empty,
+            Ended = element.TryGetProperty("ended", out var ended) && ended.ValueKind == JsonValueKind.True,
         })];
     }
 

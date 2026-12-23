@@ -68,6 +68,9 @@ public sealed record PackageSummary
 /// <summary>What the catalog knows about one declared version.</summary>
 public sealed record PackageVersionSummary
 {
+    /// <summary>Whether whoever makes it has stopped mending it (CR-76).</summary>
+    public bool Ended { get; init; }
+
     public required string Version { get; init; }
 
     /// <summary>Where the artifact lives, as the declaration names it.</summary>

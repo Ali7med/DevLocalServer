@@ -36,13 +36,15 @@ internal sealed class DumpsScenario(RunPaths paths, ProcessGroup processes, Repo
             await _control.StartAsync(new ServiceStartRequest { Subject = subject, RequestedBy = ServiceRequester.Person }, cancellationToken);
         }
 
+        // A value can be given a name since PHP 8.
+        var named = !php.Installation.Version.StartsWith('7');
         await File.WriteAllTextAsync(Path.Combine(folder, "plain.php"),
             """
             <?php
             class Customer { public $name = 'علي'; protected $age = 30; private $card = null; public $self; function __construct() { $this->self = $this; } }
             dump(['city' => 'بغداد', 'price' => 12.5, 'open' => true, 'bytes' => "\xff"], customer: new Customer());
             echo 'the page';
-            """, cancellationToken);
+            """.Replace("customer: ", named ? "customer: " : "", StringComparison.Ordinal), cancellationToken);
         await File.WriteAllTextAsync(Path.Combine(folder, "ends.php"), "<?php echo 'before '; dd('last'); echo 'never';", cancellationToken);
         await File.WriteAllTextAsync(Path.Combine(folder, "own.php"), "<?php if (!function_exists('dump')) { echo 'free'; } else { echo 'taken'; }", cancellationToken);
         await File.WriteAllTextAsync(Path.Combine(folder, "large.php"), "<?php dump(str_repeat('x', 2000000)); dump(range(1, 5000)); echo 'the page';", cancellationToken);
@@ -59,7 +61,7 @@ internal sealed class DumpsScenario(RunPaths paths, ProcessGroup processes, Repo
         var dump = await NextAsync(cancellationToken);
         _report.Check("the page stays as it is", page is { Status: HttpStatusCode.OK, Body: "the page" }, page.Body);
         Require(_report.Check("what it showed arrives",
-            dump is { Line: 3, Ended: false, Values: [{ Label: "" } first, { Label: "customer" } second] } &&
+            dump is { Line: 3, Ended: false, Values: [{ Label: "" } first, { } second] } && second.Label == (named ? "customer" : "") &&
                 dump.File == Path.Combine(folder, "plain.php") && dump.Address == $"GET {_address}plain.php?id=5" &&
                 first.Text.Contains("\"city\" => \"بغداد\"", StringComparison.Ordinal) && first.Text.Contains("12.5", StringComparison.Ordinal) &&
                 second.Text.Contains("+name: \"علي\"", StringComparison.Ordinal) && second.Text.Contains("#age: 30", StringComparison.Ordinal) &&

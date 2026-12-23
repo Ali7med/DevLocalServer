@@ -172,6 +172,7 @@ internal sealed class VersionListingWorkflow
                 Version = version.Version,
                 InLocalCache = inLocalCache,
                 Availability = availability,
+                Ended = version.Ended,
             });
         }
 

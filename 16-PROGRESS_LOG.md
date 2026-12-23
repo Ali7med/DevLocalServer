@@ -4630,3 +4630,14 @@ versions.
 **Found on the way:** Node.js, Composer, Git and .NET keep one version, so an update left Projects naming a
 version that was gone. They now go along. Removing a server that had just stopped could fail on its empty folder,
 which Windows still held for a moment; removal now waits up to two seconds for it.
+
+---
+
+# 2026-12-23 — PHP 7.4, 8.0 and 8.1
+
+**Decision:** CR-76 · **Suite:** 2370/2370, 0 warnings
+
+**Proven with real programs** (`--php`): on each of the three a page wrote to MariaDB and read it back, before and
+after a repair, with every library sites use. The Dumps page caught `dump()` and `dd()` on 7.4.
+
+**Found on the way:** a value with broken text was shown as nothing on PHP before 8.1, when DevServer was closed.
