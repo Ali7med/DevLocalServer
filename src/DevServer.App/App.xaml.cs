@@ -236,9 +236,10 @@ public partial class App : Application
             }
 
             var stopped = await registry.StopAllAsync().ConfigureAwait(true);
-            Log.Information("Shutdown requested; services stopped: {Stopped}", stopped.IsSuccess);
+            var ended = await AiProgram.EndAsync().ConfigureAwait(true);
+            Log.Information("Shutdown requested; services stopped: {Stopped}, AI program ended: {Ended}", stopped.IsSuccess, ended);
 
-            return stopped.IsSuccess;
+            return stopped.IsSuccess && ended;
         }
         catch (Exception ex)
         {

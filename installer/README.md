@@ -20,6 +20,8 @@ A single per-user installer, `artifacts\DevServer-<version>-win-x64-setup.exe`:
     subdirectory, **self-contained** (it carries its own runtime, because the
     Service Control Manager launches it as its own process and sets no
     `DOTNET_ROOT`).
+  - `Mcp\DevServer.Mcp.exe` — what AI tools start, in its own subdirectory and self-contained too.
+    `--shutdown` ends the ones that run, because an AI tool keeps one open for hours.
   - `Content\` — shipped declarations, templates and the integrity index.
 - Adds a Start Menu shortcut (and an optional, unchecked desktop shortcut).
 - Runs `DevServer.exe --shutdown` before replacing or removing files. That closes the window

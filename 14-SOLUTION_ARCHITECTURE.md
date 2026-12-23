@@ -4452,6 +4452,10 @@ others, to be copied.
 than the application, so the program has a folder of its own, as the service host has. Published it is about
 100 MB, most of it the runtime. It finds the declarations and the service host one folder above it.
 
+**CR-18 allows one window per user, and this is a second process beside it.** That rule keeps two windows from
+installing at once and from working against each other. This one never installs, reads the same record of what
+runs as the window does, and starts and stops as the window would. An update ends it before it replaces files.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).

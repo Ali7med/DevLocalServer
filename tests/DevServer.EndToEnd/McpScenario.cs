@@ -113,6 +113,33 @@ internal sealed class McpScenario(RunPaths paths, ProcessGroup processes, Report
         var stopped = await AskAsync("devserver_stop_project", new() { ["project"] = "متجر" });
         _report.Check("it stops the project", !stopped.GetProperty("isRunning").GetBoolean() && !(await _control.StatusAsync(php, cancellationToken)).IsRunning, _text);
         await AskAsync("devserver_control_server", new() { ["server"] = "mariadb", ["action"] = "Stop" });
+
+        // As before an update, which replaces its files.
+        var program = Path.Combine(AppContext.BaseDirectory, "Mcp", "DevServer.Mcp.exe");
+        var closed = await DevServer.Infrastructure.Discovery.AiProgram.EndAsync(cancellationToken);
+        var free = CanBeReplaced(program);
+
+        // Windows lets go of a program's file a moment after the program.
+        for (var attempt = 0; attempt < 20 && !free; attempt++)
+        {
+            await Task.Delay(100, cancellationToken);
+            free = CanBeReplaced(program);
+        }
+
+        _report.Check("an update can end it", closed && free, $"ended {closed}, its file is free {free}, left {System.Diagnostics.Process.GetProcessesByName("DevServer.Mcp").Length}");
+    }
+
+    private static bool CanBeReplaced(string file)
+    {
+        try
+        {
+            using var open = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private string _text = string.Empty;

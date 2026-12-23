@@ -86,6 +86,7 @@ The installer is built from [`installer/`](installer/README.md).
 | `DevServer.Infrastructure` | Everything outside the process: files, SQLite, downloads, processes |
 | `DevServer.App` | The WPF screens, and the only place that wires the parts together |
 | `DevServer.ServiceHost` | Runs one server program, watches it and stops it properly |
+| `DevServer.Mcp` | What AI tools start to look after the projects |
 | `DevServer.Elevation` | The one program that asks for administrator rights, for the machine-wide `PATH` only |
 | `DevServer.Tests` | Unit and architecture tests |
 | `DevServer.EndToEnd` | The real run described above |
