@@ -61,6 +61,7 @@ public sealed class ProjectToolsTests
     [Theory]
     [InlineData("phpmyadmin")]
     [InlineData("adminer")]
+    [InlineData("mailpit")]
     public void A_page_has_nothing_to_type(string package)
     {
         var provider = new PackageCatalogProvider();

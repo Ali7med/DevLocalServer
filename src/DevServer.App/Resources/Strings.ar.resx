@@ -1601,6 +1601,24 @@
   <data name="PackageDescription_PhpMyAdmin" xml:space="preserve">
     <value>يدير قواعد بيانات MySQL وMariaDB من المتصفح. افتحه من هنا، أو من الخدمات عند قاعدة البيانات التي تريدها.</value>
   </data>
+  <data name="PackageDescription_Mailpit" xml:space="preserve">
+    <value>يلتقط الرسائل التي ترسلها مواقعك لتقرأها في المتصفح. لا يصل شيء إلى بريد حقيقي.</value>
+  </data>
+  <data name="Packages_Place_Mail" xml:space="preserve">
+    <value>خادم البريد لمواقعك</value>
+  </data>
+  <data name="Packages_Place_Mail_Hint" xml:space="preserve">
+    <value>يرسل WordPress ودالة mail في PHP إلى هنا تلقائياً. أما Laravel فضع هذا في ملف ⁦.env⁩:
+⁦MAIL_MAILER=smtp⁩
+⁦MAIL_HOST=127.0.0.1⁩
+⁦MAIL_PORT={0}⁩</value>
+  </data>
+  <data name="Packages_Value_MailPort" xml:space="preserve">
+    <value>منفذ البريد</value>
+  </data>
+  <data name="Packages_Value_MailPort_Hint" xml:space="preserve">
+    <value>حيث ترسل مواقعك البريد. يستخدم PHP الرقم 1025، فلا تغيّره إلا إن احتاجه برنامج آخر.</value>
+  </data>
   <data name="PackageDescription_Adminer" xml:space="preserve">
     <value>يدير قواعد بيانات PostgreSQL وMySQL وMariaDB من المتصفح. افتحه من هنا، أو من الخدمات عند قاعدة البيانات التي تريدها.</value>
   </data>

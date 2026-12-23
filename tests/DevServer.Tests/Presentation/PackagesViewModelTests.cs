@@ -749,6 +749,56 @@ public sealed class PackagesViewModelTests
         Assert.Equal(planned.Version, executed.Version);
     }
 
+    [Fact]
+    public async Task A_package_with_two_ports_never_gets_the_same_one_twice()
+    {
+        var repositories = new FakeRepositoryOperations
+        {
+            Found = [Found("inbox", "Inbox")],
+            Versions = new Dictionary<PackageId, IReadOnlyList<AvailableVersion>> { [Id("inbox")] = [Declared("1.0")] },
+        };
+        var planner = new FakePackageOperationPlanner
+        {
+            Requires = new DeclaredValues
+            {
+                Values = [new() { Name = "port", DefaultValue = "8025" }, new() { Name = "mailPort", DefaultValue = "8025" }],
+                RequiresDataDirectory = false,
+            },
+        };
+        var packages = new FakePackageOperations { Installing = (_, _) => throw new OperationCanceledException() };
+        var screen = Screen(repositories, packages, planner, ports: new FakePortProbe { InUse = [8025] });
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.InstallCommand.ExecuteAsync(null);
+
+        var values = Assert.Single(planner.Installs).SuppliedValues;
+        Assert.Equal(("8026", "8027"), (values["port"], values["mailPort"]));
+    }
+
+    [Fact]
+    public async Task The_address_for_mail_is_shown_with_what_to_do_with_it()
+    {
+        var (repositories, packages, versions) = Installed();
+        var store = new FakePackageConfigurationStore().With(
+            new PackageConfiguration
+            {
+                PackageId = Id("php"),
+                Version = "8.3.14",
+                DeclarationRevision = "1",
+                Values = new Dictionary<string, string> { ["port"] = "8025", ["mailPort"] = "1026" },
+            },
+            "packages/php/8.3.14");
+        var screen = Screen(
+            repositories, packages, versions: versions, configuration: store, tools: new FakeWebTools { Pages = { Id("php") } });
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.ShowingPage;
+
+        var mail = Assert.Single(screen.Places, place => place.Value == "127.0.0.1:1026");
+        Assert.Contains("MAIL_PORT=1026", mail.Hint, StringComparison.Ordinal);
+        Assert.DoesNotContain(screen.Places, place => place.Value == "127.0.0.1:8025");
+    }
+
     [Theory]
     [InlineData("9000", "9000", null, "9001")]   // the other version has it
     [InlineData("9000", "9500", null, "9500")]

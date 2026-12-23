@@ -4396,3 +4396,16 @@ environment read as running.
 **The Environments page is new** (CR-61): a row for each, with Start and Stop, what is running inside
 it and which projects use it. **Found on the way:** an environment that also supplies Composer could
 never read as running, because a package without a service counted as a stopped one.
+
+---
+
+# 2026-12-23 — mail that stays on this computer
+
+**Decision:** CR-64 · **Suite:** 1895/1895, 0 warnings · **Roadmap:** `22`, 1.9
+
+**Proven with the real programs:** PHP 8.5.14 sent an Arabic message with `mail()` and Mailpit 1.35.1
+showed it unchanged; a sender that signs in was accepted; both ports answer on this computer only; both
+ports were changed with the messages kept; removing it left nothing. With Mailpit stopped, PHP says that
+it could not send.
+
+**Not proven:** the buttons in the application's own window.

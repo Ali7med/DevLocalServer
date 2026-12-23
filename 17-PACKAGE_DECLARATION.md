@@ -564,6 +564,10 @@ runtime its `dependsOn` accepts. Before any service starts, `file` is rewritten 
 database named in `to`. `open` is what follows `?` to open the page on one of them. The file's name
 starts with a dot because the web servers give out no such file.
 
+`page`, on its own and beside no `tool`, is for a Package whose own service serves a page (`14`
+CR-64), such as `"page": "/"`. It is the path on the port the service's `readiness` names. Opening it
+starts that service and needs no web server.
+
 ---
 
 # 4. The Proof

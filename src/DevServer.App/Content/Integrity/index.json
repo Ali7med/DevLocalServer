@@ -180,6 +180,14 @@
       "hash": "3ee6992bb46e04472c8f1d6e9282791a753b9db5c01182145fc763720795b24b",
       "sizeInBytes": 593945,
       "publishedBy": "https://github.com/vrana/adminer/releases/tag/v6.3.3"
+    },
+    {
+      "reference": "mailpit/1.35.1",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "9d2c3cff5066130b4ec441a6d4e8bc53bc291ad9eaaab640ae120f912d708d27",
+      "sizeInBytes": 11399149,
+      "publishedBy": "https://github.com/axllent/mailpit/releases/tag/v1.35.1"
     }
   ]
 }

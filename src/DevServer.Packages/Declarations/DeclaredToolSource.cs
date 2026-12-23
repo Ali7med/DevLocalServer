@@ -57,6 +57,12 @@ public sealed class DeclaredToolSource : IDeclaredToolSource
     public bool Manages(PackageId database) =>
         Declared().Any(declaration => declaration.Tool!.Connections.Any(connection => connection.Database == database));
 
+    /// <inheritdoc />
+    public DeclaredPage? Page(PackageId package) =>
+        _provider.IsLoaded && _provider.Current.Find(package).Value is { Page: { } path } declaration
+            ? new DeclaredPage(declaration.Name, path)
+            : null;
+
     private IEnumerable<PackageDeclaration> Declared() =>
         _provider.IsLoaded ? _provider.Current.Declarations.Where(declaration => declaration.Tool is not null) : [];
 }

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DevServer.App.Presentation;
 using DevServer.App.Resources;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
@@ -73,10 +74,19 @@ public sealed partial class PackagesViewModel
                         port == "80" ? "http://localhost/" : $"http://localhost:{port}/",
                         PackagePlaceKind.Server);
                 }
-                else
+                else if (!HasPage)
                 {
                     Add(Strings.Packages_Place_Address, $"127.0.0.1:{port}", PackagePlaceKind.Text);
                 }
+            }
+
+            if (_loadedPackageConfiguration?.Values.GetValueOrDefault(PackageText.MailPort) is { Length: > 0 } mail)
+            {
+                Add(
+                    Strings.Packages_Place_Mail,
+                    $"127.0.0.1:{mail}",
+                    PackagePlaceKind.Text,
+                    Strings.Format(nameof(Strings.Packages_Place_Mail_Hint), mail));
             }
 
             foreach (var file in _settingsFiles.Among(_planner.SettingsFiles(record)))

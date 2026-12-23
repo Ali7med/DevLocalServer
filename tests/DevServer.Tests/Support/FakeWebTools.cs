@@ -54,6 +54,8 @@ internal sealed class FakeWebTools : IWebTools, IWebToolSites, IDeclaredToolSour
 
     public DeclaredTool? Tool(InstallationRecord record) => null;
 
+    public DeclaredPage? Page(PackageId package) => null;
+
     public IReadOnlyList<PackageId> Tools() => [];
 
     public IReadOnlyList<string> Hosts() => ReservedHosts;

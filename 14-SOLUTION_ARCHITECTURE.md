@@ -4202,6 +4202,24 @@ until its end.
 **A Project is Running only when its site is served.** Services another Project had started made it
 look running while its address answered with somebody else's page.
 
+## CR-64 — Mailpit: the mail a site sends stays on this computer
+
+Built 2026-12-23, on the owner's instruction (`22`, 1.9).
+
+**Every message is caught, and none is delivered.** Mailpit accepts any sender and shows the message in
+the browser. It listens on this computer only; its own default is every network the computer is on.
+
+**PHP is ready for it.** `php.ini` sends `mail()` to port 1025, where Mailpit listens. Without Mailpit
+sending fails and says so, which is right: a test must never reach a real customer. WordPress uses
+`mail()`; Laravel has its own settings, which the package's details show.
+
+**A service with a page of its own** is declared with `page` (`17` §3.8). It is opened from Packages and
+from Services like the database pages, but needs neither a web server nor PHP. `{mailPort}` is new,
+because a program that listens twice needs two ports, and no Package is given one port for both.
+
+**A project gets it when it is installed**: Laravel, WordPress and PHP list it under `uses`, so it starts
+with the project. Its messages are in its own folder and go when it is removed.
+
 ## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
 
 > **Reopened by the owner 2026-12-22: Apache installs, from Apache Lounge.** The digest is the
@@ -4684,6 +4702,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-58** | **A terminal with the Project's own tools.** **BUILT 2026-12-23** on the owner's instruction | No | — |
 | **CR-60** | **The runtime version is chosen on the Project.** **BUILT 2026-12-23** | No | — |
 | **CR-61** | **A service is controlled on its own row, on Home too.** **ANSWERED by the owner 2026-12-23 and built** | No — answered | — |
+| **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-59** | **The details of a Package, and settings that take effect.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-27** | **Whether the Local Cache Repository's directory is relocatable by the user.** CR-6 defines the Local Cache Repository as "the application's own download directory" — singular, and the application's — while the Repository Definitions format carries a per-repository `directory` that a user edits by hand, and `06` puts repository storage implementation out of scope. The two cannot both be taken at face value. If the directory is configurable then "the cache" is not one place: several `LocalCache` definitions may each name a different one, and nothing in the approved documents says which of them a *download* is written into — which the single `IArtifactCache` registration and §12.6's "one type decides the layout" both assume has an answer. If it is not configurable, the field exists only to state where artifacts are kept, and any other value is a configuration error. **Version 1 takes the second reading and reports the first**: a `LocalCache` definition naming any other folder is refused with `repository_definitions.cache_directory_unsupported`, because the previous behaviour — accepting the value and never reading it — was a setting the application honoured silently in the negative (§17.4 rule 1, Rule 12). What is needed is the product decision: may a user relocate the cache, and if so, which of several named directories receives a download. Not blocking: the reporting behaviour is complete and the default configuration is unaffected. | No | new |
 

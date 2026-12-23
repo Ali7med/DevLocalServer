@@ -285,6 +285,8 @@ public static class Strings
     public static string Packages_Repair => Get(nameof(Packages_Repair));
     public static string Packages_Installed_Choose => Get(nameof(Packages_Installed_Choose));
     public static string Packages_CancelOperation => Get(nameof(Packages_CancelOperation));
+    public static string Packages_Place_Mail => Get(nameof(Packages_Place_Mail));
+    public static string Packages_Place_Mail_Hint => Get(nameof(Packages_Place_Mail_Hint));
     public static string Packages_Update_To => Get(nameof(Packages_Update_To));
     public static string Packages_Places_Heading => Get(nameof(Packages_Places_Heading));
     public static string Packages_Place_Address => Get(nameof(Packages_Place_Address));

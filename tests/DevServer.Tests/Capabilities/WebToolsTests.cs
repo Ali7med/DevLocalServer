@@ -274,6 +274,29 @@ public sealed class WebToolsTests
     }
 
     [Fact]
+    public async Task A_service_with_its_own_page_needs_nothing_else_to_be_opened()
+    {
+        Assert.Null(await Tools().AddressAsync(Id("inbox")));
+        Assert.Equal(ProblemCodes.PackageNotInstalled, Assert.Single((await Tools().OpenAsync(Id("inbox"), null)).Problems).Code);
+
+        var first = await InstallAsync("inbox", "1.0", "8025");
+        var second = await InstallAsync("inbox", "2.0", "8026");
+
+        Assert.True(Tools().IsPage(Id("inbox")));
+        Assert.Equal([new WebTool(Id("inbox"), "Inbox")], await Tools().ForAsync(Id("inbox")));
+        Assert.Equal(new Uri("http://localhost:8026/"), await Tools().AddressAsync(Id("inbox")));
+        Assert.Empty(_services.Starts);
+
+        // From Services, on the version that was chosen there.
+        Assert.Equal(new Uri("http://localhost:8025/"), (await Tools().OpenAsync(Id("inbox"), first)).Value);
+        Assert.Equal(["inbox 1.0"], _services.Starts.Select(start => $"{start.Subject.Installation.PackageId.Value} {start.Subject.Installation.Version}"));
+
+        // And without a choice, the one that is running now.
+        Assert.Equal(new Uri("http://localhost:8025/"), (await Tools().OpenAsync(Id("inbox"), null)).Value);
+        Assert.NotEqual(first.Installation.Version, second.Installation.Version);
+    }
+
+    [Fact]
     public async Task Only_an_installed_page_is_offered_and_only_for_a_database_it_knows()
     {
         Assert.Empty(await Tools().ForAsync(Id("store")));
@@ -298,6 +321,8 @@ public sealed class WebToolsTests
         };
 
         public IReadOnlyList<PackageId> Tools() => [Id("page")];
+
+        DeclaredPage? IDeclaredToolSource.Page(PackageId package) => package == Id("inbox") ? new DeclaredPage("Inbox", "/") : null;
 
         public IReadOnlyList<string> Hosts() => ["page"];
 

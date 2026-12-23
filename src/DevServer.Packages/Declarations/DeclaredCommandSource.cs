@@ -29,7 +29,7 @@ public sealed class DeclaredCommandSource : IDeclaredCommandSource
         }
 
         // A page is opened in a browser: there is nothing in its folder to type (CR-56).
-        if (declaration.Tool is not null)
+        if (declaration.Tool is not null || declaration.Page is not null)
         {
             return null;
         }

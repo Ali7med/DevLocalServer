@@ -142,10 +142,13 @@ internal static class PackageText
     /// <summary>What the value is for, in a sentence. Empty for one nobody has described.</summary>
     public static string ValueHint(string name) => ValueText(name, "_Hint") ?? string.Empty;
 
+    /// <summary>The setting that names the port mail is sent to.</summary>
+    internal const string MailPort = "mailPort";
+
     /// <summary>What can be checked about it, and which buttons belong beside it.</summary>
     public static PackageValueKind ValueKind(string name) => name switch
     {
-        "port" => PackageValueKind.Port,
+        "port" or MailPort => PackageValueKind.Port,
         "documentRoot" => PackageValueKind.Folder,
         "runtimeAddress" => PackageValueKind.Address,
         _ => PackageValueKind.Text,

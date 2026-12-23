@@ -6,20 +6,21 @@
       "all": ["artisan"],
       "requires": { "file": "composer.json", "package": "laravel/framework" },
       "needs": [["php"], ["nginx", "apache"]],
-      "uses": [["mariadb", "mysql", "postgresql"]]
+      "uses": [["mariadb", "mysql", "postgresql"], ["mailpit"]]
     },
     {
       "id": "wordpress",
       "name": "WordPress",
       "all": ["wp-load.php", "wp-includes/version.php"],
-      "needs": [["php"], ["apache", "nginx"], ["mariadb", "mysql"]]
+      "needs": [["php"], ["apache", "nginx"], ["mariadb", "mysql"]],
+      "uses": [["mailpit"]]
     },
     {
       "id": "php",
       "name": "PHP",
       "any": ["index.php", "public/index.php", "composer.json"],
       "needs": [["php"], ["nginx", "apache"]],
-      "uses": [["mariadb", "mysql", "postgresql"]]
+      "uses": [["mariadb", "mysql", "postgresql"], ["mailpit"]]
     },
     {
       "id": "node",

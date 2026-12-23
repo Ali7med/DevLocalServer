@@ -333,6 +333,10 @@ public sealed class ProviderReleasesTests
                 $"{B}  phpMyAdmin-5.99.0-all-languages.zip",
             ["https://api.github.com/repos/vrana/adminer/releases?per_page=5"] =
                 $"{{\"name\":\"adminer-6.99.0.php\",\"digest\":\"sha256:{A}\"}}",
+
+            // The file has no version in its name, so it comes from the address after the digest.
+            ["https://api.github.com/repos/axllent/mailpit/releases?per_page=5"] =
+                $"{{\"name\":\"mailpit-windows-amd64.zip\",\"digest\":\"sha256:{B}\",\"browser_download_url\":\"https://github.com/axllent/mailpit/releases/download/v1.99.0/mailpit-windows-amd64.zip\"}}",
         });
 
         await releases.CheckAsync();
@@ -340,5 +344,6 @@ public sealed class ProviderReleasesTests
         Assert.Equal(A, releases.Integrity("postgresql/18.99")!.Hash);
         Assert.Equal(B, releases.Integrity("phpmyadmin/5.99.0")!.Hash);
         Assert.Equal(A, releases.Integrity("adminer/6.99.0")!.Hash);
+        Assert.Equal(B, releases.Integrity("mailpit/1.99.0")!.Hash);
     }
 }

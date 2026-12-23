@@ -1,0 +1,108 @@
+{
+  "id": "mailpit",
+  "name": "Mailpit",
+  "type": "DevelopmentTool",
+  "placement": "Managed",
+  "descriptionCode": "PackageDescription_Mailpit",
+  "revision": "1",
+  "versions": [
+    {
+      "version": "1.35.1",
+      "source": "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-windows-amd64.zip",
+      "reference": "mailpit/1.35.1"
+    }
+  ],
+  "updates": {
+    "lists": [
+      "https://api.github.com/repos/axllent/mailpit/releases?per_page=5"
+    ],
+    "pattern": "\"name\":\\s*\"mailpit-windows-amd64\\.zip\".{0,3000}?\"digest\":\\s*\"sha256:(?<sha256>[0-9a-f]{64})\".{0,3000}?/releases/download/v(?<version>\\d+\\.\\d+\\.\\d+)/mailpit-windows-amd64\\.zip",
+    "line": 1,
+    "source": "https://github.com/axllent/mailpit/releases/download/v{version}/mailpit-windows-amd64.zip"
+  },
+  "defaults": {
+    "port": "8025",
+    "mailPort": "1025"
+  },
+  "page": "/",
+  "operations": {
+    "install": [
+      {
+        "kind": "extractArchive"
+      },
+      {
+        "kind": "defineService",
+        "executable": "mailpit.exe",
+        "arguments": [
+          "--listen",
+          "127.0.0.1:{port}",
+          "--smtp",
+          "127.0.0.1:{mailPort}",
+          "--database",
+          "{root}/mailpit.db",
+          "--smtp-auth-accept-any",
+          "--smtp-auth-allow-insecure",
+          "--smtp-disable-rdns",
+          "--disable-version-check"
+        ],
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:00:30"
+        }
+      }
+    ],
+    "update": [
+      {
+        "kind": "extractArchive"
+      },
+      {
+        "kind": "defineService",
+        "executable": "mailpit.exe",
+        "arguments": [
+          "--listen",
+          "127.0.0.1:{port}",
+          "--smtp",
+          "127.0.0.1:{mailPort}",
+          "--database",
+          "{root}/mailpit.db",
+          "--smtp-auth-accept-any",
+          "--smtp-auth-allow-insecure",
+          "--smtp-disable-rdns",
+          "--disable-version-check"
+        ],
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:00:30"
+        }
+      }
+    ],
+    "repair": [
+      {
+        "kind": "extractArchive"
+      },
+      {
+        "kind": "defineService",
+        "executable": "mailpit.exe",
+        "arguments": [
+          "--listen",
+          "127.0.0.1:{port}",
+          "--smtp",
+          "127.0.0.1:{mailPort}",
+          "--database",
+          "{root}/mailpit.db",
+          "--smtp-auth-accept-any",
+          "--smtp-auth-allow-insecure",
+          "--smtp-disable-rdns",
+          "--disable-version-check"
+        ],
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:00:30"
+        }
+      }
+    ]
+  }
+}

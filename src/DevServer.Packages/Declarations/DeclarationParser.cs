@@ -118,6 +118,7 @@ public static class DeclarationParser
             Sites = ReadSites(root),
             Updates = ReadUpdates(root),
             Tool = ReadTool(root),
+            Page = GetString(root, "page"),
         };
 
         // An identifier that could not be read was dropped by ReadDependencies. Comparing

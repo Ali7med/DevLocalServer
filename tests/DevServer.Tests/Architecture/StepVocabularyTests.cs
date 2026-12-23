@@ -90,6 +90,9 @@ public sealed class StepVocabularyTests
         // next major version cannot read this one's files needs a folder for each, and the format
         // could name the whole version or nothing. It is worked out from the version, never supplied.
         //
+        // EIGHT ON 2026-12-23 (CR-64): `{mailPort}`. A mail catcher listens twice, for the page and for
+        // the mail, and one name can hold one port.
+        //
         // Read by reflection because the field is private, and it is private because
         // nothing outside the validator may decide what a declaration is allowed to name.
         var known = typeof(DeclarationValidator)
@@ -99,7 +102,7 @@ public sealed class StepVocabularyTests
         Assert.NotNull(known);
 
         Assert.Equal(
-            new[] { "{dataDir}", "{documentRoot}", "{line}", "{port}", "{root}", "{runtimeAddress}", "{version}" },
+            new[] { "{dataDir}", "{documentRoot}", "{line}", "{mailPort}", "{port}", "{root}", "{runtimeAddress}", "{version}" },
             known!.OrderBy(name => name, StringComparer.Ordinal).ToArray());
     }
 

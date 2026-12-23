@@ -111,6 +111,12 @@ public sealed record PackageDeclaration
 
     /// <summary>What makes this Package a page to open in a browser, or null (CR-56).</summary>
     public ToolDeclaration? Tool { get; init; }
+
+    /// <summary>
+    /// The path of its own page on its service's port, or null when it has none (CR-64). It serves
+    /// the page itself, which is what sets it apart from <see cref="Tool"/>.
+    /// </summary>
+    public string? Page { get; init; }
 }
 
 /// <summary>The operation names a declaration may define. Closed.</summary>

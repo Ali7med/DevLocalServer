@@ -48,7 +48,7 @@ public static class DeclarationValidator
     /// </remarks>
     private static readonly string[] KnownPlaceholders =
     [
-        "{root}", "{dataDir}", "{version}", "{line}", "{port}", "{documentRoot}", "{runtimeAddress}",
+        "{root}", "{dataDir}", "{version}", "{line}", "{port}", "{mailPort}", "{documentRoot}", "{runtimeAddress}",
     ];
 
     /// <summary>
@@ -120,6 +120,12 @@ public static class DeclarationValidator
         ValidateSites(declaration.Sites, component, problems);
         ValidateUpdates(declaration.Updates, component, problems);
         ValidateTool(declaration.Tool, component, problems);
+
+        // On this computer's own address, so a path and nothing that could name another one.
+        if (declaration.Page is { } page && (!page.StartsWith('/') || page.StartsWith("//", StringComparison.Ordinal)))
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationToolInvalid, component, page));
+        }
 
         return problems.Count == 0
             ? OperationResult.Success()

@@ -1985,23 +1985,36 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// </remarks>
     private async Task ChooseFreePortAsync(IReadOnlyList<PackageValue> values, CancellationToken cancellationToken)
     {
-        if (values.FirstOrDefault(value => value.Name == PortName) is not { } field ||
-            !int.TryParse(field.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var port))
+        var fields = values.Where(value => value.Kind == PackageValueKind.Port).ToArray();
+
+        if (fields.Length == 0)
         {
             return;
         }
 
-        var suggested = field.Text == field.Suggestion;
-        var installed = await PortOwnersAsync(except: null, cancellationToken).ConfigureAwait(true);
+        var taken = await PortOwnersAsync(except: null, cancellationToken).ConfigureAwait(true);
 
-        while (port < 65535 &&
-            (installed.ContainsKey(port) || (suggested && await _ports.IsInUseAsync(port, cancellationToken).ConfigureAwait(true))))
+        foreach (var field in fields)
         {
-            // Below 1024 every number belongs to some other service, so 81 is not the next best to 80.
-            port = port < 1024 ? 8080 : port + 1;
-        }
+            if (!int.TryParse(field.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var port))
+            {
+                continue;
+            }
 
-        field.Text = port.ToString(CultureInfo.InvariantCulture);
+            var suggested = field.Text == field.Suggestion;
+
+            while (port < 65535 &&
+                (taken.ContainsKey(port) || (suggested && await _ports.IsInUseAsync(port, cancellationToken).ConfigureAwait(true))))
+            {
+                // Below 1024 every number belongs to some other service, so 81 is not the next best to 80.
+                port = port < 1024 ? 8080 : port + 1;
+            }
+
+            field.Text = port.ToString(CultureInfo.InvariantCulture);
+
+            // A Package with two ports needs two different ones.
+            taken.TryAdd(port, field.Label);
+        }
     }
 
     /// <summary>The port of every installed version, and whose it is.</summary>
@@ -2022,10 +2035,13 @@ public sealed partial class PackagesViewModel : ObservableObject
                     .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
                     .ConfigureAwait(true);
 
-                if (int.TryParse(
-                    read.Value?.Values.GetValueOrDefault(PortName), NumberStyles.Integer, CultureInfo.InvariantCulture, out var port))
+                foreach (var (name, value) in read.Value?.Values ?? new Dictionary<string, string>(StringComparer.Ordinal))
                 {
-                    ports.TryAdd(port, $"{row.Name} {record.Version}");
+                    if (PackageText.ValueKind(name) == PackageValueKind.Port &&
+                        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var port))
+                    {
+                        ports.TryAdd(port, $"{row.Name} {record.Version}");
+                    }
                 }
             }
         }

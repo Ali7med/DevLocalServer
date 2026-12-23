@@ -22,7 +22,15 @@ public interface IDeclaredToolSource
 
     /// <summary>Whether any of them can manage this database.</summary>
     bool Manages(PackageId database);
+
+    /// <summary>The page a Package's own service serves, or null when it has none (CR-64).</summary>
+    DeclaredPage? Page(PackageId package);
 }
+
+/// <summary>A page served by the Package it belongs to.</summary>
+/// <param name="Name">The Package's name.</param>
+/// <param name="Path">Where it is on the service's port, starting with a slash.</param>
+public sealed record DeclaredPage(string Name, string Path);
 
 /// <summary>One installed page, as its declaration describes it.</summary>
 public sealed record DeclaredTool

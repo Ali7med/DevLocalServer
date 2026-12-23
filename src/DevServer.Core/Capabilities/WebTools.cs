@@ -45,18 +45,33 @@ public sealed class WebTools : IWebTools
 
     public bool CanManage(PackageId database) => _tools.Manages(database);
 
-    public bool IsPage(PackageId package) => _tools.Tools().Contains(package);
+    public bool IsPage(PackageId package) => _tools.Tools().Contains(package) || _tools.Page(package) is not null;
 
-    public async Task<Uri?> AddressAsync(PackageId tool, CancellationToken cancellationToken = default) =>
-        await InstalledAsync(tool, cancellationToken).ConfigureAwait(false) is { } declared &&
-        await WebServerAsync(cancellationToken).ConfigureAwait(false) is { } server
-            ? Address(declared, server.Sites, query: string.Empty)
-            : null;
+    public async Task<Uri?> AddressAsync(PackageId tool, CancellationToken cancellationToken = default)
+    {
+        if (_tools.Page(tool) is { } page)
+        {
+            return await RunningOrFirstAsync([tool], cancellationToken).ConfigureAwait(false) is { } subject
+                ? OwnAddress(subject, page)
+                : null;
+        }
+
+        return await InstalledAsync(tool, cancellationToken).ConfigureAwait(false) is { } declared &&
+            await WebServerAsync(cancellationToken).ConfigureAwait(false) is { } server
+                ? Address(declared, server.Sites, query: string.Empty)
+                : null;
+    }
 
     public async Task<IReadOnlyList<WebTool>> ForAsync(
         PackageId database,
         CancellationToken cancellationToken = default)
     {
+        // A service with a page of its own is opened from the same place as a database is.
+        if (_tools.Page(database) is { } page)
+        {
+            return [new WebTool(database, page.Name)];
+        }
+
         var found = new List<WebTool>();
 
         foreach (var packageId in _tools.Tools())
@@ -76,6 +91,11 @@ public sealed class WebTools : IWebTools
         ServiceSubject? database,
         CancellationToken cancellationToken = default)
     {
+        if (_tools.Page(tool) is { } page)
+        {
+            return await OpenOwnAsync(tool, page, database, cancellationToken).ConfigureAwait(false);
+        }
+
         if (await InstalledAsync(tool, cancellationToken).ConfigureAwait(false) is not { } declared)
         {
             return Refused(ProblemCodes.PackageNotInstalled, tool.Value);
@@ -94,7 +114,8 @@ public sealed class WebTools : IWebTools
             return Refused(ProblemCodes.WebToolServerMissing, declared.Name);
         }
 
-        database ??= await DatabaseAsync(declared, cancellationToken).ConfigureAwait(false);
+        database ??= await RunningOrFirstAsync(
+            [.. declared.Connections.Select(connection => connection.Database)], cancellationToken).ConfigureAwait(false);
 
         if (database is null)
         {
@@ -105,17 +126,11 @@ public sealed class WebTools : IWebTools
         // is running, because starting it is also what puts a page installed since into it.
         foreach (var subject in new[] { database, site.Runtime, server.Subject })
         {
-            var report = await _services
-                .StartAsync(
-                    new ServiceStartRequest { Subject = subject, RequestedBy = ServiceRequester.Person },
-                    cancellationToken)
-                .ConfigureAwait(false);
+            var report = await StartAsync(subject, cancellationToken).ConfigureAwait(false);
 
             if (!report.IsRunning)
             {
-                return OperationResult<Uri>.Failure(report.Problems.Count > 0
-                    ? [.. report.Problems]
-                    : [Problem.Error(ProblemCodes.ServiceStartFailed, report.Name.Value)]);
+                return NotStarted(report);
             }
 
             // Running and not serving it: a web server installed before it could serve sites
@@ -130,6 +145,43 @@ public sealed class WebTools : IWebTools
         return OperationResult<Uri>.Success(Address(declared, server.Sites, QueryFor(declared, database)));
     }
 
+    /// <summary>Starts a service that serves its own page: this version of it when one was chosen.</summary>
+    private async Task<OperationResult<Uri>> OpenOwnAsync(
+        PackageId tool,
+        DeclaredPage page,
+        ServiceSubject? chosen,
+        CancellationToken cancellationToken)
+    {
+        var subject = chosen?.Installation.PackageId == tool
+            ? chosen
+            : await RunningOrFirstAsync([tool], cancellationToken).ConfigureAwait(false);
+
+        if (subject is null)
+        {
+            return Refused(ProblemCodes.PackageNotInstalled, tool.Value);
+        }
+
+        var report = await StartAsync(subject, cancellationToken).ConfigureAwait(false);
+
+        return !report.IsRunning ? NotStarted(report)
+            : OwnAddress(subject, page) is { } address ? OperationResult<Uri>.Success(address)
+            : Refused(ProblemCodes.PackageConfigurationMissing, page.Name);
+    }
+
+    private Uri? OwnAddress(ServiceSubject subject, DeclaredPage page) =>
+        _endpoints.Endpoints(subject.Installation.PackageId, subject.ConfigurationValues) is [{ } endpoint, ..]
+            ? new UriBuilder(Uri.UriSchemeHttp, "localhost", endpoint.Port, page.Path).Uri
+            : null;
+
+    private Task<ServiceReport> StartAsync(ServiceSubject subject, CancellationToken cancellationToken) =>
+        _services.StartAsync(
+            new ServiceStartRequest { Subject = subject, RequestedBy = ServiceRequester.Person }, cancellationToken);
+
+    private static OperationResult<Uri> NotStarted(ServiceReport report) =>
+        OperationResult<Uri>.Failure(report.Problems.Count > 0
+            ? [.. report.Problems]
+            : [Problem.Error(ProblemCodes.ServiceStartFailed, report.Name.Value)]);
+
     /// <summary>
     /// Its own name over HTTPS when that is on. Otherwise a folder of the web server's own address,
     /// which is where people look for it, or its own name when this web server cannot do that.
@@ -141,14 +193,15 @@ public sealed class WebTools : IWebTools
                 ? new UriBuilder(Uri.UriSchemeHttp, "localhost", server.Port, tool.Host + "/") { Query = query }.Uri
                 : new UriBuilder(Uri.UriSchemeHttp, tool.Host + WebToolSites.Suffix, server.Port) { Query = query }.Uri;
 
-    /// <summary>A database this page can manage: one that is running, otherwise the first installed.</summary>
-    private async Task<ServiceSubject?> DatabaseAsync(DeclaredTool tool, CancellationToken cancellationToken)
+    /// <summary>Of these Packages, a version that is running, otherwise the first installed.</summary>
+    private async Task<ServiceSubject?> RunningOrFirstAsync(
+        IReadOnlyList<PackageId> packages, CancellationToken cancellationToken)
     {
         ServiceSubject? first = null;
 
-        foreach (var connection in tool.Connections)
+        foreach (var package in packages)
         {
-            foreach (var record in await _versions.InstalledAsync(connection.Database, cancellationToken).ConfigureAwait(false))
+            foreach (var record in await _versions.InstalledAsync(package, cancellationToken).ConfigureAwait(false))
             {
                 var subject = await SubjectAsync(record, cancellationToken).ConfigureAwait(false);
 

@@ -1684,6 +1684,24 @@
   <data name="PackageDescription_PhpMyAdmin" xml:space="preserve">
     <value>Manages MySQL and MariaDB databases in your browser. Open it from here, or from Services on the database you want.</value>
   </data>
+  <data name="PackageDescription_Mailpit" xml:space="preserve">
+    <value>Catches the emails your sites send, so you can read them in your browser. Nothing reaches a real inbox.</value>
+  </data>
+  <data name="Packages_Place_Mail" xml:space="preserve">
+    <value>Mail server for your sites</value>
+  </data>
+  <data name="Packages_Place_Mail_Hint" xml:space="preserve">
+    <value>WordPress and PHP's own mail() send here by themselves. For Laravel, put this in .env:
+⁦MAIL_MAILER=smtp⁩
+⁦MAIL_HOST=127.0.0.1⁩
+⁦MAIL_PORT={0}⁩</value>
+  </data>
+  <data name="Packages_Value_MailPort" xml:space="preserve">
+    <value>Mail port</value>
+  </data>
+  <data name="Packages_Value_MailPort_Hint" xml:space="preserve">
+    <value>Where your sites send mail. PHP uses 1025, so change it only if another program needs that number.</value>
+  </data>
   <data name="PackageDescription_Adminer" xml:space="preserve">
     <value>Manages PostgreSQL, MySQL and MariaDB databases in your browser. Open it from here, or from Services on the database you want.</value>
   </data>
