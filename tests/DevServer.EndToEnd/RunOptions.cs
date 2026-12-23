@@ -1,7 +1,7 @@
 namespace DevServer.EndToEnd;
 
 /// <summary>What the command line asked for.</summary>
-internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases, string? Import)
+internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases, string? Import, bool Fixes)
 {
     public const string Usage =
         """
@@ -17,6 +17,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
           --new <db>     Make a new Laravel and a new WordPress project instead, with their
                          databases in mysql, mariadb or postgresql.
           --databases    Back up and restore a database of each server instead.
+          --fixes        Break things and mend them with what is offered instead.
           --import <dir> Bring sites and databases from this XAMPP folder instead. It is copied
                          first and never changed.
         """;
@@ -31,6 +32,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
         string? newProjects = null;
         var databases = false;
         string? import = null;
+        var fixes = false;
         error = string.Empty;
 
         for (var index = 0; index < args.Length; index++)
@@ -51,6 +53,10 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
 
                 case "--databases":
                     databases = true;
+                    break;
+
+                case "--fixes":
+                    fixes = true;
                     break;
 
                 case "--import":
@@ -84,7 +90,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
             return null;
         }
 
-        return new RunOptions(root, cache, keep, sites, newProjects, databases, import);
+        return new RunOptions(root, cache, keep, sites, newProjects, databases, import, fixes);
     }
 
     private static bool IsInside(string path, string folder)

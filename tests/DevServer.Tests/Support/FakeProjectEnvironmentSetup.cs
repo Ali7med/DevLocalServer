@@ -18,6 +18,9 @@ internal sealed class FakeProjectEnvironmentSetup : IProjectEnvironmentSetup
 
     public List<string> Used { get; } = [];
 
+    public Task<OperationResult<ProjectEnvironmentOutcome>> ChooseAgainAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
+        SetUpAsync(projectId, cancellationToken);
+
     public Task<ProjectRuntime?> RuntimeAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Runtime);
 

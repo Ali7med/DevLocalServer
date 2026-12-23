@@ -50,6 +50,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
     private readonly IProjectTools _tools;
     private readonly ITerminalService _terminal;
     private readonly IDialogService _dialogs;
+    private readonly IFixes _fixes;
     private readonly ILogger<ProjectsViewModel> _log;
 
     public ProjectsViewModel(
@@ -62,6 +63,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         IDialogService dialogs,
         NewProjectViewModel newProject,
         ImportViewModel import,
+        IFixes fixes,
         ILogger<ProjectsViewModel> log)
     {
         _projects = projects;
@@ -71,6 +73,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         _tools = tools;
         _terminal = terminal;
         _dialogs = dialogs;
+        _fixes = fixes;
         _log = log;
 
         New = newProject;
@@ -105,6 +108,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(VerifyCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveProjectConfigurationCommand))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
@@ -120,6 +124,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(VerifyCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveProjectConfigurationCommand))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
@@ -158,6 +163,9 @@ public sealed partial class ProjectsViewModel : ObservableObject
     /// <summary>The Project the two messages are about.</summary>
     private ProjectId? _subject;
 
+    /// <summary>What can be done about <see cref="StatusMessage"/>, or null (CR-68).</summary>
+    private FixItem? _fix;
+
     partial void OnStatusMessageChanged(string value) => PlaceMessages();
 
     partial void OnNoticeMessageChanged(string value) => PlaceMessages();
@@ -166,6 +174,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
     private void About(ProjectId? project)
     {
         _subject = project;
+        _fix = null;
         StatusMessage = string.Empty;
         NoticeMessage = string.Empty;
     }
@@ -179,6 +188,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
             var isSubject = row.Id == _subject;
             onRow |= isSubject;
             row.Failure = isSubject ? StatusMessage : string.Empty;
+            row.Fix = isSubject && StatusMessage.Length > 0 ? _fix : null;
             row.Notice = isSubject ? NoticeMessage : string.Empty;
         }
 
@@ -192,6 +202,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(VerifyCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveProjectConfigurationCommand))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
@@ -661,7 +672,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
     }
 
     /// <summary>Says what a Project was given, or what to install so that it can be given one.</summary>
-    private void Report(ProjectId id, string project, OperationResult<ProjectEnvironmentOutcome> setUp)
+    private async Task ReportAsync(ProjectId id, string project, OperationResult<ProjectEnvironmentOutcome> setUp)
     {
         _subject = id;
 
@@ -672,6 +683,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         }
         else if (outcome.Missing.Count > 0)
         {
+            _fix = await _fixes.ForMissingAsync(outcome.Missing).ConfigureAwait(true);
             StatusMessage = Strings.Format(nameof(Strings.Projects_NeedsPackages), project, Alternatives(outcome.Missing));
         }
         else if (outcome.EnvironmentName is { } environment)
@@ -801,7 +813,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
             await LoadAsync(cancellationToken).ConfigureAwait(true);
 
             Selected = Projects.FirstOrDefault(p => p.Id == project.Id);
-            Report(project.Id, project.Name, setUp);
+            await ReportAsync(project.Id, project.Name, setUp).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
         {
@@ -944,7 +956,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
 
             if (setUp.Value is { Missing.Count: > 0 })
             {
-                Report(project.Id, project.Name, setUp);
+                await ReportAsync(project.Id, project.Name, setUp).ConfigureAwait(true);
                 return;
             }
         }
@@ -974,6 +986,58 @@ public sealed partial class ProjectsViewModel : ObservableObject
             (id, token) => _projects.RestartAsync(id, token),
             Strings.Projects_RestartFailed,
             cancellationToken);
+
+    private bool CanFix(object? target) => IsIdle && target switch
+    {
+        ProjectListItem row => row.Fix is not null,
+        NewProjectViewModel form => form.Fix is not null && form.CanEdit,
+        ImportViewModel form => form.Fix is not null && form.CanEdit,
+        _ => false,
+    };
+
+    /// <summary>Does what the button beside a failure says, and then what failed before (CR-68).</summary>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanFix))]
+    private async Task FixAsync(object? target, CancellationToken cancellationToken)
+    {
+        switch (target)
+        {
+            case NewProjectViewModel form:
+                await form.FixAsync(cancellationToken).ConfigureAwait(true);
+                return;
+
+            case ImportViewModel form:
+                await form.FixAsync(cancellationToken).ConfigureAwait(true);
+                return;
+
+            case ProjectListItem { Fix: { } fix } row:
+                string? reason;
+                IsBusy = true;
+                About(row.Id);
+
+                try
+                {
+                    using var showing = row.Showing(fix.Doing);
+                    reason = await _fixes.ApplyAsync(fix, activity => row.Status = activity, cancellationToken).ConfigureAwait(true);
+                }
+                finally
+                {
+                    IsBusy = false;
+                }
+
+                if (reason is null)
+                {
+                    await StartAsync(row, cancellationToken).ConfigureAwait(true);
+                }
+                else
+                {
+                    _subject = row.Id;
+                    _fix = fix;
+                    StatusMessage = reason;
+                }
+
+                return;
+        }
+    }
 
     /// <summary>Runs one Project control and re-reads the list from the modules.</summary>
     /// <remarks>
@@ -1060,6 +1124,11 @@ public sealed partial class ProjectsViewModel : ObservableObject
                 result = await control(project.Id, cancellationToken).ConfigureAwait(true);
             }
 
+            if (!result.IsSuccess || result.Problems.Any(IsAboutSites))
+            {
+                _fix = await _fixes.ForAsync(result.Problems, new ProblemContext { Project = project.Id }).ConfigureAwait(true);
+            }
+
             if (!result.IsSuccess)
             {
                 StatusMessage = OperationText.Describe(result, fallback);
@@ -1094,6 +1163,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
 
         var message = StatusMessage;
         var notice = NoticeMessage;
+        var fix = _fix;
 
         await LoadAsync(CancellationToken.None).ConfigureAwait(true);
 
@@ -1105,6 +1175,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         if (message.Length > 0)
         {
             _subject = project.Id;
+            _fix = fix;
             StatusMessage = message;
         }
         else if (notice.Length > 0 && StatusMessage.Length == 0)

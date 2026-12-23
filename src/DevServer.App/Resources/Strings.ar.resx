@@ -2630,4 +2630,49 @@
   <data name="Import_Failed" xml:space="preserve">
     <value>لم يكتمل الاستيراد. السبب موجود في سجل DevServer.</value>
   </data>
+  <data name="Problem_PackageVersionNotObtainable" xml:space="preserve">
+    <value>لم يُعثر على إصدار مناسب. تحقق من الاتصال بالإنترنت ثم حاول مجدداً.</value>
+  </data>
+  <data name="Fix_ChangePort" xml:space="preserve">
+    <value>استخدم المنفذ {0} بدلاً منه</value>
+  </data>
+  <data name="Fix_ChangePort_Doing" xml:space="preserve">
+    <value>جارٍ نقل {0} إلى المنفذ {1}…</value>
+  </data>
+  <data name="Fix_StopOther" xml:space="preserve">
+    <value>أوقف {0} وشغّل هذا</value>
+  </data>
+  <data name="Fix_StopOther_Doing" xml:space="preserve">
+    <value>جارٍ إيقاف {0}…</value>
+  </data>
+  <data name="Fix_StartOther" xml:space="preserve">
+    <value>شغّل {0}</value>
+  </data>
+  <data name="Fix_StartOther_Doing" xml:space="preserve">
+    <value>جارٍ تشغيل {0}…</value>
+  </data>
+  <data name="Fix_Repair" xml:space="preserve">
+    <value>أصلح {0}</value>
+  </data>
+  <data name="Fix_Repair_Doing" xml:space="preserve">
+    <value>جارٍ إصلاح {0}…</value>
+  </data>
+  <data name="Fix_Install" xml:space="preserve">
+    <value>ثبّت {0}</value>
+  </data>
+  <data name="Fix_Install_Doing" xml:space="preserve">
+    <value>جارٍ تثبيت {0}…</value>
+  </data>
+  <data name="Fix_Install_Percent" xml:space="preserve">
+    <value>جارٍ تثبيت {0}: ‏{1}٪</value>
+  </data>
+  <data name="Fix_ChooseEnvironment" xml:space="preserve">
+    <value>استخدم ما هو مثبّت</value>
+  </data>
+  <data name="Fix_ChooseEnvironment_Doing" xml:space="preserve">
+    <value>جارٍ اختيار ما يعمل عليه…</value>
+  </data>
+  <data name="Fix_Failed" xml:space="preserve">
+    <value>لم يُصلح ذلك المشكلة. السبب موجود في سجل DevServer.</value>
+  </data>
 </root>

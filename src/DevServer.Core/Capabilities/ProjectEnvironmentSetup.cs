@@ -33,7 +33,12 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
     /// <inheritdoc />
     public Task<OperationResult<ProjectEnvironmentOutcome>> SetUpAsync(
         ProjectId projectId,
-        CancellationToken cancellationToken = default) => ChooseAsync(projectId, chosen: null, cancellationToken);
+        CancellationToken cancellationToken = default) => ChooseAsync(projectId, chosen: null, again: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<OperationResult<ProjectEnvironmentOutcome>> ChooseAgainAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken = default) => ChooseAsync(projectId, chosen: null, again: true, cancellationToken);
 
     /// <inheritdoc />
     public Task<OperationResult<ProjectEnvironmentOutcome>> SetUpAsync(
@@ -43,12 +48,13 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
     {
         ArgumentNullException.ThrowIfNull(chosen);
 
-        return ChooseAsync(projectId, chosen, cancellationToken);
+        return ChooseAsync(projectId, chosen, again: false, cancellationToken);
     }
 
     private async Task<OperationResult<ProjectEnvironmentOutcome>> ChooseAsync(
         ProjectId projectId,
         SuppliedPackage? chosen,
+        bool again,
         CancellationToken cancellationToken)
     {
         var project = await _projects.GetAsync(projectId, cancellationToken).ConfigureAwait(false);
@@ -59,7 +65,7 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
             return Failed([.. project.Problems, .. assigned.Problems]);
         }
 
-        if (assigned.Value is { } current)
+        if (assigned.Value is { } current && !again)
         {
             var existing = await _environments.GetAsync(current, cancellationToken).ConfigureAwait(false);
             return Done(new ProjectEnvironmentOutcome { EnvironmentName = existing.Value?.Name });

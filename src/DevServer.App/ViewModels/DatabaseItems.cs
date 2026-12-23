@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
+using DevServer.App.Services;
 using DevServer.Core.Abstractions;
 
 namespace DevServer.App.ViewModels;
@@ -29,6 +30,10 @@ public sealed partial class DatabaseServerItem(DatabaseServer server) : Observab
     /// <summary>What went wrong with it, or empty.</summary>
     [ObservableProperty]
     private string failure = string.Empty;
+
+    /// <summary>What can be done about <see cref="Failure"/>, or null.</summary>
+    [ObservableProperty]
+    private FixItem? fix;
 }
 
 /// <summary>One database and its backups.</summary>

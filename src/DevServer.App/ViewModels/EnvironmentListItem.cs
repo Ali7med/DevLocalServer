@@ -2,6 +2,8 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
+using DevServer.App.Services;
+using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Modules.ServiceManager;
@@ -28,6 +30,7 @@ public sealed partial class EnvironmentListItem : ObservableObject
         [
             .. environment.Supplies.Select(supply => new EnvironmentPackageItem(
                 supply.PackageId,
+                supply.Version,
                 $"{names.GetValueOrDefault(supply.PackageId, supply.PackageId.Value)} {supply.Version}")),
         ];
         SuppliesSummary = string.Join(", ", Packages.Select(package => package.Display));
@@ -55,6 +58,10 @@ public sealed partial class EnvironmentListItem : ObservableObject
     /// <summary>Why the last thing asked of it was not done.</summary>
     [ObservableProperty]
     private string failure = string.Empty;
+
+    /// <summary>What can be done about <see cref="Failure"/>, or null.</summary>
+    [ObservableProperty]
+    private FixItem? fix;
 
     /// <summary>The Projects that run on it, which stop with it.</summary>
     [ObservableProperty]
@@ -104,6 +111,14 @@ public sealed partial class EnvironmentListItem : ObservableObject
         HasRunning = IsRunning || running > 0;
         Unmet = [.. report.Unmet.Select(UnmetText.Describe)];
 
+        // Exactly what it was made of. Another version would be another environment.
+        var missing = Packages.Where(package => report.Unmet.Any(unmet => unmet.Requirement.PackageId == package.PackageId)).ToList();
+        Fix = IsIncomplete && missing.Count > 0
+            ? Fixes.Describe(new ProblemFix.Install(
+                [.. missing.Select(package => new WantedPackage(package.PackageId, package.Version))],
+                [.. missing.Select(package => package.Display)]))
+            : null;
+
         (Status, Indicator) = report.Status switch
         {
             EnvironmentStatus.Running => (ServiceText.State(ServiceRunState.Running), ServiceIndicator.Running),
@@ -143,9 +158,11 @@ public sealed partial class EnvironmentListItem : ObservableObject
 }
 
 /// <summary>One Package an Environment supplies, and what its service is doing.</summary>
-public sealed partial class EnvironmentPackageItem(PackageId packageId, string display) : ObservableObject
+public sealed partial class EnvironmentPackageItem(PackageId packageId, string version, string display) : ObservableObject
 {
     public PackageId PackageId { get; } = packageId;
+
+    public string Version { get; } = version;
 
     public string Display { get; } = display;
 

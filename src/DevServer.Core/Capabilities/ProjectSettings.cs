@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
@@ -118,5 +119,51 @@ public sealed class ProjectSettings : IProjectSettings
                 packages.Add((package, resolved.ConfigurationValues));
             }
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult> MovePortAsync(
+        PackageId package,
+        int from,
+        int to,
+        CancellationToken cancellationToken = default)
+    {
+        const string PortPlaceholder = "{port}";
+
+        var types = (await _types.ReadAsync(cancellationToken).ConfigureAwait(false)).Value ?? [];
+        var problems = new List<Problem>();
+
+        foreach (var project in await _projects.ListAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (types.FirstOrDefault(type => type.Type == project.Type)?.Settings is not { } file)
+            {
+                continue;
+            }
+
+            foreach (var part in file.With.Where(part => part.Packages.Contains(package)))
+            {
+                var said = await _builder.ReadSettingsAsync(project.Location, file, [.. part.Values.Keys], cancellationToken).ConfigureAwait(false);
+
+                // The host is written in some kinds as a value of its own. It has to be this computer.
+                var isHere = part.Values
+                    .Where(value => !value.Value.Contains('{', StringComparison.Ordinal) && value.Value.StartsWith("127.", StringComparison.Ordinal))
+                    .All(value => said.GetValueOrDefault(value.Key) is { } host && (host == value.Value || host == "localhost"));
+
+                var moved = part.Values
+                    .Where(value => isHere && value.Value.Contains(PortPlaceholder, StringComparison.Ordinal) &&
+                        said.GetValueOrDefault(value.Key) == value.Value.Replace(PortPlaceholder, Text(from), StringComparison.Ordinal))
+                    .ToDictionary(value => value.Key, value => value.Value.Replace(PortPlaceholder, Text(to), StringComparison.Ordinal), StringComparer.Ordinal);
+
+                if (moved.Count > 0)
+                {
+                    var written = await _builder.WriteSettingsAsync(project.Location, file, moved, cancellationToken).ConfigureAwait(false);
+                    problems.AddRange(written.Problems);
+                }
+            }
+        }
+
+        return problems.Count == 0 ? OperationResult.Success() : OperationResult.SuccessWithProblems([.. problems]);
+
+        static string Text(int port) => port.ToString(CultureInfo.InvariantCulture);
     }
 }

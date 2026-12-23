@@ -148,6 +148,7 @@
                     </Grid>
 
                     <TextBlock Text="{Binding Failure}" Style="{StaticResource ServiceFailure}"/>
+                    <Button Style="{StaticResource FixButton}"/>
                     <TextBlock Text="{Binding Note}" Style="{StaticResource ServiceNote}"/>
 
                     <ItemsControl ItemsSource="{Binding Databases}"

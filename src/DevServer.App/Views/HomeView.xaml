@@ -139,9 +139,10 @@
                                Style="{StaticResource WhenImpaired}"
                                Margin="{StaticResource Space.TightGap}"/>
 
-                    <TextBlock Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2"
-                               Text="{Binding Failure}"
-                               Style="{StaticResource ServiceFailure}"/>
+                    <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2">
+                        <TextBlock Text="{Binding Failure}" Style="{StaticResource ServiceFailure}"/>
+                        <Button Style="{StaticResource FixButton}"/>
+                    </StackPanel>
 
                     <StackPanel Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2"
                                 Style="{StaticResource WhenInfoOpen}">

@@ -49,7 +49,8 @@ public sealed class ServicesViewModelTests
         FakeVersionManager versions,
         FakeServiceOperations services,
         FakeWebTools? tools = null,
-        FakeDialogService? dialogs = null) =>
+        FakeDialogService? dialogs = null,
+        FakeFixes? fixes = null) =>
         new(
             services,
             versions,
@@ -57,7 +58,51 @@ public sealed class ServicesViewModelTests
             new FakePackageConfigurationStore(),
             tools ?? new FakeWebTools(),
             dialogs ?? new FakeDialogService(),
-            NullLogger<ServicesViewModel>.Instance);
+            fixes ?? new FakeFixes(), NullLogger<ServicesViewModel>.Instance);
+
+    [Fact]
+    public async Task A_start_that_fails_offers_what_would_fix_it_and_then_starts()
+    {
+        var record = FakeVersionManager.Record(Id("nginx"), "1.30.4");
+        var services = new FakeServiceOperations { Startable = true };
+        services.Declaring(record, ServiceRunState.Stopped);
+        services.Unstartable.Add("nginx");
+        var fixes = new FakeFixes { Refusal = "no" };
+        fixes.Applying = () => services.Unstartable.Clear();
+        var screen = Screen(
+            new FakePackageIndexSource { Packages = [Summary("nginx", "nginx")] },
+            new FakeVersionManager { Installed = new Dictionary<PackageId, IReadOnlyList<InstallationRecord>> { [Id("nginx")] = [record] } },
+            services,
+            fixes: fixes);
+        await screen.LoadCommand.ExecuteAsync(null);
+        Assert.Null(screen.Services[0].Fix);
+
+        await screen.StartCommand.ExecuteAsync(screen.Services[0]);
+        Assert.NotEmpty(screen.Services[0].Failure);
+        Assert.Null(screen.Services[0].Fix);
+
+        foreach (var code in fixes.Asked)
+        {
+            fixes.Fixable.Add(code);
+        }
+
+        await screen.StartCommand.ExecuteAsync(screen.Services[0]);
+        Assert.Equal(FakeFixes.Item, screen.Services[0].Fix);
+        services.Unstartable.Add("nginx");
+
+        // It did not work: said here, and the button stays.
+        await screen.FixCommand.ExecuteAsync(screen.Services[0]);
+        Assert.Equal("no", screen.Services[0].Failure);
+        Assert.False(screen.Services[0].IsRunning);
+
+        fixes.Refusal = null;
+        services.Unstartable.Add("nginx");
+        await screen.StartCommand.ExecuteAsync(screen.Services[0]);
+        await screen.FixCommand.ExecuteAsync(screen.Services[0]);
+        Assert.True(screen.Services[0].IsRunning);
+        Assert.Empty(screen.Services[0].Failure);
+        Assert.Null(screen.Services[0].Fix);
+    }
 
     [Fact]
     public async Task A_row_that_is_running_without_something_it_needs_says_so_in_the_list()

@@ -54,7 +54,8 @@ public sealed class DiagnosticsViewModelTests
         FakeDiagnosticsHistory? history = null,
         FakePackageOperationPlanner? planner = null,
         FakeVersionManager? versions = null,
-        FakePackageConfigurationStore? configuration = null) =>
+        FakePackageConfigurationStore? configuration = null,
+        FakeFixes? fixes = null) =>
         new(
             health ?? new FakeHealthMonitor(),
             repair ?? new FakeRepairOperations(),
@@ -63,7 +64,7 @@ public sealed class DiagnosticsViewModelTests
             versions ?? new FakeVersionManager(),
             configuration ?? new FakePackageConfigurationStore(),
             new ScreenPaths(),
-            NullLogger<DiagnosticsViewModel>.Instance);
+            fixes ?? new FakeFixes(), NullLogger<DiagnosticsViewModel>.Instance);
 
     // ==========================================================================
     // Running.

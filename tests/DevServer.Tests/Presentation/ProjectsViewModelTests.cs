@@ -48,7 +48,8 @@ public sealed class ProjectsViewModelTests
         FakeProjectSites? sites = null,
         FakeProjectEnvironmentSetup? setup = null,
         FakeTerminalService? terminal = null,
-        FakeProjectCreator? creator = null) =>
+        FakeProjectCreator? creator = null,
+        FakeFixes? fixes = null) =>
         new(
             projects,
             environments ?? new FakeEnvironmentOperations(),
@@ -58,10 +59,34 @@ public sealed class ProjectsViewModelTests
             terminal ?? new FakeTerminalService(),
             dialogs ?? new FakeDialogService(),
             new NewProjectViewModel(
-                creator ?? new FakeProjectCreator(), new FakeApplicationSettingsService(), new FakeDialogService(), NullLogger<NewProjectViewModel>.Instance),
+                creator ?? new FakeProjectCreator(), new FakeApplicationSettingsService(), new FakeDialogService(), fixes ?? new FakeFixes(), NullLogger<NewProjectViewModel>.Instance),
             new ImportViewModel(
-                new FakeProjectImporter(), new FakeApplicationSettingsService(), new FakeDialogService(), NullLogger<ImportViewModel>.Instance),
-            NullLogger<ProjectsViewModel>.Instance);
+                new FakeProjectImporter(), new FakeApplicationSettingsService(), new FakeDialogService(), fixes ?? new FakeFixes(), NullLogger<ImportViewModel>.Instance),
+            fixes ?? new FakeFixes(), NullLogger<ProjectsViewModel>.Instance);
+
+    [Fact]
+    public async Task A_project_that_will_not_start_offers_what_would_fix_it()
+    {
+        var project = SampleProject();
+        var projects = new FakeProjectOperations { StartRefusal = Problem.Error(ProblemCodes.ServicePortInUse) };
+        projects.With(project);
+        await projects.AssignEnvironmentAsync(project.Id, EnvironmentId.New());
+        var fixes = new FakeFixes { Fixable = { ProblemCodes.ServicePortInUse } };
+        var screen = Screen(projects, fixes: fixes);
+        await screen.LoadCommand.ExecuteAsync(null);
+        Assert.False(screen.FixCommand.CanExecute(screen.Projects[0]));
+
+        await screen.StartCommand.ExecuteAsync(screen.Projects[0]);
+        Assert.Equal(FakeFixes.Item, screen.Projects[0].Fix);
+        Assert.True(screen.FixCommand.CanExecute(screen.Projects[0]));
+
+        await screen.FixCommand.ExecuteAsync(screen.Projects[0]);
+        Assert.Equal(1, fixes.Applied);
+
+        // Looking again says nothing about a failure that was read before.
+        await screen.LoadCommand.ExecuteAsync(null);
+        Assert.Null(screen.Projects[0].Fix);
+    }
 
     [Fact]
     public async Task A_new_project_is_listed_started_and_opened()

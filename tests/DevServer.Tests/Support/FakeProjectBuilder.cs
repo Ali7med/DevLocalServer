@@ -18,6 +18,9 @@ internal sealed class FakeProjectBuilder : IProjectBuilder
             ? OperationResult<string>.Success($@"{parent}\{name}")
             : OperationResult<string>.Failure(Problem.Error(ProblemCodes.ProjectFolderTaken)));
 
+    public Task<OperationResult> EnsureFolderAsync(string folder, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Done($"ensure {folder}"));
+
     public Task DiscardAsync(string folder)
     {
         Operations.Add($"discard {folder}");
@@ -40,7 +43,10 @@ internal sealed class FakeProjectBuilder : IProjectBuilder
     public Task<IReadOnlyDictionary<string, string>> ReadSettingsAsync(
         string folder, ProjectSettingsFile file, IReadOnlyList<string> names, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyDictionary<string, string>>(
-            new Dictionary<string, string>());
+            names.Where(Settings.ContainsKey).ToDictionary(name => name, name => Settings[name]));
+
+    /// <summary>What every Project's settings file says.</summary>
+    public Dictionary<string, string> Settings { get; } = [];
 
     public Task<OperationResult> WriteSettingsAsync(
         string folder, ProjectSettingsFile file, IReadOnlyDictionary<string, string> values, CancellationToken cancellationToken = default)

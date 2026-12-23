@@ -1,0 +1,28 @@
+using DevServer.Core.Domain;
+using DevServer.Core.Results;
+
+namespace DevServer.Core.Abstractions;
+
+/// <summary>Installs Packages with the settings this application would suggest (CR-68).</summary>
+/// <remarks>
+/// For when the user asked for something that needs them. Whoever wants another version, port or
+/// folder installs from the Packages page. Each one is still approved by the user.
+/// </remarks>
+public interface IPackageInstaller
+{
+    /// <summary>
+    /// Installs each of them that is not there yet, and before it whatever it needs. Stops at the
+    /// first that fails or is declined; what was installed until then stays.
+    /// </summary>
+    Task<OperationResult<IReadOnlyList<InstallationRecord>>> InstallAsync(
+        IReadOnlyList<WantedPackage> wanted,
+        IProgress<InstallProgress>? progress = null,
+        CancellationToken cancellationToken = default);
+}
+
+/// <param name="Version">Null for the newest that can be had.</param>
+public sealed record WantedPackage(PackageId PackageId, string? Version = null);
+
+/// <param name="Name">The product and the version being installed.</param>
+/// <param name="Download">Null while nothing is downloaded.</param>
+public sealed record InstallProgress(string Name, RetrievalProgress? Download = null);

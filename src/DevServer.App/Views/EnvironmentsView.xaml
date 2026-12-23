@@ -161,6 +161,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <Button Style="{StaticResource FixButton}"/>
 
                     <ContentControl Content="{Binding}" Focusable="False">
                         <ContentControl.Style>

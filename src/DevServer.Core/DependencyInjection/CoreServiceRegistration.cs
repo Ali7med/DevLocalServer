@@ -152,6 +152,11 @@ public static class CoreServiceRegistration
         services.TryAddSingleton<IDatabases, Databases>();
         services.TryAddSingleton<IProjectSettings, ProjectSettings>();
 
+        // CR-68. The one thing to do about a problem, and what it needs for that.
+        services.TryAddSingleton<IFreePorts, FreePorts>();
+        services.TryAddSingleton<IPackageInstaller, PackageInstaller>();
+        services.TryAddSingleton<IProblemFixes, ProblemFixes>();
+
         // CR-67. Sites and databases from another tool.
         services.TryAddSingleton<IProjectImporter, ProjectImporter>();
 

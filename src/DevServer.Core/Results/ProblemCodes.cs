@@ -1937,6 +1937,9 @@ public static class ProblemCodes
     /// <summary>A site could not be copied completely.</summary>
     public const string ImportCopyFailed = "import.copy_failed";
 
+    /// <summary>No version of the Package that would do can be had here. The component names it.</summary>
+    public const string VersionNotObtainable = "package.version_not_obtainable";
+
     /// <summary>A declaration names a log outside the installation and its data.</summary>
     public const string DeclarationLogInvalid = "declaration.log_invalid";
 

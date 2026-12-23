@@ -17,17 +17,20 @@ public sealed partial class ImportViewModel : ObservableObject
     private readonly IProjectImporter _importer;
     private readonly IApplicationSettingsService _settings;
     private readonly IDialogService _dialogs;
+    private readonly IFixes _fixes;
     private readonly ILogger<ImportViewModel> _log;
 
     public ImportViewModel(
         IProjectImporter importer,
         IApplicationSettingsService settings,
         IDialogService dialogs,
+        IFixes fixes,
         ILogger<ImportViewModel> log)
     {
         _importer = importer;
         _settings = settings;
         _dialogs = dialogs;
+        _fixes = fixes;
         _log = log;
     }
 
@@ -70,6 +73,10 @@ public sealed partial class ImportViewModel : ObservableObject
     /// <summary>Why there is nothing to choose, or why nothing could be done.</summary>
     [ObservableProperty]
     private string message = string.Empty;
+
+    /// <summary>What can be done about <see cref="Message"/>, or null (CR-68).</summary>
+    [ObservableProperty]
+    private FixItem? fix;
 
     public bool CanEdit => !IsWorking;
 
@@ -121,6 +128,7 @@ public sealed partial class ImportViewModel : ObservableObject
     {
         IsOpen = false;
         Message = string.Empty;
+        Fix = null;
         Results.Clear();
     }
 
@@ -202,6 +210,7 @@ public sealed partial class ImportViewModel : ObservableObject
 
         IsWorking = true;
         Message = string.Empty;
+        Fix = null;
         Results.Clear();
         Activity = Strings.Import_Working;
         var brought = false;
@@ -222,6 +231,7 @@ public sealed partial class ImportViewModel : ObservableObject
             if (result.Value is { } report)
             {
                 Say(report);
+                Fix = report.MissingServer.Count > 0 ? await _fixes.ForMissingAsync([report.MissingServer]).ConfigureAwait(true) : null;
                 brought = report.Sites.Count + report.Databases.Count > 0;
             }
             else if (!result.IsCancelled)
@@ -276,6 +286,40 @@ public sealed partial class ImportViewModel : ObservableObject
             Results.Add(Strings.Format(
                 nameof(Strings.Import_ItemFailed), failure.Name,
                 failure.Problems.Count > 0 ? ProblemText.Describe(failure.Problems[0]) : Strings.Import_Failed));
+        }
+    }
+
+    /// <summary>Installs what is missing, and goes on.</summary>
+    internal async Task FixAsync(CancellationToken cancellationToken)
+    {
+        if (Fix is not { } chosen)
+        {
+            return;
+        }
+
+        IsWorking = true;
+        Message = string.Empty;
+        Activity = chosen.Doing;
+        string? reason;
+
+        try
+        {
+            reason = await _fixes.ApplyAsync(chosen, activity => Activity = activity, cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            IsWorking = false;
+            Activity = string.Empty;
+        }
+
+        if (reason is null)
+        {
+            Fix = null;
+            await ImportAsync(cancellationToken).ConfigureAwait(true);
+        }
+        else
+        {
+            Message = reason;
         }
     }
 

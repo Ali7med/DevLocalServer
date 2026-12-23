@@ -98,6 +98,21 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
     }
 
     /// <inheritdoc />
+    public Task<OperationResult> EnsureFolderAsync(string folder, CancellationToken cancellationToken = default) => Task.Run(() =>
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            return OperationResult.Success();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            _log.LogError(ex, "{Folder} could not be made", folder);
+            return OperationResult.Failure(Problem.Error(ProblemCodes.ProjectFolderNotCreated, detail: ex.Message));
+        }
+    }, cancellationToken);
+
+    /// <inheritdoc />
     public Task DiscardAsync(string folder) => Task.Run(() =>
     {
         if (!_claimed.TryRemove(folder, out _) || !Directory.Exists(folder))

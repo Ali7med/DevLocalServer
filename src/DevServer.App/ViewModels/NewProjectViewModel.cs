@@ -22,17 +22,20 @@ public sealed partial class NewProjectViewModel : ObservableObject
     private readonly IProjectCreator _creator;
     private readonly IApplicationSettingsService _settings;
     private readonly IDialogService _dialogs;
+    private readonly IFixes _fixes;
     private readonly ILogger<NewProjectViewModel> _log;
 
     public NewProjectViewModel(
         IProjectCreator creator,
         IApplicationSettingsService settings,
         IDialogService dialogs,
+        IFixes fixes,
         ILogger<NewProjectViewModel> log)
     {
         _creator = creator;
         _settings = settings;
         _dialogs = dialogs;
+        _fixes = fixes;
         _log = log;
     }
 
@@ -74,6 +77,10 @@ public sealed partial class NewProjectViewModel : ObservableObject
     [ObservableProperty]
     private string failure = string.Empty;
 
+    /// <summary>What can be done about <see cref="Failure"/>, or null (CR-68).</summary>
+    [ObservableProperty]
+    private FixItem? fix;
+
     public bool CanEdit => !IsWorking;
 
     private bool CanCreate =>
@@ -111,6 +118,7 @@ public sealed partial class NewProjectViewModel : ObservableObject
         IsOpen = false;
         Name = string.Empty;
         Failure = string.Empty;
+        Fix = null;
     }
 
     [RelayCommand]
@@ -143,6 +151,7 @@ public sealed partial class NewProjectViewModel : ObservableObject
 
         IsWorking = true;
         Failure = string.Empty;
+        Fix = null;
         Activity = Strings.NewProject_Stage_Preparing;
         ActivityDetail = string.Empty;
 
@@ -157,6 +166,7 @@ public sealed partial class NewProjectViewModel : ObservableObject
 
             if (result.Value is { Missing.Count: > 0 } incomplete)
             {
+                Fix = await _fixes.ForMissingAsync(incomplete.Missing).ConfigureAwait(true);
                 Failure = Strings.Format(
                     nameof(Strings.NewProject_NeedsPackages), chosen.Name, ProjectsViewModel.Alternatives(incomplete.Missing));
             }
@@ -188,6 +198,40 @@ public sealed partial class NewProjectViewModel : ObservableObject
 
             Close();
             Created?.Invoke(this, made);
+        }
+    }
+
+    /// <summary>Installs what is missing, and goes on.</summary>
+    internal async Task FixAsync(CancellationToken cancellationToken)
+    {
+        if (Fix is not { } chosen)
+        {
+            return;
+        }
+
+        IsWorking = true;
+        Failure = string.Empty;
+        Activity = chosen.Doing;
+        string? reason;
+
+        try
+        {
+            reason = await _fixes.ApplyAsync(chosen, activity => Activity = activity, cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            IsWorking = false;
+            Activity = string.Empty;
+        }
+
+        if (reason is null)
+        {
+            Fix = null;
+            await CreateAsync(cancellationToken).ConfigureAwait(true);
+        }
+        else
+        {
+            Failure = reason;
         }
     }
 

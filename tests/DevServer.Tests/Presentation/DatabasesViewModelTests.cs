@@ -16,6 +16,7 @@ public sealed class DatabasesViewModelTests
 {
     private static readonly PackageId Acme = PackageId.TryCreate("acme", out var id) ? id.Value : default;
 
+    private readonly FakeFixes _fixes = new();
     private readonly FakeDatabases _databases = new();
     private readonly FakeDatabaseBackups _backups = new();
     private readonly FakeSuppliedServiceControl _services = new();
@@ -23,7 +24,7 @@ public sealed class DatabasesViewModelTests
 
     private DatabasesViewModel Page(bool confirms = true) => new(
         _databases, _backups, _services, _settings, new FakeDialogService { ConfirmResult = confirms }, new TestClock(),
-        NullLogger<DatabasesViewModel>.Instance);
+        _fixes, NullLogger<DatabasesViewModel>.Instance);
 
     private DatabaseBackup Backup(string database, string version = "1", string file = "old") => new()
     {

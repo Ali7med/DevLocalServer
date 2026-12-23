@@ -4480,3 +4480,16 @@ application itself is an installer and was not run.
 **Found on the way:** MariaDB 10.4 ends when somebody connects while it starts.
 
 **Not proven:** the form in the application's own window, and a real Laragon.
+
+---
+
+# 2026-12-23 — "fix this" beside every failure
+
+**Decision:** CR-68 · **Suite:** 2149/2149, 0 warnings · **Roadmap:** `22`, 3.1
+
+**Broken on purpose with real servers, and mended with what was offered:** nothing installed at all, the
+port of nginx taken by another program, the port of PHP taken, a file of PHP deleted, and PHP stopped behind
+nginx. The project answered after each. It is part of the end-to-end run (`--fixes`, 14 checks, 17 seconds).
+
+**Not proven:** the buttons in the application's own window. The gate of phase 3 asks for ten known ways to
+break an environment; this covers six.

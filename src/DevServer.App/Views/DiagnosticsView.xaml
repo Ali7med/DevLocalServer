@@ -76,6 +76,10 @@
                             </Style>
                         </Button.Style>
                     </Button>
+                    <Button Grid.Column="1"
+                            Style="{StaticResource FixButton}"
+                            VerticalAlignment="Top"
+                            Margin="{StaticResource Space.InlineGapWide}"/>
                 </Grid>
             </Border>
         </DataTemplate>

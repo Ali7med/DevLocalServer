@@ -136,6 +136,7 @@ public sealed class CompositionTests
     [InlineData(typeof(IProjectEnvironmentSetup))]
     [InlineData(typeof(IProjectTools))]
     [InlineData(typeof(IDatabases))]
+    [InlineData(typeof(IProblemFixes))]
     [InlineData(typeof(IProjectImporter))]
     [InlineData(typeof(IDatabaseBackups))]
     [InlineData(typeof(IProjectCreator))]

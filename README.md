@@ -21,6 +21,7 @@ In **English and Arabic**, with full right-to-left layout.
 | Run | PHP, the web servers and the databases run under **your own Windows account**. They keep running when the window closes, and end when you stop them or sign out |
 | Your settings | Anything below the dividing line in `php.ini` or `my.ini` survives a repair and an update |
 | Services | Start and stop each one from Home or the Services page. A start that fails says why, on the service itself |
+| Fix | Beside a failure is a button that says what would fix it: another port, a repair, starting what is missing, or installing it |
 | Diagnose | Port conflicts, damaged installations, unreadable configuration, stopped services. Two of these can be repaired from the screen |
 | Update | When a newer version is published, a button appears; one click installs it |
 | Manage databases | On Services, choose a database and press Open: Adminer for PostgreSQL, MySQL and MariaDB, phpMyAdmin for the last two |

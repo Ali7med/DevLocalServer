@@ -73,6 +73,7 @@ public sealed partial class ServicesViewModel : ObservableObject
 
     private readonly IDialogService _dialogs;
 
+    private readonly IFixes _fixes;
     private readonly ILogger<ServicesViewModel> _log;
 
     public ServicesViewModel(
@@ -82,6 +83,7 @@ public sealed partial class ServicesViewModel : ObservableObject
         IPackageConfigurationStore configuration,
         IWebTools tools,
         IDialogService dialogs,
+        IFixes fixes,
         ILogger<ServicesViewModel> log)
     {
         _services = services;
@@ -90,6 +92,7 @@ public sealed partial class ServicesViewModel : ObservableObject
         _configuration = configuration;
         _tools = tools;
         _dialogs = dialogs;
+        _fixes = fixes;
         _log = log;
 
         Title = Strings.Services_Title;
@@ -115,6 +118,7 @@ public sealed partial class ServicesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenToolCommand))]
@@ -130,6 +134,7 @@ public sealed partial class ServicesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenToolCommand))]
@@ -158,6 +163,7 @@ public sealed partial class ServicesViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     private ServiceListItem? selected;
@@ -228,6 +234,7 @@ public sealed partial class ServicesViewModel : ObservableObject
 
             IsEmpty = Services.Count == 0;
             HasLoaded = true;
+            await OfferFixesAsync().ConfigureAwait(true);
         }
         catch (OperationCanceledException)
         {
@@ -409,6 +416,52 @@ public sealed partial class ServicesViewModel : ObservableObject
         await RefreshAsync().ConfigureAwait(true);
     }
 
+    /// <summary>A button beside every row that has something wrong and something to do about it.</summary>
+    private async Task OfferFixesAsync()
+    {
+        foreach (var item in Services.ToArray())
+        {
+            await item.OfferAsync(_fixes).ConfigureAwait(true);
+        }
+    }
+
+    private bool CanFix(ServiceListItem? item) => IsIdle && item?.Fix is not null;
+
+    /// <summary>Does what the button beside a failure says, and then starts the service (CR-68).</summary>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanFix))]
+    private async Task FixAsync(ServiceListItem? item, CancellationToken cancellationToken)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        bool done;
+
+        try
+        {
+            done = await item.ApplyFixAsync(_fixes, cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        if (!done)
+        {
+            return;
+        }
+
+        // Read again first: a fix can change the settings the service is started with.
+        await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+
+        if (Services.FirstOrDefault(row => row.ServiceName == item.ServiceName) is { IsRunning: false } row && CanControl(row))
+        {
+            await StartAsync(row, cancellationToken).ConfigureAwait(true);
+        }
+    }
+
     /// <summary>Re-reads every row from the machine, in one call.</summary>
     /// <remarks>
     /// <para>
@@ -444,6 +497,7 @@ public sealed partial class ServicesViewModel : ObservableObject
         }
 
         Summarise();
+        await OfferFixesAsync().ConfigureAwait(true);
     }
 
     /// <summary>

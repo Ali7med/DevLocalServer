@@ -362,6 +362,7 @@
 
                 <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2">
                     <TextBlock Text="{Binding Failure}" Style="{StaticResource ServiceFailure}"/>
+                    <Button Style="{StaticResource FixButton}"/>
                     <TextBlock Text="{Binding Notice}"
                                Style="{StaticResource ServiceNote}"
                                Foreground="{DynamicResource SuccessBrush}"
@@ -457,6 +458,7 @@
                     <TextBlock Text="{Binding Failure}"
                                Style="{StaticResource StatusLine}"
                                Foreground="{DynamicResource WarningBrush}"/>
+                    <Button Style="{StaticResource FixButton}"/>
 
                     <!-- It can take minutes, so it says what is happening in its own words and the program's. -->
                     <StackPanel Margin="{StaticResource Space.ItemGap}">
@@ -612,6 +614,7 @@
                     <TextBlock Text="{Binding Message}"
                                Style="{StaticResource StatusLine}"
                                Foreground="{DynamicResource WarningBrush}"/>
+                    <Button Style="{StaticResource FixButton}"/>
 
                     <ItemsControl ItemsSource="{Binding Results}" Focusable="False" Margin="{StaticResource Space.StackGap}">
                         <ItemsControl.ItemTemplate>

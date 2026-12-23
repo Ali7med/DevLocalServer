@@ -24,6 +24,12 @@ public interface IProjectEnvironmentSetup
         SuppliedPackage chosen,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The same for a Project whose Environment names something that is not installed any more (CR-68).
+    /// Nothing changes while something is missing.
+    /// </summary>
+    Task<OperationResult<ProjectEnvironmentOutcome>> ChooseAgainAsync(ProjectId projectId, CancellationToken cancellationToken = default);
+
     /// <summary>The runtime of the Project's Environment and the versions it could use, or null (CR-60).</summary>
     Task<ProjectRuntime?> RuntimeAsync(ProjectId projectId, CancellationToken cancellationToken = default);
 

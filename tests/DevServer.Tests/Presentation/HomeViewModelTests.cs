@@ -91,7 +91,8 @@ public sealed class HomeViewModelTests
         FakeUserPathRegistry? userPath = null,
         FakeNavigationService? navigation = null,
         StartupReport? report = null,
-        FakeDiskUsageReporter? diskUsage = null) =>
+        FakeDiskUsageReporter? diskUsage = null,
+        FakeFixes? fixes = null) =>
         new(
             catalog ?? new FakePackageIndexSource(),
             versions ?? new FakeVersionManager(),
@@ -103,7 +104,7 @@ public sealed class HomeViewModelTests
             report ?? new StartupReport(),
             new OverviewPaths(),
             diskUsage ?? new FakeDiskUsageReporter(),
-            NullLogger<HomeViewModel>.Instance);
+            fixes ?? new FakeFixes(), NullLogger<HomeViewModel>.Instance);
 
     // ----- what is installed -------------------------------------------------------
 

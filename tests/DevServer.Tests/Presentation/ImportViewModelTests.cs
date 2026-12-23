@@ -18,6 +18,7 @@ public sealed class ImportViewModelTests
         Name = "Acme",
     };
 
+    private readonly FakeFixes _fixes = new();
     private readonly FakeProjectImporter _importer = new();
 
     private static ImportSource Source(string name, string folder) => new()
@@ -28,7 +29,7 @@ public sealed class ImportViewModelTests
     };
 
     private ImportViewModel Form(string? picks = null) => new(
-        _importer, new FakeApplicationSettingsService(), new FakeDialogService { PickedFolder = picks }, NullLogger<ImportViewModel>.Instance);
+        _importer, new FakeApplicationSettingsService(), new FakeDialogService { PickedFolder = picks }, _fixes, NullLogger<ImportViewModel>.Instance);
 
     [Fact]
     public async Task Everything_that_can_be_brought_over_is_chosen_at_first()

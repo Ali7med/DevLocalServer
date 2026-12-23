@@ -134,6 +134,24 @@
         </Style.Triggers>
     </Style>
 
+    <!--
+        What can be done about the failure above it (CR-68). The words are the row's, because "Fix"
+        alone does not say what will happen. It takes no room while there is nothing to do.
+    -->
+    <Style x:Key="FixButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+        <Setter Property="Content" Value="{Binding Fix.Text}"/>
+        <Setter Property="pres:Glyph.Data" Value="{StaticResource Icon.Wrench}"/>
+        <Setter Property="Command" Value="{Binding DataContext.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+        <Setter Property="CommandParameter" Value="{Binding}"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="Margin" Value="{StaticResource Space.StackGap}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Fix}" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- A line that takes no room while it has nothing to say. -->
     <Style x:Key="ServiceNote" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
         <Setter Property="TextWrapping" Value="Wrap"/>

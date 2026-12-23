@@ -20,6 +20,12 @@ public interface IProjectSettings
         ProjectDatabase? database,
         ProjectSettingsUse use,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tells every Project whose settings name this Package at its old port the new one. Settings that
+    /// name another computer or another port are left as they are.
+    /// </summary>
+    Task<OperationResult> MovePortAsync(PackageId package, int from, int to, CancellationToken cancellationToken = default);
 }
 
 /// <summary>A database, and the installed server it is on.</summary>

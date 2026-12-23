@@ -116,7 +116,7 @@ HTTPS for a full working week with no manual file edits.
 
 | # | Work | Size |
 |---|---|---|
-| 3.1 | "Fix this" next to every failure, not on a separate screen | M |
+| 3.1 | "Fix this" next to every failure, not on a separate screen — **done 2026-12-23** (CR-68), for six ways to break it | M |
 | 3.2 | One file describes a project's environment; a new machine rebuilds it exactly | L |
 | 3.3 | Xdebug on and off with one switch — **done 2026-12-23**, with every PHP extension (CR-62). One page for all logs — **done 2026-12-23** (CR-63) | S |
 | 3.4 | Development profiles (CR-21) | M |
@@ -182,7 +182,7 @@ deferred under CR-33. Apache left that list on 2026-12-22 (CR-41).
 ruled out virtual hosts and HTTPS, and `01` and `09` did not list them.
 
 **Numbering:** `21` reserved CR-43 to CR-53, but CR-43 to CR-48 have since been used for other
-questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; sites took CR-53; provider versions took CR-54; HTTPS took CR-55 and the database pages took CR-56; automatic environments took CR-57; the terminal took CR-58; the package details took CR-59; the version per project took CR-60; service rows took CR-61; the PHP extensions took CR-62; the logs took CR-63; Mailpit took CR-64; new projects took CR-65; database backups took CR-66; importing took CR-67; new requests start at **CR-71**.
+questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; sites took CR-53; provider versions took CR-54; HTTPS took CR-55 and the database pages took CR-56; automatic environments took CR-57; the terminal took CR-58; the package details took CR-59; the version per project took CR-60; service rows took CR-61; the PHP extensions took CR-62; the logs took CR-63; Mailpit took CR-64; new projects took CR-65; database backups took CR-66; importing took CR-67; fixes beside failures took CR-68; new requests start at **CR-71**.
 
 ---
 

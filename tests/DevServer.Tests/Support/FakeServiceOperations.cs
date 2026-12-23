@@ -166,8 +166,9 @@ internal sealed class FakeServiceOperations : IServiceOperations
 
     public Task<ServiceReport> RestartAsync(
         ServiceStartRequest request,
-        CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException(
+        CancellationToken cancellationToken = default) => Startable
+        ? Task.FromResult(Settle(request.Subject, "restart", running: true))
+        : throw new NotSupportedException(
             "Nothing restarts a service except a user asking for it (CR-16). A screen reached this.");
 
     /// <summary>
@@ -198,6 +199,7 @@ internal sealed class FakeServiceOperations : IServiceOperations
             {
                 State = running ? ServiceRunState.Running : ServiceRunState.Stopped,
                 TerminatedUnexpectedly = false,
+                Problems = [.. current.Problems.Where(entry => entry.Severity < ProblemSeverity.Error)],
             };
 
         _reports[key] = settled;

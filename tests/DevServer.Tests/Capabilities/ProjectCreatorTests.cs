@@ -27,6 +27,9 @@ public sealed class ProjectCreatorTests
     private readonly FakePackageConfigurationStore _configuration = new();
     private readonly List<PackageId> _installed = [Runtime, Maker, Store, Mail];
     private FakeProjectBuilder _builder = new();
+    private ProjectSettings? _made;
+
+    private ProjectSettings Settings() => _made!;
 
     private static PackageId Id(string value) => PackageId.TryCreate(value, out var id) ? id.Value : default;
 
@@ -67,10 +70,10 @@ public sealed class ProjectCreatorTests
         }
 
         var types = new Types();
-        var settings = new ProjectSettings(_projects, _environments, types, _sites, versions, _configuration, _databases, _builder);
+        _made = new ProjectSettings(_projects, _environments, types, _sites, versions, _configuration, _databases, _builder);
 
         return new ProjectCreator(
-            types, _builder, _projects, new Assigning(_projects, environment.Id), new FakeProjectTools(), settings, _environments,
+            types, _builder, _projects, new Assigning(_projects, environment.Id), new FakeProjectTools(), _made, _environments,
             versions, new FakePackageIndexSource { Packages = [FakePackageIndexSource.Summary("maker", PackageType.DevelopmentTool, "1") with { Name = "The Maker" }] },
             _databases, _services, NullLogger<ProjectCreator>.Instance);
     }
@@ -94,6 +97,31 @@ public sealed class ProjectCreatorTests
         // Nothing is known about it, so the file keeps what it has.
         Assert.False(_builder.Written.ContainsKey("ADDRESS"));
         Assert.False(_builder.Written.ContainsKey("OTHER"));
+    }
+
+    [Fact]
+    public async Task A_database_that_moved_is_followed_by_the_projects_that_named_it()
+    {
+        var creator = Creator();
+        await creator.CreateAsync(Request());
+        var settings = Settings();
+
+        _builder.Settings["DATABASE"] = "127.0.0.1:3000/my_shop/admin";
+        _builder.Settings["MAIL"] = "2525";
+        await settings.MovePortAsync(Store, 3000, 3005);
+        Assert.DoesNotContain("3005", string.Join(' ', _builder.Written.Values));
+
+        _builder.Settings["PORT"] = "3000";
+        _builder.Settings["HOST"] = "db.example.test";
+        await settings.MovePortAsync(Store, 3000, 3005);
+        Assert.False(_builder.Written.GetValueOrDefault("PORT") == "3005");
+
+        _builder.Settings["HOST"] = "127.0.0.1";
+        await settings.MovePortAsync(Store, 3000, 3005);
+        Assert.Equal(new Dictionary<string, string> { ["PORT"] = "3005" }, _builder.Written);
+
+        await settings.MovePortAsync(Store, 3306, 3005);
+        Assert.Equal(new Dictionary<string, string> { ["PORT"] = "3005" }, _builder.Written);
     }
 
     [Fact]
@@ -170,7 +198,7 @@ public sealed class ProjectCreatorTests
                         Secrets = ["KEY"],
                         With =
                         [
-                            new PackageSettings([Store], new Dictionary<string, string> { ["DATABASE"] = "127.0.0.1:{port}/{database}/{user}" }),
+                            new PackageSettings([Store], new Dictionary<string, string> { ["DATABASE"] = "127.0.0.1:{port}/{database}/{user}", ["HOST"] = "127.0.0.1", ["PORT"] = "{port}" }),
                             new PackageSettings([Mail], new Dictionary<string, string> { ["MAIL"] = "{mailPort}" }),
                             new PackageSettings([Maker], new Dictionary<string, string> { ["OTHER"] = "x" }),
                         ],
@@ -195,6 +223,9 @@ public sealed class ProjectCreatorTests
 
         public Task<OperationResult<ProjectEnvironmentOutcome>> SetUpAsync(
             ProjectId projectId, SuppliedPackage chosen, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<OperationResult<ProjectEnvironmentOutcome>> ChooseAgainAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
 
         public Task<ProjectRuntime?> RuntimeAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
             Task.FromResult<ProjectRuntime?>(null);

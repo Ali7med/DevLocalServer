@@ -20,6 +20,7 @@ public sealed partial class DatabasesViewModel : ObservableObject
     private readonly IApplicationSettingsService _settings;
     private readonly IDialogService _dialogs;
     private readonly IClock _clock;
+    private readonly IFixes _fixes;
     private readonly ILogger<DatabasesViewModel> _log;
 
     public DatabasesViewModel(
@@ -29,6 +30,7 @@ public sealed partial class DatabasesViewModel : ObservableObject
         IApplicationSettingsService settings,
         IDialogService dialogs,
         IClock clock,
+        IFixes fixes,
         ILogger<DatabasesViewModel> log)
     {
         _databases = databases;
@@ -37,6 +39,7 @@ public sealed partial class DatabasesViewModel : ObservableObject
         _settings = settings;
         _dialogs = dialogs;
         _clock = clock;
+        _fixes = fixes;
         _log = log;
 
         schedule = settings.Current.BackupSchedule;
@@ -51,6 +54,7 @@ public sealed partial class DatabasesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
     [NotifyCanExecuteChangedFor(nameof(StartServerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     [NotifyCanExecuteChangedFor(nameof(BackUpCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestoreCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteBackupCommand))]
@@ -179,6 +183,43 @@ public sealed partial class DatabasesViewModel : ObservableObject
         if (result is { IsSuccess: false } && Servers.FirstOrDefault(row => row.Title == item.Title) is { } row)
         {
             row.Failure = OperationText.Describe(result, Strings.Databases_StartFailed);
+            row.Fix = await _fixes.ForAsync(result.Problems, new ProblemContext()).ConfigureAwait(true);
+        }
+    }
+
+    private bool CanFix(DatabaseServerItem? item) => IsIdle && item?.Fix is not null;
+
+    /// <summary>Does what the button beside a failure says, and then starts the server (CR-68).</summary>
+    [RelayCommand(CanExecute = nameof(CanFix))]
+    private async Task FixAsync(DatabaseServerItem? item)
+    {
+        if (item?.Fix is not { } fix)
+        {
+            return;
+        }
+
+        string? reason;
+        IsBusy = true;
+        item.Failure = string.Empty;
+        Activity = fix.Doing;
+
+        try
+        {
+            reason = await _fixes.ApplyAsync(fix, activity => Activity = activity).ConfigureAwait(true);
+        }
+        finally
+        {
+            Activity = string.Empty;
+            IsBusy = false;
+        }
+
+        if (reason is null)
+        {
+            await StartServerAsync(item).ConfigureAwait(true);
+        }
+        else
+        {
+            item.Failure = reason;
         }
     }
 

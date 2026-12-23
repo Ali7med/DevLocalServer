@@ -1,6 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
+using DevServer.App.Services;
+using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.ServiceManager;
 using DevServer.Core.Results;
@@ -78,6 +80,13 @@ public abstract partial class ServiceRowItem : ObservableObject
     [ObservableProperty]
     private string failure = string.Empty;
 
+    /// <summary>What can be done about <see cref="Failure"/>, or null.</summary>
+    [ObservableProperty]
+    private FixItem? fix;
+
+    /// <summary>What the last control reported, for whoever looks for a fix.</summary>
+    internal IReadOnlyList<Problem> LastProblems { get; private set; } = [];
+
     public bool HasNotices => Notices.Count > 0;
 
     /// <summary>Whether the machine says it is running, whatever it may be missing.</summary>
@@ -108,6 +117,8 @@ public abstract partial class ServiceRowItem : ObservableObject
     internal async Task ControlAsync(string activity, bool shouldRun, Func<Task<ServiceReport>> control, ILogger log)
     {
         Failure = string.Empty;
+        Fix = null;
+        LastProblems = [];
         Indicator = ServiceIndicator.Settling;
         State = activity;
 
@@ -123,6 +134,7 @@ public abstract partial class ServiceRowItem : ObservableObject
                 Failure = (error ?? report.Problems.FirstOrDefault()) is { } reason
                     ? ProblemText.Describe(reason)
                     : Strings.Services_ControlFailed;
+                LastProblems = report.Problems;
             }
         }
         catch (OperationCanceledException)
@@ -135,6 +147,45 @@ public abstract partial class ServiceRowItem : ObservableObject
             Failure = Strings.Services_ControlFailed;
         }
     }
+
+    /// <summary>
+    /// Looks for a fix: for a control that failed, or for a service that runs without what it needs.
+    /// </summary>
+    internal async Task OfferAsync(IFixes fixes)
+    {
+        ArgumentNullException.ThrowIfNull(fixes);
+
+        IReadOnlyList<Problem> problems = Failure.Length > 0 ? LastProblems
+            : RequirementNotRunning ? [Problem.Warning(ProblemCodes.ServiceRequirementNotRunning, ServiceName)]
+            : [];
+
+        Fix = problems.Count > 0
+            ? await fixes.ForAsync(problems, new ProblemContext { Service = Subject }).ConfigureAwait(true)
+            : null;
+    }
+
+    /// <summary>Applies the fix, and says here when it did not work.</summary>
+    /// <returns>Whether it is done, so that what failed can be tried again.</returns>
+    internal async Task<bool> ApplyFixAsync(IFixes fixes, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(fixes);
+
+        if (Fix is not { } chosen)
+        {
+            return false;
+        }
+
+        var before = (Indicator, State);
+        Failure = string.Empty;
+        (Indicator, State) = (ServiceIndicator.Settling, chosen.Doing);
+
+        var reason = await fixes.ApplyAsync(chosen, activity => State = activity, cancellationToken).ConfigureAwait(true);
+        (Indicator, State) = before;
+        Failure = reason ?? string.Empty;
+
+        return reason is null;
+    }
+
 
     /// <summary>The colour of a row: what the machine said, corrected by what this application knows.</summary>
     /// <remarks>

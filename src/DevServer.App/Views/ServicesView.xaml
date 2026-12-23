@@ -140,6 +140,7 @@
                                    Style="{StaticResource WhenImpaired}"
                                    Margin="{StaticResource Space.TightGap}"/>
                         <TextBlock Text="{Binding Failure}" Style="{StaticResource ServiceFailure}"/>
+                        <Button Style="{StaticResource FixButton}"/>
 
                         <StackPanel Style="{StaticResource WhenChosen}">
 

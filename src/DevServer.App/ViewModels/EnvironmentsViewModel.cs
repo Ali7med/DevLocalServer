@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
+using DevServer.App.Services;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager;
@@ -58,6 +59,7 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
     /// <summary>Which Projects run on what: stopping an Environment stops them.</summary>
     private readonly IProjectOperations _projects;
 
+    private readonly IFixes _fixes;
     private readonly ILogger<EnvironmentsViewModel> _log;
 
     public EnvironmentsViewModel(
@@ -66,6 +68,7 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
         IPackageIndexSource catalog,
         ISuppliedServiceControl supplied,
         IProjectOperations projects,
+        IFixes fixes,
         ILogger<EnvironmentsViewModel> log)
     {
         _environments = environments;
@@ -73,6 +76,7 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
         _catalog = catalog;
         _supplied = supplied;
         _projects = projects;
+        _fixes = fixes;
         _log = log;
 
         Title = Strings.Environments_Title;
@@ -96,6 +100,7 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
     [NotifyCanExecuteChangedFor(nameof(ActivateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeactivateCommand))]
     private bool isLoading;
 
@@ -104,6 +109,7 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
     [NotifyCanExecuteChangedFor(nameof(ActivateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeactivateCommand))]
     private bool isBusy;
 
@@ -154,6 +160,7 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ActivateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeactivateCommand))]
     private EnvironmentListItem? selected;
 
@@ -388,6 +395,40 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
             (id, token) => _environments.DeactivateAsync(id, token),
             Strings.Environments_DeactivateFailed,
             cancellationToken);
+
+    private bool CanFix(EnvironmentListItem? item) => IsIdle && item?.Fix is not null;
+
+    /// <summary>Installs what the environment is missing (CR-68).</summary>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanFix))]
+    private async Task FixAsync(EnvironmentListItem? item, CancellationToken cancellationToken)
+    {
+        if (item?.Fix is not { } fix)
+        {
+            return;
+        }
+
+        string? reason;
+        IsBusy = true;
+        About(item.Id);
+
+        try
+        {
+            using var showing = item.Showing(fix.Doing);
+            reason = await _fixes.ApplyAsync(fix, activity => item.Status = activity, cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+
+        if (reason is { Length: > 0 })
+        {
+            _subject = item.Id;
+            StatusMessage = reason;
+        }
+    }
 
     /// <summary>Runs one activation control and re-reads the list from the machine.</summary>
     /// <remarks>

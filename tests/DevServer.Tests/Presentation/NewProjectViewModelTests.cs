@@ -12,11 +12,12 @@ namespace DevServer.Tests.Presentation;
 /// <summary>The form that makes a new Project (CR-65).</summary>
 public sealed class NewProjectViewModelTests
 {
+    private readonly FakeFixes _fixes = new();
     private readonly FakeProjectCreator _creator = new();
     private readonly FakeApplicationSettingsService _settings = new();
 
     private NewProjectViewModel Form() =>
-        new(_creator, _settings, new FakeDialogService(), NullLogger<NewProjectViewModel>.Instance);
+        new(_creator, _settings, new FakeDialogService(), _fixes, NullLogger<NewProjectViewModel>.Instance);
 
     [Fact]
     public async Task It_opens_ready_to_be_given_a_name()
@@ -71,6 +72,27 @@ public sealed class NewProjectViewModelTests
         Assert.True(form.IsOpen);
         Assert.Equal("Shop", form.Name);
         Assert.Contains("One" + Strings.Projects_NeedsPackages_Or + "Two" + Strings.Projects_NeedsPackages_And + "Three", form.Failure);
+    }
+
+    [Fact]
+    public async Task What_is_missing_can_be_installed_and_the_project_is_made_after_it()
+    {
+        _creator.Result = OperationResult<NewProject>.Success(new NewProject { Missing = [["One"]] });
+        _fixes.Installs = true;
+        _fixes.Applying = () => _creator.Result = null;
+        var form = Form();
+        var made = 0;
+        form.Created += (_, _) => made++;
+        await form.OpenCommand.ExecuteAsync(null);
+        form.Name = "Shop";
+        await form.CreateCommand.ExecuteAsync(null);
+        Assert.Equal(FakeFixes.Item, form.Fix);
+
+        await form.FixAsync(CancellationToken.None);
+
+        Assert.Equal((1, 1), (_fixes.Applied, made));
+        Assert.Null(form.Fix);
+        Assert.False(form.IsWorking);
     }
 
     [Fact]

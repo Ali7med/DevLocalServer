@@ -106,6 +106,7 @@ public sealed partial class HomeViewModel : ObservableObject
     /// </remarks>
     private readonly IDiskUsageReporter _diskUsage;
 
+    private readonly IFixes _fixes;
     private readonly ILogger<HomeViewModel> _log;
 
     /// <summary>Everything the modules answered about one installed Package, before it is a row.</summary>
@@ -130,6 +131,7 @@ public sealed partial class HomeViewModel : ObservableObject
         StartupReport report,
         IAppPaths paths,
         IDiskUsageReporter diskUsage,
+        IFixes fixes,
         ILogger<HomeViewModel> log)
     {
         ArgumentNullException.ThrowIfNull(report);
@@ -144,6 +146,7 @@ public sealed partial class HomeViewModel : ObservableObject
         _navigation = navigation;
         _paths = paths;
         _diskUsage = diskUsage;
+        _fixes = fixes;
         _log = log;
 
         Title = Strings.Home_Title;
@@ -196,6 +199,7 @@ public sealed partial class HomeViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(MakeDefaultCommand))]
     [NotifyCanExecuteChangedFor(nameof(StartServiceCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopServiceCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     private bool isLoading;
 
     /// <summary>Whether a stop, or a change of which version resolves, is running right now.</summary>
@@ -210,6 +214,7 @@ public sealed partial class HomeViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(MakeDefaultCommand))]
     [NotifyCanExecuteChangedFor(nameof(StartServiceCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopServiceCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     private bool isBusy;
 
     /// <summary>Whether a read has completed, whatever it found.</summary>
@@ -440,6 +445,47 @@ public sealed partial class HomeViewModel : ObservableObject
 
         // Every row, because one service can change what another one is missing (CR-40).
         await RefreshServiceStatesAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>A button beside every service that has something wrong and something to do about it.</summary>
+    private async Task OfferFixesAsync()
+    {
+        foreach (var item in Services.ToArray())
+        {
+            await item.OfferAsync(_fixes).ConfigureAwait(true);
+        }
+    }
+
+    private bool CanFix(HomeServiceItem? item) => IsIdle && item?.Fix is not null;
+
+    /// <summary>Does what the button beside a failure says, and then starts the service (CR-68).</summary>
+    [RelayCommand(CanExecute = nameof(CanFix))]
+    private async Task FixAsync(HomeServiceItem item)
+    {
+        IsBusy = true;
+        bool done;
+
+        try
+        {
+            done = await item.ApplyFixAsync(_fixes, CancellationToken.None).ConfigureAwait(true);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        if (!done)
+        {
+            return;
+        }
+
+        // Read again first: a fix can change the settings the service is started with.
+        await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+
+        if (Services.FirstOrDefault(row => row.ServiceName == item.ServiceName) is { IsRunning: false } row && CanControl(row))
+        {
+            await StartServiceAsync(row).ConfigureAwait(true);
+        }
     }
 
     /// <summary>Stops everything the machine says is running, because the user asked.</summary>
@@ -673,6 +719,7 @@ public sealed partial class HomeViewModel : ObservableObject
         NothingInstalled = Tools.Count == 0;
         NothingControllable = Services.Count == 0;
         HasLoaded = true;
+        await OfferFixesAsync().ConfigureAwait(true);
     }
 
     /// <summary>Asks how much disk the two storage areas hold, and says what it was told.</summary>
@@ -855,6 +902,8 @@ public sealed partial class HomeViewModel : ObservableObject
             {
                 Services[index].Apply(reports[index]);
             }
+
+            await OfferFixesAsync().ConfigureAwait(true);
         }
         catch (Exception exception)
         {

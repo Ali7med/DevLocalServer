@@ -45,7 +45,8 @@ public sealed class EnvironmentsViewModelTests
         FakeVersionManager versions,
         FakePackageIndexSource catalog,
         FakeSuppliedServiceControl? supplied = null,
-        FakeProjectOperations? projects = null) =>
+        FakeProjectOperations? projects = null,
+        FakeFixes? fixes = null) =>
         // The last one is optional because most of these tests are about listing and creating,
         // where nothing is running and an empty observation is the honest one. The activation
         // tests pass their own, arranged with what the machine is holding.
@@ -55,7 +56,7 @@ public sealed class EnvironmentsViewModelTests
             catalog,
             supplied ?? new FakeSuppliedServiceControl(),
             projects ?? new FakeProjectOperations(),
-            NullLogger<EnvironmentsViewModel>.Instance);
+            fixes ?? new FakeFixes(), NullLogger<EnvironmentsViewModel>.Instance);
 
     [Fact]
     public async Task Loading_lists_every_environment_with_its_validated_status()

@@ -4281,6 +4281,34 @@ number, so nothing the user already has here is replaced. Half a database is rem
 **Nobody connects before the server says it is ready.** MariaDB 10.4, which XAMPP brings, ends when it is
 spoken to while it starts.
 
+## CR-68 — What would fix a failure is a button beside it
+
+Built 2026-12-23, on the owner's instruction (`22`, 3.1).
+
+**One problem, one button, in its own words.** "Use port 3309 instead", "Start PHP 8.5.9", "Repair MySQL
+8.4.13". A button that says "Fix" does not say what will happen, and a choice of three is the user's
+problem again. Where this application can do nothing that would help, there is no button.
+
+**It is where the failure is**: on Services, Home, Projects, Databases, Environments and Diagnostics, and in
+the forms that make and import Projects. After it is done, what failed is tried again.
+
+| The problem | What is offered |
+|---|---|
+| The port is taken | The next one that nothing uses or is set to use |
+| It is taken by another version that works on the same data | Stopping that one: a second port would not let both run |
+| It runs, and what it needs does not | Starting that, and of several the one it talks to |
+| It does not start, or a file is gone | A repair |
+| A Project's Environment names what is not installed any more | One made of what is |
+| Something has to be installed | Installing it, and before it what it needs |
+
+**A port that changes is told to everyone who used it**: the web servers that hand work to PHP, which are
+restarted when they run, and the settings files of the Projects that name the database at its old port on
+this computer.
+
+**Installing by this button uses the suggested settings** (`IPackageInstaller`): the newest version, free
+ports, PHP's real address, and the folder `www` for a web server. Every Package is still approved by the
+user. Who wants other settings installs from Packages.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -4824,6 +4852,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-65** | **A new Laravel or WordPress project in one step.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-66** | **Databases are backed up on a schedule and restored.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-67** | **Sites and databases are brought over from XAMPP and Laragon.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-68** | **What would fix a failure is a button beside it.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

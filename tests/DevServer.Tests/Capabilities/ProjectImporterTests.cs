@@ -137,6 +137,9 @@ public sealed class ProjectImporterTests
             Written = (database, use);
             return Task.FromResult(OperationResult.Success());
         }
+
+        public Task<OperationResult> MovePortAsync(PackageId package, int from, int to, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class Reader : IOtherToolReader, IOtherToolServer

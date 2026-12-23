@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevServer.App.Presentation;
+using DevServer.App.Services;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.ProjectManager;
 
@@ -51,6 +52,10 @@ public sealed partial class ProjectListItem : ObservableObject
     /// </summary>
     [ObservableProperty]
     private string failure = string.Empty;
+
+    /// <summary>What can be done about <see cref="Failure"/>, or null.</summary>
+    [ObservableProperty]
+    private FixItem? fix;
 
     /// <summary>What went well and is worth knowing, apart from <see cref="Failure"/>.</summary>
     [ObservableProperty]

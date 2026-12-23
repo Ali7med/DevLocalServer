@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
+using DevServer.App.Services;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.HealthManager;
@@ -44,6 +45,7 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
     private readonly IVersionManager _versions;
     private readonly IPackageConfigurationStore _configuration;
     private readonly IAppPaths _paths;
+    private readonly IFixes _fixes;
     private readonly ILogger<DiagnosticsViewModel> _log;
 
     public DiagnosticsViewModel(
@@ -54,6 +56,7 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         IVersionManager versions,
         IPackageConfigurationStore configuration,
         IAppPaths paths,
+        IFixes fixes,
         ILogger<DiagnosticsViewModel> log)
     {
         _health = health;
@@ -63,6 +66,7 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         _versions = versions;
         _configuration = configuration;
         _paths = paths;
+        _fixes = fixes;
         _log = log;
 
         Title = Strings.Diagnostics_Title;
@@ -84,12 +88,14 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyCanExecuteChangedFor(nameof(RunCommand))]
     [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     private bool isLoading;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyCanExecuteChangedFor(nameof(RunCommand))]
     [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     private bool isBusy;
 
     [ObservableProperty]
@@ -146,7 +152,14 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         Findings.Clear();
         foreach (var finding in report.Findings)
         {
-            Findings.Add(new DiagnosticFindingItem(finding));
+            // One the Repair Manager has no work for can still have something to be done about it.
+            var fix = finding.Repair is null
+                ? await _fixes
+                    .ForAsync([new Problem { Code = finding.Code, Severity = finding.Severity, Component = finding.Component }], new ProblemContext())
+                    .ConfigureAwait(true)
+                : null;
+
+            Findings.Add(new DiagnosticFindingItem(finding) { Fix = fix });
         }
 
         NotAssessed.Clear();
@@ -227,6 +240,38 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    private bool CanFix(DiagnosticFindingItem? item) => IsIdle && item?.Fix is not null;
+
+    /// <summary>Does what the button beside a finding says, and looks again (CR-68).</summary>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanFix))]
+    private async Task FixAsync(DiagnosticFindingItem? item, CancellationToken cancellationToken)
+    {
+        if (item?.Fix is not { } fix)
+        {
+            return;
+        }
+
+        string? reason;
+        IsBusy = true;
+        StatusMessage = fix.Doing;
+
+        try
+        {
+            reason = await _fixes.ApplyAsync(fix, activity => StatusMessage = activity, cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        await RunAsync(CancellationToken.None).ConfigureAwait(true);
+
+        if (reason is { Length: > 0 })
+        {
+            StatusMessage = reason;
         }
     }
 
@@ -403,6 +448,9 @@ public sealed record DiagnosticFindingItem(DiagnosticFinding Finding)
 
     /// <summary>Whether this screen can offer a repair button for this finding.</summary>
     public bool HasRepair => Finding.Repair is not null;
+
+    /// <summary>What can be done about it, when that is not a repair (CR-68).</summary>
+    public FixItem? Fix { get; init; }
 }
 
 /// <summary>One category the run could not assess, ready to bind.</summary>

@@ -622,4 +622,19 @@ public static class Strings
     public static string Import_DatabaseDone => Get(nameof(Import_DatabaseDone));
     public static string Import_ItemFailed => Get(nameof(Import_ItemFailed));
     public static string Import_Failed => Get(nameof(Import_Failed));
+
+    public static string Fix_ChangePort => Get(nameof(Fix_ChangePort));
+    public static string Fix_ChangePort_Doing => Get(nameof(Fix_ChangePort_Doing));
+    public static string Fix_StopOther => Get(nameof(Fix_StopOther));
+    public static string Fix_StopOther_Doing => Get(nameof(Fix_StopOther_Doing));
+    public static string Fix_StartOther => Get(nameof(Fix_StartOther));
+    public static string Fix_StartOther_Doing => Get(nameof(Fix_StartOther_Doing));
+    public static string Fix_Repair => Get(nameof(Fix_Repair));
+    public static string Fix_Repair_Doing => Get(nameof(Fix_Repair_Doing));
+    public static string Fix_Install => Get(nameof(Fix_Install));
+    public static string Fix_Install_Doing => Get(nameof(Fix_Install_Doing));
+    public static string Fix_Install_Percent => Get(nameof(Fix_Install_Percent));
+    public static string Fix_ChooseEnvironment => Get(nameof(Fix_ChooseEnvironment));
+    public static string Fix_ChooseEnvironment_Doing => Get(nameof(Fix_ChooseEnvironment_Doing));
+    public static string Fix_Failed => Get(nameof(Fix_Failed));
 }

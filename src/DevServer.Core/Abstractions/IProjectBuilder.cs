@@ -10,6 +10,9 @@ public interface IProjectBuilder
     /// </summary>
     Task<OperationResult<string>> ClaimFolderAsync(string parent, string name, CancellationToken cancellationToken = default);
 
+    /// <summary>Makes a folder where there is none, and leaves one that is there as it is.</summary>
+    Task<OperationResult> EnsureFolderAsync(string folder, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Deletes a folder <see cref="ClaimFolderAsync"/> made, with everything in it. Any other is
     /// left alone, so that no caller can delete what the user already had.

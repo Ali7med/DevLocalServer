@@ -2713,4 +2713,49 @@
   <data name="Import_Failed" xml:space="preserve">
     <value>The import did not complete. The reason is in the DevServer log.</value>
   </data>
+  <data name="Problem_PackageVersionNotObtainable" xml:space="preserve">
+    <value>No suitable version could be found. Check the internet connection, then try again.</value>
+  </data>
+  <data name="Fix_ChangePort" xml:space="preserve">
+    <value>Use port {0} instead</value>
+  </data>
+  <data name="Fix_ChangePort_Doing" xml:space="preserve">
+    <value>Moving {0} to port {1}…</value>
+  </data>
+  <data name="Fix_StopOther" xml:space="preserve">
+    <value>Stop {0} and start this</value>
+  </data>
+  <data name="Fix_StopOther_Doing" xml:space="preserve">
+    <value>Stopping {0}…</value>
+  </data>
+  <data name="Fix_StartOther" xml:space="preserve">
+    <value>Start {0}</value>
+  </data>
+  <data name="Fix_StartOther_Doing" xml:space="preserve">
+    <value>Starting {0}…</value>
+  </data>
+  <data name="Fix_Repair" xml:space="preserve">
+    <value>Repair {0}</value>
+  </data>
+  <data name="Fix_Repair_Doing" xml:space="preserve">
+    <value>Repairing {0}…</value>
+  </data>
+  <data name="Fix_Install" xml:space="preserve">
+    <value>Install {0}</value>
+  </data>
+  <data name="Fix_Install_Doing" xml:space="preserve">
+    <value>Installing {0}…</value>
+  </data>
+  <data name="Fix_Install_Percent" xml:space="preserve">
+    <value>Installing {0}: {1}%</value>
+  </data>
+  <data name="Fix_ChooseEnvironment" xml:space="preserve">
+    <value>Use what is installed</value>
+  </data>
+  <data name="Fix_ChooseEnvironment_Doing" xml:space="preserve">
+    <value>Choosing what it runs on…</value>
+  </data>
+  <data name="Fix_Failed" xml:space="preserve">
+    <value>That did not fix it. The reason is in the DevServer log.</value>
+  </data>
 </root>
