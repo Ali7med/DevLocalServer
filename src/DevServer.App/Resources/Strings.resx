@@ -1529,17 +1529,12 @@
     <value>The list of shown packages was not saved.</value>
   </data>
 
-  <!--
-    Why something a developer will look for is not here (CR-33). An absence with no
-    explanation reads as an unfinished application; a stated one is a fact they learn from
-    us rather than after an hour of their own searching. It is text on a page and nothing
-    else: no declaration, no integrity entry, no row to click.
-  -->
+  <!-- What to choose instead of the product everybody looks for (CR-33, CR-71). -->
   <data name="Browse_Absent_Heading" xml:space="preserve">
-    <value>Not in this catalog</value>
+    <value>Looking for Redis?</value>
   </data>
   <data name="Browse_Absent_Redis" xml:space="preserve">
-    <value>Redis is not offered, because there is no official native Windows build of it — the Redis documentation directs Windows users to WSL2. Every available substitute is a different product, and listing one of them under the name Redis would tell you that you installed something you did not.</value>
+    <value>There is no official Redis for Windows. Choose Garnet: it is a different product, made by Microsoft, that understands the same commands. Your sites use it with their Redis settings.</value>
   </data>
 
   <!--
@@ -2823,5 +2818,31 @@
   </data>
   <data name="Projects_ShortNameMissing" xml:space="preserve">
     <value>Windows was not allowed to add {0}'s .test address, so it opens at .localhost.</value>
+  </data>
+  <data name="PackageDescription_MongoDb" xml:space="preserve">
+    <value>MongoDB stores data as documents instead of tables. For local development, on this computer only.</value>
+  </data>
+  <data name="PackageDescription_Garnet" xml:space="preserve">
+    <value>Works as Redis for your sites: cache, queues and sessions. Made by Microsoft, because Redis itself has no official version for Windows.</value>
+  </data>
+  <data name="PackageDescription_DotNet" xml:space="preserve">
+    <value>Garnet runs on it. It is installed together with Garnet.</value>
+  </data>
+  <data name="Packages_Module_Redis_Hint" xml:space="preserve">
+    <value>Connects PHP to Garnet, or to any Redis. Laravel calls it phpredis.</value>
+  </data>
+  <data name="Packages_Module_Mongodb_Hint" xml:space="preserve">
+    <value>Connects PHP to MongoDB.</value>
+  </data>
+  <data name="Packages_Place_Address_Garnet_Hint" xml:space="preserve">
+    <value>Turn on the redis extension in PHP's details. For Laravel, put this in .env:
+⁦REDIS_HOST=127.0.0.1⁩
+⁦REDIS_PORT={0}⁩</value>
+  </data>
+  <data name="Packages_Place_Address_Mongodb_Hint" xml:space="preserve">
+    <value>Your sites connect to ⁦mongodb://127.0.0.1:{0}⁩, without a password. Turn on the mongodb extension in PHP's details first.</value>
+  </data>
+  <data name="Problem_StepLibraryNeedsNewer" xml:space="preserve">
+    <value>This extension is made for a newer release. Update the package first, then turn the extension on.</value>
   </data>
 </root>

@@ -83,6 +83,24 @@
         <PathGeometry Figures="M9.5,9.4 L9.5,20.3 M14.5,9.4 L14.5,20.3"/>
     </GeometryGroup>
 
+    <!-- A cut stone, which is what it is named after. -->
+    <GeometryGroup x:Key="PackageIcon.Garnet">
+        <PathGeometry Figures="M7,4.5 L17,4.5 L21,9.5 L12,20 L3,9.5 Z"/>
+        <PathGeometry Figures="M3,9.5 L21,9.5 M8.5,9.5 L12,20 L15.5,9.5"/>
+    </GeometryGroup>
+
+    <!-- Blocks others are built on. -->
+    <GeometryGroup x:Key="PackageIcon.DotNet">
+        <PathGeometry Figures="M4,13 L11,13 L11,20 L4,20 Z M13,13 L20,13 L20,20 L13,20 Z"/>
+        <PathGeometry Figures="M8.5,4 L15.5,4 L15.5,11 L8.5,11 Z"/>
+    </GeometryGroup>
+
+    <!-- A leaf with its stem. -->
+    <GeometryGroup x:Key="PackageIcon.MongoDb">
+        <PathGeometry Figures="M12,3 C16.5,7.5,17.5,13,12,18.5 C6.5,13,7.5,7.5,12,3 Z"/>
+        <PathGeometry Figures="M12,8 L12,21.5"/>
+    </GeometryGroup>
+
     <!-- A page with a store of rows in it: a table for one, a list of commands for the other. -->
     <GeometryGroup x:Key="PackageIcon.PhpMyAdmin">
         <PathGeometry Figures="M3.5,5 L20.5,5 L20.5,19 L3.5,19 Z M3.5,8.5 L20.5,8.5"/>
@@ -171,6 +189,18 @@
             </DataTrigger>
             <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="postgresql">
                 <Setter Property="Data" Value="{StaticResource PackageIcon.PostgreSql}"/>
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="mongodb">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.MongoDb}"/>
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="garnet">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.Garnet}"/>
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="dotnet">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.DotNet}"/>
                 <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
             </DataTrigger>
             <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="phpmyadmin">

@@ -1,6 +1,7 @@
 using DevServer.Core.Domain;
 using DevServer.Infrastructure.Packages.Steps;
 using DevServer.Packages.Declarations;
+using DevServer.Tests.Support;
 using Xunit;
 
 namespace DevServer.Tests.Packages;
@@ -67,7 +68,7 @@ public sealed class ShippedCatalogTests
 
         var ids = catalog.Declarations.Select(d => d.Id.Value).ToArray();
 
-        Assert.Equal(13, catalog.Count);
+        Assert.Equal(18, catalog.Count);
         Assert.Contains("xdebug", ids);
         Assert.Contains("php", ids);
         Assert.Contains("mariadb", ids);
@@ -102,6 +103,14 @@ public sealed class ShippedCatalogTests
 
         // Catches the mail the sites send (CR-64).
         Assert.Contains("mailpit", ids);
+
+        // What sites use beside a relational database, what one of them runs on, and how PHP
+        // speaks to both (CR-71).
+        Assert.Contains("mongodb", ids);
+        Assert.Contains("garnet", ids);
+        Assert.Contains("dotnet", ids);
+        Assert.Contains("phpredis", ids);
+        Assert.Contains("php-mongodb", ids);
     }
 
     [Fact]
@@ -616,7 +625,7 @@ public sealed class ShippedCatalogTests
         var provider = new PackageCatalogProvider();
         provider.Set(catalog);
 
-        var source = new DeclaredServiceSource(provider);
+        var source = new DeclaredServiceSource(provider, TestAppPaths.At(@"C:\DevServer"));
         var unresolved = new List<string>();
 
         foreach (var declaration in catalog.Declarations.Where(d => DeclaresAService(catalog, d.Id)))

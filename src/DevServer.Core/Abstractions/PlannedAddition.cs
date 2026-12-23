@@ -20,5 +20,8 @@ public sealed record PlannedAddition
     /// <summary>Where it goes, inside the installation.</summary>
     public required string Target { get; init; }
 
+    /// <summary>The name of the one file wanted, when what is fetched is an archive.</summary>
+    public string? Entry { get; init; }
+
     public required DeclaredArtifact Artifact { get; init; }
 }

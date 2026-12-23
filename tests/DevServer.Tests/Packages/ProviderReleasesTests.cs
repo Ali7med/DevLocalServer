@@ -337,6 +337,15 @@ public sealed class ProviderReleasesTests
             // The file has no version in its name, so it comes from the address after the digest.
             ["https://api.github.com/repos/axllent/mailpit/releases?per_page=5"] =
                 $"{{\"name\":\"mailpit-windows-amd64.zip\",\"digest\":\"sha256:{B}\",\"browser_download_url\":\"https://github.com/axllent/mailpit/releases/download/v1.99.0/mailpit-windows-amd64.zip\"}}",
+            ["https://downloads.mongodb.org/current.json"] =
+                $"{{\"sha1\": \"x\", \"sha256\": \"{A}\", \"url\": \"https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.0.99.zip\"}}" +
+                $"{{\"sha256\": \"{A}\", \"url\": \"https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.2.99.zip\"}}",
+
+            // A digest of the longer kind.
+            ["https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json"] =
+                $"{{\"url\": \"https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.99/dotnet-runtime-10.0.99-win-x64.zip\", \"hash\": \"{A}{B}\"}}",
+            ["https://api.github.com/repos/phpredis/phpredis/releases?per_page=5"] =
+                $"{{\"name\":\"php_redis-7.0.0RC1-8.5-nts-vs17-x86_64.zip\",\"digest\":\"sha256:{A}\"}}{{\"name\":\"php_redis-6.99.0-8.5-nts-vs17-x86_64.zip\",\"digest\":\"sha256:{B}\"}}",
         });
 
         await releases.CheckAsync();
@@ -345,5 +354,12 @@ public sealed class ProviderReleasesTests
         Assert.Equal(B, releases.Integrity("phpmyadmin/5.99.0")!.Hash);
         Assert.Equal(A, releases.Integrity("adminer/6.99.0")!.Hash);
         Assert.Equal(B, releases.Integrity("mailpit/1.99.0")!.Hash);
+        Assert.Equal(A, releases.Integrity("mongodb/8.0.99")!.Hash);
+        Assert.Equal(A + B, releases.Integrity("dotnet/10.0.99")!.Hash);
+        Assert.Equal(B, releases.Integrity("phpredis/8.5.6.99.0")!.Hash);
+
+        // Releases between the yearly ones are supported for a few months only, and are not offered.
+        Assert.Null(releases.Integrity("mongodb/8.2.99"));
+        Assert.Null(releases.Integrity("phpredis/8.5.7.0.0"));
     }
 }

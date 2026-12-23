@@ -7,19 +7,27 @@ namespace DevServer.Tests.Support;
 internal sealed class TestAppPaths : IAppPaths
 {
     public TestAppPaths(TemporaryDirectory directory)
+        : this(directory.Path)
     {
-        ConfigurationDirectory = Path.Combine(directory.Path, "config");
-        DataDirectory = Path.Combine(directory.Path, "data");
-        LogDirectory = Path.Combine(directory.Path, "logs");
-        DefaultDownloadDirectory = Path.Combine(directory.Path, "cache");
-        PackagesDirectory = Path.Combine(directory.Path, "packages");
-        PackageDataDirectory = Path.Combine(directory.Path, "data");
-        SharedProgramsDirectory = Path.Combine(directory.Path, "programs");
-        InstallationContentDirectory = Path.Combine(directory.Path, "content");
+    }
+
+    private TestAppPaths(string directory)
+    {
+        ConfigurationDirectory = Path.Combine(directory, "config");
+        DataDirectory = Path.Combine(directory, "data");
+        LogDirectory = Path.Combine(directory, "logs");
+        DefaultDownloadDirectory = Path.Combine(directory, "cache");
+        PackagesDirectory = Path.Combine(directory, "packages");
+        PackageDataDirectory = Path.Combine(directory, "data");
+        SharedProgramsDirectory = Path.Combine(directory, "programs");
+        InstallationContentDirectory = Path.Combine(directory, "content");
 
         ApplicationSettingsFile = Path.Combine(ConfigurationDirectory, "settings.json");
         OperationalStoreFile = Path.Combine(DataDirectory, "devserver.db");
     }
+
+    /// <summary>For a test that reads the paths and never the disk.</summary>
+    public static TestAppPaths At(string directory) => new(directory);
 
     public string ConfigurationDirectory { get; }
 

@@ -1,7 +1,7 @@
 # DevServer
 
 A Windows desktop application that installs and runs a local web development environment:
-PHP, nginx, Apache, MariaDB, MySQL, PostgreSQL, phpMyAdmin, Adminer, Mailpit, Node.js, Composer and Git, several versions side by side, without
+PHP, nginx, Apache, MariaDB, MySQL, PostgreSQL, MongoDB, Garnet (for what uses Redis), phpMyAdmin, Adminer, Mailpit, Node.js, Composer and Git, several versions side by side, without
 administrator rights for the servers.
 
 In **English and Arabic**, with full right-to-left layout.
@@ -17,7 +17,7 @@ In **English and Arabic**, with full right-to-left layout.
 
 | | |
 |---|---|
-| Install, update, repair and remove | PHP 8.2 to 8.5, nginx, Apache, MariaDB, MySQL, PostgreSQL, phpMyAdmin, Adminer, Mailpit, Node.js and Composer. Every download is checked against a digest shipped with the application, and MySQL also against Oracle's signature |
+| Install, update, repair and remove | PHP 8.2 to 8.5, nginx, Apache, MariaDB, MySQL, PostgreSQL, MongoDB, Garnet, phpMyAdmin, Adminer, Mailpit, Node.js and Composer. Every download is checked against a digest shipped with the application, and MySQL also against Oracle's signature |
 | Run | PHP, the web servers and the databases run under **your own Windows account**. They keep running when the window closes, and end when you stop them or sign out |
 | Your settings | Anything below the dividing line in `php.ini` or `my.ini` survives a repair and an update |
 | Services | Start and stop each one from Home or the Services page. A start that fails says why, on the service itself |
@@ -26,6 +26,7 @@ In **English and Arabic**, with full right-to-left layout.
 | Update | When a newer version is published, a button appears; one click installs it |
 | Manage databases | On Services, choose a database and press Open: Adminer for PostgreSQL, MySQL and MariaDB, phpMyAdmin for the last two |
 | Back up databases | Every database once a day, the last seven kept, and restored from the Databases page. A restore keeps what it replaces |
+| Cache and queues | Garnet, by Microsoft, understands Redis commands and keeps its data. The `redis` and `mongodb` extensions of PHP are switched on in its details, and downloaded then |
 | Test mail | Mailpit catches what your sites send and shows it in the browser. PHP's `mail()` goes there by itself, and nothing reaches a real inbox |
 | Set up PHP | A switch for every extension, and one for Xdebug, which is downloaded when you turn it on |
 | Read logs | Errors, requests and starts of every server on one page, with search. New lines appear by themselves |
@@ -35,7 +36,7 @@ In **English and Arabic**, with full right-to-left layout.
 | Share an environment | `devserver.json` in the project says what it runs on. On another computer one press installs it, makes the database and prepares the project |
 | Projects | Choose a folder: Laravel, WordPress, PHP, Node.js and static sites are recognised, and given an environment made of what you have installed. It opens at `http://name.localhost`, or `https://` once you turn that on in Settings, and at `name.test` too if you want. Projects can run at the same time on different PHP versions, and each opens a terminal with its own |
 
-**Not yet:** Redis. **Git** can be installed but has not been proven the way the others
+**Git** can be installed but has not been proven the way the others
 have. Apache's supplier keeps only its newest build, so that entry needs updating with each
 Apache release.
 

@@ -54,6 +54,7 @@ try
     {
         { NewProjects: { } database } => new NewProjectScenario(paths, processes, report, database),
         { Blueprint: true } => new BlueprintScenario(paths, processes, report),
+        { Data: true } => new DataServersScenario(paths, processes, report),
         { Fixes: true } => new FixesScenario(paths, processes, report),
         { Import: { } original } => new ImportScenario(paths, processes, report, original),
         { Databases: true } => new DatabasesScenario(paths, processes, report),

@@ -407,6 +407,7 @@ public sealed class ProjectBlueprints : IProjectBlueprints
             InstallationRecord = now.Record,
             SuppliedValues = values,
             SettingsOnly = true,
+            ModulesToFetch = [.. missing.Where(name => now.ToFetch.Contains(name, StringComparer.OrdinalIgnoreCase))],
         });
 
         if (planned.Value is not { } request)
@@ -441,8 +442,8 @@ public sealed class ProjectBlueprints : IProjectBlueprints
 
         var on = ModuleList.Parse(subject.ConfigurationValues.GetValueOrDefault(modules.Value));
 
-        // One that is a program of its own, such as a debugger, is this developer's choice and not the Project's.
-        var own = modules.Modules.Where(module => module.Addition is null).ToList();
+        // A debugger is this developer's choice and not the Project's.
+        var own = modules.Modules.Where(module => module.Addition is not { IsPersonal: true }).ToList();
 
         return new ModulesNow(
             subject.Installation,
@@ -450,7 +451,8 @@ public sealed class ProjectBlueprints : IProjectBlueprints
             modules.Value,
             on,
             [.. own.Where(module => module.IsSetByUser || on.Contains(module.Name, StringComparer.OrdinalIgnoreCase)).Select(module => module.Name)],
-            [.. own.Where(module => module.IsPresent).Select(module => module.Name)]);
+            [.. own.Where(module => module.IsPresent || module.Addition is { Version: not null }).Select(module => module.Name)],
+            [.. own.Where(module => !module.IsPresent && module.Addition is not null).Select(module => module.Name)]);
     }
 
     private async Task<string?> DatabaseOfAsync(Project project, CancellationToken cancellationToken)
@@ -526,13 +528,15 @@ public sealed class ProjectBlueprints : IProjectBlueprints
     /// <param name="On">Everything that is on, as the setting has it.</param>
     /// <param name="Names">Those that are the Project's concern.</param>
     /// <param name="Known">Those that could be turned on.</param>
+    /// <param name="ToFetch">Those of them that are not in the installation yet.</param>
     private sealed record ModulesNow(
         InstallationRecord Record,
         IReadOnlyDictionary<string, string> Values,
         string Value,
         IReadOnlyList<string> On,
         IReadOnlyList<string> Names,
-        IReadOnlyList<string> Known);
+        IReadOnlyList<string> Known,
+        IReadOnlyList<string> ToFetch);
 
     private sealed class Installing(IProgress<BlueprintProgress> progress) : IProgress<InstallProgress>
     {

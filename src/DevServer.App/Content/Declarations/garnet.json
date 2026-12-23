@@ -1,0 +1,178 @@
+{
+  "id": "garnet",
+  "name": "Garnet",
+  "type": "DatabaseServer",
+  "placement": "Managed",
+  "descriptionCode": "PackageDescription_Garnet",
+  "revision": "1",
+  "versions": [
+    {
+      "version": "2.2.15",
+      "source": "https://github.com/microsoft/garnet/releases/download/v2.2.15/win-x64-based-readytorun.zip",
+      "reference": "garnet/2.2.15"
+    }
+  ],
+  "updates": {
+    "lists": [
+      "https://api.github.com/repos/microsoft/garnet/releases?per_page=5"
+    ],
+    "pattern": "\"name\":\\s*\"win-x64-based-readytorun\\.zip\".{0,3000}?\"digest\":\\s*\"sha256:(?<sha256>[0-9a-f]{64})\".{0,3000}?/releases/download/v(?<version>\\d+\\.\\d+\\.\\d+)/win-x64-based-readytorun\\.zip",
+    "line": 1,
+    "source": "https://github.com/microsoft/garnet/releases/download/v{version}/win-x64-based-readytorun.zip"
+  },
+  "dependsOn": [
+    {
+      "id": "dotnet",
+      "minimum": "10.0"
+    }
+  ],
+  "defaults": {
+    "port": "6379"
+  },
+  "operations": {
+    "install": [
+      {
+        "kind": "extractArchive",
+        "strip": 1,
+        "skip": [
+          "Service"
+        ]
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{dataDir}/{line}"
+      },
+      {
+        "kind": "defineService",
+        "executable": "GarnetServer.exe",
+        "arguments": [
+          "--port",
+          "{port}",
+          "--bind",
+          "127.0.0.1",
+          "--memory",
+          "256m",
+          "--page",
+          "4m",
+          "--aof",
+          "--aof-memory",
+          "32m",
+          "--aof-page-size",
+          "8m",
+          "--aof-segment-size",
+          "32m",
+          "--aof-size-limit",
+          "128m",
+          "--recover",
+          "--lua",
+          "--checkpointdir",
+          "{dataDir}/{line}"
+        ],
+        "environment": {
+          "DOTNET_ROOT": "{programs}/dotnet"
+        },
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:00:30"
+        }
+      }
+    ],
+    "update": [
+      {
+        "kind": "extractArchive",
+        "strip": 1,
+        "skip": [
+          "Service"
+        ]
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{dataDir}/{line}"
+      },
+      {
+        "kind": "defineService",
+        "executable": "GarnetServer.exe",
+        "arguments": [
+          "--port",
+          "{port}",
+          "--bind",
+          "127.0.0.1",
+          "--memory",
+          "256m",
+          "--page",
+          "4m",
+          "--aof",
+          "--aof-memory",
+          "32m",
+          "--aof-page-size",
+          "8m",
+          "--aof-segment-size",
+          "32m",
+          "--aof-size-limit",
+          "128m",
+          "--recover",
+          "--lua",
+          "--checkpointdir",
+          "{dataDir}/{line}"
+        ],
+        "environment": {
+          "DOTNET_ROOT": "{programs}/dotnet"
+        },
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:00:30"
+        }
+      }
+    ],
+    "repair": [
+      {
+        "kind": "extractArchive",
+        "strip": 1,
+        "skip": [
+          "Service"
+        ]
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{dataDir}/{line}"
+      },
+      {
+        "kind": "defineService",
+        "executable": "GarnetServer.exe",
+        "arguments": [
+          "--port",
+          "{port}",
+          "--bind",
+          "127.0.0.1",
+          "--memory",
+          "256m",
+          "--page",
+          "4m",
+          "--aof",
+          "--aof-memory",
+          "32m",
+          "--aof-page-size",
+          "8m",
+          "--aof-segment-size",
+          "32m",
+          "--aof-size-limit",
+          "128m",
+          "--recover",
+          "--lua",
+          "--checkpointdir",
+          "{dataDir}/{line}"
+        ],
+        "environment": {
+          "DOTNET_ROOT": "{programs}/dotnet"
+        },
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:00:30"
+        }
+      }
+    ]
+  }
+}

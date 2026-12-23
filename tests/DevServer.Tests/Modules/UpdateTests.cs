@@ -376,7 +376,7 @@ public sealed class UpdateTests
             new FakeUserPathRegistry(),
 
             // The real projection, so what is asserted is what a declaration actually says.
-            new DeclaredServiceSource(provider),
+            new DeclaredServiceSource(provider, TestAppPaths.At(@"C:\DevServer")),
             new FakeDeclaredDependencySource(),
             registry,
             new TestClock(),

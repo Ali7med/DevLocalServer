@@ -1,0 +1,48 @@
+{
+  "id": "phpredis",
+  "name": "PhpRedis",
+  "type": "DevelopmentTool",
+  "partOf": "php",
+  "revision": "1",
+  "versions": [
+    {
+      "version": "8.5.6.4.0",
+      "source": "https://github.com/phpredis/phpredis/releases/download/6.4.0/php_redis-6.4.0-8.5-nts-vs17-x86_64.zip",
+      "reference": "phpredis/8.5.6.4.0"
+    },
+    {
+      "version": "8.4.6.4.0",
+      "source": "https://github.com/phpredis/phpredis/releases/download/6.4.0/php_redis-6.4.0-8.4-nts-vs17-x86_64.zip",
+      "reference": "phpredis/8.4.6.4.0"
+    },
+    {
+      "version": "8.3.6.4.0",
+      "source": "https://github.com/phpredis/phpredis/releases/download/6.4.0/php_redis-6.4.0-8.3-nts-vs16-x86_64.zip",
+      "reference": "phpredis/8.3.6.4.0"
+    },
+    {
+      "version": "8.2.6.4.0",
+      "source": "https://github.com/phpredis/phpredis/releases/download/6.4.0/php_redis-6.4.0-8.2-nts-vs16-x86_64.zip",
+      "reference": "phpredis/8.2.6.4.0"
+    }
+  ],
+  "updates": {
+    "lists": [
+      "https://api.github.com/repos/phpredis/phpredis/releases?per_page=5"
+    ],
+    "pattern": "\"name\":\\s*\"php_redis-(?<release>\\d+\\.\\d+\\.\\d+)-(?<php>\\d+\\.\\d+)-nts-(?<toolset>v[cs]\\d+)-x86_64\\.zip\".{0,3000}?\"digest\":\\s*\"sha256:(?<sha256>[0-9a-f]{64})\"",
+    "version": "{php}.{release}",
+    "line": 2,
+    "source": "https://github.com/phpredis/phpredis/releases/download/{release}/php_redis-{release}-{php}-nts-{toolset}-x86_64.zip"
+  },
+  "discovery": {},
+  "operations": {
+    "install": [
+      {
+        "kind": "placeArtifact",
+        "target": "ext/php_redis.dll",
+        "entry": "php_redis-*.dll"
+      }
+    ]
+  }
+}

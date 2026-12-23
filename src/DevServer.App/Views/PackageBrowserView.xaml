@@ -248,21 +248,8 @@
                           AutomationProperties.Name="{x:Static res:Strings.Browse_Title}"/>
 
             <!--
-                Why something a developer will look for is not here (CR-33).
-
-                Stated rather than left to be discovered: an absence with no explanation
-                reads as an unfinished application, and one sentence turns it into something
-                true they learned here instead of after an hour of their own searching.
-
-                It is deliberately **not a Package**. There is no declaration, no integrity
-                entry and no row — nothing here is chosen, ticked, installed or clicked,
-                because anything that looked installable would be this application offering
-                a product it has decided it cannot honestly ship.
-
-                Unconditional, unlike every other card on this page. The other blocks
-                describe what a read of the catalog found; this one describes a decision, and
-                a decision that disappeared when the catalog failed to load would be missing
-                on exactly the screen a confused developer is looking at.
+                What to choose instead of the product everybody looks for (CR-33, CR-71). Shown even
+                when the catalog could not be read, because it says something that stays true.
             -->
             <Border Style="{StaticResource StackedCard}">
                 <StackPanel>

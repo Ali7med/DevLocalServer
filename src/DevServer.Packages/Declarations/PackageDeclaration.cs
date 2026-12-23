@@ -132,6 +132,11 @@ public sealed record PackageDeclaration
     /// is here to have versions, a provider and something to verify it against.
     /// </summary>
     public PackageId? PartOf { get; init; }
+
+    /// <summary>
+    /// Whether it is this developer's own choice, as a debugger is, and never something a Project needs.
+    /// </summary>
+    public bool IsPersonal { get; init; }
 }
 
 /// <summary>The operation names a declaration may define. Closed.</summary>

@@ -315,7 +315,7 @@ public sealed class IntegrityIndexTests
                 // whose hash is the wrong length would pass a "has an entry" check and
                 // then fail every download with a mismatch the user would read as a
                 // corrupt vendor file.
-                Assert.Equal(64, result.Value!.Hash!.Length);
+                Assert.Equal(result.Value!.Algorithm == "sha512" ? 128 : 64, result.Value.Hash!.Length);
                 continue;
             }
 

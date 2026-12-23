@@ -28,8 +28,13 @@ namespace DevServer.Packages.Declarations;
 public sealed class DeclaredServiceSource : IDeclaredServiceSource
 {
     private readonly PackageCatalogProvider _provider;
+    private readonly IAppPaths _paths;
 
-    public DeclaredServiceSource(PackageCatalogProvider provider) => _provider = provider;
+    public DeclaredServiceSource(PackageCatalogProvider provider, IAppPaths paths)
+    {
+        _provider = provider;
+        _paths = paths;
+    }
 
     /// <inheritdoc />
     public DeclaredService? Service(
@@ -74,6 +79,7 @@ public sealed class DeclaredServiceSource : IDeclaredServiceSource
         var values = new Dictionary<string, string>(configurationValues, StringComparer.Ordinal)
         {
             [DeclaredStepPlanResolver.RootPlaceholder] = record.InstallRoot,
+            [DeclaredValueSource.ProgramsPlaceholder] = _paths.SharedProgramsDirectory,
             [DeclaredValueSource.VersionPlaceholder] = record.Version,
             [DeclaredValueSource.LinePlaceholder] = DeclaredValueSource.LineOf(declaration, record.Version),
         };

@@ -191,6 +191,53 @@ public sealed class StepExecutorTests : IDisposable
         Assert.True(File.Exists(artifact));
     }
 
+    [Theory]
+    [InlineData("tool-*.dll", 1, true)]
+    [InlineData("tool-*.dll", 2, false)]
+    [InlineData("other-*.dll", 1, false)]
+    public async Task One_file_is_taken_out_of_an_archive_when_it_is_the_only_one_of_its_name(string entry, int files, bool works)
+    {
+        var artifact = Path.Combine(_scratch, "downloaded.zip");
+
+        using (var archive = System.IO.Compression.ZipFile.Open(artifact, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            await using (var readme = new StreamWriter(archive.CreateEntry("README.md").Open()))
+            {
+                await readme.WriteAsync("read me");
+            }
+
+            for (var number = 1; number <= files; number++)
+            {
+                await using var file = new StreamWriter(archive.CreateEntry($"../folder/tool-{number}.0.dll").Open());
+                await file.WriteAsync("library");
+            }
+        }
+
+        var root = Path.Combine(_scratch, "root");
+        var target = Path.Combine(root, "ext", "tool.dll");
+        var result = await Executor().ExecuteAsync(Step(
+            "placeArtifact",
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["root"] = root, ["artifact"] = artifact, ["target"] = target, ["entry"] = entry,
+            }));
+
+        Assert.Equal(works, result.IsSuccess);
+        Assert.Equal(works, File.Exists(target));
+
+        // Its folder in the archive decides nothing.
+        Assert.False(Directory.Exists(Path.Combine(_scratch, "folder")));
+
+        if (works)
+        {
+            Assert.Equal("library", await File.ReadAllTextAsync(target));
+        }
+        else
+        {
+            Assert.Equal(ProblemCodes.StepArchiveUnreadable, Assert.Single(result.Problems).Code);
+        }
+    }
+
     [Fact]
     public async Task Placing_the_artifact_over_an_existing_file_succeeds()
     {

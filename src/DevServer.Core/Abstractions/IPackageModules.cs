@@ -35,7 +35,7 @@ public sealed record DeclaredModules
 /// <param name="Name">Its name among the modules.</param>
 /// <param name="Title">What it is called.</param>
 /// <param name="Version">The newest one for this installation, or null when there is none for it.</param>
-public sealed record DeclaredAddition(string Name, string Title, string? Version);
+public sealed record DeclaredAddition(string Name, string Title, string? Version, bool IsPersonal = false);
 
 /// <summary>Reads the modules an installation really has (CR-62).</summary>
 public interface IPackageModules

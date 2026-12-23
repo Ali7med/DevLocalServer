@@ -59,12 +59,12 @@ public sealed class ModuleTests : IDisposable
     private static PackageDeclaration Declared(PackageCatalogProvider catalog, string id) => catalog.Current.Find(Id(id)).Value!;
 
     /// <summary>What the switch would download for this version of PHP.</summary>
-    private IReadOnlyList<PlannedAddition> For(PackageCatalogProvider catalog, string version) =>
+    private IReadOnlyList<PlannedAddition> For(PackageCatalogProvider catalog, string version, string name = "xdebug") =>
         Planner(catalog).PlanRepair(new RepairPlanRequest
         {
             InstallationRecord = Php(version),
             SettingsOnly = true,
-            ModulesToFetch = ["xdebug"],
+            ModulesToFetch = [name],
         }).Value!.Plan!.Additions;
 
     private static async Task<ProviderReleases> CheckedAsync(PackageCatalogProvider catalog)
@@ -110,6 +110,34 @@ public sealed class ModuleTests : IDisposable
             var compiler = version.Source[version.Source.IndexOf("-vs", StringComparison.Ordinal)..][..5];
             Assert.Contains(compiler, addition.Artifact.Location, StringComparison.Ordinal);
         }
+    }
+
+    [Theory]
+    [InlineData("redis")]
+    [InlineData("mongodb")]
+    public void Every_php_that_is_shipped_has_the_drivers_of_the_other_data_servers(string name)
+    {
+        var catalog = Shipped();
+
+        foreach (var version in Declared(catalog, "php").Versions)
+        {
+            var addition = Assert.Single(For(catalog, version.Version, name));
+
+            // An archive with the library under a name that changes with every version.
+            Assert.EndsWith(".zip", addition.Artifact.Location, StringComparison.Ordinal);
+            Assert.Equal($"php_{name}-*.dll", addition.Entry);
+            Assert.Equal($"ext/php_{name}.dll", addition.Target);
+            Assert.Contains($"-{PackageVersion.LineOf(version.Version, 2)}-nts-", addition.Artifact.Location, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void A_debugger_is_the_developers_choice_and_a_driver_is_the_projects()
+    {
+        var modules = new DeclaredModuleSource(Shipped()).Modules(Php("8.5.9"))!;
+
+        Assert.Equal(["xdebug"], modules.Additions.Where(addition => addition.IsPersonal).Select(addition => addition.Name));
+        Assert.Contains(modules.Additions, addition => addition.Name == "redis");
     }
 
     [Fact]
@@ -201,7 +229,7 @@ public sealed class ModuleTests : IDisposable
 
         Assert.Equal(count, planned.Plan.Additions.Count);
 
-        var resolved = new DeclaredStepPlanResolver(catalog).Resolve(planned.Plan, new StepResolutionRequest
+        var resolved = new DeclaredStepPlanResolver(catalog, TestAppPaths.At(@"C:\DevServer")).Resolve(planned.Plan, new StepResolutionRequest
         {
             VersionedRoot = @"C:\php",
             ArtifactPath = @"C:\cache\php.zip",
@@ -235,7 +263,7 @@ public sealed class ModuleTests : IDisposable
         var modules = new DeclaredModuleSource(catalog).Modules(Php("8.9.0"))!;
 
         // Still named, so that the switch can say why it is grey.
-        Assert.Null(Assert.Single(modules.Additions).Version);
+        Assert.All(modules.Additions, addition => Assert.Null(addition.Version));
     }
 
     // ---- the settings file ----
@@ -330,7 +358,7 @@ public sealed class ModuleTests : IDisposable
         var read = await new InstalledModules(new DeclaredModuleSource(Shipped()), NullLogger<InstalledModules>.Instance).ReadAsync(php);
 
         Assert.Equal("extensions", read!.Value);
-        Assert.Equal(["curl", "gd", "redis", "xdebug"], read.Modules.Select(module => module.Name));
+        Assert.Equal(["curl", "gd", "mongodb", "redis", "xdebug"], read.Modules.Select(module => module.Name));
         Assert.Equal(["redis"], read.Modules.Where(module => module.IsSetByUser).Select(module => module.Name));
 
         var xdebug = read.Modules[^1];

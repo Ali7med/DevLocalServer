@@ -92,6 +92,7 @@ internal static class ModuleAdditions
                     Version = newest.Version,
                     ShownVersion = newest.Version[(PackageVersion.LineOf(newest.Version, feed.Line).Length + 1)..],
                     Target = target,
+                    Entry = addition.Operations[OperationName.Install].OfType<PlaceArtifactStep>().First().Entry,
                     Artifact = new Core.Modules.PackageManager.DeclaredArtifact
                     {
                         Location = newest.Source,
@@ -128,6 +129,7 @@ internal static class ModuleAdditions
             .. additions.Select(addition => new PlaceArtifactStep
             {
                 Target = addition.Target,
+                Entry = addition.Entry,
                 Addition = addition.Artifact.IntegrityReference,
             }),
             .. steps.Skip(after),
@@ -187,7 +189,8 @@ public sealed class DeclaredModuleSource : IDeclaredModuleSource
                 .Select(entry => new DeclaredAddition(
                     entry.Name!,
                     entry.Addition.Name,
-                    available.FirstOrDefault(candidate => candidate.Name == entry.Name)?.ShownVersion))],
+                    available.FirstOrDefault(candidate => candidate.Name == entry.Name)?.ShownVersion,
+                    entry.Addition.IsPersonal))],
         };
     }
 }

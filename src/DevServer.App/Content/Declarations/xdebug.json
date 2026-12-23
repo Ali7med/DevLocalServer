@@ -3,6 +3,7 @@
   "name": "Xdebug",
   "type": "DevelopmentTool",
   "partOf": "php",
+  "personal": true,
   "revision": "1",
 
   "versions": [

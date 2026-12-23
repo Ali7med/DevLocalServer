@@ -158,6 +158,12 @@ internal static class PackageText
     /// <summary>What a module is for, or empty.</summary>
     public static string ModuleHint(string name) => ValueText(name, "_Hint", "Packages_Module_") ?? string.Empty;
 
+    /// <summary>How a program connects to this server, with the port in it. Empty for one nobody has described.</summary>
+    public static string AddressHint(string package, string port) =>
+        ValueText(package, "_Hint", "Packages_Place_Address_") is { Length: > 0 } text
+            ? string.Format(CultureInfo.InvariantCulture, text, port)
+            : string.Empty;
+
     private static string? ValueText(string name, string suffix, string prefix = "Packages_Value_")
     {
         if (string.IsNullOrWhiteSpace(name))

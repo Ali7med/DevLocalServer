@@ -134,6 +134,7 @@ public static class DeclarationParser
                     ? new LogDeclaration(kind, GetString(element, "file") ?? string.Empty)
                     : new LogDeclaration(LogKind.Errors, string.Empty)).OfType<LogDeclaration>()],
             PartOf = partOf,
+            IsPersonal = root.TryGetProperty("personal", out var personal) && personal.ValueKind == JsonValueKind.True,
         };
 
         // An identifier that could not be read was dropped by ReadDependencies. Comparing
@@ -435,7 +436,11 @@ public static class DeclarationParser
                 };
 
             case "placeArtifact":
-                return new PlaceArtifactStep { Target = GetString(element, "target") ?? string.Empty };
+                return new PlaceArtifactStep
+                {
+                    Target = GetString(element, "target") ?? string.Empty,
+                    Entry = GetString(element, "entry"),
+                };
 
             case "runInstaller":
                 return new RunInstallerStep

@@ -36,8 +36,8 @@ internal class Scenario : IAsyncDisposable
     private readonly ProcessGroup _processes;
     protected readonly Report _report;
     protected readonly ServiceProvider _services;
-    private readonly IPackageOperationPlanner _planner;
-    private readonly IPackageOperations _operations;
+    protected readonly IPackageOperationPlanner _planner;
+    protected readonly IPackageOperations _operations;
     protected readonly IServiceOperations _control;
     private readonly Dictionary<string, int> _ports;
     private readonly string _site;

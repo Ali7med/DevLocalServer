@@ -453,6 +453,11 @@ public static class ProblemCodes
     public const string StepArchiveUnreadable = "step.archive_unreadable";
 
     /// <summary>
+    /// A file that goes into another program was built for a later release of it, and would not load.
+    /// </summary>
+    public const string StepLibraryNeedsNewer = "step.library_needs_newer";
+
+    /// <summary>
     /// An archive entry would have been written outside the extraction root.
     /// </summary>
     /// <remarks>

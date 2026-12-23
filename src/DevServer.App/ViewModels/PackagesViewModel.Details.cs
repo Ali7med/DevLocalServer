@@ -76,7 +76,11 @@ public sealed partial class PackagesViewModel
                 }
                 else if (!HasPage)
                 {
-                    Add(Strings.Packages_Place_Address, $"127.0.0.1:{port}", PackagePlaceKind.Text);
+                    Add(
+                        Strings.Packages_Place_Address,
+                        $"127.0.0.1:{port}",
+                        PackagePlaceKind.Text,
+                        PackageText.AddressHint(package.PackageId.Value, port));
                 }
             }
 

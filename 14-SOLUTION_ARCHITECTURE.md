@@ -4348,6 +4348,34 @@ own would ask only once, but it would have to run always and own a port that oth
 to this computer: whoever can write there could send a bank's address elsewhere. It keeps every other
 line as it was. Turning it off and uninstalling take the names out again.
 
+## CR-71 — MongoDB, and Garnet for what uses Redis
+
+Built 2026-12-23. The owner put Redis back into the plan the same day, which lifts the deferral of CR-33.
+
+**Garnet, under its own name.** There is still no official Redis for Windows. The builds that call
+themselves Redis are made by individuals, and this catalog ships what a vendor makes and publishes a digest
+for. Garnet is made by Microsoft, has a native Windows build, is maintained, and speaks the protocol
+every Redis client uses. The page that lists the Packages says so to whoever looks for Redis.
+
+**It keeps its data.** Every change is written to a log at once and read back at the next start, also after a
+crash. Lua is on, because Laravel's queues and locks are written in it.
+
+**It runs on .NET, which most computers here do not have**, so .NET is a Package it depends on. It is `Shared`,
+so its folder never changes: `{programs}` names the folder of the shared tools, and an update of .NET
+changes nothing in a server that runs on it. Microsoft publishes SHA-512, which `updates` can now read.
+
+**MongoDB has its yearly lines only** (9.0, 8.0, 7.0). The releases between them are supported for a few months.
+Each line has its own data folder, as PostgreSQL has. The vendor's archive is about 1 GB because it
+holds debugging files, which are left in it.
+
+**PHP reaches both through its vendors' own drivers**, switched on in PHP's details as Xdebug is. They come
+in archives, so `placeArtifact` can take one file out of one. A driver is what a Project needs, so
+`devserver.json` names it and brings it along; Xdebug is marked `personal` and stays out.
+
+**An extension is checked against the PHP it goes into before it is turned on.** The drivers of December do
+not load in PHP 8.5.9 from July: PHP starts without them and says so only in a log. What a library
+calls is written in it, so it is compared with what PHP has, and the user is told to update PHP first.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -4894,6 +4922,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-68** | **What would fix a failure is a button beside it.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-69** | **One file describes what a Project runs on.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-70** | **Projects also answer at .test.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-71** | **MongoDB, and Garnet for what uses Redis.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

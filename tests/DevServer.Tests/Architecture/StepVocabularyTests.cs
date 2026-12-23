@@ -93,6 +93,10 @@ public sealed class StepVocabularyTests
         // EIGHT ON 2026-12-23 (CR-64): `{mailPort}`. A mail catcher listens twice, for the page and for
         // the mail, and one name can hold one port.
         //
+        // TEN ON 2026-12-23 (CR-71): `{programs}`, the folder with the tools there is one of. A server
+        // that runs on another tool has to be told where that is, and no version is in the answer, so
+        // an update of the tool leaves every registration right.
+        //
         // NINE ON 2026-12-23 (CR-62): `{extensions}`, the list of modules that are on. It is one value
         // like the others, so it is saved, undone and carried through an update the way they are; what
         // it may hold is words, and the renderer writes a line only for one whose file is there.
@@ -106,7 +110,7 @@ public sealed class StepVocabularyTests
         Assert.NotNull(known);
 
         Assert.Equal(
-            new[] { "{dataDir}", "{documentRoot}", "{extensions}", "{line}", "{mailPort}", "{port}", "{root}", "{runtimeAddress}", "{version}" },
+            new[] { "{dataDir}", "{documentRoot}", "{extensions}", "{line}", "{mailPort}", "{port}", "{programs}", "{root}", "{runtimeAddress}", "{version}" },
             known!.OrderBy(name => name, StringComparer.Ordinal).ToArray());
     }
 

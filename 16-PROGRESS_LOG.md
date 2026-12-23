@@ -4510,3 +4510,20 @@ not know is not offered (`--sites`, 76 checks).
 
 **Not proven:** the change of the Windows hosts file itself. It needs a person to agree, so only the rules
 of the helper that makes it were tested. The screens in the application's own window were not tried.
+
+---
+
+# 2026-12-23 — MongoDB, and Garnet for what uses Redis
+
+**Decision:** CR-71 · **Suite:** 2253/2253, 0 warnings · **Roadmap:** `22`, competitors' list
+
+**Proven with real programs** (`--data`, 37 checks): Garnet 2.2.15 brought .NET 10.0.16 with it and runs on that
+copy. A page on PHP 8.6.1 kept a counter, a queue and documents in Garnet and MongoDB 9.0.9, used a Lua
+script, and found everything after a stop and after its servers were killed. `devserver.json` brought both
+drivers back with PHP. MongoDB 8.0.40 was installed and started too; 7.0 was not tried.
+
+**Found on the way:** the drivers of December do not load in PHP 8.5.9, which this application ships with, and
+PHP starts without them and only writes it to a log. An extension is now compared with the PHP it goes into and
+refused with a reason. `devserver.json` did not bring an extension that has to be downloaded; it does now.
+
+**Not proven:** a real Laravel project with Garnet as its cache.

@@ -220,6 +220,97 @@
       "hash": "9d2c3cff5066130b4ec441a6d4e8bc53bc291ad9eaaab640ae120f912d708d27",
       "sizeInBytes": 11399149,
       "publishedBy": "https://github.com/axllent/mailpit/releases/tag/v1.35.1"
+    },
+    {
+      "reference": "mongodb/9.0.9",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "ca8fc7941378a7a18aeffcdf02761b13da0d5affc87972354e42fcdb4463efb8",
+      "publishedBy": "https://downloads.mongodb.org/current.json"
+    },
+    {
+      "reference": "mongodb/8.0.40",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "24f564e8287ffde78bf7504452ca077f81e3f9f80412fac52b278691da9b2720",
+      "publishedBy": "https://downloads.mongodb.org/current.json"
+    },
+    {
+      "reference": "mongodb/7.0.50",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "7f38e36c17d83b3cdb41298c559c6cff5175ca2e984d3a6618ba4ff0262e9868",
+      "publishedBy": "https://downloads.mongodb.org/current.json"
+    },
+    {
+      "reference": "dotnet/10.0.16",
+      "algorithm": "sha512",
+      "status": "published",
+      "hash": "49d59abed15d08c1369a9b8b4441dc472ef95a915d38c0c1090d0b2d6b5fa9e430cf4e6a410629afeab54dac4b3b0d102ebcdc07ae3930f5954dcf8fe0c30858",
+      "publishedBy": "https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json"
+    },
+    {
+      "reference": "garnet/2.2.15",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "4edb21afc42d036b2e7feca27e982377988097428e32d0cdf300c07ca822d42a",
+      "publishedBy": "https://api.github.com/repos/microsoft/garnet/releases/tags/v2.2.15"
+    },
+    {
+      "reference": "phpredis/8.5.6.4.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "0ba5bc84b27a1b5388bcbe7ec3d99cd799965bc132a109495f516f61b08bd25c",
+      "publishedBy": "https://api.github.com/repos/phpredis/phpredis/releases/tags/6.4.0"
+    },
+    {
+      "reference": "phpredis/8.4.6.4.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "6057127120f65f1f3f4b9b5fd54ca2d38a823285c4ac0292a7c905b4b5829d90",
+      "publishedBy": "https://api.github.com/repos/phpredis/phpredis/releases/tags/6.4.0"
+    },
+    {
+      "reference": "phpredis/8.3.6.4.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "e317f1425d891e966954cbc7385da6feb625b9bd40bd02e7165aecd563031fb1",
+      "publishedBy": "https://api.github.com/repos/phpredis/phpredis/releases/tags/6.4.0"
+    },
+    {
+      "reference": "phpredis/8.2.6.4.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "f0d5d5d8f7caa48b94d882ff3c65e8d89fbd8dad2f43018ee77138c589eebb17",
+      "publishedBy": "https://api.github.com/repos/phpredis/phpredis/releases/tags/6.4.0"
+    },
+    {
+      "reference": "php-mongodb/8.5.2.6.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "74dd79442cb1662c918812c05bfafabfb5821f815e518d64039df68c9c37d00f",
+      "publishedBy": "https://api.github.com/repos/mongodb/mongo-php-driver/releases/tags/2.6.0"
+    },
+    {
+      "reference": "php-mongodb/8.4.2.6.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "935c5ecb6025ca0334f19a01521b51abaa37147fa69bca82c67e7c734f6c4bd5",
+      "publishedBy": "https://api.github.com/repos/mongodb/mongo-php-driver/releases/tags/2.6.0"
+    },
+    {
+      "reference": "php-mongodb/8.3.2.6.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "531f818ccb5f3b3db43521efc954d494697cac248740049ba3f74d1874145b3c",
+      "publishedBy": "https://api.github.com/repos/mongodb/mongo-php-driver/releases/tags/2.6.0"
+    },
+    {
+      "reference": "php-mongodb/8.2.2.6.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "b5cf517ac4d3a0be0bcaebdce42fb6e9d2add8deed9b4806030d42a7b662ec41",
+      "publishedBy": "https://api.github.com/repos/mongodb/mongo-php-driver/releases/tags/2.6.0"
     }
   ]
 }

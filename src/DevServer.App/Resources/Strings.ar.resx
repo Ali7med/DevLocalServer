@@ -1453,10 +1453,10 @@
     مدخل نزاهة، ولا صفّ يُنقر.
   -->
   <data name="Browse_Absent_Heading" xml:space="preserve">
-    <value>غير موجود في هذا الفهرس</value>
+    <value>تبحث عن Redis؟</value>
   </data>
   <data name="Browse_Absent_Redis" xml:space="preserve">
-    <value>لا يُقدَّم Redis لأنه لا يوجد له إصدار رسمي أصلي لويندوز — وتوجّه وثائق Redis مستخدمي ويندوز إلى WSL2. وكل بديل متاح هو منتج مختلف، وإدراج أحدها باسم Redis يعني إخبارك بأنك ثبّتّ شيئاً لم تثبّته.</value>
+    <value>لا يوجد Redis رسمي لويندوز. اختر Garnet: منتج مختلف من Microsoft يفهم الأوامر نفسها، وتستعمله مواقعك بإعدادات Redis كما هي.</value>
   </data>
 
   <!--
@@ -2740,5 +2740,31 @@
   </data>
   <data name="Projects_ShortNameMissing" xml:space="preserve">
     <value>لم يُسمح لـ Windows بإضافة عنوان ‎.test للمشروع {0}، لذلك يفتح على ‎.localhost.</value>
+  </data>
+  <data name="PackageDescription_MongoDb" xml:space="preserve">
+    <value>يخزّن MongoDB البيانات كمستندات بدلاً من الجداول. للتطوير المحلي، على هذا الجهاز فقط.</value>
+  </data>
+  <data name="PackageDescription_Garnet" xml:space="preserve">
+    <value>يعمل مكان Redis لمواقعك: الذاكرة المؤقتة والطوابير والجلسات. من Microsoft، لأن Redis نفسه ليس له إصدار رسمي لنظام Windows.</value>
+  </data>
+  <data name="PackageDescription_DotNet" xml:space="preserve">
+    <value>يعمل عليه Garnet، ويُثبَّت معه.</value>
+  </data>
+  <data name="Packages_Module_Redis_Hint" xml:space="preserve">
+    <value>يربط PHP مع Garnet أو أي Redis. اسمه في Laravel هو phpredis.</value>
+  </data>
+  <data name="Packages_Module_Mongodb_Hint" xml:space="preserve">
+    <value>يربط PHP مع MongoDB.</value>
+  </data>
+  <data name="Packages_Place_Address_Garnet_Hint" xml:space="preserve">
+    <value>شغّل إضافة redis من تفاصيل PHP. وفي Laravel، ضع هذا في ملف ⁦.env⁩:
+⁦REDIS_HOST=127.0.0.1⁩
+⁦REDIS_PORT={0}⁩</value>
+  </data>
+  <data name="Packages_Place_Address_Mongodb_Hint" xml:space="preserve">
+    <value>تتصل مواقعك عبر ⁦mongodb://127.0.0.1:{0}⁩ بدون كلمة مرور. شغّل أولاً إضافة mongodb من تفاصيل PHP.</value>
+  </data>
+  <data name="Problem_StepLibraryNeedsNewer" xml:space="preserve">
+    <value>هذه الإضافة مبنية لإصدار أحدث. حدّث الحزمة أولاً، ثم شغّل الإضافة.</value>
   </data>
 </root>

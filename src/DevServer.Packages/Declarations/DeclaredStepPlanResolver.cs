@@ -39,6 +39,7 @@ public sealed class DeclaredStepPlanResolver : IStepPlanResolver
     internal const string RootPlaceholder = "root";
 
     private readonly PackageCatalogProvider _provider;
+    private readonly IAppPaths _paths;
 
     /// <summary>Creates a resolver over the catalog startup loaded.</summary>
     /// <remarks>
@@ -47,11 +48,13 @@ public sealed class DeclaredStepPlanResolver : IStepPlanResolver
     /// the catalog is read at stage 10, so taking the catalog directly would make this type
     /// unregisterable.
     /// </remarks>
-    public DeclaredStepPlanResolver(PackageCatalogProvider provider)
+    public DeclaredStepPlanResolver(PackageCatalogProvider provider, IAppPaths paths)
     {
         ArgumentNullException.ThrowIfNull(provider);
+        ArgumentNullException.ThrowIfNull(paths);
 
         _provider = provider;
+        _paths = paths;
     }
 
     /// <inheritdoc />
@@ -101,6 +104,7 @@ public sealed class DeclaredStepPlanResolver : IStepPlanResolver
         var values = new Dictionary<string, string>(plan.Values, StringComparer.Ordinal)
         {
             [RootPlaceholder] = request.VersionedRoot,
+            [DeclaredValueSource.ProgramsPlaceholder] = _paths.SharedProgramsDirectory,
         };
 
         return StepResolver.Resolve(

@@ -58,6 +58,9 @@ public static class StepResolver
         public const string PreviousRoot = "previousRoot";
         public const string Archive = "archive";
         public const string Artifact = "artifact";
+
+        /// <summary>The name of the one file to take out of the artifact, when that is an archive.</summary>
+        public const string Entry = "entry";
         public const string Strip = "strip";
 
         /// <summary>Folders left in the archive, separated by a character no file name may hold.</summary>
@@ -265,16 +268,23 @@ public static class StepResolver
             return null;
         }
 
+        var parameters = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [Parameters.Root] = context.VersionedRoot,
+            [Parameters.Artifact] = artifact,
+            [Parameters.Target] = System.IO.Path.Combine(context.VersionedRoot, target),
+        };
+
+        if (step.Entry is { } entry)
+        {
+            parameters[Parameters.Entry] = entry;
+        }
+
         return new ResolvedStep
         {
             Kind = Kinds.PlaceArtifact,
             Label = Label(index, Kinds.PlaceArtifact),
-            Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                [Parameters.Root] = context.VersionedRoot,
-                [Parameters.Artifact] = artifact,
-                [Parameters.Target] = System.IO.Path.Combine(context.VersionedRoot, target),
-            },
+            Parameters = parameters,
         };
     }
 

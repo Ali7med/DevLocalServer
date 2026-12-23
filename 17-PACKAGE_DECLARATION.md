@@ -595,6 +595,15 @@ release line of its owner, so `8.5.3.5.3` is version 3.5.3 for 8.5, and `updates
 numbers that is. `updates.version` composes such a version from the parts the pattern names, for a
 provider that writes them in another order.
 
+`"personal": true` beside it says that the module is the developer's own choice, as a debugger is, and not
+something a Project needs (`14` CR-71).
+
+`placeArtifact` may name an `entry` when the artifact is an archive: the one file wanted, by name, with
+`*` for the part a vendor changes. Two files that match are refused.
+
+`{programs}` is the folder with the tools there is one of (`placement: Shared`). A digest in `updates` is
+called `sha256` or `sha512`, whichever the provider publishes.
+
 ## 3.12 Databases
 
 `databases` says how to work with what is inside a database server (`14` CR-65). `user` is the account of a

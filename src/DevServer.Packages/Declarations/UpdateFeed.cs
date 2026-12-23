@@ -73,7 +73,8 @@ internal static partial class UpdateFeedReader
 
     private const string VersionPart = "version";
 
-    private const string HashPart = "sha256";
+    /// <summary>What a pattern calls the digest. A provider publishes one or the other.</summary>
+    internal static readonly string[] HashParts = ["sha256", "sha512"];
 
     /// <summary>Every version a document names, each once, newest first.</summary>
     public static IReadOnlyList<FeedCandidate> Candidates(UpdateFeed feed, string text)
@@ -102,7 +103,7 @@ internal static partial class UpdateFeedReader
             }
 
             found.TryAdd(version, new FeedCandidate(
-                order.Value, version, Digest(parts.GetValueOrDefault(HashPart)), parts));
+                order.Value, version, Digest(HashParts.Select(part => parts.GetValueOrDefault(part)).FirstOrDefault(value => value is not null)), parts));
         }
 
         return [.. found.Values.OrderByDescending(candidate => candidate.Order)];
@@ -130,7 +131,9 @@ internal static partial class UpdateFeedReader
 
         var match = Regex.Match(text, pattern, RegexOptions.CultureInvariant, Limit);
 
-        return match.Success ? Digest(match.Groups[HashPart].Value) : null;
+        return match.Success
+            ? Digest(HashParts.Select(part => match.Groups[part]).FirstOrDefault(group => group.Success)?.Value)
+            : null;
     }
 
     /// <summary>The release line a version belongs to: its leading numbers, such as "8.5".</summary>
@@ -150,7 +153,7 @@ internal static partial class UpdateFeedReader
     [GeneratedRegex(@"^[A-Za-z0-9._-]+$", RegexOptions.CultureInvariant)]
     private static partial Regex PartText();
 
-    [GeneratedRegex(@"^[0-9A-Fa-f]{64}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:[0-9A-Fa-f]{64}|[0-9A-Fa-f]{128})$", RegexOptions.CultureInvariant)]
     private static partial Regex DigestText();
 
     [GeneratedRegex(@"\{(\w+)\}", RegexOptions.CultureInvariant)]

@@ -98,6 +98,8 @@ internal static class StepParameters
     /// </remarks>
     internal const string Artifact = "artifact";
 
+    internal const string Entry = "entry";
+
     /// <summary>Leading path components to drop from each archive entry.</summary>
     internal const string Strip = "strip";
 

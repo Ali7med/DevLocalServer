@@ -84,6 +84,12 @@ public sealed record PlaceArtifactStep : DeclaredStep
     public override StepKind Kind => StepKind.PlaceArtifact;
 
     /// <summary>
+    /// The name of the one file wanted, when the artifact is an archive. <c>*</c> stands for the part
+    /// a vendor changes with every release. Null when the artifact is the file itself.
+    /// </summary>
+    public string? Entry { get; init; }
+
+    /// <summary>
     /// Where the artifact goes, relative to the versioned root.
     /// </summary>
     /// <remarks>

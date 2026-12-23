@@ -1,0 +1,48 @@
+{
+  "id": "php-mongodb",
+  "name": "MongoDB driver for PHP",
+  "type": "DevelopmentTool",
+  "partOf": "php",
+  "revision": "1",
+  "versions": [
+    {
+      "version": "8.5.2.6.0",
+      "source": "https://github.com/mongodb/mongo-php-driver/releases/download/2.6.0/php_mongodb-2.6.0-8.5-nts-vs17-x86_64.zip",
+      "reference": "php-mongodb/8.5.2.6.0"
+    },
+    {
+      "version": "8.4.2.6.0",
+      "source": "https://github.com/mongodb/mongo-php-driver/releases/download/2.6.0/php_mongodb-2.6.0-8.4-nts-vs17-x86_64.zip",
+      "reference": "php-mongodb/8.4.2.6.0"
+    },
+    {
+      "version": "8.3.2.6.0",
+      "source": "https://github.com/mongodb/mongo-php-driver/releases/download/2.6.0/php_mongodb-2.6.0-8.3-nts-vs16-x86_64.zip",
+      "reference": "php-mongodb/8.3.2.6.0"
+    },
+    {
+      "version": "8.2.2.6.0",
+      "source": "https://github.com/mongodb/mongo-php-driver/releases/download/2.6.0/php_mongodb-2.6.0-8.2-nts-vs16-x86_64.zip",
+      "reference": "php-mongodb/8.2.2.6.0"
+    }
+  ],
+  "updates": {
+    "lists": [
+      "https://api.github.com/repos/mongodb/mongo-php-driver/releases?per_page=5"
+    ],
+    "pattern": "\"name\":\\s*\"php_mongodb-(?<release>\\d+\\.\\d+\\.\\d+)-(?<php>\\d+\\.\\d+)-nts-(?<toolset>v[cs]\\d+)-x86_64\\.zip\".{0,3000}?\"digest\":\\s*\"sha256:(?<sha256>[0-9a-f]{64})\"",
+    "version": "{php}.{release}",
+    "line": 2,
+    "source": "https://github.com/mongodb/mongo-php-driver/releases/download/{release}/php_mongodb-{release}-{php}-nts-{toolset}-x86_64.zip"
+  },
+  "discovery": {},
+  "operations": {
+    "install": [
+      {
+        "kind": "placeArtifact",
+        "target": "ext/php_mongodb.dll",
+        "entry": "php_mongodb-*.dll"
+      }
+    ]
+  }
+}

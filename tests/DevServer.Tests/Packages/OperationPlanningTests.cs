@@ -52,7 +52,7 @@ public sealed class OperationPlanningTests
         var provider = new PackageCatalogProvider();
         provider.Set(catalog);
 
-        return (new DeclaredOperationPlanner(provider, new DeclaredValueSource(provider)), new DeclaredStepPlanResolver(provider), catalog);
+        return (new DeclaredOperationPlanner(provider, new DeclaredValueSource(provider)), new DeclaredStepPlanResolver(provider, TestAppPaths.At(@"C:\DevServer")), catalog);
     }
 
     /// <summary>
@@ -426,8 +426,8 @@ public sealed class OperationPlanningTests
         // is not. HTTPS specifically, because §12.5 rule 1 refuses an http location rather
         // than upgrading it.
         Assert.StartsWith("https://", request.Location, StringComparison.Ordinal);
-        Assert.Equal("sha256", lookup.Value!.Algorithm);
-        Assert.Equal(64, lookup.Value.Hash!.Length);
+        Assert.Contains(lookup.Value!.Algorithm, new[] { "sha256", "sha512" });
+        Assert.Equal(lookup.Value.Algorithm == "sha512" ? 128 : 64, lookup.Value.Hash!.Length);
     }
 
     // ---- what resolution refuses, and says ----
@@ -821,7 +821,7 @@ public sealed class OperationPlanningTests
         var provider = new PackageCatalogProvider();
         provider.Set(catalog);
 
-        var service = new DeclaredServiceSource(provider).Service(record, Supplied)!;
+        var service = new DeclaredServiceSource(provider, TestAppPaths.At(@"C:\DevServer")).Service(record, Supplied)!;
 
         Assert.Contains(service.Arguments, argument =>
             argument.Replace('\\', '/').EndsWith($"/data/postgresql/{folder}", StringComparison.Ordinal));
@@ -950,8 +950,8 @@ public sealed class OperationPlanningTests
         }
 
         Assert.StartsWith("https://", artifact.Location, StringComparison.Ordinal);
-        Assert.Equal("sha256", lookup.Value!.Algorithm);
-        Assert.Equal(64, lookup.Value.Hash!.Length);
+        Assert.Contains(lookup.Value!.Algorithm, new[] { "sha256", "sha512" });
+        Assert.Equal(lookup.Value.Algorithm == "sha512" ? 128 : 64, lookup.Value.Hash!.Length);
     }
 
     [Fact]

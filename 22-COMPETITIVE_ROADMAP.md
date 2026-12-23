@@ -129,8 +129,8 @@ application.
 
 Tunnels, Python/Go/Ruby, full template system, Windows context menu, portable mode. The owner
 kept the first three in decisions 10 and 11, the context menu is in `21` phase 4, and portable
-mode is open under decision 4. None of them decides whether someone switches, so none delays Phases 0 to 2. Redis stays
-deferred under CR-33. Apache left that list on 2026-12-22 (CR-41).
+mode is open under decision 4. None of them decides whether someone switches, so none delays Phases 0 to 2. Redis was
+answered with Garnet on 2026-12-23 (CR-71). Apache left that list on 2026-12-22 (CR-41).
 
 ---
 

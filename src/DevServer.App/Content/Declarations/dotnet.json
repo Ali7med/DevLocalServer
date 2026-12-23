@@ -1,0 +1,42 @@
+{
+  "id": "dotnet",
+  "name": ".NET",
+  "type": "Runtime",
+  "placement": "Shared",
+  "descriptionCode": "PackageDescription_DotNet",
+  "revision": "1",
+  "versions": [
+    {
+      "version": "10.0.16",
+      "source": "https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-win-x64.zip",
+      "reference": "dotnet/10.0.16"
+    }
+  ],
+  "updates": {
+    "lists": [
+      "https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json"
+    ],
+    "pattern": "\"url\":\\s*\"https://builds\\.dotnet\\.microsoft\\.com/dotnet/Runtime/(?<version>\\d+\\.\\d+\\.\\d+)/dotnet-runtime-\\k<version>-win-x64\\.zip\",\\s*\"hash\":\\s*\"(?<sha512>[0-9a-f]{128})\"",
+    "line": 1,
+    "staysInLine": true,
+    "source": "https://builds.dotnet.microsoft.com/dotnet/Runtime/{version}/dotnet-runtime-{version}-win-x64.zip"
+  },
+  "discovery": {},
+  "operations": {
+    "install": [
+      {
+        "kind": "extractArchive"
+      }
+    ],
+    "update": [
+      {
+        "kind": "extractArchive"
+      }
+    ],
+    "repair": [
+      {
+        "kind": "extractArchive"
+      }
+    ]
+  }
+}

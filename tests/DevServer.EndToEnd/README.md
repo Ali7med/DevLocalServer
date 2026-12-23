@@ -22,6 +22,7 @@ dotnet run --project tests/DevServer.EndToEnd -- --cache D:\devserver-cache
 | `--databases` | The run for backups instead: a database on each of the three servers is saved, damaged, restored and scheduled. About 3 minutes. |
 | `--import <dir>` | The run for importing instead, from an unpacked portable XAMPP. It is copied first. The preparation takes a few minutes. |
 | `--blueprint` | The run for `devserver.json` instead: a Laravel project is described, everything is removed, and a copy as a repository would hold it is set up from the file. Needs the internet, about 5 minutes. |
+| `--data` | The run for the other data servers instead: a page keeps things in Garnet and MongoDB, which are stopped, killed and started again. MongoDB is a download of about 1 GB. |
 | `--fixes` | The run for the button beside a failure instead: a taken port, a missing file, a stopped PHP and nothing installed at all. About a minute. |
 | `--keep` | Keep the root folder: logs, database files, settings. The packages are still removed. |
 

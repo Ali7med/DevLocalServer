@@ -1,0 +1,198 @@
+{
+  "id": "mongodb",
+  "name": "MongoDB",
+  "type": "DatabaseServer",
+  "placement": "Managed",
+  "descriptionCode": "PackageDescription_MongoDb",
+  "revision": "1",
+  "versions": [
+    {
+      "version": "9.0.9",
+      "source": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-9.0.9.zip",
+      "reference": "mongodb/9.0.9"
+    },
+    {
+      "version": "8.0.40",
+      "source": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.0.40.zip",
+      "reference": "mongodb/8.0.40"
+    },
+    {
+      "version": "7.0.50",
+      "source": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-7.0.50.zip",
+      "reference": "mongodb/7.0.50"
+    }
+  ],
+  "updates": {
+    "lists": [
+      "https://downloads.mongodb.org/current.json"
+    ],
+    "pattern": "\"sha256\":\\s*\"(?<sha256>[0-9a-f]{64})\",\\s*\"url\":\\s*\"https://fastdl\\.mongodb\\.org/windows/mongodb-windows-x86_64-(?<version>\\d+\\.0\\.\\d+)\\.zip\"",
+    "line": 1,
+    "staysInLine": true,
+    "source": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-{version}.zip"
+  },
+  "discovery": {
+    "wellKnown": [
+      {
+        "folder": "ProgramFiles",
+        "relative": "MongoDB/Server/9.0/bin/mongod.exe"
+      },
+      {
+        "folder": "ProgramFiles",
+        "relative": "MongoDB/Server/8.0/bin/mongod.exe"
+      },
+      {
+        "folder": "ProgramFiles",
+        "relative": "MongoDB/Server/7.0/bin/mongod.exe"
+      }
+    ],
+    "path": [
+      "mongod.exe"
+    ],
+    "versionProbe": {
+      "executable": "bin/mongod.exe",
+      "argument": "--version",
+      "pattern": "db version v(\\d+\\.\\d+\\.\\d+)"
+    }
+  },
+  "logs": [
+    {
+      "kind": "errors",
+      "file": "{root}/logs/mongodb.log"
+    }
+  ],
+  "defaults": {
+    "port": "27017"
+  },
+  "operations": {
+    "install": [
+      {
+        "kind": "extractArchive",
+        "strip": 1,
+        "skip": [
+          "bin/mongod.pdb",
+          "bin/mongos.pdb",
+          "bin/mongos.exe"
+        ]
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{dataDir}/{line}"
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{root}/logs"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "mongodb.cfg.template",
+        "target": "{root}/mongod.cfg",
+        "values": {
+          "root": "{root}",
+          "dataDir": "{dataDir}",
+          "line": "{line}",
+          "port": "{port}"
+        }
+      },
+      {
+        "kind": "defineService",
+        "executable": "bin/mongod.exe",
+        "arguments": [
+          "--config",
+          "{root}/mongod.cfg"
+        ],
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:01:00"
+        }
+      }
+    ],
+    "update": [
+      {
+        "kind": "extractArchive",
+        "strip": 1,
+        "skip": [
+          "bin/mongod.pdb",
+          "bin/mongos.pdb",
+          "bin/mongos.exe"
+        ]
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{dataDir}/{line}"
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{root}/logs"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "mongodb.cfg.template",
+        "target": "{root}/mongod.cfg",
+        "values": {
+          "root": "{root}",
+          "dataDir": "{dataDir}",
+          "line": "{line}",
+          "port": "{port}"
+        }
+      },
+      {
+        "kind": "defineService",
+        "executable": "bin/mongod.exe",
+        "arguments": [
+          "--config",
+          "{root}/mongod.cfg"
+        ],
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:01:00"
+        }
+      }
+    ],
+    "repair": [
+      {
+        "kind": "extractArchive",
+        "strip": 1,
+        "skip": [
+          "bin/mongod.pdb",
+          "bin/mongos.pdb",
+          "bin/mongos.exe"
+        ]
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{dataDir}/{line}"
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{root}/logs"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "mongodb.cfg.template",
+        "target": "{root}/mongod.cfg",
+        "values": {
+          "root": "{root}",
+          "dataDir": "{dataDir}",
+          "line": "{line}",
+          "port": "{port}"
+        }
+      },
+      {
+        "kind": "defineService",
+        "executable": "bin/mongod.exe",
+        "arguments": [
+          "--config",
+          "{root}/mongod.cfg"
+        ],
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:01:00"
+        }
+      }
+    ]
+  }
+}

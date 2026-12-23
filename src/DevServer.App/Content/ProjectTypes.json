@@ -6,7 +6,7 @@
       "all": ["artisan"],
       "requires": { "file": "composer.json", "package": "laravel/framework" },
       "needs": [["php"], ["nginx", "apache"]],
-      "uses": [["mariadb", "mysql", "postgresql"], ["mailpit"]],
+      "uses": [["mariadb", "mysql", "postgresql"], ["mailpit"], ["garnet"]],
       "settings": {
         "file": ".env",
         "from": ".env.example",
@@ -39,6 +39,10 @@
           {
             "packages": ["mailpit"],
             "values": { "MAIL_MAILER": "smtp", "MAIL_HOST": "127.0.0.1", "MAIL_PORT": "{mailPort}" }
+          },
+          {
+            "packages": ["garnet"],
+            "values": { "REDIS_HOST": "127.0.0.1", "REDIS_PORT": "{port}" }
           }
         ]
       },

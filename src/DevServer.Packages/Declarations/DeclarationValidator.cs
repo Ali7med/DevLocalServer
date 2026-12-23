@@ -50,7 +50,7 @@ public static class DeclarationValidator
     private static readonly string[] KnownPlaceholders =
     [
         "{root}", "{dataDir}", "{version}", "{line}", "{port}", "{mailPort}", "{documentRoot}", "{runtimeAddress}",
-        "{extensions}",
+        "{extensions}", "{programs}",
     ];
 
     /// <summary>
@@ -387,7 +387,7 @@ public static class DeclarationValidator
             Refuse("pattern");
         }
 
-        if (feed.ChecksumPattern is { } checksum && !Names(checksum, "sha256"))
+        if (feed.ChecksumPattern is { } checksum && !NamesADigest(checksum))
         {
             Refuse("checksum");
         }
@@ -398,11 +398,13 @@ public static class DeclarationValidator
             Refuse("signature");
         }
 
-        if (feed.ChecksumLocation is null && feed.SignatureLocation is null && !Names(feed.Pattern, "sha256"))
+        if (feed.ChecksumLocation is null && feed.SignatureLocation is null && !NamesADigest(feed.Pattern))
         {
             Refuse("verification");
         }
     }
+
+    private static bool NamesADigest(string pattern) => UpdateFeedReader.HashParts.Any(part => Names(pattern, part));
 
     private static bool Names(string pattern, string part)
     {
@@ -528,6 +530,12 @@ public static class DeclarationValidator
                 // named it would be naming the root twice.
                 RequireRelative(place.Target, component, problems);
                 RequireContainedPath(place.Target, component, problems);
+
+                if (place.Entry is { } entry)
+                {
+                    RequireRelative(entry, component, problems);
+                }
+
                 break;
 
             case ExtractArchiveStep archive:

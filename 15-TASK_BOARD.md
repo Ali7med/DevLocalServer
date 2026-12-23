@@ -417,6 +417,7 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-68** | **What would fix a failure is a button beside it** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-68 |
 | **CR-69** | **One file describes what a Project runs on** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-69 |
 | **CR-70** | **Projects also answer at .test** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-70 |
+| **CR-71** | **MongoDB, and Garnet for what uses Redis** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-71 |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-64 |
 | **CR-62** | **PHP's extensions and Xdebug are switches** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-62 |
 | **CR-63** | **One page for the logs** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-63 |
@@ -1467,7 +1468,7 @@ open, not deferred; CR-31 is tracked as blocking in Wave 0 instead.
 
 | Item | Why it was deferred | What reopens it |
 |---|---|---|
-| **Redis** — task #18, CR-33 | Verified against the vendor: Redis is not officially supported on Windows and its own documentation directs Windows users to WSL2. **There is no official native Windows build to declare.** Every substitute is a different product — the Microsoft port is an abandoned network-facing server, and Memurai works but **is not Redis**, so shipping it under that name would tell a user they installed something they did not | An official native Windows build appears, **or** this project adopts WSL/containers as a supported shape. Owner's instruction, 2026-08-02: *defer until we see a solution, keep it on the list, return to it after the updates* |
+| ~~**Redis** — task #18, CR-33~~ **answered 2026-12-23 with Garnet, CR-71** | Verified against the vendor: Redis is not officially supported on Windows and its own documentation directs Windows users to WSL2. **There is no official native Windows build to declare.** Every substitute is a different product — the Microsoft port is an abandoned network-facing server, and Memurai works but **is not Redis**, so shipping it under that name would tell a user they installed something they did not | An official native Windows build appears, **or** this project adopts WSL/containers as a supported shape. Owner's instruction, 2026-08-02: *defer until we see a solution, keep it on the list, return to it after the updates* |
 | ~~**Apache** — CR-41~~ **reopened 2026-12-22, installs** | The Apache Software Foundation ships no Windows binaries. Apache Lounge publishes an adequate digest document, but **does not retain prior builds** — the exact artifact XAMPP was built from is already gone, so a pinned catalog entry rots on someone else's schedule — and a missing file there answers **HTTP 200 with HTML**, which would surface as a digest mismatch that reads like tampering | Apache Lounge archives prior builds · a distributor with an organisational security process appears · the ASF resumes Windows binaries. **Not** this project accepting a bundle-scoped digest |
 
 **Both are shipped in the honest state rather than hidden:** Apache appears in the catalog,

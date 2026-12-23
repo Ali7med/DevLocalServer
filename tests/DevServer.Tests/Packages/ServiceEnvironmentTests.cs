@@ -2,6 +2,7 @@ using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
 using DevServer.Packages.Declarations;
+using DevServer.Tests.Support;
 using Xunit;
 
 namespace DevServer.Tests.Packages;
@@ -116,7 +117,7 @@ public sealed class ServiceEnvironmentTests
         provider.Set(PackageCatalog.Load(
             new Dictionary<string, string>(StringComparer.Ordinal) { ["env-sample.json"] = WithEnvironment }));
 
-        var source = new DeclaredServiceSource(provider);
+        var source = new DeclaredServiceSource(provider, TestAppPaths.At(@"C:\DevServer"));
 
         var record = new InstallationRecord
         {

@@ -129,7 +129,9 @@ internal sealed class ShippedIntegrityIndex : IIntegrityIndex
                 return Interpret(reference, new IndexEntry
                 {
                     Reference = reference,
-                    Algorithm = "sha256",
+
+                    // The two have different lengths, and nothing else is accepted from a provider.
+                    Algorithm = published.Hash?.Length == 128 ? "sha512" : "sha256",
                     Status = PublishedStatus,
                     Hash = published.Hash,
                     Signature = published.Signature is null

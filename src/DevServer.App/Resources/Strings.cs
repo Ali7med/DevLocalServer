@@ -656,4 +656,11 @@ public static class Strings
     public static string Settings_Names_TurnedOn => Get(nameof(Settings_Names_TurnedOn));
     public static string Settings_Names_TurnedOff => Get(nameof(Settings_Names_TurnedOff));
     public static string Projects_ShortNameMissing => Get(nameof(Projects_ShortNameMissing));
+
+    public static string PackageDescription_MongoDb => Get(nameof(PackageDescription_MongoDb));
+
+    public static string PackageDescription_Garnet => Get(nameof(PackageDescription_Garnet));
+    public static string PackageDescription_DotNet => Get(nameof(PackageDescription_DotNet));
+    public static string Packages_Module_Redis_Hint => Get(nameof(Packages_Module_Redis_Hint));
+    public static string Packages_Module_Mongodb_Hint => Get(nameof(Packages_Module_Mongodb_Hint));
 }

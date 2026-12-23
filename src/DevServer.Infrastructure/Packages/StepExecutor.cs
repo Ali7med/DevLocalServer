@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.IO.Compression;
+using System.IO.Enumeration;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.Packages.Steps;
@@ -239,11 +241,46 @@ internal sealed class StepExecutor : IStepExecutor
             // install, and there is no archive to create the directory as a side effect.
             Directory.CreateDirectory(Path.GetDirectoryName(destination) ?? root);
 
-            File.Copy(artifact, destination, overwrite: true);
+            if (TryParameter(step, StepParameters.Entry, out var entry))
+            {
+                using var archive = ZipFile.OpenRead(artifact);
+
+                // By name alone, so nothing in the archive decides where it goes. Two that match
+                // would be a guess about which one was meant.
+                if (archive.Entries.Where(file => FileSystemName.MatchesSimpleExpression(entry, file.Name)).ToArray() is not [{ } wanted])
+                {
+                    _log.LogError("Step {Step} does not find exactly one {Entry} in {Artifact}", step.Label, entry, artifact);
+
+                    return OperationResult.Failure(
+                        Problem.Error(ProblemCodes.StepArchiveUnreadable, step.Label, $"{artifact}: {entry}"));
+                }
+
+                wanted.ExtractToFile(destination, overwrite: true);
+            }
+            else
+            {
+                File.Copy(artifact, destination, overwrite: true);
+            }
+
+            if (LibraryImports.Missing(destination, root) is { } missing)
+            {
+                _log.LogError("Step {Step} placed {Destination}, which needs a newer {Missing}", step.Label, destination, missing);
+                File.Delete(destination);
+
+                return OperationResult.Failure(
+                    Problem.Error(ProblemCodes.StepLibraryNeedsNewer, Path.GetFileNameWithoutExtension(destination), missing));
+            }
 
             _log.LogInformation("Step {Step} placed the artifact at {Destination}", step.Label, destination);
 
             return OperationResult.Success();
+        }
+        catch (InvalidDataException ex)
+        {
+            _log.LogError(ex, "Step {Step} could not read {Artifact}", step.Label, artifact);
+
+            return OperationResult.Failure(
+                Problem.Error(ProblemCodes.StepArchiveUnreadable, step.Label, $"{artifact}: {ex.GetType().Name}"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

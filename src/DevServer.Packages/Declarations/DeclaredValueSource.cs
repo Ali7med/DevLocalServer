@@ -57,6 +57,12 @@ public sealed class DeclaredValueSource : IDeclaredValueSource
         declaration.Updates is { } feed ? UpdateFeedReader.LineOf(feed, version) : version;
 
     /// <summary>
+    /// The folder with the tools there is one of (CR-30), so that a program can be told where the
+    /// one it runs on is. No version is in it, so an update of that tool changes nothing here.
+    /// </summary>
+    public const string ProgramsPlaceholder = "programs";
+
+    /// <summary>
     /// The placeholders an operation supplies about itself rather than the user
     /// configuring.
     /// </summary>
@@ -79,6 +85,7 @@ public sealed class DeclaredValueSource : IDeclaredValueSource
     /// </remarks>
     public static readonly string[] OperationSupplied =
     [
+        ProgramsPlaceholder,
         DeclaredStepPlanResolver.RootPlaceholder,
         VersionPlaceholder,
         LinePlaceholder,
