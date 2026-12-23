@@ -44,6 +44,9 @@ internal sealed class ServiceHealthWatcher : IServiceHealthWatcher
     private readonly IServiceOperations _services;
     private readonly ILogger<ServiceHealthWatcher> _log;
 
+    /// <summary>The last answer that was written to the log.</summary>
+    private (int Count, ServiceHealthSnapshot Snapshot)? _said;
+
     private CancellationTokenSource? _cts;
     private Task? _loop;
 
@@ -137,15 +140,18 @@ internal sealed class ServiceHealthWatcher : IServiceHealthWatcher
 
             var snapshot = Classify(subjects, reports);
 
-            // At Debug rather than Information: this runs every PollInterval for the whole
-            // session, and only a state change is worth an Information-level entry (raised
-            // through HealthChanged, which TrayIconService logs). This line exists for the
-            // narrower question "is the watcher polling at all", which an operator asks only
-            // when something already looks wrong.
-            _log.LogDebug(
-                "Service health check: {Count} subject(s), {IsHealthy}",
-                subjects.Count,
-                snapshot.IsHealthy ? "healthy" : $"problem ({snapshot.Problem} on {snapshot.ServiceDisplayName})");
+            // Only when the answer is another one. Written at every look, it was eight of ten
+            // lines in the log, and what somebody opens the log for was among the other two.
+            var answer = (subjects.Count, snapshot);
+
+            if (answer != _said)
+            {
+                _said = answer;
+                _log.LogDebug(
+                    "Service health check: {Count} subject(s), {IsHealthy}",
+                    subjects.Count,
+                    snapshot.IsHealthy ? "healthy" : $"problem ({snapshot.Problem} on {snapshot.ServiceDisplayName})");
+            }
 
             Apply(snapshot);
         }
