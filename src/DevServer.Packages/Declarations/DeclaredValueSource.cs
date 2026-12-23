@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
@@ -92,6 +93,10 @@ public sealed class DeclaredValueSource : IDeclaredValueSource
         DataDirectoryPlaceholder,
     ];
 
+    private const string SecretLetters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+    private const int SecretLength = 32;
+
     private readonly PackageCatalogProvider _provider;
 
     /// <summary>Creates a projection over the catalog startup loaded.</summary>
@@ -166,7 +171,12 @@ public sealed class DeclaredValueSource : IDeclaredValueSource
                 // required rather than suggested — which is the fail-closed direction: the
                 // caller is refused until someone decides, instead of the declaration
                 // deciding by omission.
-                DefaultValue = declaration.Defaults.GetValueOrDefault(name),
+                //
+                // A secret is another one at every question. It is kept with the settings of
+                // the installation it was suggested for, and what is kept is used from then on.
+                DefaultValue = declaration.Secrets.Contains(name, StringComparer.Ordinal)
+                    ? RandomNumberGenerator.GetString(SecretLetters, SecretLength)
+                    : declaration.Defaults.GetValueOrDefault(name),
             })
             .ToArray();
 
@@ -261,6 +271,8 @@ public sealed class DeclaredValueSource : IDeclaredValueSource
         InvokeStep invoke => invoke.Arguments.Append(invoke.Executable),
         DefineServiceStep service => service.Arguments
             .Append(service.Executable)
+            .Append(service.WorkingDirectory)
+            .Concat(service.Environment.Values)
             .Concat(service.Readiness.Port is { } port ? [port] : []),
         RunInstallerStep installer => installer.Arguments.Append(installer.TargetArgument),
         _ => [],

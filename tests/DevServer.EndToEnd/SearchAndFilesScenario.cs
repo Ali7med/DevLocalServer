@@ -24,18 +24,19 @@ internal sealed class SearchAndFilesScenario(RunPaths paths, ProcessGroup proces
         }
         $search = 'http://127.0.0.1:' . (int) $_GET['search'];
         $files = 'http://127.0.0.1:' . (int) $_GET['files'] . '/uploads';
-        $json = [CURLOPT_HTTPHEADER => ['Content-Type: application/json']];
+        $json = [CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer SEARCH-KEY']];
         $key = [CURLOPT_AWS_SIGV4 => 'aws:amz:us-east-1:s3', CURLOPT_USERPWD => 'devserver:devserver'];
         $wrong = [CURLOPT_AWS_SIGV4 => 'aws:amz:us-east-1:s3', CURLOPT_USERPWD => 'devserver:other-secret'];
         if (isset($_GET['write'])) {
             $task = json_decode(ask('POST', "$search/indexes/shop/documents", json_encode([['id' => 1, 'name' => 'keyboard'], ['id' => 2, 'name' => 'لوحة مفاتيح']]), $json)[1]);
-            for ($i = 0; $i < 100 && !in_array($state = json_decode(ask('GET', "$search/tasks/$task->taskUid")[1])->status, ['succeeded', 'failed']); $i++) { usleep(100000); }
+            for ($i = 0; $i < 100 && !in_array($state = json_decode(ask('GET', "$search/tasks/$task->taskUid", null, $json)[1])->status, ['succeeded', 'failed']); $i++) { usleep(100000); }
             $made = ask('PUT', $files, '', $key)[0];
             $put = ask('PUT', "$files/%D8%B5%D9%88%D8%B1%D8%A9.txt", str_repeat('مرحبا', 1000), $key)[0];
         }
         $found = fn ($word) => json_decode(ask('POST', "$search/indexes/shop/search", json_encode(['q' => $word]), $json)[1])->hits[0]->id ?? null;
         [$code, $text] = ask('GET', "$files/%D8%B5%D9%88%D8%B1%D8%A9.txt", null, $key);
         echo json_encode(['typo' => $found('keybord'), 'arabic' => $found('مفاتيح'), 'file' => $code, 'same' => $text === str_repeat('مرحبا', 1000),
+            'stranger' => ask('GET', "$search/indexes/shop/documents", null, [CURLOPT_HTTPHEADER => ['Origin: https://somebody.example']])[0],
             'nobody' => ask('GET', "$files/%D8%B5%D9%88%D8%B1%D8%A9.txt")[0], 'wrong' => ask('GET', $files, null, $wrong)[0],
             'write' => [$state ?? '', $made ?? '', $put ?? '']]);
         """;
@@ -50,7 +51,9 @@ internal sealed class SearchAndFilesScenario(RunPaths paths, ProcessGroup proces
         var php = await InstallAsync("php", cancellationToken, "8.5.9", Port(ports[3]));
         var folder = Path.Combine(_paths.DataDirectory, "my site");
         Directory.CreateDirectory(folder);
-        await File.WriteAllTextAsync(Path.Combine(folder, "index.php"), Page, cancellationToken);
+        var key = search.ConfigurationValues["key"];
+        _report.Check("the search has a key of its own", key.Length == 32 && key.All(char.IsAsciiLetterOrDigit), $"{key.Length} letters");
+        await File.WriteAllTextAsync(Path.Combine(folder, "index.php"), Page.Replace("SEARCH-KEY", key, StringComparison.Ordinal), cancellationToken);
         var nginx = await InstallAsync("nginx", cancellationToken, changed: new Dictionary<string, string>
         {
             ["port"] = ports[4], ["documentRoot"] = folder, ["runtimeAddress"] = $"127.0.0.1:{ports[3]}",
@@ -155,7 +158,7 @@ internal sealed class SearchAndFilesScenario(RunPaths paths, ProcessGroup proces
             var page = JsonDocument.Parse(body).RootElement;
             right = page.GetProperty("typo").GetInt32() == 1 && page.GetProperty("arabic").GetInt32() == 2 &&
                 page.GetProperty("file").GetInt32() == 200 && page.GetProperty("same").GetBoolean() &&
-                page.GetProperty("nobody").GetInt32() == 403 && page.GetProperty("wrong").GetInt32() == 403;
+                page.GetProperty("stranger").GetInt32() == 401 && page.GetProperty("nobody").GetInt32() == 403 && page.GetProperty("wrong").GetInt32() == 403;
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException)
         {

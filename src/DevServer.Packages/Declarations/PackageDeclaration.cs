@@ -115,6 +115,12 @@ public sealed record PackageDeclaration
     public IReadOnlyDictionary<string, string> Defaults { get; init; } =
         new Dictionary<string, string>(StringComparer.Ordinal);
 
+    /// <summary>
+    /// The values that are suggested as random text, another for every installation (CR-84). For a key
+    /// that keeps others out: one that is written here would be known to everybody.
+    /// </summary>
+    public IReadOnlyList<string> Secrets { get; init; } = [];
+
     /// <summary>How this Package serves one site per Project, or null when it serves none (CR-53).</summary>
     public SitesDeclaration? Sites { get; init; }
 

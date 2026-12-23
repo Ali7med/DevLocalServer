@@ -3187,8 +3187,15 @@ Cloudflare's program is downloaded first, about 55 MB.</value>
     <value>Sign in with the key devserver and the secret devserver.</value>
   </data>
   <data name="Packages_Place_Address_Meilisearch_Hint" xml:space="preserve">
-    <value>No key is needed. For Laravel Scout, put this in .env:
+    <value>Its page asks for the key under Settings. For Laravel Scout, put this in .env:
 ⁦SCOUT_DRIVER=meilisearch⁩
-⁦MEILISEARCH_HOST=http://127.0.0.1:{0}⁩</value>
+⁦MEILISEARCH_HOST=http://127.0.0.1:{0}⁩
+⁦MEILISEARCH_KEY={1}⁩</value>
+  </data>
+  <data name="Packages_Value_Key" xml:space="preserve">
+    <value>Key</value>
+  </data>
+  <data name="Packages_Value_Key_Hint" xml:space="preserve">
+    <value>Your sites send it with every request. Without it, web pages of others could read and change what is in here. At least 16 letters.</value>
   </data>
 </root>

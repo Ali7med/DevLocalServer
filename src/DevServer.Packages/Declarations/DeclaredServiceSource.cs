@@ -89,6 +89,13 @@ public sealed class DeclaredServiceSource : IDeclaredServiceSource
             values[DeclaredValueSource.DataDirectoryPlaceholder] = dataDirectory;
         }
 
+        // One that was installed before there was a key runs without it until it is repaired, updated or
+        // its settings are saved. Left out, it would be reported as having no service at all (CR-84).
+        foreach (var secret in declaration.Secrets)
+        {
+            values.TryAdd(secret, string.Empty);
+        }
+
         var resolved = StepResolver.Resolve(
             [declared],
             new StepResolutionContext

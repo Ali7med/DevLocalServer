@@ -3109,8 +3109,15 @@ cloudflare.com/website-terms</value>
     <value>سجّل الدخول بالمفتاح devserver والسر devserver.</value>
   </data>
   <data name="Packages_Place_Address_Meilisearch_Hint" xml:space="preserve">
-    <value>لا يحتاج إلى مفتاح. لاستعماله مع Laravel Scout، ضع هذا في ملف ⁦‎.env‎⁩:
+    <value>تطلب صفحته المفتاح الموجود في الإعدادات. لاستعماله مع Laravel Scout، ضع هذا في ملف ⁦‎.env‎⁩:
 ⁦SCOUT_DRIVER=meilisearch⁩
-⁦MEILISEARCH_HOST=http://127.0.0.1:{0}⁩</value>
+⁦MEILISEARCH_HOST=http://127.0.0.1:{0}⁩
+⁦MEILISEARCH_KEY={1}⁩</value>
+  </data>
+  <data name="Packages_Value_Key" xml:space="preserve">
+    <value>المفتاح</value>
+  </data>
+  <data name="Packages_Value_Key_Hint" xml:space="preserve">
+    <value>ترسله مواقعك مع كل طلب. وبدونه تستطيع صفحات الآخرين قراءة ما هنا وتغييره. 16 حرفاً على الأقل.</value>
   </data>
 </root>

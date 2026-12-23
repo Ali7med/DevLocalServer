@@ -777,4 +777,8 @@ public static class Strings
     public static string Home_Services_Unused => Get(nameof(Home_Services_Unused));
     public static string Home_Services_Older => Get(nameof(Home_Services_Older));
     public static string Home_Services_Start => Get(nameof(Home_Services_Start));
+
+    public static string Packages_Value_Key => Get(nameof(Packages_Value_Key));
+    public static string Packages_Value_Key_Hint => Get(nameof(Packages_Value_Key_Hint));
+    public static string Packages_Place_Address_Meilisearch_Hint => Get(nameof(Packages_Place_Address_Meilisearch_Hint));
 }

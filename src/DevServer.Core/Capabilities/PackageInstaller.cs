@@ -212,7 +212,9 @@ public sealed class PackageInstaller : IPackageInstaller
         }
 
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        var next = 0;
+
+        // One with two ports needs two different ones, also where both had to move.
+        var ports = new HashSet<int>();
 
         foreach (var value in declared.Values)
         {
@@ -220,9 +222,14 @@ public sealed class PackageInstaller : IPackageInstaller
 
             if (FreePorts.IsPort(value.Name) && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var wanted))
             {
-                // One with two ports needs two different ones.
-                next = await _ports.NextAsync(Math.Max(wanted, next == wanted ? next + 1 : wanted), null, cancellationToken).ConfigureAwait(false);
-                text = next.ToString(CultureInfo.InvariantCulture);
+                var free = await _ports.NextAsync(wanted, null, cancellationToken).ConfigureAwait(false);
+
+                while (!ports.Add(free))
+                {
+                    free = await _ports.NextAsync(FreePorts.After(free), null, cancellationToken).ConfigureAwait(false);
+                }
+
+                text = free.ToString(CultureInfo.InvariantCulture);
             }
             else if (text is null && value.Name == RootFolderValue)
             {

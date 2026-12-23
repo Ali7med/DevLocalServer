@@ -4,7 +4,7 @@
   "type": "DevelopmentTool",
   "placement": "Managed",
   "descriptionCode": "PackageDescription_Meilisearch",
-  "revision": "1",
+  "revision": "2",
   "versions": [
     {
       "version": "1.60.2",
@@ -23,6 +23,7 @@
   "defaults": {
     "port": "7700"
   },
+  "secrets": ["key"],
   "page": "/",
   "operations": {
     "install": [
@@ -51,6 +52,9 @@
           "--snapshot-dir",
           "{dataDir}/{line}/snapshots"
         ],
+        "environment": {
+          "MEILI_MASTER_KEY": "{key}"
+        },
         "readiness": {
           "kind": "port",
           "port": "{port}",
@@ -84,6 +88,9 @@
           "--snapshot-dir",
           "{dataDir}/{line}/snapshots"
         ],
+        "environment": {
+          "MEILI_MASTER_KEY": "{key}"
+        },
         "readiness": {
           "kind": "port",
           "port": "{port}",
@@ -117,6 +124,9 @@
           "--snapshot-dir",
           "{dataDir}/{line}/snapshots"
         ],
+        "environment": {
+          "MEILI_MASTER_KEY": "{key}"
+        },
         "readiness": {
           "kind": "port",
           "port": "{port}",

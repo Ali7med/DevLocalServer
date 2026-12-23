@@ -4732,3 +4732,18 @@ when there is nothing to fix, as before.
 
 The tests of CR-68 asked the command, which gave the right answer all along. The new ones know only what a button knows.
 **Not proven:** pressing it in the running window.
+
+---
+
+# 2026-12-23 — a key for the search, and two ports that were one
+
+**Decision:** CR-84 · **Suite:** 2599/2599, 0 warnings
+
+CR-81 was read and run again. Everything it claims was true, and two things it did not say were found by trying them.
+
+**Proven with real programs:** a request in the name of another website read the documents of Meilisearch 1.60.2 without a key. It
+is now refused with 401, and a site that sends the key finds everything as before (`--storage`). RustFS installed by one press after two versions of PHP
+had the port 9002 twice, and now has 9002 and 9003 and runs. A Meilisearch without a key was still listed, and got one when its settings were saved.
+
+**Found on the way:** a value that only the environment of a service names was never asked for or suggested. This package is the first
+to have one.

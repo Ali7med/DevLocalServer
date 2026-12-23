@@ -115,7 +115,10 @@ public sealed partial class PackagesViewModel
                     Strings.Packages_Place_Address,
                     PageAddress,
                     PackagePlaceKind.Page,
-                    PackageText.AddressHint(package.PackageId.Value, _loadedPackageConfiguration?.Values.GetValueOrDefault(PortName) ?? string.Empty));
+                    PackageText.AddressHint(
+                        package.PackageId.Value,
+                        _loadedPackageConfiguration?.Values.GetValueOrDefault(PortName) ?? string.Empty,
+                        _loadedPackageConfiguration?.Values.GetValueOrDefault(PackageText.Key) ?? string.Empty));
             }
 
             if (_loadedPackageConfiguration?.Values.GetValueOrDefault(PortName) is { Length: > 0 } port)

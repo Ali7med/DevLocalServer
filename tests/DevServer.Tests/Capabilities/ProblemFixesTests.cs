@@ -81,6 +81,17 @@ public sealed class ProblemFixesTests
     }
 
     [Fact]
+    public async Task The_new_port_is_not_its_own_other_one()
+    {
+        var store = Install(Store, "1", 9001, running: false, data: null, ("filesPort", "9002"));
+        _busy.Add(9001);
+
+        var fix = await Fixes().FindAsync([About(ProblemCodes.ServicePortInUse, store)], new ProblemContext());
+
+        Assert.Equal(9003, Assert.IsType<ProblemFix.ChangePort>(fix).To);
+    }
+
+    [Fact]
     public async Task Everything_that_was_told_the_old_port_is_told_the_new_one()
     {
         var runtime = Install(Runtime, "8", 9000);

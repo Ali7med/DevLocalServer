@@ -255,7 +255,18 @@ public sealed class ProblemFixes : IProblemFixes
             }
         }
 
-        var free = await _ports.NextAsync(FreePorts.After(port), about.Subject.Installation, cancellationToken).ConfigureAwait(false);
+        // Its own other ports count as free for it, and are not: a file store listens twice.
+        var own = about.Subject.ConfigurationValues
+            .Where(value => FreePorts.IsPort(value.Key) && value.Key != PortValue)
+            .Select(value => value.Value)
+            .ToHashSet(StringComparer.Ordinal);
+        var free = port;
+
+        do
+        {
+            free = await _ports.NextAsync(FreePorts.After(free), about.Subject.Installation, cancellationToken).ConfigureAwait(false);
+        }
+        while (own.Contains(free.ToString(CultureInfo.InvariantCulture)));
 
         return new ProblemFix.ChangePort(about.Subject, about.Title, port, free);
     }

@@ -651,6 +651,12 @@ project's; `with`, the database packages it is for, or `[]` for a project withou
 be silent. `{folder}` in `arguments` and `makes` is the project's folder as a plain name. `settings.without` is written when
 there is no database server. `requires` also reads the dependencies in a `.toml` file.
 
+## 3.17 Secrets (CR-84)
+
+`"secrets": ["key"]` names values that are suggested as random text, another for every installation, instead of a text in
+`defaults` that everybody would know. A secret is a setting like the others: `{key}` in a step stands for it, it is kept
+through an update, and a project's settings may name it. It cannot be in `defaults` too.
+
 ---
 
 # 4. The Proof

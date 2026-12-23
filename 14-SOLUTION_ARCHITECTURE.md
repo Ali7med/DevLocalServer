@@ -4603,7 +4603,7 @@ and WP-CLI. All three are declarations, with one new name in the format.
 - **Meilisearch keeps its data through updates.** A new version comes every week and cannot read the files of the one before
   unless it is told to convert them, so it is. All of 1.x share one data folder. After an update the older version no longer
   reads it.
-- **It asks for no key**, as on its own when developing, and listens on this computer only. It sends no statistics.
+- It listens on this computer only and sends no statistics. It asked for no key, which CR-84 has changed.
 - **RustFS, and not MinIO or SeaweedFS.** MinIO no longer publishes free builds. SeaweedFS is a quarter of the size, but
   opens many ports, and some of them take files without a key, which any open web page could use. RustFS opens two and wants a key on both. The key is
   `devserver` for everybody: it is for test files on one computer and is shown beside the address.
@@ -4635,6 +4635,22 @@ were shown, and the owner chose the first.
 **The window has a real minimum size**, 960 by 640, which is as wide as half of a Full HD screen, and less only where the screen itself is
 smaller. It was 900 by 560, where the overview's second column left the first no room for names. In a narrow window that column
 now goes below.
+
+## CR-84 — A key of its own for a server every web page can reach
+
+Built 2026-12-23, on the owner's word, after CR-81 was checked. Meilisearch ran without a key and allows requests from every
+website, so a page open in the browser could read, change and delete what was in it. That is the reason SeaweedFS was
+not chosen in CR-81. RustFS allows no other website, so its known key is enough there.
+
+- **A package names its secrets** (`"secrets": ["key"]`). Each is suggested as 32 random letters and digits, another for every
+  installation, and is kept with its settings like a port. The user sees it there, can copy it, and can write another.
+- **The server is given it in its environment**, not as an argument, which every program on the computer can read.
+- **A new Laravel project gets it by itself** (`MEILISEARCH_KEY`), and the address of the server says what else to write.
+- **One installed before there was a key goes on without it**, and gets one when it is updated, repaired or its settings are saved.
+  The projects that use it then need the key.
+
+**Two ports of one package are always two.** RustFS listens twice, on 9000 and 9001. Where both were taken, as by two versions
+of PHP, an installation by one press gave it 9002 twice, and "Use port ... instead" could offer it its own other port.
 
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
@@ -5195,6 +5211,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-81** | **Search, file storage, and the command line of WordPress.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-82** | **Active services are the active ones.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-83** | **One card for each application, whatever versions it has.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-84** | **A key of its own for a server every web page can reach.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

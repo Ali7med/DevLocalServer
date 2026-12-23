@@ -50,7 +50,7 @@ public static class DeclarationValidator
     private static readonly string[] KnownPlaceholders =
     [
         "{root}", "{dataDir}", "{version}", "{line}", "{port}", "{mailPort}", "{documentRoot}", "{runtimeAddress}",
-        "{extensions}", "{programs}", "{filesPort}",
+        "{extensions}", "{programs}", "{filesPort}", "{key}",
     ];
 
     /// <summary>
@@ -201,7 +201,7 @@ public static class DeclarationValidator
         string component,
         List<Problem> problems)
     {
-        foreach (var name in declaration.Defaults.Keys)
+        foreach (var name in declaration.Defaults.Keys.Concat(declaration.Secrets))
         {
             var known = KnownPlaceholders.Contains($"{{{name}}}", StringComparer.Ordinal);
             var supplied = DeclaredValueSource.OperationSupplied.Contains(name, StringComparer.Ordinal);
@@ -210,6 +210,12 @@ public static class DeclarationValidator
             {
                 problems.Add(Problem.Error(ProblemCodes.DeclarationDefaultNotConfigurable, component, name));
             }
+        }
+
+        // One value cannot be both the same for everybody and another for each.
+        foreach (var name in declaration.Secrets.Where(declaration.Defaults.ContainsKey))
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationDefaultNotConfigurable, component, name));
         }
     }
 

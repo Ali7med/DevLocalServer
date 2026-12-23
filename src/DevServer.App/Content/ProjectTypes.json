@@ -52,7 +52,7 @@
           },
           {
             "packages": ["meilisearch"],
-            "values": { "SCOUT_DRIVER": "meilisearch", "MEILISEARCH_HOST": "http://127.0.0.1:{port}" }
+            "values": { "SCOUT_DRIVER": "meilisearch", "MEILISEARCH_HOST": "http://127.0.0.1:{port}", "MEILISEARCH_KEY": "{key}" }
           },
           {
             "packages": ["rustfs"],
