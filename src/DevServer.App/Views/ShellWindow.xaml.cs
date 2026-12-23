@@ -54,11 +54,10 @@ public partial class ShellWindow : Window
             ? FlowDirection.RightToLeft
             : FlowDirection.LeftToRight;
 
-        // Makes bindings that format dates and numbers use the active culture. Set per
-        // window rather than through FrameworkElement metadata, because a metadata
-        // override can only be applied once per process and would pin the first language
-        // chosen for the rest of the session.
-        Language = XmlLanguage.GetLanguage(localization.CurrentCulture.IetfLanguageTag);
+        // English in both languages, and not a mistake. This is what WPF orders digits by, and in Arabic
+        // text it takes a version for a number of its own: "PHP 8.5.9" is drawn as "8.5.9 PHP". No other
+        // setting changes that. Nothing is formatted by it: dates arrive as text in the user's culture.
+        Language = XmlLanguage.GetLanguage("en-US");
 
         // The shell subscribes to the navigation service, which outlives this window.
         Closed += (_, _) => viewModel.Dispose();

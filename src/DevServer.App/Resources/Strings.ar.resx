@@ -2904,4 +2904,16 @@ cloudflare.com/website-terms</value>
   <data name="Settings_Ai_Copied" xml:space="preserve">
     <value>تم النسخ.</value>
   </data>
+  <data name="Diagnostics_Severity_Critical" xml:space="preserve">
+    <value>حرج</value>
+  </data>
+  <data name="Diagnostics_Severity_Error" xml:space="preserve">
+    <value>خطأ</value>
+  </data>
+  <data name="Diagnostics_Severity_Warning" xml:space="preserve">
+    <value>تحذير</value>
+  </data>
+  <data name="Diagnostics_Severity_Information" xml:space="preserve">
+    <value>معلومة</value>
+  </data>
 </root>

@@ -20,7 +20,7 @@
 
         <!--
             A finding's severity, in the colour of what it means — and in the word too. The
-            text is the Severity itself, so the colour is a second channel over a label that
+            text says the Severity itself, so the colour is a second channel over a label that
             already says it (`11`), never the only one.
         -->
         <Style x:Key="SeverityText" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
@@ -54,8 +54,8 @@
                         <TextBlock Text="{Binding CategoryLabel}" Style="{StaticResource CaptionText}"/>
                         <TextBlock Text="{Binding Description}"
                                    Style="{StaticResource HeadingBody}"/>
-                        <TextBlock Text="{Binding Component}" Style="{StaticResource PathText}"/>
-                        <TextBlock Text="{Binding Severity}" Style="{StaticResource SeverityText}"/>
+                        <TextBlock Text="{Binding Component}" Style="{StaticResource PathText}" HorizontalAlignment="Left"/>
+                        <TextBlock Text="{Binding SeverityLabel}" Style="{StaticResource SeverityText}"/>
                     </StackPanel>
 
                     <Button Grid.Column="1"

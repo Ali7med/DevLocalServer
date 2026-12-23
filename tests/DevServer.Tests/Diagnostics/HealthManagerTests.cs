@@ -236,6 +236,22 @@ public sealed class HealthManagerTests
         Assert.Null(finding.Repair);
     }
 
+    [Theory]
+    [InlineData(ServiceRunState.Running, 0)]
+    [InlineData(ServiceRunState.Stopped, 1)]
+    public async Task A_server_that_holds_its_own_port_is_no_conflict(ServiceRunState state, int findings)
+    {
+        // Every healthy server was reported, with a button that would have moved it to another port.
+        var (installed, configuration) = Healthy();
+        var endpoints = new FakeServiceEndpointSource { Ports = [3306] };
+        var ports = new FakePortProbe { InUse = [3306] };
+        var services = new FakeServiceOperations().Declaring(Record(), state);
+
+        var report = await Monitor(installed, configuration: configuration, endpoints: endpoints, ports: ports, services: services).RunAsync();
+
+        Assert.Equal(findings, report.Findings.Count(finding => finding.Category == DiagnosticCategory.PortConflict));
+    }
+
     [Fact]
     public async Task A_free_port_produces_no_finding()
     {

@@ -2982,4 +2982,16 @@ Cloudflare's program is downloaded first, about 55 MB.</value>
   <data name="Settings_Ai_Copied" xml:space="preserve">
     <value>Copied.</value>
   </data>
+  <data name="Diagnostics_Severity_Critical" xml:space="preserve">
+    <value>Critical</value>
+  </data>
+  <data name="Diagnostics_Severity_Error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Diagnostics_Severity_Warning" xml:space="preserve">
+    <value>Warning</value>
+  </data>
+  <data name="Diagnostics_Severity_Information" xml:space="preserve">
+    <value>Information</value>
+  </data>
 </root>

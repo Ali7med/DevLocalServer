@@ -1,5 +1,7 @@
 using DevServer.Core.Abstractions;
+using DevServer.Core.Domain;
 using DevServer.Core.Modules.HealthManager;
+using DevServer.Core.Modules.ServiceManager;
 using DevServer.Core.Results;
 
 namespace DevServer.Core.Modules.HealthManager.Workflow;
@@ -33,17 +35,20 @@ internal sealed class PortConflictRule : IDiagnosticRule
     private readonly IPackageConfigurationStore _configuration;
     private readonly IServiceEndpointSource _endpoints;
     private readonly IPortProbe _ports;
+    private readonly IServiceOperations _services;
 
     public PortConflictRule(
         IInstalledPackageStore installed,
         IPackageConfigurationStore configuration,
         IServiceEndpointSource endpoints,
-        IPortProbe ports)
+        IPortProbe ports,
+        IServiceOperations services)
     {
         _installed = installed;
         _configuration = configuration;
         _endpoints = endpoints;
         _ports = ports;
+        _services = services;
     }
 
     public DiagnosticCategory Category => DiagnosticCategory.PortConflict;
@@ -54,6 +59,7 @@ internal sealed class PortConflictRule : IDiagnosticRule
 
         var findings = new List<DiagnosticFinding>();
         var reported = new HashSet<int>();
+        var own = await OwnPortsAsync(records, cancellationToken).ConfigureAwait(false);
 
         foreach (var record in records)
         {
@@ -74,6 +80,13 @@ internal sealed class PortConflictRule : IDiagnosticRule
             foreach (var endpoint in _endpoints.Endpoints(record.PackageId, read.Value.Values))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
+                // Its own server is what holds it, or another version of it, which uses the same data and
+                // never runs beside this one.
+                if (own.Contains((record.PackageId, endpoint.Port)))
+                {
+                    continue;
+                }
 
                 if (!reported.Add(endpoint.Port))
                 {
@@ -107,5 +120,42 @@ internal sealed class PortConflictRule : IDiagnosticRule
         }
 
         return findings.Count == 0 ? RuleOutcome.Clean() : RuleOutcome.Found(findings);
+    }
+
+    /// <summary>The ports that servers of this application hold right now, with the Package that holds each.</summary>
+    private async Task<HashSet<(PackageId Package, int Port)>> OwnPortsAsync(
+        IReadOnlyList<InstallationRecord> records, CancellationToken cancellationToken)
+    {
+        var subjects = new List<ServiceSubject>();
+
+        foreach (var record in records)
+        {
+            var read = await _configuration
+                .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (read.Value is { } configuration)
+            {
+                subjects.Add(new ServiceSubject { Installation = record, ConfigurationValues = configuration.Values });
+            }
+        }
+
+        var held = new HashSet<(PackageId, int)>();
+
+        if (subjects.Count == 0)
+        {
+            return held;
+        }
+
+        var reports = await _services.StatusAsync(subjects, cancellationToken).ConfigureAwait(false);
+
+        foreach (var (subject, _) in subjects.Zip(reports).Where(pair => pair.Second.IsRunning))
+        {
+            held.UnionWith(_endpoints
+                .Endpoints(subject.Installation.PackageId, subject.ConfigurationValues)
+                .Select(endpoint => (subject.Installation.PackageId, endpoint.Port)));
+        }
+
+        return held;
     }
 }

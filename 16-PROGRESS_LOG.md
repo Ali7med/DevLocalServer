@@ -4572,3 +4572,21 @@ it runs without .NET on the computer. The usual run (42) and `--sites` (76) were
 the runs moved.
 
 **Not proven:** the program inside a real AI tool. No Claude Code or Cursor was connected to it.
+
+---
+
+# 2026-12-23 — a tour of every page, and what it found
+
+**Suite:** 2304/2304, 0 warnings
+
+The whole window was run off-screen with six real servers and three Projects, in both languages and both themes,
+and every page was looked at. Four defects came out of it, and were corrected:
+
+- **Diagnostics reported every healthy server as a port conflict**, with a button that would have moved it to
+  another port. A port that a server of this application holds for itself is no conflict.
+- **In Arabic "PHP 8.5.9" was drawn as "8.5.9 PHP"**, wherever a name and a version stand together. WPF orders
+  digits by the language of the text; the window's is now English in both languages, and dates come as text.
+- The severity of a finding was not translated.
+- The times of earlier diagnostic runs were in UTC.
+
+Contrast was measured: every text colour has at least 4.5:1 on every surface in both themes, except disabled text.

@@ -47,7 +47,7 @@ public sealed class HealthManagerModule : IHealthMonitor
         [
             new InstallationIntegrityRule(installed, verifier),
             new ConfigurationRule(installed, configuration),
-            new PortConflictRule(installed, configuration, endpoints, ports),
+            new PortConflictRule(installed, configuration, endpoints, ports, services),
             new UnavailableSubjectRule(
                 DiagnosticCategory.MissingProjectDependency,
                 ProblemCodes.DiagnosticProjectSystemUnavailable),

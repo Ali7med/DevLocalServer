@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevServer.App.Presentation;
@@ -444,6 +445,15 @@ public sealed record DiagnosticFindingItem(DiagnosticFinding Finding)
 
     public ProblemSeverity Severity => Finding.Severity;
 
+    /// <summary>The same in the user's language.</summary>
+    public string SeverityLabel => Severity switch
+    {
+        ProblemSeverity.Critical => Strings.Diagnostics_Severity_Critical,
+        ProblemSeverity.Error => Strings.Diagnostics_Severity_Error,
+        ProblemSeverity.Warning => Strings.Diagnostics_Severity_Warning,
+        _ => Strings.Diagnostics_Severity_Information,
+    };
+
     public string Component => Finding.Component;
 
     /// <summary>Whether this screen can offer a repair button for this finding.</summary>
@@ -464,7 +474,7 @@ public sealed record UnassessedCategoryItem(UnassessedCategory Category)
 /// <summary>One recorded run, summarized for the recent-runs list (T-502).</summary>
 public sealed record DiagnosticRunSummaryItem(DiagnosticRunRecord Run)
 {
-    public DateTimeOffset CompletedAt => Run.CompletedAt;
+    public string CompletedAt => Run.CompletedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
 
     public int FindingCount => Run.Findings.Count;
 

@@ -705,4 +705,9 @@ public static class Strings
     public static string Settings_Ai_Other => Get(nameof(Settings_Ai_Other));
     public static string Settings_Ai_Copy => Get(nameof(Settings_Ai_Copy));
     public static string Settings_Ai_Copied => Get(nameof(Settings_Ai_Copied));
+
+    public static string Diagnostics_Severity_Critical => Get(nameof(Diagnostics_Severity_Critical));
+    public static string Diagnostics_Severity_Error => Get(nameof(Diagnostics_Severity_Error));
+    public static string Diagnostics_Severity_Warning => Get(nameof(Diagnostics_Severity_Warning));
+    public static string Diagnostics_Severity_Information => Get(nameof(Diagnostics_Severity_Information));
 }
