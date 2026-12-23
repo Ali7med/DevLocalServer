@@ -216,19 +216,19 @@
                                 Style="{StaticResource StopServiceButton}"/>
                     </StackPanel>
 
-                    <StackPanel Grid.Row="1" Grid.Column="1"
-                                Orientation="Horizontal"
-                                Margin="{StaticResource Space.TightGap}">
+                    <!-- On two lines in a narrow window: a port that is cut off is a wrong port. -->
+                    <WrapPanel Grid.Row="1" Grid.Column="1"
+                               Margin="{StaticResource Space.TightGap}">
                         <TextBlock Text="{Binding Version, Mode=OneTime}"
-                                   Style="{StaticResource PathText}"/>
+                                   Style="{StaticResource PathText}"
+                                   Margin="{StaticResource Space.InlineGapWideEnd}"/>
                         <TextBlock Text="{Binding State}"
                                    Style="{StaticResource ServiceStateText}"
-                                   Margin="{StaticResource Space.InlineGapWide}"/>
+                                   Margin="{StaticResource Space.InlineGapWideEnd}"/>
                         <TextBlock Text="{Binding PortText, Mode=OneTime}"
                                    Style="{StaticResource CaptionText}"
-                                   VerticalAlignment="Center"
-                                   Margin="{StaticResource Space.InlineGapWide}"/>
-                    </StackPanel>
+                                   VerticalAlignment="Center"/>
+                    </WrapPanel>
 
                     <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
                                Text="{x:Static res:Strings.Home_Services_Terminated}"
