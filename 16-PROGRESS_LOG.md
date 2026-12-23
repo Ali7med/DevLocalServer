@@ -4664,3 +4664,29 @@ reason while the rest ran. A Vite project ran as it comes, and an open page hear
 
 **Found on the way:** a program on `::1` cost two seconds at each request through nginx. A language in a project's
 environment was reported as having no service at every start.
+
+---
+
+# 2026-12-23 — Laravel for Rust
+
+**Decision:** CR-80 · **Suite:** 2517/2517, 0 warnings
+
+**Proven with real programs** (`--rust`), with its data in a file, in MySQL and in PostgreSQL: DevServer installed Rust, the
+C compiler and the Laravel CLI on a computer that had none of them, nor the C++ tools of Visual Studio, made a project in about six
+minutes with the libraries already downloaded, made its tables, and answered at its address seven seconds after the start. A change to its code was
+compiled and served by itself in 18 to 40 seconds. After the stop nothing of it ran.
+
+**Found on the way:** the small C compiler lacks a library Rust asks for by name, and gets a stand-in of one line that
+leads to the one it has. A database server that moved to another port was not followed by projects that keep server, port and
+database in one address. Some programs write a terminal's colours into their log, which are now left out.
+
+**Not proven:** MariaDB with it, Redis, and server-side rendering.
+
+---
+
+# 2026-12-23 — Active services are the active ones
+
+**Decision:** CR-82 · **Suite:** 2537/2537, 0 warnings
+
+On the owner's remark that this list could be smarter. Checked by tests and by drawing the page in both languages and
+themes, and not yet by hand in the running window.

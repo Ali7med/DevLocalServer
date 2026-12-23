@@ -65,11 +65,11 @@ internal sealed class RustScenario(RunPaths paths, ProcessGroup processes, Repor
         var expected = database switch
         {
             NoServer => "DATABASE_URL=\"sqlite://storage/app/database.sqlite?mode=rwc\"",
-            "postgresql" => $"DATABASE_URL=postgres://postgres@127.0.0.1:{ports[2]}/project_2nd_rust_co",
-            _ => $"DATABASE_URL={database}://root@127.0.0.1:{ports[2]}/project_2nd_rust_co",
+            "postgresql" => $"DATABASE_URL=postgres://postgres@127.0.0.1:{ports[2]}/{made.Value.Database}",
+            _ => $"DATABASE_URL={database}://root@127.0.0.1:{ports[2]}/{made.Value.Database}",
         };
         _report.Check("its settings name its database, its address and a key of its own",
-            settings.Any(line => line == expected || line == expected.Replace("project_", string.Empty, StringComparison.Ordinal)) && settings.Any(line => line.StartsWith("APP_KEY=base64:", StringComparison.Ordinal)) &&
+            settings.Contains(expected) && settings.Any(line => line.StartsWith("APP_KEY=base64:", StringComparison.Ordinal)) &&
                 settings.Any(line => line.StartsWith("APP_URL=http://2nd-rust-co", StringComparison.Ordinal)),
             string.Join(" ", settings.Where(line => line.StartsWith("DATABASE_", StringComparison.Ordinal) || line.StartsWith("APP_URL", StringComparison.Ordinal) || line.StartsWith("DB_CONN", StringComparison.Ordinal))));
 
