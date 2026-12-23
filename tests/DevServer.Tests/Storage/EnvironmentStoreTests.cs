@@ -115,6 +115,27 @@ public sealed class EnvironmentStoreTests
             CreatedAt = createdAt ?? Origin,
         };
 
+    [Fact]
+    public async Task Another_version_and_name_are_written_over_the_ones_there_and_nothing_else_changes()
+    {
+        using var fixture = await Fixture.OpenAsync();
+        await AddAsync(fixture, Define("one", "PHP 8.5.9", [Supplies("php", "8.5.9"), Supplies("nginx", "1.0")]));
+        await AddAsync(fixture, Define("two", "Other", [Supplies("php", "8.5.9")]));
+
+        var changed = Define("one", "PHP 8.5.14", [Supplies("php", "8.5.14"), Supplies("nginx", "1.0")]);
+        Assert.True((await fixture.Store.ReplaceAsync(changed)).IsSuccess);
+
+        var read = (await (await fixture.ReopenAsync()).GetAsync(Id("one"))).Value!;
+        Assert.Equal("PHP 8.5.14", read.Name);
+        Assert.Equal(changed.Supplies, read.Supplies);
+        Assert.Equal(Origin, read.CreatedAt);
+        Assert.Equal([Supplies("php", "8.5.9")], (await GetAsync(fixture, "two")).Supplies);
+
+        var absent = await fixture.Store.ReplaceAsync(Define("three"));
+        Assert.Equal(ProblemCodes.EnvironmentNotFound, Assert.Single(absent.Problems).Code);
+        Assert.Equal(2, (await fixture.Store.GetAllAsync()).Count);
+    }
+
     private static SuppliedPackage Supplies(string packageId, string version) =>
         new() { PackageId = Package(packageId), Version = version };
 

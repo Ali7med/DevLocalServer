@@ -3012,4 +3012,22 @@ Cloudflare's program is downloaded first, about 55 MB.</value>
   <data name="Packages_NothingMatches" xml:space="preserve">
     <value>Nothing here matches.</value>
   </data>
+  <data name="Packages_Update_Projects" xml:space="preserve">
+    <value>Projects that will use it: {0}. If it is running, it restarts.</value>
+  </data>
+  <data name="Packages_Update_Projects_More" xml:space="preserve">
+    <value>{0} and {1} more</value>
+  </data>
+  <data name="Packages_Outcome_Projects_Moved" xml:space="preserve">
+    <value>Projects that use it now: {0}</value>
+  </data>
+  <data name="Packages_Outcome_Projects_Line" xml:space="preserve">
+    <value>Still on {0}, because {1} is a new release line: {2}</value>
+  </data>
+  <data name="Packages_Outcome_Projects_Failed" xml:space="preserve">
+    <value>{1} could not take the place of {0}, so these projects still use {0}: {2}</value>
+  </data>
+  <data name="Packages_Outcome_Updated_Replaced" xml:space="preserve">
+    <value>Version {1} replaced {0}.</value>
+  </data>
 </root>

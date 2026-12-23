@@ -143,7 +143,17 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
     {
         ArgumentNullException.ThrowIfNull(environment);
 
-        return Task.Run(() => Add(environment), cancellationToken);
+        return Task.Run(() => Write(environment, isNew: true), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<OperationResult> ReplaceAsync(
+        DevelopmentEnvironment environment,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+
+        return Task.Run(() => Write(environment, isNew: false), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -330,7 +340,7 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
     }
 
     /// <summary>
-    /// Writes one newly defined Environment and everything it supplies.
+    /// Writes one Environment and everything it supplies, new or over the one that is there.
     /// </summary>
     /// <remarks>
     /// The Environment and its supplied Packages are one transaction. An Environment stored
@@ -338,7 +348,7 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
     /// <c>Ready</c> while supplying nothing, so every Project assigned to it starts and
     /// then fails somewhere the user cannot connect back to this write.
     /// </remarks>
-    private OperationResult Add(DevelopmentEnvironment environment)
+    private OperationResult Write(DevelopmentEnvironment environment, bool isNew)
     {
         if (!_store.IsInitialized)
         {
@@ -362,7 +372,7 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
             using var connection = Open();
             using var transaction = connection.BeginTransaction();
 
-            if (Exists(connection, transaction, environment.Id))
+            if (Exists(connection, transaction, environment.Id) == isNew)
             {
                 // Reported as its own condition rather than as a write failure, and never
                 // overwritten. The user's next step differs: an identity already defined is
@@ -370,12 +380,20 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
                 // supplied Packages of an Environment several Projects share, from a call
                 // that believed it was creating a new one.
                 return OperationResult.Failure(Problem.Error(
-                    ProblemCodes.EnvironmentAlreadyDefined,
+                    isNew ? ProblemCodes.EnvironmentAlreadyDefined : ProblemCodes.EnvironmentNotFound,
                     component: Component,
                     detail: environment.Id.Value));
             }
 
-            InsertEnvironment(connection, transaction, environment);
+            if (isNew)
+            {
+                InsertEnvironment(connection, transaction, environment);
+            }
+            else
+            {
+                Rename(connection, transaction, environment);
+            }
+
             InsertSupplies(connection, transaction, environment);
 
             transaction.Commit();
@@ -462,6 +480,30 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
         command.Parameters.AddWithValue("$EnvironmentId", environment.Id.Value);
         command.Parameters.AddWithValue("$Name", environment.Name);
         command.Parameters.AddWithValue("$CreatedAt", ToStorage(environment.CreatedAt));
+
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// Gives it its name and clears what it supplied. Never deleted and written again: the Projects
+    /// that use it would lose it.
+    /// </summary>
+    private static void Rename(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        DevelopmentEnvironment environment)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+
+        command.CommandText =
+            """
+            UPDATE DevelopmentEnvironment SET Name = $Name WHERE EnvironmentId = $EnvironmentId;
+            DELETE FROM EnvironmentSuppliedPackage WHERE EnvironmentId = $EnvironmentId;
+            """;
+
+        command.Parameters.AddWithValue("$EnvironmentId", environment.Id.Value);
+        command.Parameters.AddWithValue("$Name", environment.Name);
 
         command.ExecuteNonQuery();
     }

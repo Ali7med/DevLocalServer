@@ -203,6 +203,25 @@ internal sealed class FakeEnvironmentStore : IEnvironmentStore
         return Task.FromResult(OperationResult.Success());
     }
 
+    public Task<OperationResult> ReplaceAsync(
+        DevelopmentEnvironment environment,
+        CancellationToken cancellationToken = default)
+    {
+        var index = _environments.FindIndex(e => e.Id == environment.Id);
+
+        if (FailWrites || index < 0)
+        {
+            return Task.FromResult(OperationResult.Failure(Problem.Error(
+                FailWrites ? ProblemCodes.EnvironmentWriteFailed : ProblemCodes.EnvironmentNotFound,
+                component: Component,
+                detail: environment.Id.Value)));
+        }
+
+        _environments[index] = environment;
+
+        return Task.FromResult(OperationResult.Success());
+    }
+
     /// <inheritdoc />
     /// <remarks>
     /// Removing one that is not there succeeds, as it does in the real store (Rule 12).

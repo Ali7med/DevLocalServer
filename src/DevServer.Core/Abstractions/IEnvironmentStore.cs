@@ -66,6 +66,12 @@ public interface IEnvironmentStore
     /// <summary>Every defined Environment, by name.</summary>
     Task<IReadOnlyList<DevelopmentEnvironment>> GetAllAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Writes another name and other versions over an Environment that is stored already.</summary>
+    /// <remarks>In one write, for the reason <see cref="AddAsync"/> gives. One that is not there is reported.</remarks>
+    Task<OperationResult> ReplaceAsync(
+        DevelopmentEnvironment environment,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Stores a newly defined Environment and everything it supplies.</summary>
     /// <remarks>
     /// The Environment and its supplied Packages are one write. An Environment stored

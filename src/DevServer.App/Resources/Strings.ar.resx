@@ -2934,4 +2934,22 @@ cloudflare.com/website-terms</value>
   <data name="Packages_NothingMatches" xml:space="preserve">
     <value>لا يوجد ما يطابق.</value>
   </data>
+  <data name="Packages_Update_Projects" xml:space="preserve">
+    <value>المشاريع التي ستستعمله: {0}. وإن كان يعمل فسيُعاد تشغيله.</value>
+  </data>
+  <data name="Packages_Update_Projects_More" xml:space="preserve">
+    <value>{0} و{1} غيرها</value>
+  </data>
+  <data name="Packages_Outcome_Projects_Moved" xml:space="preserve">
+    <value>المشاريع التي تستعمله الآن: {0}</value>
+  </data>
+  <data name="Packages_Outcome_Projects_Line" xml:space="preserve">
+    <value>بقيت على {0} لأن {1} خط إصدارات جديد: {2}</value>
+  </data>
+  <data name="Packages_Outcome_Projects_Failed" xml:space="preserve">
+    <value>لم يحلّ {1} محلّ {0}، فما زالت هذه المشاريع تستعمل {0}: {2}</value>
+  </data>
+  <data name="Packages_Outcome_Updated_Replaced" xml:space="preserve">
+    <value>حلّ الإصدار {1} محلّ {0}.</value>
+  </data>
 </root>

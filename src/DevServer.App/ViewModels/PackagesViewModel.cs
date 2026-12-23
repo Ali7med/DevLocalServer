@@ -135,6 +135,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     private readonly IRuntimeAddresses _runtimes;
     private readonly IUserSettingsFiles _settingsFiles;
     private readonly IPackageModules _modules;
+    private readonly IProjectUpdates _projects;
     private readonly ILogger<PackagesViewModel> _log;
 
     /// <summary>
@@ -490,6 +491,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         IRuntimeAddresses runtimes,
         IUserSettingsFiles settingsFiles,
         IPackageModules modules,
+        IProjectUpdates projects,
         ILogger<PackagesViewModel> log)
     {
         _userPath = userPath;
@@ -501,6 +503,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         _runtimes = runtimes;
         _settingsFiles = settingsFiles;
         _modules = modules;
+        _projects = projects;
         _repositories = repositories;
         _packages = packages;
         _planner = planner;
@@ -878,7 +881,8 @@ public sealed partial class PackagesViewModel : ObservableObject
                     .InstallAsync(request, _progress, token)
                     .ConfigureAwait(true);
 
-                return report.Result.IsCancelled ? null : PackageOperationOutcome.Installed(report);
+                return report.Result.IsCancelled ? null
+                    : PackageOperationOutcome.Installed(report, report.Result.IsSuccess ? await MoveReplacedAsync(row, version.Version).ConfigureAwait(true) : null);
             },
             cancellationToken);
     }
@@ -1035,10 +1039,43 @@ public sealed partial class PackagesViewModel : ObservableObject
                     .UpdateAsync(request, _progress, token)
                     .ConfigureAwait(true);
 
-                return report.Result.IsCancelled ? null : PackageOperationOutcome.Updated(report);
+                if (!report.Result.IsSuccess)
+                {
+                    return report.Result.IsCancelled ? null : PackageOperationOutcome.Updated(report);
+                }
+
+                // The new version is there, whether or not the user has had enough of waiting.
+                var moved = await _projects
+                    .MoveAsync(row.PackageId, report.FromVersion, report.ToVersion, CancellationToken.None)
+                    .ConfigureAwait(true);
+
+                return PackageOperationOutcome.Updated(
+                    report, moved, !await IsInstalledAsync(row.PackageId, report.FromVersion).ConfigureAwait(true));
             },
             cancellationToken);
     }
+
+    /// <summary>
+    /// Takes along the Projects of a version that is gone, because this Package keeps only one. They
+    /// could not start any more.
+    /// </summary>
+    private async Task<ProjectsMoved?> MoveReplacedAsync(PackageListItem row, string version)
+    {
+        ProjectsMoved? moved = null;
+
+        foreach (var old in row.InstalledVersions.Where(old => old != version))
+        {
+            if (!await IsInstalledAsync(row.PackageId, old).ConfigureAwait(true))
+            {
+                moved = await _projects.MoveAsync(row.PackageId, old, version, CancellationToken.None).ConfigureAwait(true);
+            }
+        }
+
+        return moved;
+    }
+
+    private async Task<bool> IsInstalledAsync(PackageId packageId, string version) =>
+        (await _versions.InstalledAsync(packageId).ConfigureAwait(true)).Any(record => record.Version == version);
 
     /// <summary>
     /// Removes the chosen installed version.
@@ -1816,6 +1853,7 @@ public sealed partial class PackagesViewModel : ObservableObject
 
         ShowWork();
         ShowingPage = ShowPageAsync(value);
+        ShowingProjects = ShowProjectsAsync(value);
     }
 
     /// <summary>

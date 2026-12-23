@@ -120,6 +120,7 @@ public sealed class CatalogIndexSource : IPackageIndexSource
         Revision = declaration.Revision,
         Versions = OrderNewestFirst(declaration.Versions),
         UpdateLine = declaration.Updates is { StaysInLine: true } feed ? feed.Line : null,
+        ReleaseLine = declaration.Updates?.Line,
     };
 
     /// <summary>Orders the declared versions so the newest is first.</summary>

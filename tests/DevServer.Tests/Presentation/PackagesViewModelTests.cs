@@ -80,7 +80,8 @@ public sealed class PackagesViewModelTests
         FakeDialogService? dialogs = null,
         FakeServiceOperations? services = null,
         IReadOnlyList<RuntimeAddress>? runtimes = null,
-        IPackageModules? modules = null) =>
+        IPackageModules? modules = null,
+        IProjectUpdates? projects = null) =>
         new(
             repositories ?? new FakeRepositoryOperations(),
             packages ?? new FakePackageOperations(),
@@ -101,6 +102,7 @@ public sealed class PackagesViewModelTests
             new Runtimes(runtimes ?? []),
             new EveryFileIsTheUsers(),
             modules ?? new Modules([]),
+            projects ?? new FakeProjectUpdates(),
             NullLogger<PackagesViewModel>.Instance);
 
     /// <summary>
@@ -1769,6 +1771,96 @@ public sealed class PackagesViewModelTests
 
         // The version that is still installed, said rather than inferred.
         Assert.Contains("8.3.14", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task An_update_takes_the_projects_along_and_says_what_became_of_them(bool moved, bool fails)
+    {
+        var (repositories, packages, versions) = Installed();
+        var projects = new FakeProjectUpdates
+        {
+            WouldMove = ["Blog", "Shop", "Till", "Wiki", "Yard"],
+            Outcome = moved
+                ? new ProjectsMoved { Moved = ["Blog", "Shop"] }
+                : new ProjectsMoved { Staying = ["Blog", "Shop"], Problems = fails ? [Problem.Error(ProblemCodes.ServiceStartFailed)] : [] },
+        };
+        var updating = new FakePackageOperations
+        {
+            Installed = packages.Installed,
+            Updates = new Dictionary<PackageId, UpdateAvailability>
+            {
+                [Id("php")] = new()
+                {
+                    PackageId = Id("php"),
+                    InstalledVersion = "8.3.14",
+                    SelectedVersion = "8.3.33",
+                    Reason = UpdateAvailabilityReason.UpdateAvailable,
+                    Newer = [],
+                },
+            },
+            Updating = (request, _) => Task.FromResult(new UpdateReport
+            {
+                PackageId = request.Current.PackageId,
+                FromVersion = request.Current.Version,
+                ToVersion = request.Target.Version,
+                Result = OperationResult.Success(),
+            }),
+        };
+        var screen = Screen(repositories, updating, versions: versions, projects: projects);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.ShowingProjects;
+
+        // Said before it is pressed.
+        Assert.Contains("Blog, Shop, Till", screen.UpdateProjectsText, StringComparison.Ordinal);
+        Assert.Contains("2", screen.UpdateProjectsText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Wiki", screen.UpdateProjectsText, StringComparison.Ordinal);
+
+        await screen.UpdateCommand.ExecuteAsync(null);
+
+        Assert.Equal($"php 8.3.14 {Assert.Single(updating.UpdatesRun).Target.Version}", Assert.Single(projects.Moves));
+        Assert.Contains("Blog, Shop", screen.Outcome!.Details[0], StringComparison.Ordinal);
+        Assert.Equal(fails, screen.Outcome.IsIncomplete);
+        Assert.Equal(fails ? 3 : 2, screen.Outcome.Details.Count);
+    }
+
+    [Fact]
+    public async Task An_update_that_did_not_happen_moves_no_project()
+    {
+        var (repositories, packages, versions) = Installed();
+        var projects = new FakeProjectUpdates();
+        var updating = new FakePackageOperations
+        {
+            Installed = packages.Installed,
+            Updates = new Dictionary<PackageId, UpdateAvailability>
+            {
+                [Id("php")] = new()
+                {
+                    PackageId = Id("php"),
+                    InstalledVersion = "8.3.14",
+                    SelectedVersion = "8.3.33",
+                    Reason = UpdateAvailabilityReason.UpdateAvailable,
+                    Newer = [],
+                },
+            },
+            Updating = (request, _) => Task.FromResult(new UpdateReport
+            {
+                PackageId = request.Current.PackageId,
+                FromVersion = request.Current.Version,
+                ToVersion = request.Target.Version,
+                Result = OperationResult.Failure(Problem.Error(ProblemCodes.ServiceStartFailed)),
+            }),
+        };
+        var screen = Screen(repositories, updating, versions: versions, projects: projects);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.UpdateCommand.ExecuteAsync(null);
+
+        Assert.Empty(screen.UpdateProjectsText);
+        Assert.Empty(projects.Moves);
     }
 
     [Fact]

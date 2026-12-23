@@ -311,6 +311,12 @@
                                 Visibility="{Binding ShowUpdate, Converter={StaticResource Shown}}"/>
                     </WrapPanel>
 
+                    <TextBlock Text="{Binding UpdateProjectsText}"
+                               Style="{StaticResource CaptionText}"
+                               TextWrapping="Wrap"
+                               Margin="{StaticResource Space.ItemGap}"
+                               Visibility="{Binding HasUpdateProjects, Converter={StaticResource Shown}}"/>
+
                     <!-- A newer release line. Quieter than an update, because it is a choice and not a care. -->
                     <StackPanel Margin="{StaticResource Space.ItemGap}"
                                 Visibility="{Binding SelectedPackage.HasNextLine, Converter={StaticResource Shown}, FallbackValue=Collapsed}">

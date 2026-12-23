@@ -140,7 +140,7 @@ internal sealed class FileInstallationRemover : IInstallationRemover
                 return;
             }
 
-            Directory.Delete(path);
+            DeleteEmpty(path);
             deleted.Add(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -354,7 +354,7 @@ internal sealed class FileInstallationRemover : IInstallationRemover
 
         try
         {
-            Directory.Delete(directory);
+            DeleteEmpty(directory);
             deleted.Add(directory);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -365,6 +365,28 @@ internal sealed class FileInstallationRemover : IInstallationRemover
                 ProblemCodes.RemovalPathNotDeleted,
                 record.PackageId.Value,
                 $"{directory}: {ex.GetType().Name}"));
+        }
+    }
+
+    /// <summary>
+    /// Deletes an empty folder. A server that was stopped just before works in its own folder, and
+    /// Windows holds that for a moment after it ends.
+    /// </summary>
+    private static void DeleteEmpty(string directory)
+    {
+        const int MostTries = 10;
+
+        for (var tries = 1; ; tries++)
+        {
+            try
+            {
+                Directory.Delete(directory);
+                return;
+            }
+            catch (IOException) when (tries < MostTries)
+            {
+                Thread.Sleep(200);
+            }
         }
     }
 

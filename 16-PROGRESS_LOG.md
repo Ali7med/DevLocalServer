@@ -4615,3 +4615,18 @@ themes. At the usual size of the window six Packages are in view, where there we
 
 **Seen and not changed:** after an update of PHP the Projects stay on the version before it, until the user
 chooses the new one in each.
+
+---
+
+# 2026-12-23 — projects go along with an update
+
+**Decision:** CR-75, extended · **Suite:** 2339/2339, 0 warnings
+
+**Proven with real programs** (`--update`): under a running site PHP went from 8.5.9 to 8.5.14, nginx from 1.31.3
+to 1.31.11 and MariaDB from 11.8.8 to 11.8.10, one after the other, and the page went on with every row it had. A PHP
+that could not start left the site on the old one. A second Project that was not running started on the new
+versions.
+
+**Found on the way:** Node.js, Composer, Git and .NET keep one version, so an update left Projects naming a
+version that was gone. They now go along. Removing a server that had just stopped could fail on its empty folder,
+which Windows still held for a moment; removal now waits up to two seconds for it.

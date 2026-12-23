@@ -720,4 +720,11 @@ public static class Strings
     public static string Packages_Filter_Updates => Get(nameof(Packages_Filter_Updates));
     public static string Packages_Filter_UpdatesCount => Get(nameof(Packages_Filter_UpdatesCount));
     public static string Packages_NothingMatches => Get(nameof(Packages_NothingMatches));
+
+    public static string Packages_Update_Projects => Get(nameof(Packages_Update_Projects));
+    public static string Packages_Update_Projects_More => Get(nameof(Packages_Update_Projects_More));
+    public static string Packages_Outcome_Projects_Moved => Get(nameof(Packages_Outcome_Projects_Moved));
+    public static string Packages_Outcome_Projects_Line => Get(nameof(Packages_Outcome_Projects_Line));
+    public static string Packages_Outcome_Projects_Failed => Get(nameof(Packages_Outcome_Projects_Failed));
+    public static string Packages_Outcome_Updated_Replaced => Get(nameof(Packages_Outcome_Updated_Replaced));
 }

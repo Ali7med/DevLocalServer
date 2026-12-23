@@ -121,6 +121,18 @@ public sealed class EnvironmentManagerModule : IEnvironmentOperations
     }
 
     /// <inheritdoc />
+    public async Task<OperationResult> ChangeAsync(
+        DevelopmentEnvironment environment,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+
+        return string.IsNullOrWhiteSpace(environment.Name)
+            ? OperationResult.Failure(Problem.Error(ProblemCodes.EnvironmentNameMissing, component: Component))
+            : await _store.ReplaceAsync(environment, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     /// <remarks>
     /// The store's answer, unaltered. It is the store that knows whether the identifier holds
     /// nothing or could not be read at all, and those lead somewhere different — a caller that

@@ -61,6 +61,26 @@ internal sealed class FakeEnvironmentOperations : IEnvironmentOperations
         return Task.FromResult(OperationResult<DevelopmentEnvironment>.Success(environment));
     }
 
+    /// <summary>When set, the Environment with this name cannot be changed.</summary>
+    public string? CannotChange { get; init; }
+
+    public Task<OperationResult> ChangeAsync(
+        DevelopmentEnvironment environment,
+        CancellationToken cancellationToken = default)
+    {
+        var index = _environments.FindIndex(e => e.Id == environment.Id);
+
+        if (index < 0 || _environments[index].Name == CannotChange)
+        {
+            return Task.FromResult(OperationResult.Failure(
+                Problem.Error(ProblemCodes.EnvironmentWriteFailed, detail: environment.Id.Value)));
+        }
+
+        _environments[index] = environment;
+
+        return Task.FromResult(OperationResult.Success());
+    }
+
     public Task<OperationResult<DevelopmentEnvironment>> GetAsync(
         EnvironmentId environmentId,
         CancellationToken cancellationToken = default)

@@ -43,6 +43,15 @@ public interface IEnvironmentOperations
         CreateEnvironmentRequest request,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Gives an existing Environment another name or other versions (CR-75).</summary>
+    /// <remarks>
+    /// For every Project that shares it at once. That is what an update of one of its Packages means,
+    /// and a second Environment beside it would leave one behind at every update.
+    /// </remarks>
+    Task<OperationResult> ChangeAsync(
+        DevelopmentEnvironment environment,
+        CancellationToken cancellationToken = default);
+
     /// <summary>One Environment by identity, or a reported absence.</summary>
     Task<OperationResult<DevelopmentEnvironment>> GetAsync(
         EnvironmentId environmentId,

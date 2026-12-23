@@ -4469,6 +4469,16 @@ and extensions are written for a line. The newer line is named under the update 
 press. PostgreSQL and MongoDB stayed in their line already, and now name the newer one too, with the note that
 databases stay where they are. Where several lines are installed, each hears of its own update.
 
+**The Projects go along with an update within a line** (the owner's answer, 2026-12-23). Before, they stayed on
+the old version, so an update did nothing for them. The Environment itself is changed, once for every Project
+that shares it, instead of leaving an unused one behind at each update. Where the old version runs, it is
+stopped and the new one started in its place, because both answer at the same port; when the new one does not
+start, everything goes back and the page says so. Which Projects go along is said under the button first.
+Across a line they stay, and the result says so.
+
+A Package that keeps one version (Node.js, Composer, Git, .NET) is different: its update removes the old one, and
+a Project whose Environment still named it could not start. There they always go along.
+
 **The list of Packages has rows of two lines**: name and state, then kind and one version, with where an update
 leads. A Package that is not installed says nothing, because most are not. All, Installed and Updates replace the
 box of check marks that was under the list; those are on the page that shows the Packages by kind.

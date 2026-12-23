@@ -58,6 +58,11 @@ public sealed record PackageSummary
     /// newer (CR-56).
     /// </summary>
     public int? UpdateLine { get; init; }
+
+    /// <summary>
+    /// How many leading numbers name a release line, or null when its declaration does not say (CR-75).
+    /// </summary>
+    public int? ReleaseLine { get; init; }
 }
 
 /// <summary>What the catalog knows about one declared version.</summary>

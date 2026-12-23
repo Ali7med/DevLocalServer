@@ -83,6 +83,30 @@ public sealed class InstallationRemoverTests : IDisposable
     }
 
     [Fact]
+    public async Task A_folder_a_program_is_just_leaving_is_waited_for()
+    {
+        var root = Path.Combine(_scratch, "packages", "sample", "1.0.0");
+        var binary = CreateFile(Path.Combine("packages", "sample", "1.0.0", "tool.exe"));
+
+        // Works in the folder for about a second, as a server does that was told to stop.
+        using var leaving = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping.exe", "-n 2 127.0.0.1")
+        {
+            WorkingDirectory = root, CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true,
+        })!;
+
+        // It is in the folder once it has said something.
+        while (string.IsNullOrWhiteSpace(await leaving.StandardOutput.ReadLineAsync()))
+        {
+        }
+
+        var outcome = await Remover().DeleteAsync(Record(root, [binary]));
+        await leaving.WaitForExitAsync();
+
+        Assert.True(outcome.IsComplete);
+        Assert.False(Directory.Exists(root));
+    }
+
+    [Fact]
     public async Task A_data_directory_outside_the_root_is_never_touched()
     {
         // The failure this prevents destroys the only thing on the machine that cannot be

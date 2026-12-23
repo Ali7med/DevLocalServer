@@ -127,7 +127,8 @@ public sealed class PackageOperationOutcome
     /// that is not working. It is stated as a fact about where the file came from and never
     /// as a weaker guarantee: both paths verify (`14` §12.6).
     /// </remarks>
-    public static PackageOperationOutcome Installed(InstallReport report)
+    /// <param name="projects">The Projects of a version that this one replaced.</param>
+    public static PackageOperationOutcome Installed(InstallReport report, ProjectsMoved? projects = null)
     {
         ArgumentNullException.ThrowIfNull(report);
 
@@ -143,8 +144,10 @@ public sealed class PackageOperationOutcome
             details.Add(Strings.Packages_Outcome_FromCache);
         }
 
+        details.InsertRange(0, Describe(projects, string.Empty, report.Version));
+
         return new PackageOperationOutcome(
-            PackageOperationGrade.Completed,
+            projects is { Problems.Count: > 0 } ? PackageOperationGrade.Incomplete : PackageOperationGrade.Completed,
             Strings.Format("Packages_Outcome_Installed", report.Version),
             details);
     }
@@ -168,7 +171,9 @@ public sealed class PackageOperationOutcome
     /// the version they were running had gone.
     /// </para>
     /// </remarks>
-    public static PackageOperationOutcome Updated(UpdateReport report)
+    /// <param name="projects">What became of the Projects that used the old version (CR-75).</param>
+    /// <param name="replaced">Whether the old version is gone, as with a Package that keeps one.</param>
+    public static PackageOperationOutcome Updated(UpdateReport report, ProjectsMoved? projects = null, bool replaced = false)
     {
         ArgumentNullException.ThrowIfNull(report);
 
@@ -177,12 +182,14 @@ public sealed class PackageOperationOutcome
             return Stopped("Packages_Outcome_Update_Refused", report.Result);
         }
 
-        var details = new List<string>
+        var details = new List<string>(Describe(projects, report.FromVersion, report.ToVersion));
+
+        if (!replaced)
         {
-            // First, because it is the line that stops a user believing they have lost the
-            // version they were working with.
-            Strings.Format("Packages_Outcome_PreviousVersionRetained", report.PreviousVersionRetained),
-        };
+            // Said every time, because it stops a user believing they have lost the version they
+            // were working with.
+            details.Add(Strings.Format("Packages_Outcome_PreviousVersionRetained", report.PreviousVersionRetained));
+        }
 
         if (report.CarriedForward.Count > 0)
         {
@@ -208,11 +215,11 @@ public sealed class PackageOperationOutcome
         // An update that dropped a value the user set, or that could not read what they had,
         // did part of what they asked for; saying "updated" and nothing else would be the
         // silent loss CR-25 exists to prevent.
-        var lostSomething = report.Dropped.Count > 0 || report.PreviousConfigurationUnreadable;
+        var lostSomething = report.Dropped.Count > 0 || report.PreviousConfigurationUnreadable || projects is { Problems.Count: > 0 };
 
         return new PackageOperationOutcome(
             lostSomething ? PackageOperationGrade.Incomplete : PackageOperationGrade.Completed,
-            Strings.Format("Packages_Outcome_Updated", report.FromVersion, report.ToVersion),
+            Strings.Format(replaced ? "Packages_Outcome_Updated_Replaced" : "Packages_Outcome_Updated", report.FromVersion, report.ToVersion),
             details);
     }
 
@@ -453,6 +460,26 @@ public sealed class PackageOperationOutcome
     /// repeatedly is one thing to tell the user, and a panel repeating it reads as several
     /// separate failures.
     /// </remarks>
+    private static IEnumerable<string> Describe(ProjectsMoved? projects, string from, string to)
+    {
+        if (projects is { Moved.Count: > 0 })
+        {
+            yield return Strings.Format("Packages_Outcome_Projects_Moved", Join(projects.Moved));
+        }
+
+        if (projects is { Staying.Count: > 0 })
+        {
+            yield return Strings.Format(
+                projects.Problems.Count == 0 ? "Packages_Outcome_Projects_Line" : "Packages_Outcome_Projects_Failed",
+                from, to, Join(projects.Staying));
+
+            foreach (var reason in Describe(projects.Problems))
+            {
+                yield return reason;
+            }
+        }
+    }
+
     private static IReadOnlyList<string> Describe(IReadOnlyList<Problem> problems)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);

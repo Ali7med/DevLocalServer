@@ -850,6 +850,10 @@ public sealed class EnvironmentTests
             return Task.FromResult(OperationResult.Success());
         }
 
+        public Task<OperationResult> ReplaceAsync(
+            DevelopmentEnvironment environment,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         public Task<OperationResult> RemoveAsync(
             EnvironmentId environmentId,
             CancellationToken cancellationToken = default)

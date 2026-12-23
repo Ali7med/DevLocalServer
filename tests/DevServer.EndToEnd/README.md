@@ -26,6 +26,7 @@ dotnet run --project tests/DevServer.EndToEnd -- --cache D:\devserver-cache
 | `--dumps` | The run for the Dumps page instead: pages call `dump()` and `dd()` with and without the library, one is too large, and strangers talk to the port. Needs the internet. About a minute. |
 | `--share` | The run for sharing instead: a site is opened to others through nginx and Apache, closed, and lost. A small program stands in for Cloudflare, so nothing goes on the internet. Under a minute. |
 | `--mcp` | The run for AI tools instead: the program they start is started and asked for everything it offers. Under a minute. |
+| `--update` | The run for updates instead: PHP, nginx and MariaDB are updated under a running site, once with a PHP that cannot start. Needs the internet. About a minute. |
 | `--fixes` | The run for the button beside a failure instead: a taken port, a missing file, a stopped PHP and nothing installed at all. About a minute. |
 | `--keep` | Keep the root folder: logs, database files, settings. The packages are still removed. |
 

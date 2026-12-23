@@ -530,21 +530,41 @@ internal class Scenario : IAsyncDisposable
     private string VersionOf(string package) =>
         _installed.Single(entry => entry.Installation.PackageId.Value == package).Installation.Version;
 
-    /// <summary>Ports free right now. All held at once, so they differ, then released for the services.</summary>
+    /// <summary>
+    /// Ports free right now. All held at once, so they differ, then released for the services. The one
+    /// HTTPS would take beside each is tried too: Windows keeps blocks of ports back, and refuses them.
+    /// </summary>
     protected static int[] FreePorts(int count)
     {
-        var listeners = Enumerable.Range(0, count).Select(_ => new TcpListener(IPAddress.Loopback, 0)).ToArray();
+        const int ToHttps = 443 - 80;
+        var listeners = new List<TcpListener>();
+        var ports = new List<int>();
 
         try
         {
-            return
-            [
-                .. listeners.Select(listener =>
+            while (ports.Count < count)
+            {
+                var port = Listen(0);
+
+                try
                 {
-                    listener.Start();
-                    return ((IPEndPoint)listener.LocalEndpoint).Port;
-                }),
-            ];
+                    Listen(port + ToHttps);
+                    ports.Add(port);
+                }
+                catch (Exception ex) when (ex is SocketException or ArgumentOutOfRangeException)
+                {
+                }
+            }
+
+            return [.. ports];
+
+            int Listen(int wanted)
+            {
+                var listener = new TcpListener(IPAddress.Loopback, wanted);
+                listeners.Add(listener);
+                listener.Start();
+                return ((IPEndPoint)listener.LocalEndpoint).Port;
+            }
         }
         finally
         {
@@ -585,7 +605,7 @@ internal class Scenario : IAsyncDisposable
         string.Join("; ", problems.Select(problem => $"{problem.Code} {problem.Component} {problem.Detail}".Trim()));
 
     /// <summary>A line per quarter downloaded, so a slow network does not look like a hang.</summary>
-    private sealed class DownloadProgress(Report report, string package) : IProgress<RetrievalProgress>
+    protected sealed class DownloadProgress(Report report, string package) : IProgress<RetrievalProgress>
     {
         private long _quarter;
 

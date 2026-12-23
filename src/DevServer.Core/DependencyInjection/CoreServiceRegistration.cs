@@ -140,6 +140,9 @@ public static class CoreServiceRegistration
         // Manager, which the Project Manager has no edge to (§6.11).
         services.TryAddSingleton<IProjectEnvironmentSetup, ProjectEnvironmentSetup>();
 
+        // CR-75. The Projects go along with an update.
+        services.TryAddSingleton<IProjectUpdates, ProjectUpdates>();
+
         // CR-58. What a Project's terminal finds first.
         services.TryAddSingleton<IProjectTools, ProjectTools>();
 

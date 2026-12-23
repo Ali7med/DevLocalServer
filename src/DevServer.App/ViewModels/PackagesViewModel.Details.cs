@@ -39,6 +39,13 @@ public sealed partial class PackagesViewModel
         ? Strings.Format(nameof(Strings.Packages_NextLine_Install), package.NextLineVersion)
         : string.Empty;
 
+    /// <summary>Which Projects an update takes along, said before it is pressed. Empty when none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpdateProjects))]
+    private string updateProjectsText = string.Empty;
+
+    public bool HasUpdateProjects => UpdateProjectsText.Length > 0;
+
     /// <summary>Whether the list of versions is open: it is the way in to a first installation.</summary>
     [ObservableProperty]
     private bool showVersions;
@@ -57,6 +64,44 @@ public sealed partial class PackagesViewModel
     internal Task ShowingChoices { get; private set; } = Task.CompletedTask;
 
     internal Task CheckingPort { get; private set; } = Task.CompletedTask;
+
+    /// <summary>The reading of the Projects an update takes along, while it runs.</summary>
+    internal Task ShowingProjects { get; private set; } = Task.CompletedTask;
+
+    private async Task ShowProjectsAsync(PackageListItem? row)
+    {
+        const int MostNames = 3;
+
+        UpdateProjectsText = string.Empty;
+
+        if (row is not { IsUpdateAvailable: true, HasUpdateVersion: true, HasUpdateFromVersion: true })
+        {
+            return;
+        }
+
+        try
+        {
+            var projects = await _projects.WouldMoveAsync(row.PackageId, row.UpdateFromVersion, row.UpdateVersion).ConfigureAwait(true);
+
+            if (projects.Count == 0 || !ReferenceEquals(row, SelectedPackage))
+            {
+                return;
+            }
+
+            var names = string.Join(", ", projects.Take(MostNames));
+
+            UpdateProjectsText = Strings.Format(
+                nameof(Strings.Packages_Update_Projects),
+                projects.Count > MostNames
+                    ? Strings.Format(nameof(Strings.Packages_Update_Projects_More), names, projects.Count - MostNames)
+                    : names);
+        }
+        catch (Exception ex)
+        {
+            // Said again after the update, by what really moved.
+            _log.LogWarning(ex, "The projects on {PackageId} could not be read", row.PackageId.Value);
+        }
+    }
 
     private void ShowPlaces()
     {
