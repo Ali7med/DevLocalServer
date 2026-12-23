@@ -1,0 +1,220 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DevServer.App.Presentation;
+using DevServer.App.Resources;
+using DevServer.App.Services;
+using DevServer.Core.Abstractions;
+using DevServer.Core.Domain;
+using Microsoft.Extensions.Logging;
+
+namespace DevServer.App.ViewModels;
+
+/// <summary>The form that makes a new Project, and what it says while it does (CR-65).</summary>
+/// <remarks>
+/// A part of the Projects page. It makes the Project; the page shows it, starts it and opens it.
+/// </remarks>
+public sealed partial class NewProjectViewModel : ObservableObject
+{
+    private const string DefaultFolder = "Sites";
+
+    private readonly IProjectCreator _creator;
+    private readonly IApplicationSettingsService _settings;
+    private readonly IDialogService _dialogs;
+    private readonly ILogger<NewProjectViewModel> _log;
+
+    public NewProjectViewModel(
+        IProjectCreator creator,
+        IApplicationSettingsService settings,
+        IDialogService dialogs,
+        ILogger<NewProjectViewModel> log)
+    {
+        _creator = creator;
+        _settings = settings;
+        _dialogs = dialogs;
+        _log = log;
+    }
+
+    /// <summary>Raised on the user interface's thread once a Project is complete.</summary>
+    public event EventHandler<NewProject>? Created;
+
+    public ObservableCollection<ProjectKindItem> Kinds { get; } = [];
+
+    [ObservableProperty]
+    private bool isOpen;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    private ProjectKindItem? kind;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    private string name = string.Empty;
+
+    /// <summary>The folder the Project's own is made in.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    private string parent = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEdit))]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CloseCommand))]
+    private bool isWorking;
+
+    /// <summary>What is being done, in this application's words.</summary>
+    [ObservableProperty]
+    private string activity = string.Empty;
+
+    /// <summary>The last line of the program at work, so that a long wait does not look like a hang.</summary>
+    [ObservableProperty]
+    private string activityDetail = string.Empty;
+
+    [ObservableProperty]
+    private string failure = string.Empty;
+
+    public bool CanEdit => !IsWorking;
+
+    private bool CanCreate =>
+        !IsWorking && Kind is not null && !string.IsNullOrWhiteSpace(Name) && !string.IsNullOrWhiteSpace(Parent);
+
+    [RelayCommand]
+    private async Task OpenAsync()
+    {
+        IsOpen = true;
+
+        if (Kinds.Count == 0)
+        {
+            foreach (var type in await _creator.KindsAsync().ConfigureAwait(true))
+            {
+                Kinds.Add(new ProjectKindItem(type.Type, type.Name));
+            }
+
+            Choose(Kinds.FirstOrDefault());
+        }
+
+        if (Parent.Length == 0)
+        {
+            Parent = _settings.Current.ProjectsFolder is { Length: > 0 } last
+                ? last
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), DefaultFolder);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private void Close()
+    {
+        IsOpen = false;
+        Name = string.Empty;
+        Failure = string.Empty;
+    }
+
+    [RelayCommand]
+    private void Choose(ProjectKindItem? item)
+    {
+        Kind = item;
+
+        foreach (var other in Kinds)
+        {
+            other.IsChosen = ReferenceEquals(other, item);
+        }
+    }
+
+    [RelayCommand]
+    private void Browse()
+    {
+        if (_dialogs.PickFolder(Strings.NewProject_Browse_Title, Parent) is { } chosen)
+        {
+            Parent = chosen;
+        }
+    }
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanCreate))]
+    private async Task CreateAsync(CancellationToken cancellationToken)
+    {
+        if (Kind is not { } chosen)
+        {
+            return;
+        }
+
+        IsWorking = true;
+        Failure = string.Empty;
+        Activity = Strings.NewProject_Stage_Preparing;
+        ActivityDetail = string.Empty;
+
+        NewProject? made = null;
+
+        try
+        {
+            var result = await _creator.CreateAsync(
+                new NewProjectRequest { Name = Name.Trim(), Parent = Parent.Trim(), Type = chosen.Type },
+                new Progress<NewProjectProgress>(Show),
+                cancellationToken).ConfigureAwait(true);
+
+            if (result.Value is { Missing.Count: > 0 } incomplete)
+            {
+                Failure = Strings.Format(
+                    nameof(Strings.NewProject_NeedsPackages), chosen.Name, ProjectsViewModel.Alternatives(incomplete.Missing));
+            }
+            else if (result.Value is { Project: not null } complete)
+            {
+                made = complete;
+            }
+            else if (!result.IsCancelled)
+            {
+                Failure = OperationText.Describe(result, Strings.NewProject_Failed);
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "A new {Kind} project could not be made", chosen.Type.Value);
+            Failure = Strings.NewProject_Failed;
+        }
+        finally
+        {
+            IsWorking = false;
+            Activity = string.Empty;
+            ActivityDetail = string.Empty;
+        }
+
+        if (made is not null)
+        {
+            var parentFolder = Parent.Trim();
+            await _settings.UpdateAsync(current => current with { ProjectsFolder = parentFolder }, CancellationToken.None).ConfigureAwait(true);
+
+            Close();
+            Created?.Invoke(this, made);
+        }
+    }
+
+    private void Show(NewProjectProgress progress)
+    {
+        // Reports arrive through a queue, and the last ones after the work is over.
+        if (!IsWorking)
+        {
+            return;
+        }
+
+        Activity = progress.Stage switch
+        {
+            NewProjectStage.Files => Strings.NewProject_Stage_Files,
+            NewProjectStage.Database => Strings.NewProject_Stage_Database,
+            NewProjectStage.Finishing => Strings.NewProject_Stage_Finishing,
+            _ => Strings.NewProject_Stage_Preparing,
+        };
+
+        ActivityDetail = progress.Detail ?? string.Empty;
+    }
+}
+
+/// <summary>A kind of Project to choose.</summary>
+public sealed partial class ProjectKindItem(ProjectType type, string name) : ObservableObject
+{
+    public ProjectType Type { get; } = type;
+
+    public string Name { get; } = name;
+
+    [ObservableProperty]
+    private bool isChosen;
+}

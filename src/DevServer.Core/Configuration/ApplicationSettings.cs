@@ -63,6 +63,9 @@ public sealed record ApplicationSettings
     /// </remarks>
     public IReadOnlyList<string> VisiblePackages { get; init; } = [];
 
+    /// <summary>Where the last new Project was made, or null to suggest the usual place (CR-65).</summary>
+    public string? ProjectsFolder { get; init; }
+
     /// <summary>The settings schema version this build writes.</summary>
     public const int CurrentSettingsVersion = 1;
 
@@ -90,6 +93,7 @@ public sealed record ApplicationSettings
         Language == other.Language &&
         Theme == other.Theme &&
         DownloadLocation == other.DownloadLocation &&
+        ProjectsFolder == other.ProjectsFolder &&
         VisiblePackages.SequenceEqual(other.VisiblePackages, StringComparer.Ordinal);
 
     public override int GetHashCode()
@@ -100,6 +104,7 @@ public sealed record ApplicationSettings
         hash.Add(Language);
         hash.Add(Theme);
         hash.Add(DownloadLocation);
+        hash.Add(ProjectsFolder);
 
         foreach (var package in VisiblePackages)
         {

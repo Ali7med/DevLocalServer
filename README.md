@@ -28,9 +28,10 @@ In **English and Arabic**, with full right-to-left layout.
 | Set up PHP | A switch for every extension, and one for Xdebug, which is downloaded when you turn it on |
 | Read logs | Errors, requests and starts of every server on one page, with search. New lines appear by themselves |
 | New versions | Read from each provider (nodejs.org, php.net, nginx.org and so on), checked against the checksum or signature it publishes |
+| New projects | Laravel or WordPress in one step: its files, a database of its own, its settings and its address |
 | Projects | Choose a folder: Laravel, WordPress, PHP, Node.js and static sites are recognised, and given an environment made of what you have installed. It opens at `http://name.localhost`, or `https://` once you turn that on in Settings. Projects can run at the same time on different PHP versions, and each opens a terminal with its own |
 
-**Not yet:** one-click project creation, importing from
+**Not yet:** importing from
 XAMPP or Laragon, and Redis. **Git** can be installed but has not been proven the way the others
 have. Apache's supplier keeps only its newest build, so that entry needs updating with each
 Apache release.

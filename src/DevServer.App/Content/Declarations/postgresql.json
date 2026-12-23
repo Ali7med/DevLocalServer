@@ -59,6 +59,32 @@
       "pattern": "PostgreSQL\\) (\\d+\\.\\d+)"
     }
   },
+  "databases": {
+    "user": "postgres",
+    "own": ["template0", "template1"],
+    "environment": {"PGCLIENTENCODING": "UTF8"},
+    "list": {
+      "executable": "bin/psql.exe",
+      "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=template1", "--tuples-only", "--no-align", "--command=SELECT datname FROM pg_database WHERE NOT datistemplate ORDER BY datname"]
+    },
+    "create": {
+      "executable": "bin/psql.exe",
+      "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=postgres", "--command=CREATE DATABASE \"{database}\" TEMPLATE template0"]
+    },
+    "remove": {
+      "executable": "bin/psql.exe",
+      "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=template1", "--command=DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)"]
+    },
+    "save": {
+      "executable": "bin/pg_dump.exe",
+      "arguments": ["--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--format=plain", "--encoding=UTF8", "--dbname={database}"]
+    },
+    "load": {
+      "executable": "bin/psql.exe",
+      "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--output=NUL", "--dbname={database}"]
+    }
+  },
+
   "defaults": {
     "port": "5432"
   },

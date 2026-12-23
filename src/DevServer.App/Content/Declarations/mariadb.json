@@ -49,6 +49,31 @@
     { "kind": "errors", "file": "{dataDir}/*.err" }
   ],
 
+  "databases": {
+    "user": "root",
+    "own": ["information_schema", "mysql", "performance_schema", "sys"],
+    "list": {
+      "executable": "bin/mariadb.exe",
+      "arguments": ["--no-defaults", "--skip-ssl", "--host=127.0.0.1", "--port={port}", "--user=root", "--batch", "--skip-column-names", "--execute=SHOW DATABASES"]
+    },
+    "create": {
+      "executable": "bin/mariadb.exe",
+      "arguments": ["--no-defaults", "--skip-ssl", "--host=127.0.0.1", "--port={port}", "--user=root", "--execute=CREATE DATABASE `{database}`"]
+    },
+    "remove": {
+      "executable": "bin/mariadb.exe",
+      "arguments": ["--no-defaults", "--skip-ssl", "--host=127.0.0.1", "--port={port}", "--user=root", "--execute=DROP DATABASE IF EXISTS `{database}`"]
+    },
+    "save": {
+      "executable": "bin/mariadb-dump.exe",
+      "arguments": ["--no-defaults", "--skip-ssl", "--host=127.0.0.1", "--port={port}", "--user=root", "--single-transaction", "--routines", "--events", "--triggers", "--hex-blob", "--default-character-set=utf8mb4", "{database}"]
+    },
+    "load": {
+      "executable": "bin/mariadb.exe",
+      "arguments": ["--no-defaults", "--skip-ssl", "--host=127.0.0.1", "--port={port}", "--user=root", "--default-character-set=utf8mb4", "{database}"]
+    }
+  },
+
   "defaults": {
     "port": "3307"
   },

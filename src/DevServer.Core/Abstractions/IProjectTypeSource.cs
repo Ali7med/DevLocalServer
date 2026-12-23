@@ -39,6 +39,12 @@ public sealed record ProjectTypeMarks
 
     /// <summary>What it is given as well when installed. Each entry reads like one of <see cref="Needs"/>.</summary>
     public IReadOnlyList<IReadOnlyList<PackageId>> Uses { get; init; } = [];
+
+    /// <summary>Where this kind keeps its address and its database, or null when it has no such file.</summary>
+    public ProjectSettingsFile? Settings { get; init; }
+
+    /// <summary>How a new one is made, or null when the application makes none of this kind.</summary>
+    public ProjectRecipe? Create { get; init; }
 }
 
 /// <summary>A JSON manifest and a package its <c>require</c> section has to name.</summary>

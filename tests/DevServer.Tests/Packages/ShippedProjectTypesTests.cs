@@ -59,6 +59,12 @@ public sealed class ShippedProjectTypesTests : IDisposable
     [InlineData("""{ "types": [ { "id": "x", "name": "x", "requires": { "file": "a.json" } } ] }""")]
     [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "needs": [[]] } ] }""")]
     [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "uses": [["Not An Id"]] } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "create": { "fetch": [] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "create": { "fetch": [{ "download": "http://example.test/a.zip" }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "create": { "fetch": [{ "run": "../evil" }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "create": { "fetch": [{ "run": "a", "download": "https://example.test/a.zip" }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "settings": { "file": "../a", "format": "env" } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "settings": { "file": "a", "format": "xml" } } ] }""")]
     public void A_wrong_list_is_refused_as_a_whole(string content) =>
         Assert.Equal(ProblemCodes.ProjectTypesUnreadable, Assert.Single(DeclaredProjectTypes.Parse(content).Problems).Code);
 
@@ -69,7 +75,8 @@ public sealed class ShippedProjectTypesTests : IDisposable
         var shipped = Directory.GetFiles(folder, "*.json").Select(Path.GetFileNameWithoutExtension).ToHashSet();
 
         Assert.All(
-            Shipped().SelectMany(type => type.Needs.Concat(type.Uses)).SelectMany(group => group),
+            Shipped().SelectMany(type => type.Needs.Concat(type.Uses).Concat(type.Create?.Needs ?? [])
+                .Concat(type.Settings?.With.Select(settings => settings.Packages) ?? [])).SelectMany(group => group),
             package => Assert.Contains(package.Value, shipped));
     }
 

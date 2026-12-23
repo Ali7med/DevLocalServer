@@ -1,0 +1,157 @@
+using System.Net;
+using System.Security.Cryptography;
+using DevServer.Core.Abstractions;
+using DevServer.Core.Results;
+using DevServer.Infrastructure.Projects;
+using DevServer.Tests.Support;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace DevServer.Tests.Projects;
+
+/// <summary>Making a new Project's folder and filling it (CR-65).</summary>
+public sealed class ProjectBuilderTests
+{
+    private static ProjectBuilder Builder(HttpMessageHandler? web = null) =>
+        new(new HttpClient(web ?? new Answers([])), NullLogger<ProjectBuilder>.Instance);
+
+    [Theory]
+    [InlineData("My Shop", "my-shop")]
+    [InlineData("  Ali's & Co.  ", "ali-s-co")]
+    [InlineData("متجر", "متجر")]
+    [InlineData(@"..\..\evil", "evil")]
+    [InlineData("C:", "c")]
+    [InlineData("con", "site-con")]
+    [InlineData("???", "site")]
+    public void A_name_becomes_a_folder_that_every_tool_accepts(string name, string folder) =>
+        Assert.Equal(folder, ProjectBuilder.FolderName(name));
+
+    [Fact]
+    public async Task A_folder_with_something_in_it_is_refused()
+    {
+        using var directory = new TemporaryDirectory();
+        Directory.CreateDirectory(Path.Combine(directory.Path, "shop"));
+        File.WriteAllText(Path.Combine(directory.Path, "shop", "mine.txt"), "mine");
+
+        var result = await Builder().ClaimFolderAsync(directory.Path, "Shop");
+
+        Assert.Equal(ProblemCodes.ProjectFolderTaken, Assert.Single(result.Problems).Code);
+    }
+
+    [Fact]
+    public async Task Only_a_folder_made_here_is_deleted()
+    {
+        using var directory = new TemporaryDirectory();
+        var builder = Builder();
+        var made = (await builder.ClaimFolderAsync(directory.Path, "New one")).Value!;
+        File.WriteAllText(Path.Combine(made, "locked.txt"), "x");
+        File.SetAttributes(Path.Combine(made, "locked.txt"), FileAttributes.ReadOnly);
+
+        var empty = Directory.CreateDirectory(Path.Combine(directory.Path, "empty")).FullName;
+        Assert.Equal(empty, (await builder.ClaimFolderAsync(directory.Path, "empty")).Value);
+
+        await builder.DiscardAsync(made);
+        await builder.DiscardAsync(empty);
+        await builder.DiscardAsync(directory.Path);
+
+        Assert.False(Directory.Exists(made));
+        Assert.True(Directory.Exists(empty));
+    }
+
+    [Fact]
+    public async Task A_program_runs_in_the_folder_with_the_projects_tools_first()
+    {
+        using var directory = new TemporaryDirectory();
+        var tools = Directory.CreateDirectory(Path.Combine(directory.Path, "my tools")).FullName;
+        File.WriteAllText(Path.Combine(tools, "maker.bat"), "@echo %1> made.txt\r\n@echo it says %1\r\n@exit /b %2\r\n");
+        var folder = Directory.CreateDirectory(Path.Combine(directory.Path, "shop")).FullName;
+        var toolset = new ProjectToolset { Location = folder, Tools = [new ProjectTool("Maker", "1", tools)] };
+        var said = new Said();
+
+        var done = await Builder().WorkAsync(toolset, new ProjectWork { Run = "maker", Arguments = ["one", "0"] }, said);
+        var failed = await Builder().WorkAsync(toolset, new ProjectWork { Run = "maker", Arguments = ["two", "3"] });
+        var absent = await Builder().WorkAsync(toolset, new ProjectWork { Run = "cmd" });
+
+        Assert.True(done.IsSuccess);
+        Assert.Contains("it says one", said.Lines);
+        Assert.Equal("two", File.ReadAllText(Path.Combine(folder, "made.txt")).Trim());
+        Assert.Contains("it says two", Assert.Single(failed.Problems).Detail);
+        Assert.Equal(ProblemCodes.ProjectWorkFailed, Assert.Single(absent.Problems).Code);
+    }
+
+    [Fact]
+    public async Task An_archive_is_unpacked_only_when_it_matches_what_the_provider_published()
+    {
+        using var directory = new TemporaryDirectory();
+        var archive = Zip(("site/index.php", "hello"));
+#pragma warning disable CA5350
+        var sum = Convert.ToHexString(SHA1.HashData(archive)).ToLowerInvariant();
+#pragma warning restore CA5350
+        var tools = new ProjectToolset { Location = directory.Path, Tools = [] };
+        var work = new ProjectWork
+        {
+            Download = new Uri("https://example.test/site.zip"),
+            Checksum = new Uri("https://example.test/site.zip.sha1"),
+            Strip = 1,
+        };
+
+        var damaged = await Builder(new Answers(new() { ["/site.zip"] = archive, ["/site.zip.sha1"] = "00"u8.ToArray() })).WorkAsync(tools, work);
+
+        Assert.Equal(ProblemCodes.ProjectDownloadFailed, Assert.Single(damaged.Problems).Code);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(directory.Path));
+
+        var whole = await Builder(new Answers(new()
+        {
+            ["/site.zip"] = archive, ["/site.zip.sha1"] = System.Text.Encoding.ASCII.GetBytes(sum + "\n"),
+        })).WorkAsync(tools, work);
+
+        Assert.True(whole.IsSuccess);
+        Assert.Equal("hello", File.ReadAllText(Path.Combine(directory.Path, "index.php")));
+    }
+
+    [Fact]
+    public async Task Settings_start_from_the_example_and_later_from_themselves()
+    {
+        using var directory = new TemporaryDirectory();
+        File.WriteAllText(Path.Combine(directory.Path, ".env.example"), "A=1\nB=2\n");
+        var file = new ProjectSettingsFile { File = ".env", From = ".env.example", Format = ProjectSettingsFormat.Env };
+
+        await Builder().WriteSettingsAsync(directory.Path, file, new Dictionary<string, string> { ["A"] = "x" });
+        await Builder().WriteSettingsAsync(directory.Path, file, new Dictionary<string, string> { ["B"] = "y" });
+
+        Assert.Equal("A=x\nB=y\n", File.ReadAllText(Path.Combine(directory.Path, ".env")));
+        Assert.Equal("A=1\nB=2\n", File.ReadAllText(Path.Combine(directory.Path, ".env.example")));
+        Assert.Equal(2, Directory.GetFiles(directory.Path).Length);
+    }
+
+    private static byte[] Zip(params (string Name, string Text)[] files)
+    {
+        using var stream = new MemoryStream();
+
+        using (var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (name, text) in files)
+            {
+                using var writer = new StreamWriter(archive.CreateEntry(name).Open());
+                writer.Write(text);
+            }
+        }
+
+        return stream.ToArray();
+    }
+
+    private sealed class Said : IProgress<string>
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Lines { get; } = [];
+
+        public void Report(string value) => Lines.Enqueue(value);
+    }
+
+    private sealed class Answers(Dictionary<string, byte[]> content) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(content.TryGetValue(request.RequestUri!.AbsolutePath, out var body)
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body), RequestMessage = request }
+                : new HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = request });
+    }
+}

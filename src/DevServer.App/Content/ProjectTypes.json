@@ -6,14 +6,93 @@
       "all": ["artisan"],
       "requires": { "file": "composer.json", "package": "laravel/framework" },
       "needs": [["php"], ["nginx", "apache"]],
-      "uses": [["mariadb", "mysql", "postgresql"], ["mailpit"]]
+      "uses": [["mariadb", "mysql", "postgresql"], ["mailpit"]],
+      "settings": {
+        "file": ".env",
+        "from": ".env.example",
+        "format": "env",
+        "values": { "APP_NAME": "{name}", "APP_URL": "{address}" },
+        "with": [
+          {
+            "packages": ["mariadb", "mysql"],
+            "values": {
+              "DB_CONNECTION": "mysql",
+              "DB_HOST": "127.0.0.1",
+              "DB_PORT": "{port}",
+              "DB_DATABASE": "{database}",
+              "DB_USERNAME": "{user}",
+              "DB_PASSWORD": ""
+            }
+          },
+          {
+            "packages": ["postgresql"],
+            "values": {
+              "DB_CONNECTION": "pgsql",
+              "DB_HOST": "127.0.0.1",
+              "DB_PORT": "{port}",
+              "DB_DATABASE": "{database}",
+              "DB_USERNAME": "{user}",
+              "DB_PASSWORD": ""
+            }
+          },
+          {
+            "packages": ["mailpit"],
+            "values": { "MAIL_MAILER": "smtp", "MAIL_HOST": "127.0.0.1", "MAIL_PORT": "{mailPort}" }
+          }
+        ]
+      },
+      "create": {
+        "needs": [["composer"]],
+        "fetch": [
+          {
+            "run": "composer",
+            "arguments": ["create-project", "--no-interaction", "--prefer-dist", "--no-install", "--no-scripts", "laravel/laravel", "."]
+          },
+          { "run": "composer", "arguments": ["config", "optimize-autoloader", "false"] },
+          { "run": "composer", "arguments": ["install", "--no-interaction", "--prefer-dist", "--no-progress"] },
+          { "run": "composer", "arguments": ["config", "optimize-autoloader", "true"] }
+        ],
+        "finish": [
+          { "run": "php", "arguments": ["artisan", "key:generate", "--no-interaction"] },
+          { "run": "php", "arguments": ["artisan", "migrate", "--force", "--no-interaction"] }
+        ]
+      }
     },
     {
       "id": "wordpress",
       "name": "WordPress",
       "all": ["wp-load.php", "wp-includes/version.php"],
       "needs": [["php"], ["apache", "nginx"], ["mariadb", "mysql"]],
-      "uses": [["mailpit"]]
+      "uses": [["mailpit"]],
+      "settings": {
+        "file": "wp-config.php",
+        "from": "wp-config-sample.php",
+        "format": "defines",
+        "with": [
+          {
+            "packages": ["mariadb", "mysql"],
+            "values": {
+              "DB_NAME": "{database}",
+              "DB_USER": "{user}",
+              "DB_PASSWORD": "",
+              "DB_HOST": "127.0.0.1:{port}"
+            }
+          }
+        ],
+        "secrets": [
+          "AUTH_KEY", "SECURE_AUTH_KEY", "LOGGED_IN_KEY", "NONCE_KEY",
+          "AUTH_SALT", "SECURE_AUTH_SALT", "LOGGED_IN_SALT", "NONCE_SALT"
+        ]
+      },
+      "create": {
+        "fetch": [
+          {
+            "download": "https://wordpress.org/latest.zip",
+            "checksum": "https://wordpress.org/latest.zip.sha1",
+            "strip": 1
+          }
+        ]
+      }
     },
     {
       "id": "php",

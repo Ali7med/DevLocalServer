@@ -540,4 +540,17 @@ public static class Strings
     public static string Update_Confirm_Title => Get(nameof(Update_Confirm_Title));
     public static string Update_Confirm_Message => Get(nameof(Update_Confirm_Message));
     public static string Update_Failed_Title => Get(nameof(Update_Failed_Title));
+
+    public static string NewProject_Open => Get(nameof(NewProject_Open));
+    public static string NewProject_Heading => Get(nameof(NewProject_Heading));
+    public static string NewProject_Field_Parent => Get(nameof(NewProject_Field_Parent));
+    public static string NewProject_Help => Get(nameof(NewProject_Help));
+    public static string NewProject_Browse_Title => Get(nameof(NewProject_Browse_Title));
+    public static string NewProject_Create => Get(nameof(NewProject_Create));
+    public static string NewProject_Failed => Get(nameof(NewProject_Failed));
+    public static string NewProject_NeedsPackages => Get(nameof(NewProject_NeedsPackages));
+    public static string NewProject_Stage_Preparing => Get(nameof(NewProject_Stage_Preparing));
+    public static string NewProject_Stage_Files => Get(nameof(NewProject_Stage_Files));
+    public static string NewProject_Stage_Database => Get(nameof(NewProject_Stage_Database));
+    public static string NewProject_Stage_Finishing => Get(nameof(NewProject_Stage_Finishing));
 }

@@ -110,6 +110,11 @@ public static class InfrastructureServiceRegistration
         services.TryAddSingleton<IPackageModules, InstalledModules>();
         services.TryAddSingleton<ILogFiles, Logging.LogFiles>();
 
+
+        // CR-65. What making a new Project does on disk.
+        services.TryAddSingleton<IDatabaseCommands, Databases.DatabaseCommands>();
+        services.TryAddSingleton<IProjectBuilder, ProjectBuilder>();
+
         // CR-53. Writes the Projects' sites into a web server's settings.
         services.TryAddSingleton<SitePublisher>();
         services.TryAddSingleton<ISitePublisher>(provider => provider.GetRequiredService<SitePublisher>());

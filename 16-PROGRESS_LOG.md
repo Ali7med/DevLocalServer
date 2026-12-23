@@ -4432,3 +4432,18 @@ has a connection of its own. SNMP creates `C:\usr` when it loads, so it is not o
 had never been used and was drawn as an ellipse.
 
 **Not proven:** the switches and the page in the application's own window.
+
+---
+
+# 2026-12-23 — a new project in one step
+
+**Decision:** CR-65 · **Suite:** 2079/2079, 0 warnings · **Roadmap:** `22`, 2.2
+
+**Proven with the real programs, from empty folders:** a new Laravel project on MariaDB and on PostgreSQL,
+and a new WordPress site on MariaDB. Each answered at its own address, with its tables in its own database
+and its mail going to Mailpit. A project stopped in the middle left no folder, no row and no database.
+It is now part of the end-to-end run (`--new`).
+
+**Laravel takes about two minutes here.** It took five; most of that was Windows' virus scanner.
+
+**Not proven:** the form in the application's own window.

@@ -75,6 +75,9 @@ public static class PackagesServiceRegistration
         // CR-62. The parts of a Package that are turned on one by one.
         services.TryAddSingleton<IDeclaredModuleSource, DeclaredModuleSource>();
 
+        // CR-65. The programs a database brings for working with what is inside it.
+        services.TryAddSingleton<IDeclaredDatabaseSource, DeclaredDatabaseSource>();
+
         // CR-63. Which logs a Package writes.
         services.TryAddSingleton<IDeclaredLogSource, DeclaredLogSource>();
 

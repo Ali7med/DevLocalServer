@@ -375,6 +375,119 @@
             <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
             <TextBlock Text="{Binding Description}" Style="{StaticResource PageDescription}"/>
 
+            <!-- Make a project from nothing (CR-65) -->
+            <Border DataContext="{Binding New}">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource SectionCard}">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <TextBlock Text="{x:Static res:Strings.NewProject_Heading}"
+                               Style="{StaticResource CardHeading}"/>
+
+                    <StackPanel IsEnabled="{Binding CanEdit}">
+                        <ItemsControl ItemsSource="{Binding Kinds}"
+                                      Focusable="False"
+                                      Margin="{StaticResource Space.ItemGap}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ProjectKindItem}">
+                                    <RadioButton Content="{Binding Name, Mode=OneTime}"
+                                                 GroupName="NewProjectKind"
+                                                 IsChecked="{Binding IsChosen, Mode=OneWay}"
+                                                 Command="{Binding DataContext.ChooseCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                 CommandParameter="{Binding}"
+                                                 Style="{StaticResource SegmentedOption}"
+                                                 Margin="{StaticResource Space.WrapItemGap}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="{x:Static res:Strings.Projects_Field_Name}"
+                                   Style="{StaticResource ControlLabel}"/>
+                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{x:Static res:Strings.Projects_Field_Name}"
+                                 Style="{StaticResource FormTextInput}"/>
+
+                        <TextBlock Text="{x:Static res:Strings.NewProject_Field_Parent}"
+                                   Style="{StaticResource ControlLabel}"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBox Text="{Binding Parent, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{x:Static res:Strings.NewProject_Field_Parent}"
+                                     Style="{StaticResource FormInput}"/>
+                            <Button Content="{x:Static res:Strings.Projects_Browse}"
+                                    pres:Glyph.Data="{StaticResource Icon.Folder}"
+                                    Command="{Binding BrowseCommand}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Margin="{StaticResource Space.InlineGap}"/>
+                        </StackPanel>
+                        <TextBlock Text="{x:Static res:Strings.NewProject_Help}"
+                                   Style="{StaticResource CaptionText}"
+                                   Margin="{StaticResource Space.TightGap}"
+                                   TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Failure}"
+                               Style="{StaticResource StatusLine}"
+                               Foreground="{DynamicResource WarningBrush}"/>
+
+                    <!-- It can take minutes, so it says what is happening in its own words and the program's. -->
+                    <StackPanel Margin="{StaticResource Space.ItemGap}">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsWorking}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="{Binding Activity}"
+                                   Style="{StaticResource BodyText}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                        <ProgressBar Style="{StaticResource OperationProgress}"
+                                     IsIndeterminate="{Binding IsWorking, Mode=OneWay}"
+                                     Margin="{StaticResource Space.StackGap}"
+                                     AutomationProperties.Name="{Binding Activity}"/>
+                        <TextBlock Text="{Binding ActivityDetail}"
+                                   Style="{StaticResource PathText}"
+                                   TextTrimming="CharacterEllipsis"
+                                   Margin="{StaticResource Space.TightGap}"/>
+                    </StackPanel>
+
+                    <StackPanel Style="{StaticResource ActionRow}">
+                        <Button Content="{x:Static res:Strings.NewProject_Create}"
+                                pres:Glyph.Data="{StaticResource Icon.Add}"
+                                Command="{Binding CreateCommand}"
+                                Style="{StaticResource PrimaryButton}"/>
+                        <Button Content="{x:Static res:Strings.Common_Cancel}"
+                                Margin="{StaticResource Space.InlineGap}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                    <Setter Property="Command" Value="{Binding CloseCommand}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsWorking}" Value="True">
+                                            <Setter Property="Command" Value="{Binding CreateCancelCommand}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <!-- Add a project -->
             <Border>
                 <Border.Style>
@@ -461,6 +574,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0"
                                    Text="{Binding Summary}"
@@ -472,12 +586,28 @@
                                 Command="{Binding LoadCommand}"
                                 Style="{StaticResource SubtleButton}"/>
                         <Button Grid.Column="2"
-                                Content="{x:Static res:Strings.Projects_Register}"
+                                Content="{x:Static res:Strings.NewProject_Open}"
                                 pres:Glyph.Data="{StaticResource Icon.Add}"
-                                Command="{Binding ShowAddingCommand}"
+                                Command="{Binding ShowNewCommand}"
                                 Margin="{StaticResource Space.InlineGap}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding New.IsOpen}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Grid.Column="3"
+                                Content="{x:Static res:Strings.Projects_Register}"
+                                pres:Glyph.Data="{StaticResource Icon.Folder}"
+                                Command="{Binding ShowAddingCommand}"
+                                Margin="{StaticResource Space.InlineGap}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
                                     <Setter Property="Visibility" Value="Visible"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsAdding}" Value="True">

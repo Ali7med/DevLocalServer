@@ -123,6 +123,7 @@ public static class DeclarationValidator
         ValidateUpdates(declaration.Updates, component, problems);
         ValidateTool(declaration.Tool, component, problems);
         ValidateModules(declaration, component, problems);
+        ValidateDatabases(declaration.Databases, component, problems);
 
         foreach (var log in declaration.Logs)
         {
@@ -252,6 +253,44 @@ public static class DeclarationValidator
 
         RequireContainedPath(tool.ConnectionsFile, component, problems);
         RequireRelative(tool.ConnectionsFile[DeclaredSiteSource.RootPrefix.Length..], component, problems);
+    }
+
+    /// <summary>
+    /// Every program is one of the installation's own, and one that works on a single database says
+    /// where the name goes: without it, it would work on all of them.
+    /// </summary>
+    private static void ValidateDatabases(DatabasesDeclaration? databases, string component, List<Problem> problems)
+    {
+        if (databases is null)
+        {
+            return;
+        }
+
+        void Refuse(string detail) =>
+            problems.Add(Problem.Error(ProblemCodes.DeclarationDatabasesInvalid, component, detail));
+
+        if (databases.User.Length == 0)
+        {
+            Refuse("user");
+        }
+
+        foreach (var program in databases.OfOne.Prepend(databases.List))
+        {
+            if (program.Executable.Length == 0)
+            {
+                Refuse("executable");
+                continue;
+            }
+
+            RequireContainedPath(program.Executable, component, problems);
+            RequireRelative(program.Executable, component, problems);
+        }
+
+        if (databases.OfOne.Any(program => !program.Arguments.Any(argument =>
+            argument.Contains(DeclaredDatabaseServer.DatabasePlaceholder, StringComparison.Ordinal))))
+        {
+            Refuse(DeclaredDatabaseServer.DatabasePlaceholder);
+        }
     }
 
     /// <summary>

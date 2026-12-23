@@ -124,6 +124,9 @@ public sealed record PackageDeclaration
     /// <summary>The parts its settings file turns on one by one, or null.</summary>
     public ModulesDeclaration? Modules { get; init; }
 
+    /// <summary>How the databases inside it are listed, made, saved and loaded, or null when it holds none (CR-65).</summary>
+    public DatabasesDeclaration? Databases { get; init; }
+
     /// <summary>
     /// The Package this is one module of. It is never listed, installed or removed by itself: it
     /// is here to have versions, a provider and something to verify it against.

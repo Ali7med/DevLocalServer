@@ -1952,7 +1952,7 @@
     <value>Projects</value>
   </data>
   <data name="Projects_Description" xml:space="preserve">
-    <value>Choose a project's folder. DevServer gives it what it needs from the packages you have installed, and an address of its own.</value>
+    <value>Make a new project or choose a project's folder. DevServer gives it what it needs from the packages you have installed, and an address of its own.</value>
   </data>
   <data name="Projects_Refresh" xml:space="preserve">
     <value>Refresh</value>
@@ -1961,7 +1961,7 @@
     <value>The projects list could not be read. Try again.</value>
   </data>
   <data name="Projects_Add_Heading" xml:space="preserve">
-    <value>Add a project</value>
+    <value>Add a project you already have</value>
   </data>
   <data name="Projects_Field_Name" xml:space="preserve">
     <value>Name</value>
@@ -1982,13 +1982,13 @@
     <value>Filled in for Laravel, WordPress, PHP, Node.js and static websites. For anything else, type a short name: lowercase letters, numbers and hyphens, such as "my-app".</value>
   </data>
   <data name="Projects_Register" xml:space="preserve">
-    <value>Add project</value>
+    <value>Add a folder</value>
   </data>
   <data name="Projects_RegisterFailed" xml:space="preserve">
     <value>The project could not be added.</value>
   </data>
   <data name="Projects_Empty" xml:space="preserve">
-    <value>No projects yet. Add a folder to begin.</value>
+    <value>No projects yet. Make a new one, or add a folder you already have.</value>
   </data>
   <data name="Projects_Field_Environment" xml:space="preserve">
     <value>Environment</value>
@@ -2421,5 +2421,74 @@
   </data>
   <data name="Packages_Value_Extensions" xml:space="preserve">
     <value>Extensions</value>
+  </data>
+  <data name="Problem_DeclarationDatabasesInvalid" xml:space="preserve">
+    <value>This package describes its databases incorrectly, so DevServer did not load it.</value>
+  </data>
+  <data name="Problem_DatabaseNameUnusable" xml:space="preserve">
+    <value>DevServer can only work with databases whose names use English letters, digits, spaces, and _ - $ .</value>
+  </data>
+  <data name="Problem_DatabaseProgramMissing" xml:space="preserve">
+    <value>A program that belongs to the database server is missing. Repair the database server, then try again.</value>
+  </data>
+  <data name="Problem_DatabaseCommandFailed" xml:space="preserve">
+    <value>The database server refused. Its answer is in the DevServer log.</value>
+  </data>
+  <data name="Problem_DatabaseFileUnwritable" xml:space="preserve">
+    <value>The backup could not be written. Check the free space and the backup folder.</value>
+  </data>
+  <data name="Problem_DatabaseFileUnreadable" xml:space="preserve">
+    <value>The backup file is missing or damaged.</value>
+  </data>
+  <data name="Problem_ProjectFolderTaken" xml:space="preserve">
+    <value>A folder with this name already has files in it. Choose another name or another place.</value>
+  </data>
+  <data name="Problem_ProjectFolderNotCreated" xml:space="preserve">
+    <value>The project's folder could not be created there. Choose another place.</value>
+  </data>
+  <data name="Problem_ProjectWorkFailed" xml:space="preserve">
+    <value>A program that was creating the project stopped with an error. Its last messages are in the DevServer log.</value>
+  </data>
+  <data name="Problem_ProjectDownloadFailed" xml:space="preserve">
+    <value>The project's files could not be downloaded. Check the internet connection and try again.</value>
+  </data>
+  <data name="Problem_ProjectSettingsNotWritten" xml:space="preserve">
+    <value>The project's own settings file could not be written.</value>
+  </data>
+  <data name="NewProject_Open" xml:space="preserve">
+    <value>New project</value>
+  </data>
+  <data name="NewProject_Heading" xml:space="preserve">
+    <value>New project</value>
+  </data>
+  <data name="NewProject_Field_Parent" xml:space="preserve">
+    <value>Create it in</value>
+  </data>
+  <data name="NewProject_Help" xml:space="preserve">
+    <value>DevServer makes a folder with the project's name here, a database if one is installed, and opens the site when it is ready.</value>
+  </data>
+  <data name="NewProject_Browse_Title" xml:space="preserve">
+    <value>Choose where the new project goes</value>
+  </data>
+  <data name="NewProject_Create" xml:space="preserve">
+    <value>Create project</value>
+  </data>
+  <data name="NewProject_Failed" xml:space="preserve">
+    <value>The project could not be created. Nothing of it was kept.</value>
+  </data>
+  <data name="NewProject_NeedsPackages" xml:space="preserve">
+    <value>A new {0} project needs something that is not installed: {1}. Install it from Packages, then try again.</value>
+  </data>
+  <data name="NewProject_Stage_Preparing" xml:space="preserve">
+    <value>Preparing…</value>
+  </data>
+  <data name="NewProject_Stage_Files" xml:space="preserve">
+    <value>Getting the project's files. This can take a few minutes…</value>
+  </data>
+  <data name="NewProject_Stage_Database" xml:space="preserve">
+    <value>Making its database…</value>
+  </data>
+  <data name="NewProject_Stage_Finishing" xml:space="preserve">
+    <value>Setting it up…</value>
   </data>
 </root>

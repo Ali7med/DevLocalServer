@@ -4202,6 +4202,35 @@ until its end.
 **A Project is Running only when its site is served.** Services another Project had started made it
 look running while its address answered with somebody else's page.
 
+## CR-65 — A new Laravel or WordPress project in one step
+
+Built 2026-12-23, on the owner's instruction (`22`, 2.2).
+
+**How a kind is made is content.** `ProjectTypes.json` says what fills the folder, which settings file the
+kind has and what runs afterwards. The Core knows folders, databases and settings, and no framework.
+
+**The user's words never reach a command.** The name becomes a folder, a database name and a value in a
+settings file, each with its own rules. Every program is started with the fixed text of the recipe.
+
+**The Environment comes first**, so the versions that fill the folder are the ones that will run it. The
+Project gets a database of its own on the server its Environment supplies, under a name no other uses.
+
+**Nothing half made stays.** When a step fails or the user stops it, the database, the row and the folder
+go. A folder that already had something in it is refused, and only a folder made here is ever deleted.
+
+**Laravel is fetched without its optimised class list.** Building it reads every file at once, and Windows'
+virus scanner reads each one first: it took four minutes of five. Its setting is put back as it was.
+
+**WordPress is compared with the SHA-1 that wordpress.org publishes**, over HTTPS. It publishes no
+stronger sum and no signature. This finds a damaged download; it does not prove who made it. It is the
+user's website and not a program DevServer runs. *Decided for the owner while away; to be confirmed.*
+
+**The last step of WordPress is the user's**: its page asks for the title and the first account.
+
+**Databases are worked with through the programs they came with** (`databases`, `17` §3.12). They connect
+as the account of a fresh installation, which has no password. A server the user gave one is refused, and
+says so. A name reaches the programs only in letters none of them can misread.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -4742,8 +4771,8 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-58** | **A terminal with the Project's own tools.** **BUILT 2026-12-23** on the owner's instruction | No | — |
 | **CR-60** | **The runtime version is chosen on the Project.** **BUILT 2026-12-23** | No | — |
 | **CR-61** | **A service is controlled on its own row, on Home too.** **ANSWERED by the owner 2026-12-23 and built** | No — answered | — |
+| **CR-65** | **A new Laravel or WordPress project in one step.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
-| **CR-61** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-59** | **The details of a Package, and settings that take effect.** The owner's instruction. **BUILT 2026-12-23** | No | — |

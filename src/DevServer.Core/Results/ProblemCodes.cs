@@ -1884,6 +1884,39 @@ public static class ProblemCodes
     /// <summary>A declaration describes its modules in a way that could not be written or read safely.</summary>
     public const string DeclarationModulesInvalid = "declaration.modules_invalid";
 
+    /// <summary>A declaration describes its databases in a way that could not be followed safely.</summary>
+    public const string DeclarationDatabasesInvalid = "declaration.databases_invalid";
+
+    /// <summary>The folder for a new Project already has something in it.</summary>
+    public const string ProjectFolderTaken = "project.folder_taken";
+
+    /// <summary>The folder for a new Project could not be made.</summary>
+    public const string ProjectFolderNotCreated = "project.folder_not_created";
+
+    /// <summary>A program that was making a new Project failed. The detail is the end of what it said.</summary>
+    public const string ProjectWorkFailed = "project.work_failed";
+
+    /// <summary>The files of a new Project could not be downloaded, or arrived damaged.</summary>
+    public const string ProjectDownloadFailed = "project.download_failed";
+
+    /// <summary>The Project's own settings file could not be written.</summary>
+    public const string ProjectSettingsNotWritten = "project.settings_not_written";
+
+    /// <summary>The database's name cannot be passed to the server's programs unchanged.</summary>
+    public const string DatabaseNameUnusable = "database.name_unusable";
+
+    /// <summary>A program that came with the database server is not there or will not start.</summary>
+    public const string DatabaseProgramMissing = "database.program_missing";
+
+    /// <summary>The database server refused, or its program failed. The detail is what it said.</summary>
+    public const string DatabaseCommandFailed = "database.command_failed";
+
+    /// <summary>The file could not be written. Nothing was saved.</summary>
+    public const string DatabaseFileUnwritable = "database.file_unwritable";
+
+    /// <summary>The file could not be read, or is damaged.</summary>
+    public const string DatabaseFileUnreadable = "database.file_unreadable";
+
     /// <summary>A declaration names a log outside the installation and its data.</summary>
     public const string DeclarationLogInvalid = "declaration.log_invalid";
 

@@ -47,7 +47,8 @@ public sealed class ProjectsViewModelTests
         FakeDialogService? dialogs = null,
         FakeProjectSites? sites = null,
         FakeProjectEnvironmentSetup? setup = null,
-        FakeTerminalService? terminal = null) =>
+        FakeTerminalService? terminal = null,
+        FakeProjectCreator? creator = null) =>
         new(
             projects,
             environments ?? new FakeEnvironmentOperations(),
@@ -56,7 +57,35 @@ public sealed class ProjectsViewModelTests
             new FakeProjectTools(),
             terminal ?? new FakeTerminalService(),
             dialogs ?? new FakeDialogService(),
+            new NewProjectViewModel(
+                creator ?? new FakeProjectCreator(), new FakeApplicationSettingsService(), new FakeDialogService(), NullLogger<NewProjectViewModel>.Instance),
             NullLogger<ProjectsViewModel>.Instance);
+
+    [Fact]
+    public async Task A_new_project_is_listed_started_and_opened()
+    {
+        var projects = new FakeProjectOperations();
+        var made = SampleProject("new shop");
+        var sites = new FakeProjectSites();
+        sites.Addresses[made.Id] = new Uri("http://new-shop.localhost/");
+        var dialogs = new FakeDialogService();
+        var creator = new FakeProjectCreator
+        {
+            Result = OperationResult<NewProject>.Success(new NewProject { Project = made }),
+        };
+        var screen = Screen(projects, dialogs: dialogs, sites: sites, creator: creator);
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.ShowNewCommand.ExecuteAsync(null);
+        Assert.False(screen.IsAdding);
+
+        projects.With(made);
+        screen.New.Name = "new shop";
+        await screen.New.CreateCommand.ExecuteAsync(null);
+
+        Assert.Equal(made.Id, screen.Selected?.Id);
+        Assert.True(screen.Selected!.IsRunning);
+        Assert.Equal("http://new-shop.localhost/", Assert.Single(dialogs.OpenedPages).AbsoluteUri);
+    }
 
     [Fact]
     public async Task A_project_with_an_address_can_be_opened_and_one_without_cannot()

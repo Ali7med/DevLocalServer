@@ -128,6 +128,7 @@ public static class DeclarationParser
             Tool = ReadTool(root),
             Page = GetString(root, "page"),
             Modules = ReadModules(root),
+            Databases = ReadDatabases(root),
             Logs = [.. ReadArray(root, "logs", element =>
                 Enum.TryParse<LogKind>(GetString(element, "kind"), ignoreCase: true, out var kind)
                     ? new LogDeclaration(kind, GetString(element, "file") ?? string.Empty)
@@ -286,6 +287,31 @@ public static class DeclarationParser
                 Hidden = ReadStrings(modules, "hidden"),
             }
             : null;
+
+    private static DatabasesDeclaration? ReadDatabases(JsonElement root)
+    {
+        if (!root.TryGetProperty("databases", out var databases) || databases.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        DatabaseProgram Read(string name) =>
+            databases.TryGetProperty(name, out var program) && program.ValueKind == JsonValueKind.Object
+                ? new DatabaseProgram(GetString(program, "executable") ?? string.Empty, ReadStrings(program, "arguments"))
+                : new DatabaseProgram(string.Empty, []);
+
+        return new DatabasesDeclaration
+        {
+            User = GetString(databases, "user") ?? string.Empty,
+            Own = ReadStrings(databases, "own"),
+            Environment = ReadEnvironment(databases),
+            List = Read("list"),
+            Create = Read("create"),
+            Remove = Read("remove"),
+            Save = Read("save"),
+            Load = Read("load"),
+        };
+    }
 
     private static UpdateFeed? ReadUpdates(JsonElement root)
     {

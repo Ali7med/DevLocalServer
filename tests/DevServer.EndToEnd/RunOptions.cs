@@ -1,7 +1,7 @@
 namespace DevServer.EndToEnd;
 
 /// <summary>What the command line asked for.</summary>
-internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites)
+internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects)
 {
     public const string Usage =
         """
@@ -14,6 +14,8 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
           --keep         Do not delete the root folder at the end.
           --sites        Run projects at their own addresses, on two PHP versions and two web
                          servers, instead of the usual run.
+          --new <db>     Make a new Laravel and a new WordPress project instead, with their
+                         databases in mysql, mariadb or postgresql.
         """;
 
     /// <summary>Reads the arguments, or returns null and says what is wrong with them.</summary>
@@ -23,6 +25,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
         string? cache = null;
         var keep = false;
         var sites = false;
+        string? newProjects = null;
         error = string.Empty;
 
         for (var index = 0; index < args.Length; index++)
@@ -37,9 +40,13 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
                     sites = true;
                     break;
 
-                case "--root" or "--cache" when index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal):
-                    error = $"{args[index]} needs a folder.";
+                case "--root" or "--cache" or "--new" when index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal):
+                    error = $"{args[index]} needs a value.";
                     return null;
+
+                case "--new":
+                    newProjects = args[++index];
+                    break;
 
                 case "--root":
                     root = Path.GetFullPath(args[++index]);
@@ -64,7 +71,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
             return null;
         }
 
-        return new RunOptions(root, cache, keep, sites);
+        return new RunOptions(root, cache, keep, sites, newProjects);
     }
 
     private static bool IsInside(string path, string folder)

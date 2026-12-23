@@ -1,0 +1,202 @@
+using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
+using DevServer.Core.Domain;
+using DevServer.Core.Modules.EnvironmentManager;
+using DevServer.Core.Modules.ProjectManager;
+using DevServer.Core.Results;
+using DevServer.Tests.Support;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace DevServer.Tests.Capabilities;
+
+/// <summary>Making a new Project, and leaving nothing when it cannot be finished (CR-65).</summary>
+public sealed class ProjectCreatorTests
+{
+    private static readonly PackageId Runtime = Id("runtime");
+    private static readonly PackageId Maker = Id("maker");
+    private static readonly PackageId Store = Id("store");
+    private static readonly PackageId Mail = Id("mail");
+    private static readonly ProjectType Kind = ProjectType.TryCreate("acme", out var type) ? type.Value : default;
+
+    private readonly FakeProjectOperations _projects = new();
+    private readonly FakeEnvironmentOperations _environments = new();
+    private readonly FakeDatabases _databases = new();
+    private readonly FakeSuppliedServiceControl _services = new();
+    private readonly FakeProjectSites _sites = new();
+    private readonly FakePackageConfigurationStore _configuration = new();
+    private readonly List<PackageId> _installed = [Runtime, Maker, Store, Mail];
+    private FakeProjectBuilder _builder = new();
+
+    private static PackageId Id(string value) => PackageId.TryCreate(value, out var id) ? id.Value : default;
+
+    private ProjectCreator Creator()
+    {
+        var environment = new DevelopmentEnvironment
+        {
+            Id = EnvironmentId.New(),
+            Name = "All",
+            CreatedAt = DateTimeOffset.UnixEpoch,
+            Supplies =
+            [
+                new SuppliedPackage { PackageId = Runtime, Version = "1" },
+                new SuppliedPackage { PackageId = Store, Version = "1" },
+                new SuppliedPackage { PackageId = Mail, Version = "1" },
+            ],
+        };
+        _environments.With(environment);
+
+        if (_databases.Servers.Count == 0)
+        {
+            _databases.Add(Store, "1", running: false);
+        }
+
+        var versions = new FakeVersionManager
+        {
+            Installed = _installed.ToDictionary(id => id, id => (IReadOnlyList<InstallationRecord>)[FakeVersionManager.Record(id, "1")]),
+        };
+
+        foreach (var (id, values) in new (PackageId, Dictionary<string, string>)[]
+        {
+            (Store, new() { ["port"] = "3000" }), (Mail, new() { ["mailPort"] = "2525" }), (Runtime, new() { ["port"] = "9000" }),
+        })
+        {
+            _configuration.With(
+                new PackageConfiguration { PackageId = id, Version = "1", Values = values, DeclarationRevision = "1" },
+                FakeVersionManager.Record(id, "1").InstallRoot);
+        }
+
+        var types = new Types();
+        var settings = new ProjectSettings(_projects, _environments, types, _sites, versions, _configuration, _databases, _builder);
+
+        return new ProjectCreator(
+            types, _builder, _projects, new Assigning(_projects, environment.Id), new FakeProjectTools(), settings, _environments,
+            versions, new FakePackageIndexSource { Packages = [FakePackageIndexSource.Summary("maker", PackageType.DevelopmentTool, "1") with { Name = "The Maker" }] },
+            _databases, _services, NullLogger<ProjectCreator>.Instance);
+    }
+
+    private static NewProjectRequest Request(string name = "My Shop") => new() { Name = name, Parent = @"D:\sites", Type = Kind };
+
+    [Fact]
+    public async Task It_makes_the_files_then_the_database_then_the_settings_then_the_rest()
+    {
+        var result = await Creator().CreateAsync(Request());
+
+        Assert.Equal(["claim", "maker", "settings", "runtime"], _builder.Operations);
+        Assert.Equal(["store"], _services.Started);
+        Assert.Equal("my_shop", result.Value!.Database);
+        Assert.Equal(@"D:\sites\My Shop", result.Value.Project!.Location);
+        Assert.Equal("My Shop", _builder.Written["NAME"]);
+        Assert.Equal("127.0.0.1:3000/my_shop/admin", _builder.Written["DATABASE"]);
+        Assert.Equal("2525", _builder.Written["MAIL"]);
+        Assert.Equal(64, _builder.Written["KEY"].Length);
+
+        // Nothing is known about it, so the file keeps what it has.
+        Assert.False(_builder.Written.ContainsKey("ADDRESS"));
+        Assert.False(_builder.Written.ContainsKey("OTHER"));
+    }
+
+    [Fact]
+    public async Task Without_what_it_needs_nothing_is_made()
+    {
+        _installed.Remove(Maker);
+
+        var result = await Creator().CreateAsync(Request());
+
+        Assert.Null(result.Value!.Project);
+        Assert.Equal(["The Maker"], Assert.Single(result.Value.Missing));
+        Assert.Empty(_builder.Operations);
+        Assert.Empty(_projects.Registered);
+    }
+
+    [Theory]
+    [InlineData("maker", false)]
+    [InlineData("settings", true)]
+    [InlineData("runtime", true)]
+    public async Task A_failure_takes_away_everything_that_was_made(string step, bool hadDatabase)
+    {
+        _builder = new FakeProjectBuilder { FailingAt = step };
+
+        var result = await Creator().CreateAsync(Request());
+
+        Assert.Equal(ProblemCodes.ProjectWorkFailed, Assert.Single(result.Problems).Code);
+        Assert.Equal(@"discard D:\sites\My Shop", _builder.Operations[^1]);
+        Assert.Empty(_projects.Registered);
+        Assert.Equal(hadDatabase, _databases.Operations.Contains("remove my_shop"));
+        Assert.Empty(_databases.Content["store 1"]);
+    }
+
+    [Fact]
+    public async Task Stopping_it_takes_everything_away_too()
+    {
+        using var stop = new CancellationTokenSource();
+        _builder = new FakeProjectBuilder { During = program => { if (program == "runtime") { stop.Cancel(); } } };
+
+        var result = await Creator().CreateAsync(Request(), null, stop.Token);
+
+        Assert.True(result.IsCancelled);
+        Assert.Contains("remove my_shop", _databases.Operations);
+        Assert.Empty(_projects.Registered);
+    }
+
+    [Fact]
+    public async Task Another_database_is_never_shared_or_removed()
+    {
+        _databases.Add(Store, "1", running: true, "my_shop");
+        _databases.Failing.Add("create");
+
+        var result = await Creator().CreateAsync(Request());
+
+        Assert.False(result.IsSuccess);
+        Assert.DoesNotContain(_databases.Operations, operation => operation.StartsWith("remove", StringComparison.Ordinal));
+        Assert.Equal(["my_shop"], _databases.Content["store 1"]);
+    }
+
+    private sealed class Types : IProjectTypeSource
+    {
+        public Task<OperationResult<IReadOnlyList<ProjectTypeMarks>>> ReadAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResult<IReadOnlyList<ProjectTypeMarks>>.Success(
+            [
+                new ProjectTypeMarks
+                {
+                    Type = Kind,
+                    Name = "Acme",
+                    Needs = [[Runtime]],
+                    Settings = new ProjectSettingsFile
+                    {
+                        File = "settings",
+                        Format = ProjectSettingsFormat.Env,
+                        Values = new Dictionary<string, string> { ["NAME"] = "{name}", ["ADDRESS"] = "{address}" },
+                        Secrets = ["KEY"],
+                        With =
+                        [
+                            new PackageSettings([Store], new Dictionary<string, string> { ["DATABASE"] = "127.0.0.1:{port}/{database}/{user}" }),
+                            new PackageSettings([Mail], new Dictionary<string, string> { ["MAIL"] = "{mailPort}" }),
+                            new PackageSettings([Maker], new Dictionary<string, string> { ["OTHER"] = "x" }),
+                        ],
+                    },
+                    Create = new ProjectRecipe
+                    {
+                        Needs = [[Maker]],
+                        Fetch = [new ProjectWork { Run = "maker" }],
+                        Finish = [new ProjectWork { Run = "runtime" }],
+                    },
+                },
+            ]));
+    }
+
+    private sealed class Assigning(FakeProjectOperations projects, EnvironmentId environment) : IProjectEnvironmentSetup
+    {
+        public async Task<OperationResult<ProjectEnvironmentOutcome>> SetUpAsync(ProjectId projectId, CancellationToken cancellationToken = default)
+        {
+            await projects.AssignEnvironmentAsync(projectId, environment, cancellationToken);
+            return OperationResult<ProjectEnvironmentOutcome>.Success(new ProjectEnvironmentOutcome { EnvironmentName = "All" });
+        }
+
+        public Task<ProjectRuntime?> RuntimeAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<ProjectRuntime?>(null);
+
+        public Task<OperationResult<ProjectEnvironmentOutcome>> UseRuntimeAsync(
+            ProjectId projectId, string version, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+}

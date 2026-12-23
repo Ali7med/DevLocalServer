@@ -595,6 +595,15 @@ release line of its owner, so `8.5.3.5.3` is version 3.5.3 for 8.5, and `updates
 numbers that is. `updates.version` composes such a version from the parts the pattern names, for a
 provider that writes them in another order.
 
+## 3.12 Databases
+
+`databases` says how to work with what is inside a database server (`14` CR-65). `user` is the account of a
+fresh installation, `own` the databases the server keeps for itself, and `environment` what the programs
+need set. `list`, `create`, `remove`, `save` and `load` each name an `executable` inside the installation
+and its `arguments`, where `{port}` is the server's own and `{database}` the name. Every one but `list`
+has to use `{database}`. `list` writes one name on each line, `save` writes the database as text, and
+`load` reads that text.
+
 ---
 
 # 4. The Proof

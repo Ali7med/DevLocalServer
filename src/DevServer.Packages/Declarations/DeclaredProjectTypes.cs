@@ -10,6 +10,9 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
 {
     private const string Origin = "ProjectTypes.json";
 
+    private static readonly IReadOnlyDictionary<string, string> NoValues =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
     private readonly IDeclarationSource _content;
 
     public DeclaredProjectTypes(IDeclarationSource content)
@@ -57,7 +60,9 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
                 entry.Requires is { Package: null or "" } ||
                 !files.All(IsInsideTheProject) ||
                 !TryReadPackages(entry.Needs, out var needs) ||
-                !TryReadPackages(entry.Uses, out var uses))
+                !TryReadPackages(entry.Uses, out var uses) ||
+                !TryReadSettings(entry.Settings, out var settings) ||
+                !TryReadRecipe(entry.Create, out var recipe))
             {
                 return Refused(entry.Id ?? "?");
             }
@@ -71,12 +76,123 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
                 Requires = entry.Requires,
                 Needs = needs,
                 Uses = uses,
+                Settings = settings,
+                Create = recipe,
             });
         }
 
         return types.Count > 0
             ? OperationResult<IReadOnlyList<ProjectTypeMarks>>.Success(types)
             : Refused("empty");
+    }
+
+    private static bool TryReadSettings(SettingsEntry? entry, out ProjectSettingsFile? settings)
+    {
+        settings = null;
+
+        if (entry is null)
+        {
+            return true;
+        }
+
+        var with = new List<PackageSettings>();
+
+        foreach (var part in entry.With ?? [])
+        {
+            if (!TryReadPackages(part.Packages is null ? [] : [part.Packages], out var packages) || packages.Count == 0)
+            {
+                return false;
+            }
+
+            with.Add(new PackageSettings(packages[0], part.Values ?? NoValues));
+        }
+
+        if (!IsInsideTheProject(entry.File) ||
+            (entry.From is not null && !IsInsideTheProject(entry.From)) ||
+            !Enum.TryParse<ProjectSettingsFormat>(entry.Format, ignoreCase: true, out var format))
+        {
+            return false;
+        }
+
+        settings = new ProjectSettingsFile
+        {
+            File = entry.File!,
+            From = entry.From,
+            Format = format,
+            Values = entry.Values ?? NoValues,
+            Secrets = entry.Secrets ?? [],
+            With = with,
+        };
+
+        return true;
+    }
+
+    private static bool TryReadRecipe(CreateEntry? entry, out ProjectRecipe? recipe)
+    {
+        recipe = null;
+
+        if (entry is null)
+        {
+            return true;
+        }
+
+        if (!TryReadPackages(entry.Needs, out var needs) ||
+            !TryReadWork(entry.Fetch, out var fetch) || fetch.Count == 0 ||
+            !TryReadWork(entry.Finish, out var finish))
+        {
+            return false;
+        }
+
+        recipe = new ProjectRecipe { Needs = needs, Fetch = fetch, Finish = finish };
+        return true;
+    }
+
+    private static bool TryReadWork(IReadOnlyList<WorkEntry>? entries, out IReadOnlyList<ProjectWork> pieces)
+    {
+        var read = new List<ProjectWork>();
+        pieces = read;
+
+        foreach (var entry in entries ?? [])
+        {
+            if (!TryReadWork(entry, out var work))
+            {
+                return false;
+            }
+
+            read.Add(work!);
+        }
+
+        return true;
+    }
+
+    /// <summary>One or the other: a program known by its plain name, or an archive over HTTPS.</summary>
+    private static bool TryReadWork(WorkEntry? entry, out ProjectWork? work)
+    {
+        work = null;
+
+        if (entry is null || (entry.Run is null) == (entry.Download is null) || entry.Strip < 0 ||
+            entry.Run?.All(char.IsAsciiLetterOrDigit) == false || entry.Run?.Length == 0 ||
+            !IsSecure(entry.Download, out var download) || !IsSecure(entry.Checksum, out var checksum))
+        {
+            return false;
+        }
+
+        work = new ProjectWork
+        {
+            Run = entry.Run,
+            Arguments = entry.Arguments ?? [],
+            Download = download,
+            Checksum = checksum,
+            Strip = entry.Strip,
+        };
+
+        return true;
+    }
+
+    private static bool IsSecure(string? address, out Uri? uri)
+    {
+        uri = null;
+        return address is null || (Uri.TryCreate(address, UriKind.Absolute, out uri) && uri.Scheme == Uri.UriSchemeHttps);
     }
 
     private static bool TryReadPackages(
@@ -129,5 +245,24 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
         IReadOnlyList<string>? Any,
         RequiredPackage? Requires,
         IReadOnlyList<IReadOnlyList<string>>? Needs,
-        IReadOnlyList<IReadOnlyList<string>>? Uses);
+        IReadOnlyList<IReadOnlyList<string>>? Uses,
+        SettingsEntry? Settings,
+        CreateEntry? Create);
+
+    private sealed record SettingsEntry(
+        string? File,
+        string? From,
+        string? Format,
+        IReadOnlyDictionary<string, string>? Values,
+        IReadOnlyList<string>? Secrets,
+        IReadOnlyList<PackageSettingsEntry>? With);
+
+    private sealed record PackageSettingsEntry(IReadOnlyList<string>? Packages, IReadOnlyDictionary<string, string>? Values);
+
+    private sealed record CreateEntry(
+        IReadOnlyList<IReadOnlyList<string>>? Needs,
+        IReadOnlyList<WorkEntry>? Fetch,
+        IReadOnlyList<WorkEntry>? Finish);
+
+    private sealed record WorkEntry(string? Run, IReadOnlyList<string>? Arguments, string? Download, string? Checksum, int Strip);
 }

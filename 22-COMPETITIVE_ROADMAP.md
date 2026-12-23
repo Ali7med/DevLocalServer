@@ -103,7 +103,7 @@ HTTPS for a full working week with no manual file edits.
 | # | Work | Size |
 |---|---|---|
 | 2.1 | Import sites and databases from XAMPP, then Laragon. Read only: never change the original | L |
-| 2.2 | New Laravel or WordPress project in one click, with its database | M |
+| 2.2 | New Laravel or WordPress project in one click, with its database — **done 2026-12-23** (CR-65) | M |
 | 2.3 | MySQL — **done 2026-12-22**, checked against Oracle's signature. PostgreSQL — **done 2026-12-23** (CR-56) | M |
 | 2.4 | Scheduled database backup and restore | M |
 | 2.5 | Self-update — **built 2026-12-23**, one click from a GitHub release (CR-52). Still open: a Windows certificate, so that Windows stops saying "unknown publisher" (CR-8) | M |
@@ -182,7 +182,7 @@ deferred under CR-33. Apache left that list on 2026-12-22 (CR-41).
 ruled out virtual hosts and HTTPS, and `01` and `09` did not list them.
 
 **Numbering:** `21` reserved CR-43 to CR-53, but CR-43 to CR-48 have since been used for other
-questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; sites took CR-53; provider versions took CR-54; HTTPS took CR-55 and the database pages took CR-56; automatic environments took CR-57; the terminal took CR-58; the package details took CR-59; the version per project took CR-60; service rows took CR-61; the PHP extensions took CR-62; the logs took CR-63; Mailpit took CR-64; new requests start at **CR-65**.
+questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; sites took CR-53; provider versions took CR-54; HTTPS took CR-55 and the database pages took CR-56; automatic environments took CR-57; the terminal took CR-58; the package details took CR-59; the version per project took CR-60; service rows took CR-61; the PHP extensions took CR-62; the logs took CR-63; Mailpit took CR-64; new projects took CR-65; new requests start at **CR-71**.
 
 ---
 

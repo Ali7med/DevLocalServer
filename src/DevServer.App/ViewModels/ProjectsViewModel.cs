@@ -60,6 +60,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         IProjectTools tools,
         ITerminalService terminal,
         IDialogService dialogs,
+        NewProjectViewModel newProject,
         ILogger<ProjectsViewModel> log)
     {
         _projects = projects;
@@ -71,9 +72,15 @@ public sealed partial class ProjectsViewModel : ObservableObject
         _dialogs = dialogs;
         _log = log;
 
+        New = newProject;
+        New.Created += async (_, made) => await ShowNewAsync(made).ConfigureAwait(true);
+
         Title = Strings.Projects_Title;
         Description = Strings.Projects_Description;
     }
+
+    /// <summary>The form that makes a Project from nothing.</summary>
+    public NewProjectViewModel New { get; }
 
     public string Title { get; }
 
@@ -667,7 +674,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         }
     }
 
-    private static string Alternatives(IReadOnlyList<IReadOnlyList<string>> missing) => string.Join(
+    internal static string Alternatives(IReadOnlyList<IReadOnlyList<string>> missing) => string.Join(
         Strings.Projects_NeedsPackages_And,
         missing.Select(group => string.Join(Strings.Projects_NeedsPackages_Or, group)));
 
@@ -676,7 +683,43 @@ public sealed partial class ProjectsViewModel : ObservableObject
 
     /// <summary>Opens the form that adds a Project.</summary>
     [RelayCommand]
-    private void ShowAdding() => IsAdding = true;
+    private void ShowAdding()
+    {
+        if (New.CloseCommand.CanExecute(null))
+        {
+            New.CloseCommand.Execute(null);
+        }
+
+        IsAdding = true;
+    }
+
+    [RelayCommand]
+    private Task ShowNewAsync()
+    {
+        CancelAdding();
+
+        return New.OpenCommand.ExecuteAsync(null);
+    }
+
+    /// <summary>Puts a Project that was just made on the list, starts it and opens it in the browser.</summary>
+    private async Task ShowNewAsync(NewProject made)
+    {
+        await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+
+        if (Projects.FirstOrDefault(row => row.Id == made.Project?.Id) is not { } row)
+        {
+            return;
+        }
+
+        Selected = row;
+        await StartAsync(row, CancellationToken.None).ConfigureAwait(true);
+
+        // Read again, because starting reads the list again.
+        if (Projects.FirstOrDefault(candidate => candidate.Id == row.Id) is { IsRunning: true, Address: { } address })
+        {
+            _dialogs.OpenPage(address);
+        }
+    }
 
     /// <summary>Closes it, and forgets what was filled in.</summary>
     [RelayCommand]

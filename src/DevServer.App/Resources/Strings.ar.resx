@@ -1869,7 +1869,7 @@
     <value>المشاريع</value>
   </data>
   <data name="Projects_Description" xml:space="preserve">
-    <value>اختر مجلد المشروع، فيمنحه DevServer ما يحتاجه من الحزم التي ثبّتها، وعنواناً خاصاً به.</value>
+    <value>أنشئ مشروعاً جديداً أو اختر مجلد مشروع، فيمنحه DevServer ما يحتاجه من الحزم التي ثبّتها، وعنواناً خاصاً به.</value>
   </data>
   <data name="Projects_Refresh" xml:space="preserve">
     <value>تحديث</value>
@@ -1878,7 +1878,7 @@
     <value>تعذّرت قراءة قائمة المشاريع. حاول مرة أخرى.</value>
   </data>
   <data name="Projects_Add_Heading" xml:space="preserve">
-    <value>إضافة مشروع</value>
+    <value>إضافة مشروع موجود لديك</value>
   </data>
   <data name="Projects_Field_Name" xml:space="preserve">
     <value>الاسم</value>
@@ -1899,13 +1899,13 @@
     <value>يُملأ تلقائياً لمشاريع Laravel وWordPress وPHP وNode.js والمواقع الثابتة. لغير ذلك اكتب اسماً قصيراً بأحرف لاتينية صغيرة وأرقام وشرطات، مثل "my-app".</value>
   </data>
   <data name="Projects_Register" xml:space="preserve">
-    <value>إضافة مشروع</value>
+    <value>إضافة مجلد</value>
   </data>
   <data name="Projects_RegisterFailed" xml:space="preserve">
     <value>تعذّرت إضافة المشروع.</value>
   </data>
   <data name="Projects_Empty" xml:space="preserve">
-    <value>لا توجد مشاريع بعد. أضف مجلداً للبدء.</value>
+    <value>لا توجد مشاريع بعد. أنشئ مشروعاً جديداً، أو أضف مجلداً موجوداً لديك.</value>
   </data>
   <data name="Projects_Field_Environment" xml:space="preserve">
     <value>البيئة</value>
@@ -2338,5 +2338,74 @@
   </data>
   <data name="Packages_Value_Extensions" xml:space="preserve">
     <value>الإضافات</value>
+  </data>
+  <data name="Problem_DeclarationDatabasesInvalid" xml:space="preserve">
+    <value>هذه الحزمة تصف قواعد بياناتها بشكل غير صحيح، لذلك لم يحمّلها DevServer.</value>
+  </data>
+  <data name="Problem_DatabaseNameUnusable" xml:space="preserve">
+    <value>يستطيع DevServer التعامل فقط مع قواعد البيانات التي تتكوّن أسماؤها من حروف إنجليزية وأرقام ومسافات و _ - $ .</value>
+  </data>
+  <data name="Problem_DatabaseProgramMissing" xml:space="preserve">
+    <value>أحد برامج خادم قواعد البيانات غير موجود. أصلح خادم قواعد البيانات ثم حاول مجدداً.</value>
+  </data>
+  <data name="Problem_DatabaseCommandFailed" xml:space="preserve">
+    <value>رفض خادم قواعد البيانات الطلب. جوابه موجود في سجل DevServer.</value>
+  </data>
+  <data name="Problem_DatabaseFileUnwritable" xml:space="preserve">
+    <value>تعذّر حفظ النسخة الاحتياطية. تحقق من المساحة الفارغة ومن مجلد النسخ.</value>
+  </data>
+  <data name="Problem_DatabaseFileUnreadable" xml:space="preserve">
+    <value>ملف النسخة الاحتياطية مفقود أو تالف.</value>
+  </data>
+  <data name="Problem_ProjectFolderTaken" xml:space="preserve">
+    <value>يوجد مجلد بهذا الاسم وفيه ملفات. اختر اسماً آخر أو مكاناً آخر.</value>
+  </data>
+  <data name="Problem_ProjectFolderNotCreated" xml:space="preserve">
+    <value>تعذّر إنشاء مجلد المشروع هناك. اختر مكاناً آخر.</value>
+  </data>
+  <data name="Problem_ProjectWorkFailed" xml:space="preserve">
+    <value>توقّف أحد البرامج التي تنشئ المشروع بسبب خطأ. رسائله الأخيرة موجودة في سجل DevServer.</value>
+  </data>
+  <data name="Problem_ProjectDownloadFailed" xml:space="preserve">
+    <value>تعذّر تنزيل ملفات المشروع. تحقق من الاتصال بالإنترنت وحاول مجدداً.</value>
+  </data>
+  <data name="Problem_ProjectSettingsNotWritten" xml:space="preserve">
+    <value>تعذّرت كتابة ملف إعدادات المشروع.</value>
+  </data>
+  <data name="NewProject_Open" xml:space="preserve">
+    <value>مشروع جديد</value>
+  </data>
+  <data name="NewProject_Heading" xml:space="preserve">
+    <value>مشروع جديد</value>
+  </data>
+  <data name="NewProject_Field_Parent" xml:space="preserve">
+    <value>مكان الإنشاء</value>
+  </data>
+  <data name="NewProject_Help" xml:space="preserve">
+    <value>ينشئ DevServer هنا مجلداً باسم المشروع، وقاعدة بيانات إن كان أحد خوادمها مثبّتاً، ثم يفتح الموقع عندما يجهز.</value>
+  </data>
+  <data name="NewProject_Browse_Title" xml:space="preserve">
+    <value>اختر مكان المشروع الجديد</value>
+  </data>
+  <data name="NewProject_Create" xml:space="preserve">
+    <value>إنشاء المشروع</value>
+  </data>
+  <data name="NewProject_Failed" xml:space="preserve">
+    <value>تعذّر إنشاء المشروع. لم يبقَ منه شيء.</value>
+  </data>
+  <data name="NewProject_NeedsPackages" xml:space="preserve">
+    <value>يحتاج مشروع {0} الجديد إلى ما هو غير مثبّت: {1}. ثبّته من صفحة الحزم ثم حاول مجدداً.</value>
+  </data>
+  <data name="NewProject_Stage_Preparing" xml:space="preserve">
+    <value>جارٍ التحضير…</value>
+  </data>
+  <data name="NewProject_Stage_Files" xml:space="preserve">
+    <value>جارٍ إحضار ملفات المشروع. قد يستغرق ذلك بضع دقائق…</value>
+  </data>
+  <data name="NewProject_Stage_Database" xml:space="preserve">
+    <value>جارٍ إنشاء قاعدة بياناته…</value>
+  </data>
+  <data name="NewProject_Stage_Finishing" xml:space="preserve">
+    <value>جارٍ إعداده…</value>
   </data>
 </root>
