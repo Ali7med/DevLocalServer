@@ -11,6 +11,11 @@
         CGIPassAuth On
     </Directory>
 
+    # A shared site is opened over https, and only the last step to here is not. Pages must know, or
+    # they link to http. Nothing but this computer can reach this server, so the header is believed.
+    # Said with what hands pages to PHP, because servers installed earlier load nothing else for it.
+    ProxyFCGISetEnvIf "%{HTTP:X-Forwarded-Proto} == 'https'" HTTPS on
+
     <FilesMatch "\.php$">
         SetHandler "proxy:fcgi://{runtimeAddress}/"
     </FilesMatch>

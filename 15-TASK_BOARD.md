@@ -419,6 +419,7 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-70** | **Projects also answer at .test** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-70 |
 | **CR-71** | **MongoDB, and Garnet for what uses Redis** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-71 |
 | **CR-72** | **What pages show with dump() is read in DevServer** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-72 |
+| **CR-73** | **A Project's site can be opened to others for a while** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-73 |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-64 |
 | **CR-62** | **PHP's extensions and Xdebug are switches** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-62 |
 | **CR-63** | **One page for the logs** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-63 |

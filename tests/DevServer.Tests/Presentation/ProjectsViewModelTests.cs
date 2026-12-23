@@ -51,7 +51,8 @@ public sealed class ProjectsViewModelTests
         FakeProjectCreator? creator = null,
         FakeFixes? fixes = null,
         FakeProjectBlueprints? blueprints = null,
-        FakeSiteNames? names = null) =>
+        FakeSiteNames? names = null,
+        FakeSharedSites? sharing = null) =>
         new(
             projects,
             environments ?? new FakeEnvironmentOperations(),
@@ -64,7 +65,7 @@ public sealed class ProjectsViewModelTests
                 creator ?? new FakeProjectCreator(), new FakeApplicationSettingsService(), new FakeDialogService(), fixes ?? new FakeFixes(), NullLogger<NewProjectViewModel>.Instance),
             new ImportViewModel(
                 new FakeProjectImporter(), new FakeApplicationSettingsService(), new FakeDialogService(), fixes ?? new FakeFixes(), NullLogger<ImportViewModel>.Instance),
-            fixes ?? new FakeFixes(), blueprints ?? new FakeProjectBlueprints(), names ?? new FakeSiteNames(), NullLogger<ProjectsViewModel>.Instance);
+            fixes ?? new FakeFixes(), blueprints ?? new FakeProjectBlueprints(), names ?? new FakeSiteNames(), sharing ?? new FakeSharedSites(), NullLogger<ProjectsViewModel>.Instance);
 
     [Fact]
     public async Task A_project_that_will_not_start_offers_what_would_fix_it()
@@ -146,6 +147,57 @@ public sealed class ProjectsViewModelTests
         await screen.SaveBlueprintCommand.ExecuteAsync(screen.Projects[0]);
         Assert.Equal(Strings.Projects_Blueprint_Saved, screen.Projects[0].Notice);
         Assert.False(screen.Projects[0].CanBuild);
+    }
+
+    [Fact]
+    public async Task A_site_is_shared_only_after_a_yes_and_shows_its_address_until_it_ends()
+    {
+        var project = SampleProject();
+        var projects = new FakeProjectOperations();
+        projects.With(project);
+        var sharing = new FakeSharedSites { IsReady = false };
+        var dialogs = new FakeDialogService { ConfirmResult = false };
+        var screen = Screen(projects, dialogs: dialogs, sharing: sharing);
+        SynchronizationContext.SetSynchronizationContext(null);
+        screen.Attach();
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        await screen.ShareCommand.ExecuteAsync(screen.Projects[0]);
+        Assert.Equal((0, false), (sharing.Asked, screen.Projects[0].IsShared));
+
+        dialogs.ConfirmResult = true;
+        await screen.ShareCommand.ExecuteAsync(screen.Projects[0]);
+        Assert.Equal("https://quiet-river.trycloudflare.com/", screen.Projects[0].SharedText);
+        Assert.False(screen.ShareCommand.CanExecute(screen.Projects[0]));
+
+        await screen.StopSharingCommand.ExecuteAsync(screen.Projects[0]);
+        Assert.False(screen.Projects[0].IsShared);
+        Assert.Empty(screen.StatusMessage);
+
+        // Lost by itself, which is said.
+        await screen.ShareCommand.ExecuteAsync(screen.Projects[0]);
+        sharing.End(project.Id);
+        Assert.False(screen.Projects[0].IsShared);
+        Assert.Contains(project.Name, screen.Projects[0].Failure, StringComparison.Ordinal);
+
+        screen.Detach();
+        Assert.False(sharing.IsWatched);
+    }
+
+    [Fact]
+    public async Task A_refused_share_says_why()
+    {
+        var project = SampleProject();
+        var projects = new FakeProjectOperations();
+        projects.With(project);
+        var sharing = new FakeSharedSites { Answer = OperationResult<Uri>.Failure(Problem.Error(ProblemCodes.ShareNotOpened, "share")) };
+        var screen = Screen(projects, dialogs: new FakeDialogService { ConfirmResult = true }, sharing: sharing);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        await screen.ShareCommand.ExecuteAsync(screen.Projects[0]);
+
+        Assert.Contains(Strings.Get("Problem_ShareNotOpened"), screen.Projects[0].Failure, StringComparison.Ordinal);
+        Assert.False(screen.Projects[0].IsSharing);
     }
 
     [Fact]

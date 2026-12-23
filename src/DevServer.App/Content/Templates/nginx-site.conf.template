@@ -11,6 +11,13 @@ server {
     # The same as PHP's own limit. nginx stops at 1 MB otherwise, which refuses most photographs.
     client_max_body_size  64m;
 
+    # A shared site is opened over https, and only the last step to here is not. Pages must know, or
+    # they link to http. Nothing but this computer can reach this server, so the header is believed.
+    set $visited "";
+    if ($http_x_forwarded_proto = "https") {
+        set $visited "on";
+    }
+
     location / {
         try_files $uri $uri/ /index.php?$query_string;
     }
@@ -25,5 +32,6 @@ server {
         fastcgi_index   index.php;
         include         "{root}/conf/fastcgi_params";
         fastcgi_param   SCRIPT_FILENAME  $document_root$fastcgi_script_name;
+        fastcgi_param   HTTPS            $visited if_not_empty;
     }
 }

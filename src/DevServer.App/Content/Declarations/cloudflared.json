@@ -1,0 +1,78 @@
+{
+  "id": "cloudflared",
+  "name": "Cloudflare Tunnel",
+  "type": "DevelopmentTool",
+  "placement": "Shared",
+  "descriptionCode": "PackageDescription_Cloudflared",
+  "revision": "1",
+  "versions": [
+    {
+      "version": "2026.12.2",
+      "source": "https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-windows-amd64.exe",
+      "reference": "cloudflared/2026.12.2"
+    }
+  ],
+  "updates": {
+    "lists": [
+      "https://api.github.com/repos/cloudflare/cloudflared/releases?per_page=5"
+    ],
+    "pattern": "\"name\":\\s*\"cloudflared-windows-amd64\\.exe\".{0,3000}?\"digest\":\\s*\"sha256:(?<sha256>[0-9a-f]{64})\".{0,3000}?/releases/download/(?<version>\\d+\\.\\d+\\.\\d+)/cloudflared-windows-amd64\\.exe",
+    "line": 1,
+    "source": "https://github.com/cloudflare/cloudflared/releases/download/{version}/cloudflared-windows-amd64.exe"
+  },
+  "discovery": {},
+  "tunnel": {
+    "executable": "cloudflared.exe",
+    "arguments": [
+      "tunnel",
+      "--config",
+      "{root}/devserver.yml",
+      "--no-autoupdate",
+      "--url",
+      "{address}",
+      "--metrics",
+      "{control}"
+    ],
+    "namePath": "/quicktunnel",
+    "namePattern": "\"hostname\":\\s*\"([a-z0-9-]+\\.trycloudflare\\.com)\"",
+    "readyPath": "/ready"
+  },
+  "operations": {
+    "install": [
+      {
+        "kind": "placeArtifact",
+        "target": "cloudflared.exe"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "cloudflared.yml.template",
+        "target": "{root}/devserver.yml",
+        "values": {}
+      }
+    ],
+    "update": [
+      {
+        "kind": "placeArtifact",
+        "target": "cloudflared.exe"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "cloudflared.yml.template",
+        "target": "{root}/devserver.yml",
+        "values": {}
+      }
+    ],
+    "repair": [
+      {
+        "kind": "placeArtifact",
+        "target": "cloudflared.exe"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "cloudflared.yml.template",
+        "target": "{root}/devserver.yml",
+        "values": {}
+      }
+    ]
+  }
+}

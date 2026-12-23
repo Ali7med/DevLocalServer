@@ -69,6 +69,9 @@ public sealed partial class ProjectListItem : ObservableObject
     private bool isBuilding;
 
     [ObservableProperty]
+    private bool isSharing;
+
+    [ObservableProperty]
     private string assignedEnvironmentName = string.Empty;
 
     [ObservableProperty]
@@ -88,6 +91,16 @@ public sealed partial class ProjectListItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(AddressText))]
     [NotifyPropertyChangedFor(nameof(HasAddress))]
     private Uri? address;
+
+    /// <summary>Where others open it while it is shared, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SharedText))]
+    [NotifyPropertyChangedFor(nameof(IsShared))]
+    private Uri? sharedAddress;
+
+    public string SharedText => SharedAddress?.AbsoluteUri ?? string.Empty;
+
+    public bool IsShared => SharedAddress is not null;
 
     public string AddressText => Address?.AbsoluteUri ?? string.Empty;
 

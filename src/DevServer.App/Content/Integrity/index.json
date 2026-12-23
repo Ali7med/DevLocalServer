@@ -311,6 +311,13 @@
       "status": "published",
       "hash": "b5cf517ac4d3a0be0bcaebdce42fb6e9d2add8deed9b4806030d42a7b662ec41",
       "publishedBy": "https://api.github.com/repos/mongodb/mongo-php-driver/releases/tags/2.6.0"
+    },
+    {
+      "reference": "cloudflared/2026.12.2",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264",
+      "publishedBy": "https://api.github.com/repos/cloudflare/cloudflared/releases/tags/2026.12.2"
     }
   ]
 }

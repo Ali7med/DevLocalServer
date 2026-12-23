@@ -31,4 +31,10 @@ public interface IProjectSites
 
     /// <summary>Where each Project is served. A Project without a site is absent.</summary>
     Task<IReadOnlyDictionary<ProjectId, Uri>> AddressesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Where the Project's web server listens on this computer, or null for a Project without one. It is
+    /// the server's own address: which site answers there depends on the name that is asked for.
+    /// </summary>
+    Task<Uri?> OriginAsync(ProjectId projectId, CancellationToken cancellationToken = default);
 }

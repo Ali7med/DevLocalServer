@@ -127,7 +127,7 @@ application.
 
 ### Later — kept, not dropped
 
-Tunnels, Python/Go/Ruby, full template system, Windows context menu, portable mode. The owner
+Tunnels (**done 2026-12-23**, CR-73), Python/Go/Ruby, full template system, Windows context menu, portable mode. The owner
 kept the first three in decisions 10 and 11, the context menu is in `21` phase 4, and portable
 mode is open under decision 4. None of them decides whether someone switches, so none delays Phases 0 to 2. Redis was
 answered with Garnet on 2026-12-23 (CR-71). Apache left that list on 2026-12-22 (CR-41).

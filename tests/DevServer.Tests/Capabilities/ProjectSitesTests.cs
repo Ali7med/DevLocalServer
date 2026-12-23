@@ -20,10 +20,11 @@ public sealed class ProjectSitesTests
     private readonly FakeWebTools _tools = new();
     private readonly FakeApplicationSettingsService _application = new();
     private readonly FakeHostNames _names = new();
+    private readonly PublicNames _public = new();
 
     private ProjectSites Sites() => new(
         _projects, _settings, _environments, _installed, _configuration,
-        new WebServerDeclares(), new PortValueIsTheEndpoint(), _publisher, _publisher, _tools, _tools, _application, _names);
+        new WebServerDeclares(), new PortValueIsTheEndpoint(), _publisher, _publisher, _tools, _tools, _application, _names, _public);
 
     [Fact]
     public async Task Projects_on_one_web_server_each_get_the_runtime_of_their_environment()
@@ -79,6 +80,28 @@ public sealed class ProjectSitesTests
         await names.TurnOffAsync();
         Assert.Empty(_names.Known);
         Assert.All((await Sites().AddressesAsync()).Values, address => Assert.EndsWith(".localhost", address.Host));
+    }
+
+    [Fact]
+    public async Task A_shared_site_answers_to_its_public_name_too_and_no_other_does()
+    {
+        await InstallAsync("web", "1.0", "8081");
+        _environments.With("same", "Same", ("web", "1.0"));
+        var shop = await AddAsync("shop", "same");
+        await AddAsync("blog", "same");
+        _public.Set(shop.Id, "quiet-river.trycloudflare.com");
+
+        await Sites().PrepareAsync(await SubjectAsync("web"), running: false);
+        Assert.Equal(["quiet-river.trycloudflare.com"], _publisher.Sites.Single(site => site.ProjectName == "shop").Aliases);
+        Assert.Empty(_publisher.Sites.Single(site => site.ProjectName == "blog").Aliases);
+
+        // Its own address stays what it is.
+        Assert.Equal("shop.localhost", (await Sites().AddressesAsync())[shop.Id].Host);
+        Assert.Equal(new Uri("http://127.0.0.1:8081/"), await Sites().OriginAsync(shop.Id));
+
+        _public.Remove(shop.Id);
+        await Sites().PrepareAsync(await SubjectAsync("web"), running: false);
+        Assert.All(_publisher.Sites, site => Assert.Empty(site.Aliases));
     }
 
     [Fact]

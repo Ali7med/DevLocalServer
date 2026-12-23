@@ -84,6 +84,7 @@ public static class PackagesServiceRegistration
         // CR-63. Which logs a Package writes.
         services.TryAddSingleton<IDeclaredLogSource, DeclaredLogSource>();
         services.TryAddSingleton<IDeclaredDumpSource, DeclaredDumpSource>();
+        services.TryAddSingleton<IDeclaredTunnelSource, DeclaredTunnelSource>();
 
         // CR-53. How a web server serves one site per Project.
         services.TryAddSingleton<IDeclaredSiteSource, DeclaredSiteSource>();

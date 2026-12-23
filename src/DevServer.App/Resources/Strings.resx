@@ -2914,4 +2914,54 @@
   <data name="Dumps_OpenFailed" xml:space="preserve">
     <value>{0} could not be opened.</value>
   </data>
+  <data name="Problem_DeclarationTunnelInvalid" xml:space="preserve">
+    <value>A package definition describes its tunnel incompletely.</value>
+  </data>
+  <data name="Problem_ShareNotOpened" xml:space="preserve">
+    <value>Cloudflare gave no public address. Check the internet connection and try again.</value>
+  </data>
+  <data name="Problem_ShareNoSite" xml:space="preserve">
+    <value>This project has no web server, so there is no site to share. Choose an environment that has one.</value>
+  </data>
+  <data name="PackageDescription_Cloudflared" xml:space="preserve">
+    <value>Gives a project's site a public address for a while, so somebody else can open it. By Cloudflare, no account needed.</value>
+  </data>
+  <data name="Projects_Share" xml:space="preserve">
+    <value>Share on the internet</value>
+  </data>
+  <data name="Projects_Share_Confirm_Title" xml:space="preserve">
+    <value>Share {0} on the internet?</value>
+  </data>
+  <data name="Projects_Share_Confirm_Message" xml:space="preserve">
+    <value>Anyone who has the address can open the site, until you stop sharing or close DevServer. If a page shows an error, visitors see it too.
+
+The address comes from Cloudflare and their terms of use apply:
+cloudflare.com/website-terms</value>
+  </data>
+  <data name="Projects_Share_Confirm_Download" xml:space="preserve">
+    <value>
+
+Cloudflare's program is downloaded first, about 55 MB.</value>
+  </data>
+  <data name="Projects_Share_Opening" xml:space="preserve">
+    <value>Getting a public address</value>
+  </data>
+  <data name="Projects_Share_Failed" xml:space="preserve">
+    <value>The site was not shared.</value>
+  </data>
+  <data name="Projects_Share_Now" xml:space="preserve">
+    <value>Open to everyone who has this address</value>
+  </data>
+  <data name="Projects_Share_Hint" xml:space="preserve">
+    <value>A new address can take a minute to work everywhere.</value>
+  </data>
+  <data name="Projects_Share_Copy" xml:space="preserve">
+    <value>Copy the address</value>
+  </data>
+  <data name="Projects_Share_Stop" xml:space="preserve">
+    <value>Stop sharing</value>
+  </data>
+  <data name="Projects_Share_Ended" xml:space="preserve">
+    <value>The connection to Cloudflare ended, so {0} is not shared any more.</value>
+  </data>
 </root>

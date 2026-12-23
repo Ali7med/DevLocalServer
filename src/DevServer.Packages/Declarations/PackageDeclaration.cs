@@ -124,6 +124,9 @@ public sealed record PackageDeclaration
     /// <summary>The parts its settings file turns on one by one, or null.</summary>
     public ModulesDeclaration? Modules { get; init; }
 
+    /// <summary>How it gives a local site a public address, when that is what it is for (CR-73).</summary>
+    public TunnelDeclaration? Tunnel { get; init; }
+
     /// <summary>How its pages send what they show with dump(), when it can (CR-72).</summary>
     public DumpsDeclaration? Dumps { get; init; }
 

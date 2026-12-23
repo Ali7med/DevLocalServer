@@ -685,4 +685,17 @@ public static class Strings
     public static string Dumps_LoadFailed => Get(nameof(Dumps_LoadFailed));
     public static string Dumps_CopyFailed => Get(nameof(Dumps_CopyFailed));
     public static string Dumps_OpenFailed => Get(nameof(Dumps_OpenFailed));
+
+    public static string PackageDescription_Cloudflared => Get(nameof(PackageDescription_Cloudflared));
+    public static string Projects_Share => Get(nameof(Projects_Share));
+    public static string Projects_Share_Confirm_Title => Get(nameof(Projects_Share_Confirm_Title));
+    public static string Projects_Share_Confirm_Message => Get(nameof(Projects_Share_Confirm_Message));
+    public static string Projects_Share_Confirm_Download => Get(nameof(Projects_Share_Confirm_Download));
+    public static string Projects_Share_Opening => Get(nameof(Projects_Share_Opening));
+    public static string Projects_Share_Failed => Get(nameof(Projects_Share_Failed));
+    public static string Projects_Share_Now => Get(nameof(Projects_Share_Now));
+    public static string Projects_Share_Hint => Get(nameof(Projects_Share_Hint));
+    public static string Projects_Share_Copy => Get(nameof(Projects_Share_Copy));
+    public static string Projects_Share_Stop => Get(nameof(Projects_Share_Stop));
+    public static string Projects_Share_Ended => Get(nameof(Projects_Share_Ended));
 }

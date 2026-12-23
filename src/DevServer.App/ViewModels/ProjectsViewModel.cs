@@ -53,6 +53,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
     private readonly IFixes _fixes;
     private readonly IProjectBlueprints _blueprints;
     private readonly ISiteNames _names;
+    private readonly ISharedSites _sharing;
+    private SynchronizationContext? _screen;
     private readonly ILogger<ProjectsViewModel> _log;
 
     public ProjectsViewModel(
@@ -68,6 +70,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         IFixes fixes,
         IProjectBlueprints blueprints,
         ISiteNames names,
+        ISharedSites sharing,
         ILogger<ProjectsViewModel> log)
     {
         _projects = projects;
@@ -80,6 +83,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         _fixes = fixes;
         _blueprints = blueprints;
         _names = names;
+        _sharing = sharing;
         _log = log;
 
         New = newProject;
@@ -117,6 +121,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     [NotifyCanExecuteChangedFor(nameof(BuildCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveBlueprintCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShareCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StopSharingCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
@@ -135,6 +141,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     [NotifyCanExecuteChangedFor(nameof(BuildCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveBlueprintCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShareCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StopSharingCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
@@ -215,6 +223,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     [NotifyCanExecuteChangedFor(nameof(BuildCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveBlueprintCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShareCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StopSharingCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
@@ -337,6 +347,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
                 // has open and loses nothing half typed.
                 var item = Projects.FirstOrDefault(row => row.Shows(project)) ?? new ProjectListItem(project);
                 item.Address = addresses.GetValueOrDefault(project.Id);
+                item.SharedAddress = _sharing.Shared.GetValueOrDefault(project.Id);
                 item.ForgetVerification();
 
                 var status = await _projects.StatusAsync(project.Id, cancellationToken).ConfigureAwait(true);
@@ -1012,7 +1023,14 @@ public sealed partial class ProjectsViewModel : ObservableObject
         ControlAsync(
             item,
             Strings.Services_Stopping,
-            (id, token) => _projects.StopAsync(id, token),
+            async (id, token) =>
+            {
+                var stopped = await _projects.StopAsync(id, token).ConfigureAwait(true);
+
+                // An address that leads to nothing looks broken to whoever was given it.
+                await _sharing.StopAsync(id, CancellationToken.None).ConfigureAwait(true);
+                return stopped;
+            },
             Strings.Projects_StopFailed,
             cancellationToken);
 
@@ -1049,6 +1067,152 @@ public sealed partial class ProjectsViewModel : ObservableObject
         {
             StatusMessage = OperationText.Describe(written, Strings.Projects_Blueprint_SaveFailed);
         }
+    }
+
+    private bool CanShare(ProjectListItem? item) => IsIdle && (item ?? Selected) is { IsShared: false };
+
+    private bool CanStopSharing(ProjectListItem? item) => IsIdle && (item ?? Selected) is { IsShared: true };
+
+    /// <summary>
+    /// Gives the site a public address. Asked every time: it is the one thing here that lets somebody
+    /// else in.
+    /// </summary>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanShare))]
+    private async Task ShareAsync(ProjectListItem? item, CancellationToken cancellationToken)
+    {
+        if ((item ?? Selected) is not { } project)
+        {
+            return;
+        }
+
+        var message = Strings.Projects_Share_Confirm_Message;
+
+        if (!await _sharing.IsReadyAsync(cancellationToken).ConfigureAwait(true))
+        {
+            message += Strings.Projects_Share_Confirm_Download;
+        }
+
+        if (!_dialogs.Confirm(Strings.Format(nameof(Strings.Projects_Share_Confirm_Title), project.Name), message))
+        {
+            return;
+        }
+
+        OperationResult<Uri>? result = null;
+        IsBusy = true;
+        About(project.Id);
+        project.IsSharing = true;
+
+        try
+        {
+            using var showing = project.Showing(Strings.Projects_Share_Opening);
+            result = await _sharing
+                .ShareAsync(project.Id, new Progress<InstallProgress>(progress => project.Status = Fixes.Describe(progress)), cancellationToken)
+                .ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "{Project} could not be shared", project.Id.Value);
+        }
+        finally
+        {
+            project.IsSharing = false;
+            IsBusy = false;
+        }
+
+        // Sharing starts a Project that was stopped.
+        await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+
+        if (result is not { IsSuccess: true } && result is not { IsCancelled: true } && !cancellationToken.IsCancellationRequested)
+        {
+            _subject = project.Id;
+            StatusMessage = result is null ? Strings.Projects_Share_Failed : OperationText.Describe(result, Strings.Projects_Share_Failed);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanStopSharing))]
+    private async Task StopSharingAsync(ProjectListItem? item)
+    {
+        if ((item ?? Selected) is not { } project)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        About(project.Id);
+
+        try
+        {
+            await _sharing.StopAsync(project.Id).ConfigureAwait(true);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void CopySharedAddress(ProjectListItem? item)
+    {
+        if (item is { IsShared: true })
+        {
+            _dialogs.Copy(item.SharedText);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenSharedAddress(ProjectListItem? item)
+    {
+        if (item?.SharedAddress is { } address)
+        {
+            _dialogs.OpenPage(address);
+        }
+    }
+
+    /// <summary>While the page is on the screen: a connection can end by itself.</summary>
+    public void Attach()
+    {
+        _screen = SynchronizationContext.Current;
+        _sharing.Changed += OnSharingChanged;
+        ShowShared();
+    }
+
+    public void Detach() => _sharing.Changed -= OnSharingChanged;
+
+    private void OnSharingChanged(object? sender, EventArgs e)
+    {
+        if (_screen is { } screen)
+        {
+            screen.Post(_ => ShowShared(), null);
+        }
+        else
+        {
+            ShowShared();
+        }
+    }
+
+    private void ShowShared()
+    {
+        var shared = _sharing.Shared;
+
+        foreach (var project in Projects)
+        {
+            var address = shared.GetValueOrDefault(project.Id);
+
+            if (project.IsShared && address is null && IsIdle)
+            {
+                // Nobody asked for this end.
+                _subject = project.Id;
+                StatusMessage = Strings.Format(nameof(Strings.Projects_Share_Ended), project.Name);
+            }
+
+            project.SharedAddress = address;
+        }
+
+        ShareCommand.NotifyCanExecuteChanged();
+        StopSharingCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanBuildFrom(ProjectListItem? item) => IsIdle && item is { CanBuild: true };

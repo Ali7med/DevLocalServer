@@ -14,7 +14,7 @@ internal sealed class FakeDialogService : IDialogService
     public IReadOnlyList<(string Title, string Message)> Errors => _errors;
 
     /// <summary>What <see cref="Confirm"/> returns. Defaults to declining, per C23.</summary>
-    public bool ConfirmResult { get; init; }
+    public bool ConfirmResult { get; set; }
 
     /// <summary>What <see cref="PickFolder"/> returns. <see langword="null"/> means the user closed it.</summary>
     public string? PickedFolder { get; init; }

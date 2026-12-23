@@ -125,6 +125,20 @@ public static class DeclarationValidator
         ValidateModules(declaration, component, problems);
         ValidateDatabases(declaration.Databases, component, problems);
 
+        if (declaration.Tunnel is { } tunnel)
+        {
+            RequireRelative(tunnel.Executable, component, problems);
+            RequireContainedPath(tunnel.Executable, component, problems);
+
+            // The name goes into a web server's settings, so a pattern has to say what one looks like.
+            if (!tunnel.Arguments.Any(argument => argument.Contains(DeclaredTunnel.AddressPlaceholder, StringComparison.Ordinal)) ||
+                !tunnel.Arguments.Any(argument => argument.Contains(DeclaredTunnel.ControlPlaceholder, StringComparison.Ordinal)) ||
+                !tunnel.NamePath.StartsWith('/') || !tunnel.ReadyPath.StartsWith('/') || !Names(tunnel.NamePattern, "1"))
+            {
+                problems.Add(Problem.Error(ProblemCodes.DeclarationTunnelInvalid, component));
+            }
+        }
+
         foreach (var file in declaration.Dumps is { } dumps ? new[] { dumps.Script, dumps.Watch } : [])
         {
             if (!file.StartsWith(DeclaredSiteSource.RootPrefix, StringComparison.Ordinal))

@@ -607,6 +607,11 @@ called `sha256` or `sha512`, whichever the provider publishes.
 `dumps` names two files inside the installation (`14` CR-72): `script`, which the Package reads before every page and
 which is there once it can send what `dump()` shows, and `watch`, where it looks whether anybody listens.
 
+`tunnel` describes a program that gives a local site a public address (`14` CR-73): its `executable` and
+`arguments`, where `{address}` is the site and `{control}` a place on this computer to ask it, then `namePath`
+with `namePattern` for the public name, and `readyPath`, which answers with success once visitors get through.
+The pattern is what keeps anything but a name out of a web server's settings.
+
 ## 3.12 Databases
 
 `databases` says how to work with what is inside a database server (`14` CR-65). `user` is the account of a

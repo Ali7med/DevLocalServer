@@ -2836,4 +2836,54 @@
   <data name="Dumps_OpenFailed" xml:space="preserve">
     <value>تعذّر فتح {0}.</value>
   </data>
+  <data name="Problem_DeclarationTunnelInvalid" xml:space="preserve">
+    <value>يصف تعريف حزمة نفقه بشكل ناقص.</value>
+  </data>
+  <data name="Problem_ShareNotOpened" xml:space="preserve">
+    <value>لم تعطِ Cloudflare عنواناً عاماً. تحقق من اتصال الإنترنت وحاول مرة أخرى.</value>
+  </data>
+  <data name="Problem_ShareNoSite" xml:space="preserve">
+    <value>هذا المشروع بلا خادم ويب، فلا يوجد موقع لمشاركته. اختر بيئة فيها خادم ويب.</value>
+  </data>
+  <data name="PackageDescription_Cloudflared" xml:space="preserve">
+    <value>يعطي موقع المشروع عنواناً عاماً لفترة، ليتمكن شخص آخر من فتحه. من Cloudflare، بدون حساب.</value>
+  </data>
+  <data name="Projects_Share" xml:space="preserve">
+    <value>مشاركة على الإنترنت</value>
+  </data>
+  <data name="Projects_Share_Confirm_Title" xml:space="preserve">
+    <value>هل تريد مشاركة {0} على الإنترنت؟</value>
+  </data>
+  <data name="Projects_Share_Confirm_Message" xml:space="preserve">
+    <value>يستطيع كل من لديه العنوان فتح الموقع، إلى أن توقف المشاركة أو تغلق DevServer. وإذا ظهر خطأ في صفحة فسيراه الزوار أيضاً.
+
+العنوان من Cloudflare وتسري شروط استخدامها:
+cloudflare.com/website-terms</value>
+  </data>
+  <data name="Projects_Share_Confirm_Download" xml:space="preserve">
+    <value>
+
+يُنزَّل برنامج Cloudflare أولاً، حوالي 55 ميغابايت.</value>
+  </data>
+  <data name="Projects_Share_Opening" xml:space="preserve">
+    <value>جارٍ الحصول على عنوان عام</value>
+  </data>
+  <data name="Projects_Share_Failed" xml:space="preserve">
+    <value>لم تتم مشاركة الموقع.</value>
+  </data>
+  <data name="Projects_Share_Now" xml:space="preserve">
+    <value>مفتوح لكل من لديه هذا العنوان</value>
+  </data>
+  <data name="Projects_Share_Hint" xml:space="preserve">
+    <value>قد يحتاج العنوان الجديد دقيقة ليعمل في كل مكان.</value>
+  </data>
+  <data name="Projects_Share_Copy" xml:space="preserve">
+    <value>نسخ العنوان</value>
+  </data>
+  <data name="Projects_Share_Stop" xml:space="preserve">
+    <value>إيقاف المشاركة</value>
+  </data>
+  <data name="Projects_Share_Ended" xml:space="preserve">
+    <value>انقطع الاتصال مع Cloudflare، فلم يعد {0} مشاركاً.</value>
+  </data>
 </root>

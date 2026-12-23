@@ -15,6 +15,10 @@ internal sealed class FakeProjectSites : IProjectSites
 
     public bool IsServed { get; set; } = true;
 
+    public Uri? Origin { get; set; } = new("http://127.0.0.1:80/");
+
+    public Task<Uri?> OriginAsync(ProjectId projectId, CancellationToken cancellationToken = default) => Task.FromResult(Origin);
+
     public Task<bool> IsServedAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
         Task.FromResult(IsServed);
 

@@ -93,6 +93,26 @@
                             CommandParameter="{Binding}"
                             Style="{StaticResource SecondaryButton}"
                             Margin="{StaticResource Space.WrapItemGap}"/>
+                    <Button Content="{x:Static res:Strings.Projects_Share}"
+                            pres:Glyph.Data="{StaticResource Icon.Share}"
+                            Command="{Binding DataContext.ShareCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Margin="{StaticResource Space.WrapItemGap}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding HasAddress}" Value="True"/>
+                                            <Condition Binding="{Binding IsShared}" Value="False"/>
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                 </WrapPanel>
 
                 <TextBlock Text="{Binding Location, Mode=OneTime}"
@@ -408,6 +428,73 @@
                             </Button.Style>
                         </Button>
                     </StackPanel>
+
+                    <Button Content="{x:Static res:Strings.Common_Cancel}"
+                            Command="{Binding DataContext.ShareCancelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            HorizontalAlignment="Left"
+                            Margin="{StaticResource Space.StackGap}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SubtleButton}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSharing}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <!--
+                        Open to everybody (CR-73). On the row and not in what opens under it, because it
+                        is the one state here that must not be forgotten.
+                    -->
+                    <Border Padding="{StaticResource Space.M}" Margin="{StaticResource Space.ItemGap}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+                                <Setter Property="BorderThickness" Value="1"/>
+                                <Setter Property="CornerRadius" Value="{StaticResource Radius.Control}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsShared}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel>
+                            <TextBlock Text="{x:Static res:Strings.Projects_Share_Now}"
+                                       Style="{StaticResource BodyText}"
+                                       TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                            <Button Content="{Binding SharedText}"
+                                    Command="{Binding DataContext.OpenSharedAddressCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}"
+                                    Style="{StaticResource LinkButton}"
+                                    FlowDirection="LeftToRight"
+                                    HorizontalAlignment="Left"
+                                    Margin="{StaticResource Space.TightGap}"/>
+                            <TextBlock Text="{x:Static res:Strings.Projects_Share_Hint}"
+                                       Style="{StaticResource CaptionText}"
+                                       Margin="{StaticResource Space.TightGap}"/>
+                            <WrapPanel Margin="{StaticResource Space.StackGap}">
+                                <Button Content="{x:Static res:Strings.Projects_Share_Copy}"
+                                        pres:Glyph.Data="{StaticResource Icon.Copy}"
+                                        Command="{Binding DataContext.CopySharedAddressCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Margin="{StaticResource Space.WrapItemGap}"/>
+                                <Button Content="{x:Static res:Strings.Projects_Share_Stop}"
+                                        pres:Glyph.Data="{StaticResource Icon.Stop}"
+                                        Command="{Binding DataContext.StopSharingCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Margin="{StaticResource Space.WrapItemGap}"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
 
                     <ContentControl Content="{Binding}" Focusable="False">
                         <ContentControl.Style>

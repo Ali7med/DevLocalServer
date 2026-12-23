@@ -15,11 +15,19 @@ public partial class ProjectsView : UserControl
         // starting anything, so there is no reason to withhold it behind a manual refresh.
         Loaded += (_, _) =>
         {
-            if (DataContext is ProjectsViewModel viewModel &&
-                viewModel.LoadCommand.CanExecute(null))
+            if (DataContext is not ProjectsViewModel viewModel)
+            {
+                return;
+            }
+
+            viewModel.Attach();
+
+            if (viewModel.LoadCommand.CanExecute(null))
             {
                 viewModel.LoadCommand.Execute(null);
             }
         };
+
+        Unloaded += (_, _) => (DataContext as ProjectsViewModel)?.Detach();
     }
 }

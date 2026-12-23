@@ -1968,6 +1968,15 @@ public static class ProblemCodes
     /// <summary>What pages show with dump() cannot be caught, because no port could be opened (CR-72).</summary>
     public const string DumpsNotListening = "dumps.not_listening";
 
+    /// <summary>A declaration describes its tunnel incompletely (CR-73).</summary>
+    public const string DeclarationTunnelInvalid = "declaration.tunnel_invalid";
+
+    /// <summary>The program that shares a site gave no public address, or lost it at once (CR-73).</summary>
+    public const string ShareNotOpened = "share.not_opened";
+
+    /// <summary>A Project without a web server has no site to share (CR-73).</summary>
+    public const string ShareNoSite = "share.no_site";
+
     /// <summary>No installed web server can serve this page.</summary>
     public const string WebToolServerMissing = "web_tool.server_missing";
 

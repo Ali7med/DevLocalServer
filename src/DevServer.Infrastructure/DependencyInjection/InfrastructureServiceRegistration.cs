@@ -109,6 +109,7 @@ public static class InfrastructureServiceRegistration
         services.TryAddSingleton<IUserSettingsFiles, UserSettingsFiles>();
         services.TryAddSingleton<IPackageModules, InstalledModules>();
         services.TryAddSingleton<ILogFiles, Logging.LogFiles>();
+        services.TryAddSingleton<ITunnels, Sharing.Tunnels>();
         services.TryAddSingleton<IDumpListener, Debugging.DumpListener>();
 
 

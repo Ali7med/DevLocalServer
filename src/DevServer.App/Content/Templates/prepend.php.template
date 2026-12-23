@@ -2,8 +2,21 @@
 
 // Written by DevServer. Repair writes it again, so nothing you change here is kept.
 //
-// PHP reads this before every page. While DevServer's Dumps page is catching, dump() and dd() are
-// sent there instead of into the page. The rest of the time this file does nothing.
+// PHP reads this before every page. It does something at two times only:
+//   - While a WordPress site is shared, it tells WordPress the public address. WordPress keeps its own
+//     address in its database and sends every visitor there: to a name only this computer knows.
+//   - While DevServer's Dumps page is catching, dump() and dd() are sent there instead of into the page.
+
+if (PHP_SAPI !== 'cli' && preg_match('/^[a-z0-9-]+\.trycloudflare\.com$/', $_SERVER['HTTP_HOST'] ?? '')) {
+    $devserverSettings = ($_SERVER['DOCUMENT_ROOT'] ?? '') . '/wp-config.php';
+
+    if (is_file($devserverSettings) && !str_contains((string) file_get_contents($devserverSettings), 'WP_HOME')) {
+        define('WP_HOME', 'https://' . $_SERVER['HTTP_HOST']);
+        define('WP_SITEURL', WP_HOME);
+    }
+
+    unset($devserverSettings);
+}
 
 if (PHP_SAPI !== 'cli' && is_file(__DIR__ . '/devserver-dumps.json') && !function_exists('dump') && !function_exists('dd')) {
     final class DevServerDumps

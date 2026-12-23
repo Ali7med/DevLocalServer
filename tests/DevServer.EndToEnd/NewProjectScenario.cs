@@ -91,6 +91,30 @@ internal sealed class NewProjectScenario(RunPaths paths, ProcessGroup processes,
         await CheckPageAsync("the new Laravel project", made.Project, "Laravel", cancellationToken);
         _report.Check("Laravel made its tables there", await HasContentAsync(server, made.Database!, "migrations", cancellationToken), made.Database!);
         await CheckDumpsAsync(made.Project, cancellationToken);
+        await CheckVisitedAsync("a visitor of the shared Laravel project gets links that work", made.Project, "links", "/products", cancellationToken);
+    }
+
+    /// <summary>
+    /// The project as somebody elsewhere opens it (CR-73): under a public name, and over https up to here.
+    /// Its links have to lead there and not to a name only this computer knows.
+    /// </summary>
+    private async Task CheckVisitedAsync(string name, Project project, string path, string expected, CancellationToken cancellationToken)
+    {
+        const string Public = "e2e-quiet-river.trycloudflare.com";
+        var names = _services.GetRequiredService<IPublicNames>();
+        names.Set(project.Id, Public);
+        await Projects.StartAsync(project.Id, cancellationToken);
+        var origin = await _services.GetRequiredService<IProjectSites>().OriginAsync(project.Id, cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(origin!, path));
+        request.Headers.Host = Public;
+        request.Headers.Add("X-Forwarded-Proto", "https");
+        using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(60) };
+        using var answer = await client.SendAsync(request, cancellationToken);
+        var body = await answer.Content.ReadAsStringAsync(cancellationToken);
+        _report.Check(name, answer.StatusCode == HttpStatusCode.OK && body.Contains($"https://{Public}{expected}", StringComparison.Ordinal),
+            $"{(int)answer.StatusCode} {answer.Headers.Location} {string.Join(" ", System.Text.RegularExpressions.Regex.Matches(body, "https?://[a-z0-9.-]+").Select(match => match.Value).Distinct().Take(6))}");
+        names.Remove(project.Id);
+        await Projects.StartAsync(project.Id, cancellationToken);
     }
 
     /// <summary>
@@ -115,6 +139,7 @@ internal sealed class NewProjectScenario(RunPaths paths, ProcessGroup processes,
                 return view('look', ['cities' => ['Basra']]);
             });
             Route::get('/stop', fn () => dd(now()));
+            Route::get('/links', fn () => url('/products'));
             """, cancellationToken);
         var lines = await File.ReadAllLinesAsync(routes, cancellationToken);
         var first = Array.FindIndex(lines, line => line.Contains("dump(new", StringComparison.Ordinal)) + 1;
@@ -161,6 +186,8 @@ internal sealed class NewProjectScenario(RunPaths paths, ProcessGroup processes,
             }),
             cancellationToken);
         await CheckPageAsync("the finished WordPress site", made.Project, "wp-content", cancellationToken);
+        await CheckVisitedAsync("a visitor of the shared WordPress site gets links that work", made.Project, "", "/wp-", cancellationToken);
+        await CheckPageAsync("and at home it is as before", made.Project, "wp-content", cancellationToken);
         _report.Check("WordPress made its tables there", await HasContentAsync(server, made.Database!, "wp_posts", cancellationToken), made.Database!);
     }
 

@@ -4541,3 +4541,20 @@ shows its values itself. In a new Laravel project the line named is the user's o
 collection and for a query, and `@dump` names the Blade view. WordPress is made and answers while it is on.
 
 **Not proven:** the page in the application's own window. It was drawn in both languages and looked at.
+
+---
+
+# 2026-12-23 — a Project's site can be opened to others
+
+**Decision:** CR-73 · **Suite:** 2296/2296, 0 warnings
+
+**Proven with real programs** (`--share`, 29 checks, and `--new mysql`): Cloudflare's program installs, and knows
+every option it is given. Through nginx and Apache a visitor under the public name sees that site alone, the
+page knows it is visited over https, and after the end the name leads to no Project. A connection that is lost is
+noticed. A new Laravel project and a new WordPress site give a visitor links under the public name.
+
+**Found by it:** the name stayed in the web server's settings after sharing ended, because a site served under a
+name it no longer has does not count as running. It is now asked before the name is taken away.
+
+**Not proven:** Cloudflare's own servers. A small program stood in for them, because a real run opens this
+computer to the internet and accepts Cloudflare's terms, and both are the user's to decide.

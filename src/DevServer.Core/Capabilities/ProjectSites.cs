@@ -30,6 +30,7 @@ public sealed class ProjectSites : IProjectSites
     private readonly IWebToolSites _toolSites;
     private readonly IApplicationSettingsService _settings;
     private readonly IHostNames _names;
+    private readonly IPublicNames _public;
 
     public ProjectSites(
         IProjectStore projects,
@@ -44,7 +45,8 @@ public sealed class ProjectSites : IProjectSites
         IDeclaredToolSource tools,
         IWebToolSites toolSites,
         IApplicationSettingsService settings,
-        IHostNames names)
+        IHostNames names,
+        IPublicNames publicNames)
     {
         _projects = projects;
         _projectConfiguration = projectConfiguration;
@@ -59,6 +61,7 @@ public sealed class ProjectSites : IProjectSites
         _toolSites = toolSites;
         _settings = settings;
         _names = names;
+        _public = publicNames;
     }
 
     public async Task<OperationResult<bool>> PrepareAsync(
@@ -176,6 +179,23 @@ public sealed class ProjectSites : IProjectSites
         return true;
     }
 
+    /// <inheritdoc />
+    public async Task<Uri?> OriginAsync(ProjectId projectId, CancellationToken cancellationToken = default)
+    {
+        var environments = await EnvironmentsAsync(cancellationToken).ConfigureAwait(false);
+
+        foreach (var supplied in (await EnvironmentOfAsync(projectId, environments, cancellationToken).ConfigureAwait(false))?.Supplies ?? [])
+        {
+            if (await InstalledAsync(supplied, cancellationToken).ConfigureAwait(false) is { } found &&
+                _declared.Sites(found.Record, found.Values) is { } declared)
+            {
+                return new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", declared.Port).Uri;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>The Project as its web server should know it, or null when its runtime is not usable.</summary>
     private async Task<ProjectSite?> SiteOfAsync(
         Project project,
@@ -198,7 +218,11 @@ public sealed class ProjectSites : IProjectSites
             Host = host,
 
             // Beside the other and not in its place: that one works without Windows knowing it.
-            Aliases = _settings.Current.ShortSiteNames ? [SiteHost.Short(host)] : [],
+            Aliases =
+            [
+                .. _settings.Current.ShortSiteNames ? [SiteHost.Short(host)] : Array.Empty<string>(),
+                .. _public.NameOf(project.Id) is { } shared ? [shared] : Array.Empty<string>(),
+            ],
             Location = project.Location,
             PublicFolder = settings.Value?.Values.GetValueOrDefault(PublicFolderKey),
             RuntimeAddress = address,

@@ -136,6 +136,14 @@ public static class DeclarationParser
             Dumps = root.TryGetProperty("dumps", out var dumps) && dumps.ValueKind == JsonValueKind.Object
                 ? new DumpsDeclaration(GetString(dumps, "script") ?? string.Empty, GetString(dumps, "watch") ?? string.Empty)
                 : null,
+            Tunnel = root.TryGetProperty("tunnel", out var tunnel) && tunnel.ValueKind == JsonValueKind.Object
+                ? new TunnelDeclaration(
+                    GetString(tunnel, "executable") ?? string.Empty,
+                    ReadStrings(tunnel, "arguments"),
+                    GetString(tunnel, "namePath") ?? string.Empty,
+                    GetString(tunnel, "namePattern") ?? string.Empty,
+                    GetString(tunnel, "readyPath") ?? string.Empty)
+                : null,
             PartOf = partOf,
             IsPersonal = root.TryGetProperty("personal", out var personal) && personal.ValueKind == JsonValueKind.True,
         };

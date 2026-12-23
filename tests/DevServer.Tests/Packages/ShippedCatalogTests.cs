@@ -68,7 +68,7 @@ public sealed class ShippedCatalogTests
 
         var ids = catalog.Declarations.Select(d => d.Id.Value).ToArray();
 
-        Assert.Equal(18, catalog.Count);
+        Assert.Equal(19, catalog.Count);
         Assert.Contains("xdebug", ids);
         Assert.Contains("php", ids);
         Assert.Contains("mariadb", ids);
@@ -111,6 +111,9 @@ public sealed class ShippedCatalogTests
         Assert.Contains("dotnet", ids);
         Assert.Contains("phpredis", ids);
         Assert.Contains("php-mongodb", ids);
+
+        // Gives a site a public address (CR-73).
+        Assert.Contains("cloudflared", ids);
     }
 
     [Fact]

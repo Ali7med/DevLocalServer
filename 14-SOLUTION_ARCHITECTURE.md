@@ -4400,6 +4400,31 @@ is text and is never run.
 **PHP installed earlier needs one repair**, because its settings file has to name the new file. The page says so
 and has the button; only the settings are written, and the user's own part of them stays.
 
+## CR-73 — A Project's site can be opened to others for a while
+
+Built 2026-12-23, from the list of what competitors have. It was among the things kept for later in `22`.
+
+**Cloudflare's own program does it**, and needs no account. It is a Package like any other: a digest from its
+maker, updated from its maker, installed the first time somebody shares. It connects out, so nothing on this
+computer listens for strangers and no router has to be changed.
+
+**The user is asked every time**, and told who can open the site, until when, that errors on a page are seen by
+visitors too, and that Cloudflare's terms apply. It is the one thing here that lets somebody else in.
+
+**It ends with the application, however that ends.** Windows ends the program when this one is gone, also after a
+crash. While it lasts it is shown on the Project's row, not in something that has to be opened.
+
+**Only the shared site answers.** The web server learns the public name for that one site and forgets it after.
+Other Projects, and the pages that manage databases, do not know the name.
+
+**Pages are told they are visited over https**, by the header the program adds. It is believed because only
+this computer can reach the web server. WordPress keeps its own address in its database, so while it is shared it
+is told the public one. A site whose `wp-config.php` fixes the address, as an imported one does, cannot be
+told, and sends its visitors to a name they cannot open.
+
+**The program gets an empty settings file.** Without one it reads the settings of a tunnel the user may have,
+and would open that instead.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -4948,6 +4973,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-70** | **Projects also answer at .test.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-71** | **MongoDB, and Garnet for what uses Redis.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-72** | **What pages show with dump() is read in DevServer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-73** | **A Project's site can be opened to others for a while.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

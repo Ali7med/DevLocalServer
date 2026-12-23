@@ -44,12 +44,12 @@ internal class Scenario : IAsyncDisposable
     protected readonly List<ServiceSubject> _installed = [];
     protected readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(60) };
 
-    public Scenario(RunPaths paths, ProcessGroup processes, Report report)
+    public Scenario(RunPaths paths, ProcessGroup processes, Report report, Action<IServiceCollection>? replace = null)
     {
         _paths = paths;
         _processes = processes;
         _report = report;
-        _services = Compose(paths);
+        _services = Compose(paths, replace);
         _planner = _services.GetRequiredService<IPackageOperationPlanner>();
         _operations = _services.GetRequiredService<IPackageOperations>();
         _control = _services.GetRequiredService<IServiceOperations>();
@@ -152,7 +152,7 @@ internal class Scenario : IAsyncDisposable
     }
 
     /// <summary>The application's composition. Only the approval prompt and PATH are replaced.</summary>
-    private static ServiceProvider Compose(IAppPaths paths)
+    private static ServiceProvider Compose(IAppPaths paths, Action<IServiceCollection>? replace)
     {
         var services = new ServiceCollection();
 
@@ -161,6 +161,7 @@ internal class Scenario : IAsyncDisposable
         services.AddSingleton<IUserPathRegistry, UntouchedUserPath>();
         services.AddSingleton<IMachinePathRegistry, UntouchedMachinePath>();
         services.AddSingleton<ICertificateTrust, UntouchedTrust>();
+        replace?.Invoke(services);
 
         services.AddInfrastructure();
         services.AddPackageDefinitions();
