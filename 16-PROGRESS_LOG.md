@@ -4718,3 +4718,17 @@ is now started in that folder.
 WP-CLI has the same fault in `wp db`, already mended by its makers for the next release.
 
 **Not proven:** Laravel Scout and Laravel's S3 driver themselves, uploading in the page of RustFS by hand, and the three in the running window.
+
+---
+
+# 2026-12-23 — the button beside a failure could stay grey
+
+**Decision:** none, a fault in CR-68 · **Suite:** 2586/2586, 0 warnings
+
+**Reported by the owner:** on the form for a new Laravel for Rust project, "Install Rust, ..." could not be pressed. The fix was found while the form was
+still at work, and nothing told the button when that was over. The form for importing, a database server that did not start, and a
+project whose fix had failed once had the same fault. The commands are now ready whenever their page is, and the button is hidden
+when there is nothing to fix, as before.
+
+The tests of CR-68 asked the command, which gave the right answer all along. The new ones know only what a button knows.
+**Not proven:** pressing it in the running window.

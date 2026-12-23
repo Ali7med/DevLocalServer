@@ -1286,13 +1286,9 @@ public sealed partial class ProjectsViewModel : ObservableObject
         }
     }
 
-    private bool CanFix(object? target) => IsIdle && target switch
-    {
-        ProjectListItem row => row.Fix is not null,
-        NewProjectViewModel form => form.Fix is not null && form.CanEdit,
-        ImportViewModel form => form.Fix is not null && form.CanEdit,
-        _ => false,
-    };
+    // Whether there is a fix is not asked: without one the button is not shown, and a fix that is found while
+    // or after something else was done would leave its button grey, because nothing asks again (CR-68).
+    private bool CanFix(object? target) => IsIdle && target is not null;
 
     /// <summary>Does what the button beside a failure says, and then what failed before (CR-68).</summary>
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanFix))]

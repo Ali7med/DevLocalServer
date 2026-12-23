@@ -21,7 +21,7 @@ public sealed class ImportViewModelTests
     private readonly FakeFixes _fixes = new();
     private readonly FakeProjectImporter _importer = new();
 
-    private static ImportSource Source(string name, string folder) => new()
+    internal static ImportSource Source(string name, string folder) => new()
     {
         Tool = new FoundTool { Name = name, Folder = folder, Sites = [], Databases = [] },
         Sites = [new ImportSite("shop", folder + @"\shop", Kind, "shop"), new ImportSite("photos", folder + @"\photos", null, null)],

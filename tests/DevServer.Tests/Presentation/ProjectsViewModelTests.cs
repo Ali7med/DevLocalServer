@@ -31,7 +31,7 @@ public sealed class ProjectsViewModelTests
         return type.Value;
     }
 
-    private static Project SampleProject(string name = "shop") => new()
+    internal static Project SampleProject(string name = "shop") => new()
     {
         Id = ProjectId.New(),
         Name = name,
@@ -53,7 +53,8 @@ public sealed class ProjectsViewModelTests
         FakeProjectBlueprints? blueprints = null,
         FakeSiteNames? names = null,
         FakeSharedSites? sharing = null,
-        FakeProjectProcesses? processes = null) =>
+        FakeProjectProcesses? processes = null,
+        FakeProjectImporter? importer = null) =>
         new(
             projects,
             environments ?? new FakeEnvironmentOperations(),
@@ -65,7 +66,7 @@ public sealed class ProjectsViewModelTests
             new NewProjectViewModel(
                 creator ?? new FakeProjectCreator(), new FakeApplicationSettingsService(), new FakeDialogService(), fixes ?? new FakeFixes(), NullLogger<NewProjectViewModel>.Instance),
             new ImportViewModel(
-                new FakeProjectImporter(), new FakeApplicationSettingsService(), new FakeDialogService(), fixes ?? new FakeFixes(), NullLogger<ImportViewModel>.Instance),
+                importer ?? new FakeProjectImporter(), new FakeApplicationSettingsService(), new FakeDialogService(), fixes ?? new FakeFixes(), NullLogger<ImportViewModel>.Instance),
             fixes ?? new FakeFixes(), blueprints ?? new FakeProjectBlueprints(), names ?? new FakeSiteNames(), sharing ?? new FakeSharedSites(),
             new ProjectProcessesViewModel(
                 processes ?? new FakeProjectProcesses(), new FakeProjectProcesses.Logs(), dialogs ?? new FakeDialogService(), NullLogger<ProjectProcessesViewModel>.Instance),
@@ -81,7 +82,7 @@ public sealed class ProjectsViewModelTests
         var fixes = new FakeFixes { Fixable = { ProblemCodes.ServicePortInUse } };
         var screen = Screen(projects, fixes: fixes);
         await screen.LoadCommand.ExecuteAsync(null);
-        Assert.False(screen.FixCommand.CanExecute(screen.Projects[0]));
+        Assert.Null(screen.Projects[0].Fix);
 
         await screen.StartCommand.ExecuteAsync(screen.Projects[0]);
         Assert.Equal(FakeFixes.Item, screen.Projects[0].Fix);

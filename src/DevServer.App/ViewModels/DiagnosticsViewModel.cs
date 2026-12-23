@@ -244,7 +244,9 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         }
     }
 
-    private bool CanFix(DiagnosticFindingItem? item) => IsIdle && item?.Fix is not null;
+    // Whether there is a fix is not asked: without one the button is not shown, and a fix that is found while
+    // or after something else was done would leave its button grey, because nothing asks again (CR-68).
+    private bool CanFix(DiagnosticFindingItem? item) => IsIdle && item is not null;
 
     /// <summary>Does what the button beside a finding says, and looks again (CR-68).</summary>
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanFix))]

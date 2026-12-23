@@ -396,7 +396,9 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
             Strings.Environments_DeactivateFailed,
             cancellationToken);
 
-    private bool CanFix(EnvironmentListItem? item) => IsIdle && item?.Fix is not null;
+    // Whether there is a fix is not asked: without one the button is not shown, and a fix that is found while
+    // or after something else was done would leave its button grey, because nothing asks again (CR-68).
+    private bool CanFix(EnvironmentListItem? item) => IsIdle && item is not null;
 
     /// <summary>Installs what the environment is missing (CR-68).</summary>
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanFix))]
