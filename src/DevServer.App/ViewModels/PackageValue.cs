@@ -12,6 +12,9 @@ public enum PackageValueKind
 
     /// <summary>A host and a port.</summary>
     Address,
+
+    /// <summary>A list of names, changed with switches instead of being typed (CR-62).</summary>
+    Modules,
 }
 
 /// <summary>A value that is known to work, offered under the field.</summary>
@@ -96,6 +99,9 @@ public sealed partial class PackageValue : CopyableItem
     public bool IsSupplied => !string.IsNullOrWhiteSpace(Text);
 
     public PackageValueKind Kind { get; init; }
+
+    /// <summary>Whether it is shown as a field.</summary>
+    public bool IsTyped => Kind != PackageValueKind.Modules;
 
     public bool IsFolder => Kind == PackageValueKind.Folder;
 

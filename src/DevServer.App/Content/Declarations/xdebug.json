@@ -1,0 +1,46 @@
+{
+  "id": "xdebug",
+  "name": "Xdebug",
+  "type": "DevelopmentTool",
+  "partOf": "php",
+  "revision": "1",
+
+  "versions": [
+    {
+      "version": "8.5.3.5.3",
+      "source": "https://xdebug.org/files/php_xdebug-3.5.3-8.5-nts-vs17-x86_64.dll",
+      "reference": "xdebug/8.5.3.5.3"
+    },
+    {
+      "version": "8.4.3.5.3",
+      "source": "https://xdebug.org/files/php_xdebug-3.5.3-8.4-nts-vs17-x86_64.dll",
+      "reference": "xdebug/8.4.3.5.3"
+    },
+    {
+      "version": "8.3.3.5.3",
+      "source": "https://xdebug.org/files/php_xdebug-3.5.3-8.3-nts-vs16-x86_64.dll",
+      "reference": "xdebug/8.3.3.5.3"
+    },
+    {
+      "version": "8.2.3.5.3",
+      "source": "https://xdebug.org/files/php_xdebug-3.5.3-8.2-nts-vs16-x86_64.dll",
+      "reference": "xdebug/8.2.3.5.3"
+    }
+  ],
+
+  "updates": {
+    "lists": ["https://xdebug.org/download"],
+    "pattern": "title=\"SHA256:(?:&nbsp;|\\s)*(?<sha256>[0-9a-f]{64})\"\\s+href=['\"]/files/php_xdebug-(?<release>\\d+\\.\\d+\\.\\d+)-(?<php>\\d+\\.\\d+)-nts-(?<toolset>v[cs]\\d+)-x86_64\\.dll['\"]",
+    "version": "{php}.{release}",
+    "line": 2,
+    "source": "https://xdebug.org/files/php_xdebug-{release}-{php}-nts-{toolset}-x86_64.dll"
+  },
+
+  "discovery": {},
+
+  "operations": {
+    "install": [
+      { "kind": "placeArtifact", "target": "ext/php_xdebug.dll" }
+    ]
+  }
+}

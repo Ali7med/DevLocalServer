@@ -72,6 +72,12 @@ public static class PackagesServiceRegistration
         // CR-56. Which Packages are pages to open in a browser.
         services.TryAddSingleton<IDeclaredToolSource, DeclaredToolSource>();
 
+        // CR-62. The parts of a Package that are turned on one by one.
+        services.TryAddSingleton<IDeclaredModuleSource, DeclaredModuleSource>();
+
+        // CR-63. Which logs a Package writes.
+        services.TryAddSingleton<IDeclaredLogSource, DeclaredLogSource>();
+
         // CR-53. How a web server serves one site per Project.
         services.TryAddSingleton<IDeclaredSiteSource, DeclaredSiteSource>();
 

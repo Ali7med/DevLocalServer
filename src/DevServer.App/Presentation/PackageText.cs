@@ -151,10 +151,14 @@ internal static class PackageText
         "port" or MailPort => PackageValueKind.Port,
         "documentRoot" => PackageValueKind.Folder,
         "runtimeAddress" => PackageValueKind.Address,
+        "extensions" => PackageValueKind.Modules,
         _ => PackageValueKind.Text,
     };
 
-    private static string? ValueText(string name, string suffix)
+    /// <summary>What a module is for, or empty.</summary>
+    public static string ModuleHint(string name) => ValueText(name, "_Hint", "Packages_Module_") ?? string.Empty;
+
+    private static string? ValueText(string name, string suffix, string prefix = "Packages_Value_")
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -163,7 +167,7 @@ internal static class PackageText
 
         // PascalCase, matching the convention ProblemText already uses to turn a stable
         // code into a resource key — one rule for every code-to-key mapping in this layer.
-        var key = "Packages_Value_" + char.ToUpper(name[0], CultureInfo.InvariantCulture) + name[1..] + suffix;
+        var key = prefix + char.ToUpper(name[0], CultureInfo.InvariantCulture) + name[1..] + suffix;
         var text = Strings.Get(key);
 
         return string.Equals(text, key, StringComparison.Ordinal) ? null : text;

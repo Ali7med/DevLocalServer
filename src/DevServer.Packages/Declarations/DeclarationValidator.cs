@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
 
 namespace DevServer.Packages.Declarations;
@@ -49,6 +50,7 @@ public static class DeclarationValidator
     private static readonly string[] KnownPlaceholders =
     [
         "{root}", "{dataDir}", "{version}", "{line}", "{port}", "{mailPort}", "{documentRoot}", "{runtimeAddress}",
+        "{extensions}",
     ];
 
     /// <summary>
@@ -120,6 +122,22 @@ public static class DeclarationValidator
         ValidateSites(declaration.Sites, component, problems);
         ValidateUpdates(declaration.Updates, component, problems);
         ValidateTool(declaration.Tool, component, problems);
+        ValidateModules(declaration, component, problems);
+
+        foreach (var log in declaration.Logs)
+        {
+            var prefix = new[] { DeclaredSiteSource.RootPrefix, DeclaredLogSource.DataPrefix }
+                .FirstOrDefault(known => log.File.StartsWith(known, StringComparison.Ordinal));
+
+            if (prefix is null)
+            {
+                problems.Add(Problem.Error(ProblemCodes.DeclarationLogInvalid, component, log.File));
+                continue;
+            }
+
+            RequireContainedPath(log.File, component, problems);
+            RequireRelative(log.File[prefix.Length..], component, problems);
+        }
 
         // On this computer's own address, so a path and nothing that could name another one.
         if (declaration.Page is { } page && (!page.StartsWith('/') || page.StartsWith("//", StringComparison.Ordinal)))
@@ -240,6 +258,55 @@ public static class DeclarationValidator
     /// A feed that could offer a version nobody can verify, or fetch one from an address the
     /// declaration did not fix, is refused with the declaration that holds it.
     /// </summary>
+    private static void ValidateModules(PackageDeclaration declaration, string component, List<Problem> problems)
+    {
+        // One module is one file, placed by the only step there is.
+        if (declaration.PartOf is not null &&
+            (declaration.Updates is null ||
+             declaration.Operations.Count != 1 ||
+             declaration.Operations.GetValueOrDefault(OperationName.Install) is not [PlaceArtifactStep]))
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationModulesInvalid, component, "partOf"));
+        }
+
+        if (declaration.Modules is not { } modules)
+        {
+            return;
+        }
+
+        RequireRelative(modules.Folder, component, problems);
+        RequireContainedPath(modules.Folder, component, problems);
+
+        void Refuse(string detail) =>
+            problems.Add(Problem.Error(ProblemCodes.DeclarationModulesInvalid, component, detail));
+
+        // Written into a settings file, so words and nothing that could start another line.
+        foreach (var word in modules.Core.Concat(modules.Hidden).Append(modules.Setting)
+            .Concat(modules.Core.Count > 0 ? [modules.CoreSetting] : []))
+        {
+            if (!ModuleList.IsName(word))
+            {
+                Refuse(word);
+            }
+        }
+
+        if (modules.Suffix.Length == 0)
+        {
+            Refuse("suffix");
+        }
+
+        if (!KnownPlaceholders.Contains($"{{{modules.Value}}}", StringComparer.Ordinal))
+        {
+            Refuse(modules.Value);
+        }
+
+        if (!declaration.Operations.Values.SelectMany(steps => steps).OfType<RenderTemplateStep>()
+            .Any(step => step.Values.GetValueOrDefault(modules.Lines) == $"{{{modules.Value}}}"))
+        {
+            Refuse(modules.Lines);
+        }
+    }
+
     private static void ValidateUpdates(UpdateFeed? feed, string component, List<Problem> problems)
     {
         if (feed is null)
@@ -274,7 +341,9 @@ public static class DeclarationValidator
             }
         }
 
-        if (!Names(feed.Pattern, "version"))
+        if (feed.VersionTemplate is null
+            ? !Names(feed.Pattern, "version")
+            : UpdateFeedReader.PartsOf(feed.VersionTemplate) is not { Count: > 0 } parts || !parts.All(part => Names(feed.Pattern, part)))
         {
             Refuse("pattern");
         }

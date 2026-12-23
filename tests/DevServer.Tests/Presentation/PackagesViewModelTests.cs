@@ -79,7 +79,8 @@ public sealed class PackagesViewModelTests
         FakeWebTools? tools = null,
         FakeDialogService? dialogs = null,
         FakeServiceOperations? services = null,
-        IReadOnlyList<RuntimeAddress>? runtimes = null) =>
+        IReadOnlyList<RuntimeAddress>? runtimes = null,
+        IPackageModules? modules = null) =>
         new(
             repositories ?? new FakeRepositoryOperations(),
             packages ?? new FakePackageOperations(),
@@ -99,6 +100,7 @@ public sealed class PackagesViewModelTests
             services ?? new FakeServiceOperations(),
             new Runtimes(runtimes ?? []),
             new EveryFileIsTheUsers(),
+            modules ?? new Modules([]),
             NullLogger<PackagesViewModel>.Instance);
 
     /// <summary>
@@ -2743,6 +2745,159 @@ public sealed class PackagesViewModelTests
     {
         public Task<IReadOnlyList<RuntimeAddress>> ForAsync(PackageId package, CancellationToken cancellationToken = default) =>
             Task.FromResult(found);
+    }
+
+    // ==========================================================================
+    // Parts that are turned on one by one (CR-62)
+    // ==========================================================================
+
+    private static PackageModule Module(string name, bool byUser = false) =>
+        new() { Name = name, IsPresent = true, IsSetByUser = byUser };
+
+    private static PackageModule Downloadable(string? newest, string? present = null) => new()
+    {
+        Name = "debugger", IsPresent = present is not null, Version = present, Addition = new DeclaredAddition("debugger", "Debugger", newest),
+    };
+
+    private static async Task<(PackagesViewModel Screen, FakePackageOperationPlanner Planner)> WithModules(
+        string? saved, params PackageModule[] modules)
+    {
+        var (repositories, packages, versions) = Installed();
+        var planner = new FakePackageOperationPlanner { Requires = Suggesting("extensions", "curl,gd") };
+        var store = InstalledOnPort("9000");
+
+        if (saved is not null)
+        {
+            store = store.With(
+                new PackageConfiguration
+                {
+                    PackageId = Id("php"),
+                    Version = "8.3.14",
+                    Values = new Dictionary<string, string>(StringComparer.Ordinal) { ["port"] = "9000", ["extensions"] = saved },
+                    DeclarationRevision = "1",
+                },
+                "packages/php/8.3.14");
+        }
+
+        var screen = Screen(
+            repositories, packages, planner, versions, store, services: new FakeServiceOperations(), modules: new Modules(modules));
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.ShowingDetails;
+
+        return (screen, planner);
+    }
+
+    [Fact]
+    public async Task The_switches_show_what_is_saved_and_a_change_is_saved_like_any_other_setting()
+    {
+        var (screen, planner) = await WithModules("curl,old", Module("curl"), Module("gd"));
+
+        Assert.Equal([true, false], screen.Modules.Select(module => module.IsOn));
+        Assert.False(screen.HasChanges);
+
+        screen.Modules[1].IsOn = true;
+        Assert.True(screen.HasChanges);
+
+        await screen.SaveSettingsCommand.ExecuteAsync(null);
+
+        // One this version does not have is kept for the version that does.
+        Assert.Equal("curl,old,gd", Assert.Single(planner.Repairs).SuppliedValues["extensions"]);
+        Assert.Empty(planner.Repairs[0].ModulesToFetch);
+    }
+
+    [Fact]
+    public async Task Off_and_on_again_is_no_change()
+    {
+        var (screen, _) = await WithModules("curl,gd,zip", Module("curl"), Module("gd"), Module("zip"));
+
+        screen.Modules[0].IsOn = false;
+        screen.Modules[1].IsOn = false;
+        Assert.True(screen.HasChanges);
+
+        screen.Modules[1].IsOn = true;
+        screen.Modules[0].IsOn = true;
+        Assert.False(screen.HasChanges);
+    }
+
+    [Fact]
+    public async Task Everything_off_can_be_saved_and_undone()
+    {
+        var (screen, _) = await WithModules("curl", Module("curl"));
+
+        screen.Modules[0].IsOn = false;
+        Assert.True(screen.SaveSettingsCommand.CanExecute(null));
+
+        screen.UndoSettingsCommand.Execute(null);
+        Assert.True(screen.Modules[0].IsOn);
+        Assert.False(screen.HasChanges);
+    }
+
+    [Fact]
+    public async Task An_installation_from_before_the_switches_has_nothing_to_save()
+    {
+        var (screen, _) = await WithModules(saved: null, Module("curl"), Module("gd"), Module("zip"));
+
+        Assert.Equal([true, true, false], screen.Modules.Select(module => module.IsOn));
+        Assert.False(screen.HasChanges);
+    }
+
+    [Fact]
+    public async Task One_the_user_turned_on_in_the_file_is_shown_on_and_cannot_be_switched()
+    {
+        var (screen, _) = await WithModules("curl", Module("redis", byUser: true));
+
+        var module = Assert.Single(screen.Modules);
+        Assert.True(module.IsOn);
+        Assert.False(module.CanSwitch);
+        Assert.NotEmpty(module.Note);
+        Assert.False(screen.HasChanges);
+    }
+
+    [Theory]
+    [InlineData(null, null, false, false)]
+    [InlineData("3.5.3", null, true, true)]
+    [InlineData("3.5.3", "3.5.3", true, false)]
+    [InlineData(null, "3.5.3", true, false)]
+    public async Task One_that_is_downloaded_is_fetched_only_when_it_is_not_there(
+        string? newest, string? present, bool switchable, bool fetched)
+    {
+        var (screen, planner) = await WithModules("curl", Downloadable(newest, present));
+        var module = Assert.Single(screen.Additions);
+
+        Assert.Empty(screen.Modules);
+        Assert.Equal(switchable, module.CanSwitch);
+
+        if (switchable)
+        {
+            module.IsOn = true;
+            await screen.SaveSettingsCommand.ExecuteAsync(null);
+
+            Assert.Equal(fetched ? ["debugger"] : [], Assert.Single(planner.Repairs).ModulesToFetch);
+        }
+    }
+
+    [Fact]
+    public async Task A_newer_one_is_offered_and_taken_without_another_change()
+    {
+        var (screen, planner) = await WithModules("curl,debugger", Downloadable("3.6.0", present: "3.5.3"));
+        var module = Assert.Single(screen.Additions);
+
+        Assert.True(module.CanFetch);
+        Assert.Contains("3.5.3", module.Title, StringComparison.Ordinal);
+        Assert.Contains("3.6.0", module.FetchText, StringComparison.Ordinal);
+        Assert.False(screen.HasChanges);
+
+        await screen.FetchModuleCommand.ExecuteAsync(module);
+
+        Assert.Equal(["debugger"], Assert.Single(planner.Repairs).ModulesToFetch);
+        Assert.True(planner.Repairs[0].SettingsOnly);
+    }
+
+    private sealed class Modules(IReadOnlyList<PackageModule> modules) : IPackageModules
+    {
+        public Task<PackageModules?> ReadAsync(InstallationRecord record, CancellationToken cancellationToken = default) =>
+            Task.FromResult<PackageModules?>(modules.Count == 0 ? null : new PackageModules("extensions", modules));
     }
 
     private sealed class EveryFileIsTheUsers : IUserSettingsFiles

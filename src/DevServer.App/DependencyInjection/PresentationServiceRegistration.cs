@@ -85,6 +85,7 @@ public static class PresentationServiceRegistration
         // pass across the machine the moment the view appears (T-501/T-503), which a
         // singleton would make stale the instant anything else on the machine changed.
         services.TryAddTransient<DiagnosticsViewModel>();
+        services.TryAddTransient<LogsViewModel>();
 
         services.TryAddTransient<SettingsViewModel>();
         services.TryAddTransient<ShellWindow>();

@@ -412,6 +412,9 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-60** | **The runtime version is chosen on the Project** | Wave 5a | ✅ **Built 2026-12-23.** See `14` CR-60 |
 | **CR-61** | **A service is controlled on its own row** | Wave 5a | ✅ **Answered by the owner 2026-12-23 and built.** See `14` CR-61 |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-64 |
+| **CR-61** | **Mailpit: the mail a site sends stays on this computer** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-61 |
+| **CR-62** | **PHP's extensions and Xdebug are switches** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-62 |
+| **CR-63** | **One page for the logs** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-63 |
 | **CR-59** | **The details of a Package, and settings that take effect** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-59 |
 | CR-10 | Invalid declaration policy at startup | Wave 2 | ⬜ Not blocking |
 | CR-19 | Data-access approach | Wave 2 | ⬜ Not blocking |

@@ -58,6 +58,9 @@
         <DataTemplate DataType="{x:Type vm:DiagnosticsViewModel}">
             <views:DiagnosticsView/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:LogsViewModel}">
+            <views:LogsView/>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
             <views:SettingsView/>
         </DataTemplate>
@@ -164,6 +167,11 @@
                                              Value="{x:Type vm:DiagnosticsViewModel}">
                                     <Setter TargetName="Glyph" Property="Data"
                                             Value="{StaticResource Icon.Nav.Diagnostics}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
+                                             Value="{x:Type vm:LogsViewModel}">
+                                    <Setter TargetName="Glyph" Property="Data"
+                                            Value="{StaticResource Icon.Nav.Logs}"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
                                              Value="{x:Type vm:SettingsViewModel}">

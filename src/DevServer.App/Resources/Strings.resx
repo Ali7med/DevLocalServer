@@ -2323,4 +2323,103 @@
   <data name="Environments_Unused" xml:space="preserve">
     <value>No project uses it.</value>
   </data>
+  <data name="Packages_Modules_Count" xml:space="preserve">
+    <value>Extensions: {0} of {1} on</value>
+  </data>
+  <data name="Packages_Modules_ByUser" xml:space="preserve">
+    <value>Turned on in your part of the settings file.</value>
+  </data>
+  <data name="Packages_Modules_NotAvailable" xml:space="preserve">
+    <value>Not available for this version yet.</value>
+  </data>
+  <data name="Packages_Modules_WillDownload" xml:space="preserve">
+    <value>Save and apply downloads it.</value>
+  </data>
+  <data name="Packages_Module_Xdebug_Hint" xml:space="preserve">
+    <value>Pauses your code line by line and shows clearer errors. Set your editor to listen on port 9003. PHP is slower while it is on.</value>
+  </data>
+  <data name="Problem_DeclarationModulesInvalid" xml:space="preserve">
+    <value>A package definition describes its extensions incorrectly.</value>
+  </data>
+  <data name="Problem_DeclarationLogInvalid" xml:space="preserve">
+    <value>A package definition names a log file in a place that is not allowed.</value>
+  </data>
+  <data name="Nav_Logs" xml:space="preserve">
+    <value>Logs</value>
+  </data>
+  <data name="Logs_Title" xml:space="preserve">
+    <value>Logs</value>
+  </data>
+  <data name="Logs_Description" xml:space="preserve">
+    <value>What your servers write down: errors, requests, and every start and stop. New lines appear by themselves.</value>
+  </data>
+  <data name="Logs_Kind_Errors" xml:space="preserve">
+    <value>Errors</value>
+  </data>
+  <data name="Logs_Kind_Requests" xml:space="preserve">
+    <value>Requests</value>
+  </data>
+  <data name="Logs_Kind_Service" xml:space="preserve">
+    <value>Start and stop</value>
+  </data>
+  <data name="Logs_Sources" xml:space="preserve">
+    <value>Logs to read</value>
+  </data>
+  <data name="Logs_Lines" xml:space="preserve">
+    <value>Lines of the log</value>
+  </data>
+  <data name="Logs_Search" xml:space="preserve">
+    <value>Search this log</value>
+  </data>
+  <data name="Logs_Filter_All" xml:space="preserve">
+    <value>Everything</value>
+  </data>
+  <data name="Logs_Filter_Problems" xml:space="preserve">
+    <value>Warnings and errors</value>
+  </data>
+  <data name="Logs_Filter_Errors" xml:space="preserve">
+    <value>Errors only</value>
+  </data>
+  <data name="Logs_Clear" xml:space="preserve">
+    <value>Clear the view</value>
+  </data>
+  <data name="Logs_Clear_Hint" xml:space="preserve">
+    <value>Hides the lines up to now. The file is not changed.</value>
+  </data>
+  <data name="Logs_Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Logs_Copy_Hint" xml:space="preserve">
+    <value>Copies the selected lines, or all of them.</value>
+  </data>
+  <data name="Logs_OpenFile" xml:space="preserve">
+    <value>Open the file</value>
+  </data>
+  <data name="Logs_ToEnd" xml:space="preserve">
+    <value>Go to the newest line</value>
+  </data>
+  <data name="Logs_Empty" xml:space="preserve">
+    <value>No logs yet. Install a server and start it, and what it writes appears here.</value>
+  </data>
+  <data name="Logs_ReadFailed" xml:space="preserve">
+    <value>This log could not be read.</value>
+  </data>
+  <data name="Logs_Nothing_Written" xml:space="preserve">
+    <value>Nothing has been written to this log yet.</value>
+  </data>
+  <data name="Logs_Nothing_New" xml:space="preserve">
+    <value>Nothing new since you cleared the view.</value>
+  </data>
+  <data name="Logs_Nothing_Found" xml:space="preserve">
+    <value>No line contains what you typed.</value>
+  </data>
+  <data name="Logs_Nothing_Wrong" xml:space="preserve">
+    <value>No warnings or errors here.</value>
+  </data>
+  <data name="Logs_Partial" xml:space="preserve">
+    <value>The log is long. These are its last {0} lines; open the file to see the rest.</value>
+  </data>
+  <data name="Packages_Value_Extensions" xml:space="preserve">
+    <value>Extensions</value>
+  </data>
 </root>

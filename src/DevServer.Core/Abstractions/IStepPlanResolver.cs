@@ -1,4 +1,5 @@
 using DevServer.Core.Domain;
+using DevServer.Core.Modules.PackageManager;
 using DevServer.Core.Results;
 
 namespace DevServer.Core.Abstractions;
@@ -118,6 +119,9 @@ public sealed record StepPlan
     /// <summary>The revision of the declaration this plan was projected from.</summary>
     public required string DeclarationRevision { get; init; }
 
+    /// <summary>Files fetched besides the Package's own artifact, one step for each (CR-62).</summary>
+    public IReadOnlyList<PlannedAddition> Additions { get; init; } = [];
+
     /// <summary>
     /// What the operation will do, in declared order.
     /// </summary>
@@ -225,6 +229,10 @@ public sealed record StepResolutionRequest
     /// §12.6).
     /// </remarks>
     public string? ArtifactPath { get; init; }
+
+    /// <summary>Where each of <see cref="StepPlan.Additions"/> is, by its integrity reference.</summary>
+    public IReadOnlyDictionary<string, string> AdditionPaths { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <summary>
     /// The installed root an update replaces, so what the user wrote there can be carried on.

@@ -321,6 +321,15 @@ internal sealed class RepairWorkflow
                 artifactPath = retrieved.Value.LocalPath;
             }
 
+            var additions = await AdditionRetrieval
+                .RetrieveAsync(_repository, request.Plan, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (additions.Value is not { } additionPaths)
+            {
+                return OperationResult<IReadOnlyList<ResolvedStep>>.Failure([.. additions.Problems]);
+            }
+
             var resolved = _resolver.Resolve(
                 request.Plan,
                 new StepResolutionRequest
@@ -330,6 +339,7 @@ internal sealed class RepairWorkflow
                     // never have used, if the derivation has changed since (`14` §10.4).
                     VersionedRoot = record.InstallRoot,
                     ArtifactPath = artifactPath,
+                    AdditionPaths = additionPaths,
                 });
 
             if (!resolved.IsSuccess || resolved.Value is null)
@@ -387,16 +397,19 @@ internal sealed class RepairWorkflow
     /// resolved cache path does not exist yet and would name a folder they never chose.
     /// </para>
     /// </remarks>
-    private static IReadOnlyList<ApprovalEffect>? RetrievalEffects(RepairRequest request) =>
-        request.Artifact is { } artifact
-            ?
-            [
+    private static IReadOnlyList<ApprovalEffect> RetrievalEffects(RepairRequest request) =>
+    [
+        .. request.Artifact is { } artifact
+            ? new[]
+            {
                 new ApprovalEffect
                 {
                     Kind = ApprovalEffectKind.Retrieve,
                     Target = artifact.Location,
                     PackageId = request.InstallationRecord.PackageId,
                 },
-            ]
-            : null;
+            }
+            : [],
+        .. AdditionRetrieval.Effects(request.Plan),
+    ];
 }

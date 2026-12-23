@@ -442,8 +442,14 @@ internal sealed class HttpArtifactSource : IArtifactSource
 
         try
         {
+            // A connection for each file. One provider's server answers the first request on a
+            // connection and garbles the next (xdebug.org, 2026-12-23), so the second download
+            // failed, or whatever else was read from it.
+            using var request = new HttpRequestMessage(HttpMethod.Get, location);
+            request.Headers.ConnectionClose = true;
+
             using var response = await _http
-                .GetAsync(location, HttpCompletionOption.ResponseHeadersRead, stalled.Token)
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stalled.Token)
                 .ConfigureAwait(false);
 
             // The transport is re-checked on the response, not only on the request. The

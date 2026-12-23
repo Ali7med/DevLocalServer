@@ -2240,4 +2240,103 @@
   <data name="Environments_Unused" xml:space="preserve">
     <value>لا يستخدمها أي مشروع.</value>
   </data>
+  <data name="Packages_Modules_Count" xml:space="preserve">
+    <value>الإضافات: {0} من {1} مفعّلة</value>
+  </data>
+  <data name="Packages_Modules_ByUser" xml:space="preserve">
+    <value>مفعّلة في الجزء الخاص بك من ملف الإعدادات.</value>
+  </data>
+  <data name="Packages_Modules_NotAvailable" xml:space="preserve">
+    <value>غير متوفرة لهذا الإصدار بعد.</value>
+  </data>
+  <data name="Packages_Modules_WillDownload" xml:space="preserve">
+    <value>سيتم تنزيلها عند الحفظ والتطبيق.</value>
+  </data>
+  <data name="Packages_Module_Xdebug_Hint" xml:space="preserve">
+    <value>يوقف الكود سطرًا بسطر ويعرض أخطاء أوضح. اجعل المحرر يستمع على المنفذ 9003. يصبح PHP أبطأ أثناء تفعيله.</value>
+  </data>
+  <data name="Problem_DeclarationModulesInvalid" xml:space="preserve">
+    <value>يصف تعريف إحدى الحزم إضافاتها بشكل غير صحيح.</value>
+  </data>
+  <data name="Problem_DeclarationLogInvalid" xml:space="preserve">
+    <value>يشير تعريف إحدى الحزم إلى ملف سجل في مكان غير مسموح به.</value>
+  </data>
+  <data name="Nav_Logs" xml:space="preserve">
+    <value>السجلات</value>
+  </data>
+  <data name="Logs_Title" xml:space="preserve">
+    <value>السجلات</value>
+  </data>
+  <data name="Logs_Description" xml:space="preserve">
+    <value>ما تكتبه خوادمك: الأخطاء والطلبات وكل تشغيل وإيقاف. تظهر الأسطر الجديدة تلقائيًا.</value>
+  </data>
+  <data name="Logs_Kind_Errors" xml:space="preserve">
+    <value>الأخطاء</value>
+  </data>
+  <data name="Logs_Kind_Requests" xml:space="preserve">
+    <value>الطلبات</value>
+  </data>
+  <data name="Logs_Kind_Service" xml:space="preserve">
+    <value>التشغيل والإيقاف</value>
+  </data>
+  <data name="Logs_Sources" xml:space="preserve">
+    <value>السجلات المتاحة</value>
+  </data>
+  <data name="Logs_Lines" xml:space="preserve">
+    <value>أسطر السجل</value>
+  </data>
+  <data name="Logs_Search" xml:space="preserve">
+    <value>ابحث في هذا السجل</value>
+  </data>
+  <data name="Logs_Filter_All" xml:space="preserve">
+    <value>الكل</value>
+  </data>
+  <data name="Logs_Filter_Problems" xml:space="preserve">
+    <value>التحذيرات والأخطاء</value>
+  </data>
+  <data name="Logs_Filter_Errors" xml:space="preserve">
+    <value>الأخطاء فقط</value>
+  </data>
+  <data name="Logs_Clear" xml:space="preserve">
+    <value>إفراغ العرض</value>
+  </data>
+  <data name="Logs_Clear_Hint" xml:space="preserve">
+    <value>يخفي الأسطر حتى الآن. لا يتغير الملف.</value>
+  </data>
+  <data name="Logs_Copy" xml:space="preserve">
+    <value>نسخ</value>
+  </data>
+  <data name="Logs_Copy_Hint" xml:space="preserve">
+    <value>ينسخ الأسطر المحددة، أو كلها.</value>
+  </data>
+  <data name="Logs_OpenFile" xml:space="preserve">
+    <value>فتح الملف</value>
+  </data>
+  <data name="Logs_ToEnd" xml:space="preserve">
+    <value>الانتقال إلى أحدث سطر</value>
+  </data>
+  <data name="Logs_Empty" xml:space="preserve">
+    <value>لا توجد سجلات بعد. ثبّت خادمًا وشغّله، وسيظهر هنا ما يكتبه.</value>
+  </data>
+  <data name="Logs_ReadFailed" xml:space="preserve">
+    <value>تعذّرت قراءة هذا السجل.</value>
+  </data>
+  <data name="Logs_Nothing_Written" xml:space="preserve">
+    <value>لم يُكتب شيء في هذا السجل بعد.</value>
+  </data>
+  <data name="Logs_Nothing_New" xml:space="preserve">
+    <value>لا جديد منذ إفراغ العرض.</value>
+  </data>
+  <data name="Logs_Nothing_Found" xml:space="preserve">
+    <value>لا يوجد سطر يحتوي على ما كتبته.</value>
+  </data>
+  <data name="Logs_Nothing_Wrong" xml:space="preserve">
+    <value>لا توجد تحذيرات أو أخطاء هنا.</value>
+  </data>
+  <data name="Logs_Partial" xml:space="preserve">
+    <value>السجل طويل. هذه آخر {0} سطر منه؛ افتح الملف لرؤية الباقي.</value>
+  </data>
+  <data name="Packages_Value_Extensions" xml:space="preserve">
+    <value>الإضافات</value>
+  </data>
 </root>

@@ -244,13 +244,16 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
             return OperationResult<RepairRequest>.Failure([.. confirmed.Problems]);
         }
 
+        var additions = AdditionsOf(declaration, record.Version, request.ModulesToFetch);
+
         var plan = new StepPlan
         {
             PackageId = declaration.Id,
             Operation = OperationName.Repair,
             SettingsOnly = request.SettingsOnly,
             DeclarationRevision = declaration.Revision,
-            Steps = Project(declared),
+            Additions = additions,
+            Steps = Project(ModuleAdditions.Insert(declared, additions)),
 
             // The root is supplied by the workflow from the installation record, so it is
             // absent here for the same reason it is absent from an install plan: the Core
@@ -423,12 +426,18 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
             return OperationResult<TRequest>.Failure([.. satisfied.Problems]);
         }
 
+        // A fresh folder has none of them, so every one that is on is fetched.
+        var additions = declaration.Modules is { } modules
+            ? AdditionsOf(declaration, version, ModuleList.Parse(values.Configuration.GetValueOrDefault(modules.Value)))
+            : [];
+
         var plan = new StepPlan
         {
             PackageId = declaration.Id,
             Operation = operation,
             DeclarationRevision = declaration.Revision,
-            Steps = Project(declared),
+            Additions = additions,
+            Steps = Project(ModuleAdditions.Insert(declared, additions)),
             Values = ValuesOf(declaration, version, dataDirectory, values.Configuration),
         };
 
@@ -510,6 +519,13 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
     /// which is what lets the pipeline confirm that the work it is about to run is the work
     /// the user approved.
     /// </remarks>
+    private IReadOnlyList<PlannedAddition> AdditionsOf(
+        PackageDeclaration declaration, string version, IReadOnlyCollection<string> names) =>
+        names.Count == 0
+            ? []
+            : [.. ModuleAdditions.For(_provider.Current, declaration, version)
+                .Where(addition => names.Contains(addition.Name, StringComparer.OrdinalIgnoreCase))];
+
     private static IReadOnlyList<PlannedStep> Project(IReadOnlyList<DeclaredStep> steps)
     {
         var planned = new List<PlannedStep>(steps.Count);
@@ -546,6 +562,7 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
     {
         EnsureDirectoryStep directory => directory.Path,
         RenderTemplateStep template => template.Target,
+        PlaceArtifactStep { Addition: not null } place => place.Target,
         InvokeStep invoke => invoke.Executable,
         DefineServiceStep service => service.Executable,
         RunInstallerStep installer => installer.TargetArgument,
@@ -632,6 +649,7 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
                 VersionedRoot = record.InstallRoot,
                 ArtifactPath = null,
                 Values = values,
+                Modules = declaration.Modules,
                 Component = record.PackageId.Value,
             });
     }

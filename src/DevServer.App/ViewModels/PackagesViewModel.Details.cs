@@ -284,7 +284,10 @@ public sealed partial class PackagesViewModel
     /// screen showed a port the server was not using.
     /// </remarks>
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanSaveSettings))]
-    private Task SaveSettingsAsync(CancellationToken cancellationToken)
+    private Task SaveSettingsAsync(CancellationToken cancellationToken) =>
+        ApplySettingsAsync(ModulesToFetch(), cancellationToken);
+
+    private Task ApplySettingsAsync(IReadOnlyCollection<string> modules, CancellationToken cancellationToken)
     {
         if (_record is not { } record)
         {
@@ -302,6 +305,7 @@ public sealed partial class PackagesViewModel
                     InstallationRecord = record,
                     SuppliedValues = values,
                     SettingsOnly = true,
+                    ModulesToFetch = modules,
                 });
 
                 if (planned.Value is not { } request)

@@ -89,7 +89,11 @@ public sealed class CatalogIndexSource : IPackageIndexSource
             return Task.FromResult(OperationResult<IReadOnlyList<PackageSummary>>.Cancelled());
         }
 
-        IReadOnlyList<PackageSummary> summaries = [.. _catalog.Declarations.Select(Project)];
+        IReadOnlyList<PackageSummary> summaries = 
+        [
+            // A module of another Package is switched on in that Package's settings.
+            .. _catalog.Declarations.Where(declaration => declaration.PartOf is null).Select(Project),
+        ];
 
         return Task.FromResult(_catalog.Problems.Count == 0
             ? OperationResult<IReadOnlyList<PackageSummary>>.Success(summaries)

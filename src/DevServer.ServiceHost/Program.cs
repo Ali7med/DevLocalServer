@@ -70,15 +70,17 @@ internal static class Program
             DisableDefaults = true,
         });
 
+        var file = arguments!.LogFile is { } path ? new FileLoggerProvider(path) : null;
+
         // A log file is named only by a start under the user's own account (CR-49), where there
         // is no event log to write to and no console anyone can see.
         builder.Services.AddLogging(logging =>
         {
             Configure(logging);
 
-            if (arguments!.LogFile is { } file)
+            if (file is not null)
             {
-                logging.AddProvider(new FileLoggerProvider(file));
+                logging.AddProvider(file);
             }
         });
 
@@ -95,6 +97,11 @@ internal static class Program
         });
 
         builder.Services.AddSingleton(arguments!);
+        if (file is not null)
+        {
+            builder.Services.AddSingleton(file);
+        }
+
         builder.Services.AddHostedService<ChildProcessSupervisor>();
 
         using var host = builder.Build();

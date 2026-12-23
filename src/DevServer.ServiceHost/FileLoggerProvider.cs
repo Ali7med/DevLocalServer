@@ -13,9 +13,11 @@ namespace DevServer.ServiceHost;
 /// without this the sentence explaining why a tool would not start is lost. Truncated at each
 /// start: it answers "what happened to this run", and the tools keep their own logs.
 /// </remarks>
-internal sealed class FileLoggerProvider : ILoggerProvider
+public sealed class FileLoggerProvider : ILoggerProvider
 {
     private readonly StreamWriter _writer;
+    private const long MostBytes = 20 * 1024 * 1024;
+
     private readonly Lock _gate = new();
 
     public FileLoggerProvider(string path)
@@ -27,6 +29,32 @@ internal sealed class FileLoggerProvider : ILoggerProvider
         {
             AutoFlush = true,
         };
+    }
+
+    /// <summary>
+    /// Writes what the tool itself said, as it said it (CR-63). For one that keeps no log of its
+    /// own, this is the only place its errors are.
+    /// </summary>
+    internal void WriteOutput(string line)
+    {
+        lock (_gate)
+        {
+            try
+            {
+                // Started again rather than allowed to fill the disk: a tool can repeat one
+                // complaint for as long as it runs.
+                if (_writer.BaseStream.Length > MostBytes)
+                {
+                    _writer.BaseStream.SetLength(0);
+                }
+
+                _writer.WriteLine(line);
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+            {
+                // The same as below.
+            }
+        }
     }
 
     public ILogger CreateLogger(string categoryName) => new FileLogger(this);

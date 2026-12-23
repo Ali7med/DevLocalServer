@@ -195,7 +195,8 @@ internal sealed class InstallationWorkflow
         // this is the earliest point at which the installed root and the identity are both
         // known, and the approval has to name the service registration *before* the user
         // consents rather than surprise them with a consent prompt after they already did.
-        var effects = WithServiceEffect(request, BuildRecord(request, root), additionalEffects);
+        var effects = WithServiceEffect(request, BuildRecord(request, root),
+            [.. additionalEffects ?? [], .. AdditionRetrieval.Effects(request.Plan)]);
 
         var result = await _pipeline.ExecuteAsync(
             new PackageOperationRequest
@@ -249,12 +250,22 @@ internal sealed class InstallationWorkflow
                 // any of this began. Failing here runs no step at all, so the environment
                 // is exactly as it was; the shipped catalog fails closed on this path
                 // today, and that refusal is the correct outcome rather than a gap.
+                var additions = await AdditionRetrieval
+                    .RetrieveAsync(_repository, request.Plan, token)
+                    .ConfigureAwait(false);
+
+                if (additions.Value is not { } additionPaths)
+                {
+                    return OperationResult<IReadOnlyList<ResolvedStep>>.Failure([.. additions.Problems]);
+                }
+
                 return _resolver.Resolve(
                     request.Plan,
                     new StepResolutionRequest
                     {
                         VersionedRoot = root,
                         ArtifactPath = retrieved.Value.LocalPath,
+                        AdditionPaths = additionPaths,
                         PreviousRoot = request.PreviousRoot,
                     });
             },

@@ -94,6 +94,12 @@ public sealed record PlaceArtifactStep : DeclaredStep
     /// declaration having changed.
     /// </remarks>
     public required string Target { get; init; }
+
+    /// <summary>
+    /// Which addition this places instead of the Package's own artifact. Never declared: the
+    /// planner adds the step for a module that has to be downloaded (CR-62).
+    /// </summary>
+    internal string? Addition { get; init; }
 }
 
 /// <summary>Runs the retrieved artifact, after verification, as a silent installer.</summary>

@@ -3,7 +3,7 @@
   "name": "PHP",
   "type": "Runtime",
   "descriptionCode": "PackageDescription_Php",
-  "revision": "7",
+  "revision": "8",
 
   "versions": [
     {
@@ -56,13 +56,31 @@
     }
   },
 
+  "modules": {
+    "value": "extensions",
+    "lines": "extensionLines",
+    "folder": "ext",
+    "prefix": "php_",
+    "suffix": ".dll",
+    "setting": "extension",
+    "core": ["opcache", "xdebug"],
+    "coreSetting": "zend_extension",
+    "hidden": ["oci8_19", "pdo_oci", "pdo_firebird", "snmp", "dl_test", "zend_test"]
+  },
+
+  "logs": [
+    { "kind": "errors", "file": "{root}/logs/php-errors.log" }
+  ],
+
   "defaults": {
-    "port": "9000"
+    "port": "9000",
+    "extensions": "curl,fileinfo,gd,intl,mbstring,exif,mysqli,openssl,pdo_mysql,pdo_pgsql,pgsql,pdo_sqlite,zip"
   },
 
   "operations": {
     "install": [
       { "kind": "extractArchive", "strip": 0 },
+      { "kind": "ensureDirectory", "path": "{root}/logs" },
       {
         "kind": "renderTemplate",
         "template": "cacert.pem",
@@ -73,7 +91,12 @@
         "kind": "renderTemplate",
         "template": "php.ini.template",
         "target": "{root}/php.ini",
-        "values": { "extensionDir": "{root}/ext", "trustedCertificates": "{root}/cacert.pem" }
+        "values": {
+          "extensionDir": "{root}/ext",
+          "extensionLines": "{extensions}",
+          "errorLog": "{root}/logs/php-errors.log",
+          "trustedCertificates": "{root}/cacert.pem"
+        }
       },
       {
         "kind": "defineService",
@@ -89,6 +112,7 @@
 
     "update": [
       { "kind": "extractArchive", "strip": 0 },
+      { "kind": "ensureDirectory", "path": "{root}/logs" },
       {
         "kind": "renderTemplate",
         "template": "cacert.pem",
@@ -99,7 +123,12 @@
         "kind": "renderTemplate",
         "template": "php.ini.template",
         "target": "{root}/php.ini",
-        "values": { "extensionDir": "{root}/ext", "trustedCertificates": "{root}/cacert.pem" }
+        "values": {
+          "extensionDir": "{root}/ext",
+          "extensionLines": "{extensions}",
+          "errorLog": "{root}/logs/php-errors.log",
+          "trustedCertificates": "{root}/cacert.pem"
+        }
       },
       {
         "kind": "defineService",
@@ -115,6 +144,7 @@
 
     "repair": [
       { "kind": "extractArchive", "strip": 0 },
+      { "kind": "ensureDirectory", "path": "{root}/logs" },
       {
         "kind": "renderTemplate",
         "template": "cacert.pem",
@@ -125,7 +155,12 @@
         "kind": "renderTemplate",
         "template": "php.ini.template",
         "target": "{root}/php.ini",
-        "values": { "extensionDir": "{root}/ext", "trustedCertificates": "{root}/cacert.pem" }
+        "values": {
+          "extensionDir": "{root}/ext",
+          "extensionLines": "{extensions}",
+          "errorLog": "{root}/logs/php-errors.log",
+          "trustedCertificates": "{root}/cacert.pem"
+        }
       },
       {
         "kind": "defineService",

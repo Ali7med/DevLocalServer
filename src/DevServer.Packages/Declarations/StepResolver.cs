@@ -87,6 +87,12 @@ public static class StepResolver
         /// tool's, and this layer stays free of tool knowledge.
         /// </remarks>
         public const string EnvironmentPrefix = "environment.";
+
+        /// <summary>
+        /// How the names in one template value become the lines that turn modules on. The executor
+        /// writes them, because which files are there is only known once the archive is out.
+        /// </summary>
+        public const string ModulesPrefix = "modules.";
     }
 
     /// <summary>
@@ -245,7 +251,11 @@ public static class StepResolver
         StepResolutionContext context,
         List<Problem> problems)
     {
-        if (context.ArtifactPath is null)
+        var artifact = step.Addition is { } addition
+            ? context.AdditionPaths.GetValueOrDefault(addition)
+            : context.ArtifactPath;
+
+        if (artifact is null)
         {
             return Report(problems, ProblemCodes.StepArtifactMissing, context, Kinds.PlaceArtifact);
         }
@@ -262,7 +272,7 @@ public static class StepResolver
             Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 [Parameters.Root] = context.VersionedRoot,
-                [Parameters.Artifact] = context.ArtifactPath,
+                [Parameters.Artifact] = artifact,
                 [Parameters.Target] = System.IO.Path.Combine(context.VersionedRoot, target),
             },
         };
@@ -375,6 +385,17 @@ public static class StepResolver
             // Prefixed, so a declared value named "root" or "target" cannot collide with
             // the step's own parameters and quietly redirect the file being written.
             parameters[Parameters.ValuePrefix + name] = Portable(resolved);
+        }
+
+        if (context.Modules is { } modules && step.Values.ContainsKey(modules.Lines))
+        {
+            parameters[Parameters.ModulesPrefix + "lines"] = modules.Lines;
+            parameters[Parameters.ModulesPrefix + "folder"] = System.IO.Path.Combine(context.VersionedRoot, modules.Folder);
+            parameters[Parameters.ModulesPrefix + "prefix"] = modules.Prefix;
+            parameters[Parameters.ModulesPrefix + "suffix"] = modules.Suffix;
+            parameters[Parameters.ModulesPrefix + "setting"] = modules.Setting;
+            parameters[Parameters.ModulesPrefix + "core"] = string.Join(',', modules.Core);
+            parameters[Parameters.ModulesPrefix + "coreSetting"] = modules.CoreSetting;
         }
 
         return new ResolvedStep
@@ -657,6 +678,12 @@ public sealed record StepResolutionContext
     /// The substitution values, keyed <em>without</em> braces: <c>root</c>, <c>dataDir</c>,
     /// <c>version</c>, <c>port</c>.
     /// </summary>
+    /// <summary>Where each downloaded addition is, by its integrity reference.</summary>
+    public IReadOnlyDictionary<string, string> AdditionPaths { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
+    public ModulesDeclaration? Modules { get; init; }
+
     public required IReadOnlyDictionary<string, string> Values { get; init; }
 
     /// <summary>The Package this concerns, for reporting.</summary>

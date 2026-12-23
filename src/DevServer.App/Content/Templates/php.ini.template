@@ -22,20 +22,17 @@ extension_dir = "{extensionDir}"
 ; value only has to be different per installation, and this path is.
 opcache.cache_id = "{extensionDir}"
 
-; What Laravel and WordPress expect to find. exif needs mbstring, so it comes after it.
-extension=curl
-extension=fileinfo
-extension=gd
-extension=intl
-extension=mbstring
-extension=exif
-extension=mysqli
-extension=openssl
-extension=pdo_mysql
-extension=pdo_pgsql
-extension=pgsql
-extension=pdo_sqlite
-extension=zip
+; The extensions that are on. Turn them on and off in DevServer: Packages, PHP, Extensions.
+{extensionLines}
+
+; Only read while Xdebug is on. It then connects to an editor waiting on port 9003 for every
+; request, and says nothing when no editor is waiting.
+xdebug.mode = debug,develop
+xdebug.start_with_request = yes
+xdebug.client_host = 127.0.0.1
+xdebug.client_port = 9003
+xdebug.connect_timeout_ms = 50
+xdebug.log_level = 0
 
 ; Without a list of certificate authorities PHP refuses every https:// address. curl and the
 ; stream functions each read their own setting.
@@ -47,6 +44,10 @@ openssl.cafile = "{trustedCertificates}"
 error_reporting = E_ALL
 display_errors = On
 display_startup_errors = On
+
+; And keep it, for DevServer's Logs page.
+log_errors = On
+error_log = "{errorLog}"
 
 memory_limit = 512M
 max_execution_time = 120

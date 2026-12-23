@@ -4220,6 +4220,46 @@ because a program that listens twice needs two ports, and no Package is given on
 **A project gets it when it is installed**: Laravel, WordPress and PHP list it under `uses`, so it starts
 with the project. Its messages are in its own folder and go when it is removed.
 
+## CR-62 — PHP's extensions and Xdebug are switches
+
+Built 2026-12-23, on the owner's instruction (`22`, 3.3).
+
+**The switches are one setting.** Which extensions are on is a configuration value, `extensions`, like
+the port. So it is saved, applied, undone when it fails, kept by a repair and carried through an update by
+what already did that for every other value. The template no longer lists extensions; it gets their lines.
+
+**What can be switched is read from the installation**, not written in the catalog: it differs between
+PHP versions, and a user may add a file of their own. An extension whose file is missing gets no line,
+because PHP complains about it at every start. One the user turned on below the dividing line of
+`php.ini` is shown as on and gets no second line. Six are never offered: they need another vendor's
+program, or are PHP's own tests, or write outside the installation when they load (SNMP creates `C:\usr`).
+
+**Xdebug is a package that is part of another** (`partOf`, `17` §3.11). It has versions, a provider that
+publishes newer ones and a digest for each, and it is downloaded, approved and verified like every other
+file; but it is never listed or installed by itself. Its version begins with the PHP line it is made for.
+It is downloaded when it is switched on and is not there, so a changed port needs no internet. A PHP that
+Xdebug does not support yet says so beside the switch.
+
+**On means that the editor is called for every request.** The alternative waits for a browser add-on
+that nobody has when they first try it. When no editor is waiting, a page takes about 50 ms longer.
+
+**Each file is downloaded on a connection of its own.** The server of xdebug.org garbles the request that
+follows a file on the same connection; `curl` meets the same fault.
+
+## CR-63 — One page for the logs
+
+Built 2026-12-23, on the owner's instruction.
+
+**The declaration says which logs there are** (`logs`, `17` §3.9): errors and requests. Every service
+also has the log of its host. PHP now keeps its own error log, which existing installations get with one
+Repair. What a program writes to its error output is kept as well: for PostgreSQL that is the only log.
+
+**The page only reads.** The files belong to the programs that write them. "Clear the view" hides what
+was there until now and leaves the file alone. The last megabyte is read, and then only what is new.
+
+**The colours are a reading aid.** Whether a line is an error is told from the words the common programs
+use. A line no rule knows is shown as it is, and "Everything" leaves nothing out.
+
 ## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
 
 > **Reopened by the owner 2026-12-22: Apache installs, from Apache Lounge.** The digest is the
@@ -4703,6 +4743,9 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-60** | **The runtime version is chosen on the Project.** **BUILT 2026-12-23** | No | — |
 | **CR-61** | **A service is controlled on its own row, on Home too.** **ANSWERED by the owner 2026-12-23 and built** | No — answered | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-61** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-59** | **The details of a Package, and settings that take effect.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-27** | **Whether the Local Cache Repository's directory is relocatable by the user.** CR-6 defines the Local Cache Repository as "the application's own download directory" — singular, and the application's — while the Repository Definitions format carries a per-repository `directory` that a user edits by hand, and `06` puts repository storage implementation out of scope. The two cannot both be taken at face value. If the directory is configurable then "the cache" is not one place: several `LocalCache` definitions may each name a different one, and nothing in the approved documents says which of them a *download* is written into — which the single `IArtifactCache` registration and §12.6's "one type decides the layout" both assume has an answer. If it is not configurable, the field exists only to state where artifacts are kept, and any other value is a configuration error. **Version 1 takes the second reading and reports the first**: a `LocalCache` definition naming any other folder is refused with `repository_definitions.cache_directory_unsupported`, because the previous behaviour — accepting the value and never reading it — was a setting the application honoured silently in the negative (§17.4 rule 1, Rule 12). What is needed is the product decision: may a user relocate the cache, and if so, which of several named directories receives a download. Not blocking: the reporting behaviour is complete and the default configuration is unaffected. | No | new |
 

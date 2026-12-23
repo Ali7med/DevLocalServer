@@ -117,6 +117,18 @@ public sealed record PackageDeclaration
     /// the page itself, which is what sets it apart from <see cref="Tool"/>.
     /// </summary>
     public string? Page { get; init; }
+
+    /// <summary>The logs it writes.</summary>
+    public IReadOnlyList<LogDeclaration> Logs { get; init; } = [];
+
+    /// <summary>The parts its settings file turns on one by one, or null.</summary>
+    public ModulesDeclaration? Modules { get; init; }
+
+    /// <summary>
+    /// The Package this is one module of. It is never listed, installed or removed by itself: it
+    /// is here to have versions, a provider and something to verify it against.
+    /// </summary>
+    public PackageId? PartOf { get; init; }
 }
 
 /// <summary>The operation names a declaration may define. Closed.</summary>

@@ -160,11 +160,13 @@
                 <ControlTemplate TargetType="CheckBox">
                     <StackPanel Orientation="Horizontal" Background="Transparent">
                         <Grid Width="40" Height="20" VerticalAlignment="Center">
+                            <!-- Half the height, and not Radius.Round: WPF clamps that in each direction by
+                                 itself, which makes an ellipse of anything that is not square. -->
                             <Border x:Name="Track"
                                     Background="{DynamicResource InputBrush}"
                                     BorderBrush="{DynamicResource BorderStrongBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="{StaticResource Radius.Round}"
+                                    CornerRadius="10"
                                     SnapsToDevicePixels="True"/>
                             <Border x:Name="Thumb"
                                     Width="12" Height="12"
@@ -179,7 +181,7 @@
                             <Border x:Name="FocusRing"
                                     BorderBrush="Transparent"
                                     BorderThickness="2"
-                                    CornerRadius="{StaticResource Radius.Round}"
+                                    CornerRadius="10"
                                     IsHitTestVisible="False"/>
                         </Grid>
                         <ContentPresenter Margin="12,0,0,0"

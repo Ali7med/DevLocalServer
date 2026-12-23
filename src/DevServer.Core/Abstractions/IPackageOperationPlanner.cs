@@ -288,6 +288,13 @@ public sealed record RepairPlanRequest
     /// program itself is left alone, so nothing is retrieved (CR-59).
     /// </summary>
     public bool SettingsOnly { get; init; }
+
+    /// <summary>
+    /// The modules to download and put in place, by name. Asked for rather than worked out: only
+    /// the caller knows which of them are already there, and a settings change must not need the
+    /// internet for one that is.
+    /// </summary>
+    public IReadOnlyCollection<string> ModulesToFetch { get; init; } = [];
 }
 
 /// <summary>What a caller must decide before a removal can be planned.</summary>

@@ -69,7 +69,8 @@ public sealed class OperationPlanningTests
         {
             var data = new TheoryData<string, string>();
 
-            foreach (var declaration in Shipped().Catalog.Declarations)
+            // A module is only ever placed into its own Package: see ModuleTests.
+            foreach (var declaration in Shipped().Catalog.Declarations.Where(declaration => declaration.PartOf is null))
             {
                 foreach (var version in declaration.Versions)
                 {

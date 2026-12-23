@@ -134,6 +134,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     private readonly IServiceOperations _services;
     private readonly IRuntimeAddresses _runtimes;
     private readonly IUserSettingsFiles _settingsFiles;
+    private readonly IPackageModules _modules;
     private readonly ILogger<PackagesViewModel> _log;
 
     /// <summary>
@@ -462,6 +463,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// <param name="services">Restarts a server its new settings have to reach.</param>
     /// <param name="runtimes">Where the installed runtimes answer, to choose one instead of typing it.</param>
     /// <param name="settingsFiles">Which settings files the user may write in.</param>
+    /// <param name="modules">The parts of an installation that are turned on one by one.</param>
     /// <param name="log">
     /// Where a defect goes. The user is told that something could not be done; what actually
     /// happened is written here, which is the split `11` requires and the reason nothing on
@@ -486,6 +488,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         IServiceOperations services,
         IRuntimeAddresses runtimes,
         IUserSettingsFiles settingsFiles,
+        IPackageModules modules,
         ILogger<PackagesViewModel> log)
     {
         _userPath = userPath;
@@ -496,6 +499,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         _services = services;
         _runtimes = runtimes;
         _settingsFiles = settingsFiles;
+        _modules = modules;
         _repositories = repositories;
         _packages = packages;
         _planner = planner;
@@ -1159,6 +1163,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         }
 
         var values = RequiredValues.ToArray();
+        var modules = ModulesToFetch();
 
         return RunAsync(
             async token =>
@@ -1180,6 +1185,7 @@ public sealed partial class PackagesViewModel : ObservableObject
                     // record's, which is why none is passed here: the repair acts on the
                     // installation that exists, not on one derived again today (§10.4).
                     SuppliedValues = SuppliedValues(values),
+                    ModulesToFetch = modules,
                 });
 
                 if (planned.Value is not { } request)
@@ -1219,6 +1225,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         OpenPageCancelCommand.Execute(null);
         OpenPlaceCancelCommand.Execute(null);
         SaveSettingsCancelCommand.Execute(null);
+        FetchModuleCancelCommand.Execute(null);
         DiscoverCancelCommand.Execute(null);
         InstallCancelCommand.Execute(null);
         UpdateCancelCommand.Execute(null);
@@ -1851,6 +1858,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         }
 
         RequiredValues.Clear();
+        ClearModules();
         _needsDataDirectory = false;
 
         if (packageId is { } id)
@@ -1952,6 +1960,11 @@ public sealed partial class PackagesViewModel : ObservableObject
         {
             Check(field);
             CheckingPort = WarnAboutPortAsync(field);
+
+            if (field.Kind == PackageValueKind.Modules)
+            {
+                ReadModulesField();
+            }
         }
 
         if (e.PropertyName is nameof(PackageValue.IsChanged) or nameof(PackageValue.Problem))
@@ -1967,6 +1980,7 @@ public sealed partial class PackagesViewModel : ObservableObject
 
         SaveSettingsCommand.NotifyCanExecuteChanged();
         UndoSettingsCommand.NotifyCanExecuteChanged();
+        FetchModuleCommand.NotifyCanExecuteChanged();
 
         InstallCommand.NotifyCanExecuteChanged();
         UpdateCommand.NotifyCanExecuteChanged();
@@ -2172,6 +2186,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         _loadedPackageConfiguration = configuration;
         ShowInstalledValues(configuration);
         ShowPlaces();
+        await ShowModulesAsync(record, generation).ConfigureAwait(true);
     }
 
     /// <summary>Fills the fields with what the installed version is using.</summary>
@@ -2187,6 +2202,11 @@ public sealed partial class PackagesViewModel : ObservableObject
             {
                 field.Applied = value;
                 field.Text = value;
+            }
+            else if (field.Kind == PackageValueKind.Modules)
+            {
+                // Installed before there were switches: what is on is what was always on.
+                field.Applied = field.Suggestion;
             }
         }
     }

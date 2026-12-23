@@ -45,6 +45,10 @@
     }
   },
 
+  "logs": [
+    { "kind": "errors", "file": "{dataDir}/*.err" }
+  ],
+
   "defaults": {
     "port": "3307"
   },

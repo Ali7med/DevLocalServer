@@ -50,6 +50,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             // bottom has met everything a finding could name before reaching the screen
             // that reports on all of it at once.
             new NavigationItem(Strings.Nav_Diagnostics, typeof(DiagnosticsViewModel)),
+
+            // Beside Diagnostics: that says what is wrong, and this is where the reason is.
+            new NavigationItem(Strings.Nav_Logs, typeof(LogsViewModel)),
             new NavigationItem(Strings.Nav_Settings, typeof(SettingsViewModel)),
         ];
 

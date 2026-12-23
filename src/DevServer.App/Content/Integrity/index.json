@@ -53,6 +53,38 @@
       "publishedBy": "https://downloads.php.net/~windows/releases/sha256sum.txt"
     },
     {
+      "reference": "xdebug/8.5.3.5.3",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "0a0d52bf276dad7e5f90ac30a5110b3119d291b20c118be0cb7f5752064f1811",
+      "sizeInBytes": 331776,
+      "publishedBy": "https://xdebug.org/download"
+    },
+    {
+      "reference": "xdebug/8.4.3.5.3",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "a94d4fcfe4086a300b2decaf7c04e59f4981aa5e56992d48b55c5e49dfd9b9ee",
+      "sizeInBytes": 331776,
+      "publishedBy": "https://xdebug.org/download"
+    },
+    {
+      "reference": "xdebug/8.3.3.5.3",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "4c80487592484c36d21a7006a53738dfc07884fc6867720ddc5c11559371cdce",
+      "sizeInBytes": 330240,
+      "publishedBy": "https://xdebug.org/download"
+    },
+    {
+      "reference": "xdebug/8.2.3.5.3",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "b449eda7eeefc80c651fac334582c5f0877cd72cfe55fc1c5f0f98bf6a4edb94",
+      "sizeInBytes": 330240,
+      "publishedBy": "https://xdebug.org/download"
+    },
+    {
       "reference": "mariadb/11.8.8",
       "algorithm": "sha256",
       "status": "published",

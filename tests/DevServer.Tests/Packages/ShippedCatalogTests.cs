@@ -67,7 +67,8 @@ public sealed class ShippedCatalogTests
 
         var ids = catalog.Declarations.Select(d => d.Id.Value).ToArray();
 
-        Assert.Equal(12, catalog.Count);
+        Assert.Equal(13, catalog.Count);
+        Assert.Contains("xdebug", ids);
         Assert.Contains("php", ids);
         Assert.Contains("mariadb", ids);
         Assert.Contains("git", ids);
@@ -111,7 +112,7 @@ public sealed class ShippedCatalogTests
         // of gap that surfaces in Phase 6 rather than now.
         var catalog = PackageCatalog.Load(ShippedDocuments());
 
-        foreach (var declaration in catalog.Declarations)
+        foreach (var declaration in catalog.Declarations.Where(declaration => declaration.PartOf is null))
         {
             Assert.True(
                 declaration.Operations.ContainsKey(OperationName.Install),

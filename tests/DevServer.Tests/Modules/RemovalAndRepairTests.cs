@@ -395,6 +395,56 @@ public sealed class RemovalAndRepairTests
         Assert.Equal(["1:extractArchive"], executor.Executed);
     }
 
+    private static StepPlan Adding() => Plan("placeArtifact", "1:placeArtifact") with
+    {
+        SettingsOnly = true,
+        Additions =
+        [
+            new PlannedAddition
+            {
+                Name = "debugger",
+                PackageId = Id("debugger"),
+                Version = "8.5.1.0",
+                ShownVersion = "1.0",
+                Target = "ext/debugger.dll",
+                Artifact = new DeclaredArtifact { Location = "https://vendor.example/debugger.dll", IntegrityReference = "debugger/8.5.1.0" },
+            },
+        ],
+    };
+
+    [Fact]
+    public async Task A_module_is_approved_downloaded_and_verified_like_every_other_file()
+    {
+        var artifacts = new FakeRepositoryOperations();
+        var resolver = new FakeStepPlanResolver();
+        var approval = FakeApprovalService.Approving();
+
+        var report = await Build(artifacts: artifacts, resolver: resolver, approval: approval)
+            .RepairAsync(new RepairRequest { InstallationRecord = Record(), Plan = Adding() });
+
+        Assert.True(report.Result.IsSuccess);
+
+        var request = Assert.Single(artifacts.Requests);
+        Assert.Equal("debugger/8.5.1.0", request.IntegrityReference);
+        Assert.Equal(["debugger/8.5.1.0"], Assert.Single(resolver.Requests).AdditionPaths.Keys);
+
+        Assert.Contains(
+            approval.LastRequest!.Effects,
+            effect => effect.Kind == ApprovalEffectKind.Retrieve && effect.Target == "https://vendor.example/debugger.dll");
+    }
+
+    [Fact]
+    public async Task A_module_that_cannot_be_downloaded_changes_nothing()
+    {
+        var executor = new FakeStepExecutor();
+
+        var report = await Build(artifacts: new FakeRepositoryOperations { Fails = true }, executor: executor)
+            .RepairAsync(new RepairRequest { InstallationRecord = Record(), Plan = Adding() });
+
+        Assert.False(report.Result.IsSuccess);
+        Assert.Empty(executor.Executed);
+    }
+
     [Fact]
     public async Task A_repair_passes_the_alternative_addresses_to_retrieval()
     {

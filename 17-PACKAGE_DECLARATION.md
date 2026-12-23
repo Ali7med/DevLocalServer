@@ -568,6 +568,33 @@ starts with a dot because the web servers give out no such file.
 CR-64), such as `"page": "/"`. It is the path on the port the service's `readiness` names. Opening it
 starts that service and needs no web server.
 
+## 3.9 Logs
+
+`logs` lists what the Package writes (`14` CR-63), each with a `kind`, `errors` or `requests`, and a
+`file` that begins with `{root}/` or `{dataDir}/`. The file name may hold a `*`, for a program that names
+its log after the computer; the newest match is read. The log of the service itself is never declared.
+
+## 3.10 Modules
+
+`modules` describes the parts of a Package that its settings file turns on one by one (`14` CR-62):
+
+| Field | What it says |
+|---|---|
+| `value` | The configuration value that holds the names that are on, separated by commas; `none` when all are off |
+| `lines` | The template value that becomes one line for each of them |
+| `folder`, `prefix`, `suffix` | Where the files are, and what surrounds the name in a file name |
+| `setting` | What turns one on: `setting=name` |
+| `core`, `coreSetting` | The ones that need another setting for it |
+| `hidden` | The ones never offered |
+
+## 3.11 A Package that is part of another
+
+`partOf` names the Package this is one module of (`14` CR-62). It has versions, `updates` and one step,
+`placeArtifact`, whose target is where the module goes. It appears in no list. Its version begins with the
+release line of its owner, so `8.5.3.5.3` is version 3.5.3 for 8.5, and `updates.line` says how many
+numbers that is. `updates.version` composes such a version from the parts the pattern names, for a
+provider that writes them in another order.
+
 ---
 
 # 4. The Proof

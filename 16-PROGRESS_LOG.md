@@ -4409,3 +4409,26 @@ ports were changed with the messages kept; removing it left nothing. With Mailpi
 it could not send.
 
 **Not proven:** the buttons in the application's own window.
+
+---
+
+# 2026-12-23 — PHP's extensions and Xdebug as switches, and one page for the logs
+
+**Decision:** CR-62, CR-63 · **Suite:** 2006/2006 with Mailpit and CR-48, 0 warnings · **Roadmap:** `22`, 3.3
+
+**Proven with the real programs:**
+
+- PHP 8.5.9 behind nginx: extensions switched on and off reached the website after one restart. Xdebug
+  3.5.3 was downloaded and verified, stopped a page at a breakpoint and gave the value of a variable.
+- It came along in an update to 8.5.14, with the user's own lines. It loads in 8.2, 8.3 and 8.4 too. 8.6
+  has none yet, which is said, and starts without it.
+- Every extension that is offered was loaded, alone on all five versions and all together on 8.6.
+- With no editor waiting a page takes about 50 ms longer; it was 200 before the limit was lowered.
+- PHP's errors with their trace, MySQL's log and PostgreSQL's errors are all found and read. The page
+  follows new lines, and stays where the user scrolled to.
+
+**Found on the way:** xdebug.org garbles the request after a file on the same connection, so each file now
+has a connection of its own. SNMP creates `C:\usr` when it loads, so it is not offered. The switch style
+had never been used and was drawn as an ellipse.
+
+**Not proven:** the switches and the page in the application's own window.

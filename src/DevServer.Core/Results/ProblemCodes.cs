@@ -1881,6 +1881,12 @@ public static class ProblemCodes
     /// <summary>A declaration says how its page is opened in a way that could not be followed.</summary>
     public const string DeclarationToolInvalid = "declaration.tool_invalid";
 
+    /// <summary>A declaration describes its modules in a way that could not be written or read safely.</summary>
+    public const string DeclarationModulesInvalid = "declaration.modules_invalid";
+
+    /// <summary>A declaration names a log outside the installation and its data.</summary>
+    public const string DeclarationLogInvalid = "declaration.log_invalid";
+
     /// <summary>No installed web server can serve this page.</summary>
     public const string WebToolServerMissing = "web_tool.server_missing";
 

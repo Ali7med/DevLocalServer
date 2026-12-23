@@ -49,6 +49,11 @@
     }
   },
 
+  "logs": [
+    { "kind": "errors", "file": "{root}/logs/error.log" },
+    { "kind": "requests", "file": "{root}/logs/access.log" }
+  ],
+
   "defaults": {
     "port": "80"
   },

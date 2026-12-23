@@ -142,6 +142,7 @@ public sealed class ChildProcessSupervisor : BackgroundService
     private readonly ServiceHostArguments _arguments;
     private readonly IHostApplicationLifetime _lifetime;
     private readonly ILogger<ChildProcessSupervisor> _logger;
+    private readonly FileLoggerProvider? _file;
     private readonly Queue<string> _recentErrors = new(KeptErrorLines);
     private readonly Lock _recentErrorsGate = new();
 
@@ -169,11 +170,14 @@ public sealed class ChildProcessSupervisor : BackgroundService
     /// <param name="arguments">What to run, with what, and where.</param>
     /// <param name="lifetime">Used to stop the service when the child dies unasked.</param>
     /// <param name="logger">Where the account of what happened is written.</param>
+    /// <param name="file">Where the child's own error output is kept, when there is a file for it.</param>
     public ChildProcessSupervisor(
         ServiceHostArguments arguments,
         IHostApplicationLifetime lifetime,
-        ILogger<ChildProcessSupervisor> logger)
+        ILogger<ChildProcessSupervisor> logger,
+        FileLoggerProvider? file = null)
     {
+        _file = file;
         _arguments = arguments;
         _lifetime = lifetime;
         _logger = logger;
@@ -529,6 +533,8 @@ public sealed class ChildProcessSupervisor : BackgroundService
         {
             return;
         }
+
+        _file?.WriteOutput(e.Data);
 
         lock (_recentErrorsGate)
         {

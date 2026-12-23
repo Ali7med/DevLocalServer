@@ -76,7 +76,8 @@
 
         <!-- A setting: what it is, the value, what it is for, and what is wrong with it. -->
         <DataTemplate x:Key="SettingRow" DataType="{x:Type vm:PackageValue}">
-            <StackPanel Margin="{StaticResource Space.BlockGap}">
+            <StackPanel Margin="{StaticResource Space.BlockGap}"
+                        Visibility="{Binding IsTyped, Mode=OneTime, Converter={StaticResource Shown}}">
                 <TextBlock Text="{Binding Label, Mode=OneTime}"
                            Style="{StaticResource BodyText}"
                            Margin="{StaticResource Space.RowGapTight}"/>
@@ -158,6 +159,50 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </StackPanel>
+        </DataTemplate>
+
+        <!-- A part that is downloaded: its switch, what it is for, and a newer version of it. -->
+        <DataTemplate x:Key="AdditionRow" DataType="{x:Type vm:PackageModuleItem}">
+            <StackPanel Margin="{StaticResource Space.BlockGap}">
+                <CheckBox Content="{Binding Title, Mode=OneTime}"
+                          Style="{StaticResource ToggleSwitch}"
+                          IsChecked="{Binding IsOn, Mode=TwoWay}"
+                          IsEnabled="{Binding CanSwitch, Mode=OneTime}"
+                          AutomationProperties.HelpText="{Binding Hint, Mode=OneTime}"/>
+                <TextBlock Text="{Binding Hint, Mode=OneTime}"
+                           Style="{StaticResource CaptionText}"
+                           TextWrapping="Wrap"
+                           Margin="{StaticResource Space.StackGap}"
+                           Visibility="{Binding HasHint, Mode=OneTime, Converter={StaticResource Shown}}"/>
+                <TextBlock Text="{Binding Note}"
+                           Style="{StaticResource CaptionText}"
+                           Foreground="{DynamicResource WarningBrush}"
+                           TextWrapping="Wrap"
+                           Margin="{StaticResource Space.TightGap}"
+                           AutomationProperties.LiveSetting="Polite"
+                           Visibility="{Binding HasNote, Converter={StaticResource Shown}}"/>
+                <Button Content="{Binding FetchText}"
+                        Style="{StaticResource LinkButton}"
+                        HorizontalAlignment="Left"
+                        Command="{Binding DataContext.FetchModuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        CommandParameter="{Binding}"
+                        Visibility="{Binding CanFetch, Converter={StaticResource Shown}}"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- A part that came with it. Its name is what the settings file calls it. -->
+        <DataTemplate x:Key="ModuleRow" DataType="{x:Type vm:PackageModuleItem}">
+            <CheckBox Style="{StaticResource FluentCheckBox}"
+                      Margin="0,4,8,4"
+                      IsChecked="{Binding IsOn, Mode=TwoWay}"
+                      IsEnabled="{Binding CanSwitch, Mode=OneTime}"
+                      ToolTip="{Binding Note, Mode=OneTime}"
+                      ToolTipService.ShowOnDisabled="True"
+                      ToolTipService.IsEnabled="{Binding IsSetByUser, Mode=OneTime}"
+                      AutomationProperties.Name="{Binding Name, Mode=OneTime}">
+                <!-- In a TextBlock: a check box takes the underscore out of plain text, for its shortcut key. -->
+                <TextBlock Text="{Binding Name, Mode=OneTime}" TextTrimming="CharacterEllipsis"/>
+            </CheckBox>
         </DataTemplate>
 
         <!-- One version, in the list an installation is pointed at. -->
@@ -363,6 +408,25 @@
                                    Margin="{StaticResource Space.TightGap}"
                                    Visibility="{Binding HasPackageConfigurationMessage, Converter={StaticResource Shown}}"/>
                         <ItemsControl ItemsSource="{Binding RequiredValues}" ItemTemplate="{StaticResource SettingRow}"/>
+
+                        <!-- Parts that are switched on: first the ones that are downloaded, then its own. -->
+                        <ItemsControl ItemsSource="{Binding Additions}"
+                                      ItemTemplate="{StaticResource AdditionRow}"
+                                      Focusable="False"
+                                      Visibility="{Binding HasAdditions, Converter={StaticResource Shown}}"/>
+                        <Expander Style="{StaticResource FluentExpander}"
+                                  Header="{Binding ModulesHeading}"
+                                  IsExpanded="{Binding ShowModules, Mode=TwoWay}"
+                                  Margin="{StaticResource Space.BlockGap}"
+                                  Visibility="{Binding HasModules, Converter={StaticResource Shown}}">
+                            <ItemsControl ItemsSource="{Binding Modules}" ItemTemplate="{StaticResource ModuleRow}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </Expander>
 
                         <!-- Why the buttons are disabled, in words. -->
                         <TextBlock Text="{x:Static res:Strings.Packages_Values_Incomplete}">

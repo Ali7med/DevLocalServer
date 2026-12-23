@@ -24,6 +24,12 @@ public sealed record UpdateFeed
     public required string Pattern { get; init; }
 
     /// <summary>
+    /// How the version is written, from the parts the pattern names, or null when it names
+    /// <c>version</c> itself. For a module, whose own version comes after the line it is made for.
+    /// </summary>
+    public string? VersionTemplate { get; init; }
+
+    /// <summary>
     /// How many leading numbers make one release line. The newest version of each line is offered.
     /// </summary>
     public required int Line { get; init; }
@@ -80,6 +86,11 @@ internal static partial class UpdateFeedReader
                 .Where(group => group.Success && !char.IsAsciiDigit(group.Name[0]))
                 .ToDictionary(group => group.Name, group => group.Value, StringComparer.Ordinal);
 
+            if (feed.VersionTemplate is { } template)
+            {
+                parts[VersionPart] = Expand(template, parts);
+            }
+
             // Each part goes into an address and the version into a folder name, so nothing that
             // could leave either is accepted.
             if (!parts.TryGetValue(VersionPart, out var version) ||
@@ -125,6 +136,10 @@ internal static partial class UpdateFeedReader
     /// <summary>The release line a version belongs to: its leading numbers, such as "8.5".</summary>
     public static string LineOf(UpdateFeed feed, string version) =>
         PackageVersion.LineOf(version, feed.Line);
+
+    /// <summary>The parts a template names.</summary>
+    public static IReadOnlyList<string> PartsOf(string template) =>
+        [.. PlaceholderText().Matches(template).Select(match => match.Groups[1].Value)];
 
     private static string? Digest(string? candidate) =>
         candidate is not null && DigestText().IsMatch(candidate) ? candidate.ToLowerInvariant() : null;

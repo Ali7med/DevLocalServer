@@ -93,6 +93,10 @@ public sealed class StepVocabularyTests
         // EIGHT ON 2026-12-23 (CR-64): `{mailPort}`. A mail catcher listens twice, for the page and for
         // the mail, and one name can hold one port.
         //
+        // NINE ON 2026-12-23 (CR-62): `{extensions}`, the list of modules that are on. It is one value
+        // like the others, so it is saved, undone and carried through an update the way they are; what
+        // it may hold is words, and the renderer writes a line only for one whose file is there.
+        //
         // Read by reflection because the field is private, and it is private because
         // nothing outside the validator may decide what a declaration is allowed to name.
         var known = typeof(DeclarationValidator)
@@ -102,7 +106,7 @@ public sealed class StepVocabularyTests
         Assert.NotNull(known);
 
         Assert.Equal(
-            new[] { "{dataDir}", "{documentRoot}", "{line}", "{mailPort}", "{port}", "{root}", "{runtimeAddress}", "{version}" },
+            new[] { "{dataDir}", "{documentRoot}", "{extensions}", "{line}", "{mailPort}", "{port}", "{root}", "{runtimeAddress}", "{version}" },
             known!.OrderBy(name => name, StringComparer.Ordinal).ToArray());
     }
 

@@ -161,4 +161,7 @@ internal static class StepParameters
     /// fails the build if they drift.
     /// </remarks>
     internal const string EnvironmentPrefix = "environment.";
+
+    /// <summary>What <see cref="ModuleLines"/> needs to turn names into lines.</summary>
+    internal const string ModulesPrefix = "modules.";
 }

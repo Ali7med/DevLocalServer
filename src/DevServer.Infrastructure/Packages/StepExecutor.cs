@@ -368,7 +368,31 @@ internal sealed class StepExecutor : IStepExecutor
                 Problem.Error(ProblemCodes.StepTemplateMissing, step.Label, template));
         }
 
-        if (!TemplateRenderer.TryRender(content, DeclaredValues(step), out var rendered, out var unresolved))
+        string? existing = null;
+        byte[]? userSection = null;
+
+        try
+        {
+            if (UserSection.IsOffered(content) && SettingsToKeep(step, root, destination) is { } kept)
+            {
+                existing = kept;
+                userSection = UserSection.Read(kept);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return UnreadableSettings(step, destination, ex);
+        }
+
+        var values = DeclaredValues(step);
+
+        // Read before rendering, because a module the user turned on below the line gets no second one.
+        if (TryParameter(step, StepParameters.ModulesPrefix + "lines", out var lines))
+        {
+            values[lines] = ModuleLines.Compose(values.GetValueOrDefault(lines, string.Empty), step.Parameters, userSection);
+        }
+
+        if (!TemplateRenderer.TryRender(content, values, out var rendered, out var unresolved))
         {
             _log.LogError(
                 "Step {Step} left placeholders unresolved in {Template}: {Placeholders}",
@@ -382,34 +406,23 @@ internal sealed class StepExecutor : IStepExecutor
                 $"{template}: {string.Join(", ", unresolved)}"));
         }
 
-        byte[]? userSection = null;
-
-        try
+        if (userSection is not null)
         {
-            if (UserSection.IsOffered(rendered) && SettingsToKeep(step, root, destination) is { } existing)
-            {
-                userSection = UserSection.Read(existing);
-
-                if (userSection is not null)
-                {
-                    rendered = UserSection.WithoutSection(rendered);
-                }
-                else if (existing == destination)
-                {
-                    // The dividing line is gone, so what is theirs cannot be told apart. The
-                    // whole file is kept beside the new one rather than overwritten.
-                    File.Copy(destination, destination + ".old", overwrite: true);
-                    _log.LogWarning("{Target} had no dividing line; the previous file was kept as .old", destination);
-                }
-            }
+            rendered = UserSection.WithoutSection(rendered);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        else if (existing == destination)
         {
-            // Stopping leaves the user's file as it was. Continuing would overwrite it.
-            _log.LogError(ex, "The user's settings in {Target} could not be read", destination);
-
-            return OperationResult.Failure(Problem.Error(
-                ProblemCodes.StepTemplateWriteFailed, step.Label, $"{destination}: {ex.GetType().Name}"));
+            try
+            {
+                // The dividing line is gone, so what is theirs cannot be told apart. The
+                // whole file is kept beside the new one rather than overwritten.
+                File.Copy(destination, destination + ".old", overwrite: true);
+                _log.LogWarning("{Target} had no dividing line; the previous file was kept as .old", destination);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return UnreadableSettings(step, destination, ex);
+            }
         }
 
         var problem = await TemplateRenderer
@@ -419,6 +432,15 @@ internal sealed class StepExecutor : IStepExecutor
         return problem is null
             ? OperationResult.Success()
             : OperationResult.Failure(problem);
+    }
+
+    /// <summary>Stopping leaves the user's file as it was. Continuing would overwrite it.</summary>
+    private OperationResult UnreadableSettings(ResolvedStep step, string destination, Exception ex)
+    {
+        _log.LogError(ex, "The user's settings in {Target} could not be read", destination);
+
+        return OperationResult.Failure(Problem.Error(
+            ProblemCodes.StepTemplateWriteFailed, step.Label, $"{destination}: {ex.GetType().Name}"));
     }
 
     /// <summary>
@@ -759,7 +781,7 @@ internal sealed class StepExecutor : IStepExecutor
     /// <summary>Collects the declaration's <c>values</c> map back out of the flat parameters.</summary>
     /// <param name="step">The resolved step.</param>
     /// <returns>Placeholder names to resolved values.</returns>
-    private static IReadOnlyDictionary<string, string> DeclaredValues(ResolvedStep step)
+    private static Dictionary<string, string> DeclaredValues(ResolvedStep step)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
 

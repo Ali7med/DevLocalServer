@@ -6,6 +6,7 @@ using System.Text;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Logging;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.Infrastructure.Discovery;
@@ -36,7 +37,7 @@ public sealed class UserServiceRegistry : IServiceRegistry
     private readonly IJsonFileStore _files;
     private readonly ILogger<UserServiceRegistry> _log;
     private readonly string _directory;
-    private readonly string _logDirectory;
+    private readonly IAppPaths _paths;
     private readonly string _host;
 
     /// <summary>Creates the registry over the application's own directories.</summary>
@@ -55,7 +56,7 @@ public sealed class UserServiceRegistry : IServiceRegistry
         _files = files;
         _log = log;
         _directory = Path.Combine(paths.DataDirectory, "services");
-        _logDirectory = Path.Combine(paths.LogDirectory, "services");
+        _paths = paths;
         _host = serviceHost ?? Path.Combine(AppContext.BaseDirectory, ElevatedServiceRegistry.ServiceHostName);
     }
 
@@ -143,7 +144,7 @@ public sealed class UserServiceRegistry : IServiceRegistry
                 [.. read.Problems, Problem.Error(ProblemCodes.ServiceStartFailed, name.Value)]);
         }
 
-        var log = Path.Combine(_logDirectory, name.Value + ".log");
+        var log = LogFiles.ServiceLog(_paths, name);
 
         try
         {

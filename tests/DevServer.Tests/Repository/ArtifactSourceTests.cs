@@ -64,6 +64,26 @@ public sealed class ArtifactSourceTests
     }
 
     [Fact]
+    public async Task Each_file_is_asked_for_on_a_connection_of_its_own()
+    {
+        // Found 2026-12-23 by downloading two files in a row from xdebug.org: its server garbles
+        // whatever is asked for next on a connection that has carried a file.
+        using var directory = new TemporaryDirectory();
+        bool? closes = null;
+
+        var handler = new StubHandler(request =>
+        {
+            closes = request.Headers.ConnectionClose;
+            return Ok(Content);
+        });
+
+        var source = CreateSource(new TestAppPaths(directory), StubIntegrityIndex.Answering(IntegrityFor(Content)), handler);
+
+        Assert.True((await source.RetrieveAsync(RequestFor())).IsSuccess);
+        Assert.True(closes);
+    }
+
+    [Fact]
     public async Task Redirect_onto_an_unencrypted_transport_is_refused()
     {
         // The declaration was right and the server was not. Checked on the response as

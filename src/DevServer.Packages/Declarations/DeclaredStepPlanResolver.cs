@@ -104,11 +104,13 @@ public sealed class DeclaredStepPlanResolver : IStepPlanResolver
         };
 
         return StepResolver.Resolve(
-            plan.SettingsOnly ? StepResolver.SettingsOf(steps) : steps,
+            ModuleAdditions.Insert(plan.SettingsOnly ? StepResolver.SettingsOf(steps) : steps, plan.Additions),
             new StepResolutionContext
             {
                 VersionedRoot = request.VersionedRoot,
                 ArtifactPath = request.ArtifactPath,
+                AdditionPaths = request.AdditionPaths,
+                Modules = declaration.Modules,
                 PreviousRoot = request.PreviousRoot,
                 Values = values,
                 Component = component,

@@ -94,6 +94,14 @@ public static class DeclarationParser
                 Problem.Error(ProblemCodes.DeclarationPlacementInvalid, id.Value.Value, declaredPlacement));
         }
 
+        PackageId? partOf = null;
+
+        if (GetString(root, "partOf") is { } owner && !PackageId.TryCreate(owner, out partOf))
+        {
+            return OperationResult<PackageDeclaration>.Failure(
+                Problem.Error(ProblemCodes.DeclarationDependencyIdInvalid, id.Value.Value, owner));
+        }
+
         var steps = ReadOperations(root, id.Value.Value, out var stepProblems);
 
         if (stepProblems.Count > 0)
@@ -119,6 +127,12 @@ public static class DeclarationParser
             Updates = ReadUpdates(root),
             Tool = ReadTool(root),
             Page = GetString(root, "page"),
+            Modules = ReadModules(root),
+            Logs = [.. ReadArray(root, "logs", element =>
+                Enum.TryParse<LogKind>(GetString(element, "kind"), ignoreCase: true, out var kind)
+                    ? new LogDeclaration(kind, GetString(element, "file") ?? string.Empty)
+                    : new LogDeclaration(LogKind.Errors, string.Empty)).OfType<LogDeclaration>()],
+            PartOf = partOf,
         };
 
         // An identifier that could not be read was dropped by ReadDependencies. Comparing
@@ -257,6 +271,22 @@ public static class DeclarationParser
         };
     }
 
+    private static ModulesDeclaration? ReadModules(JsonElement root) =>
+        root.TryGetProperty("modules", out var modules) && modules.ValueKind == JsonValueKind.Object
+            ? new ModulesDeclaration
+            {
+                Value = GetString(modules, "value") ?? string.Empty,
+                Lines = GetString(modules, "lines") ?? string.Empty,
+                Folder = GetString(modules, "folder") ?? string.Empty,
+                Prefix = GetString(modules, "prefix") ?? string.Empty,
+                Suffix = GetString(modules, "suffix") ?? string.Empty,
+                Setting = GetString(modules, "setting") ?? string.Empty,
+                Core = ReadStrings(modules, "core"),
+                CoreSetting = GetString(modules, "coreSetting") ?? string.Empty,
+                Hidden = ReadStrings(modules, "hidden"),
+            }
+            : null;
+
     private static UpdateFeed? ReadUpdates(JsonElement root)
     {
         if (!root.TryGetProperty("updates", out var updates))
@@ -271,6 +301,7 @@ public static class DeclarationParser
         {
             Lists = ReadStrings(updates, "lists"),
             Pattern = GetString(updates, "pattern") ?? string.Empty,
+            VersionTemplate = GetString(updates, "version"),
             Line = updates.TryGetProperty("line", out var line) && line.TryGetInt32(out var numbers) ? numbers : 0,
             StaysInLine = updates.TryGetProperty("staysInLine", out var stays) && stays.ValueKind == JsonValueKind.True,
             Source = GetString(updates, "source") ?? string.Empty,
