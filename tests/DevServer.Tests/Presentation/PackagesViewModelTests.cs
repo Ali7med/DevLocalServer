@@ -613,6 +613,61 @@ public sealed class PackagesViewModelTests
     }
 
     [Fact]
+    public async Task The_list_follows_what_is_typed_and_the_chosen_row_stays()
+    {
+        var repositories = new FakeRepositoryOperations { Found = [Found("php"), Found("git", "Git"), Found("node", "Node.js")] };
+        var screen = Screen(repositories);
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.SelectedPackage = screen.Packages[2];
+        var chosen = screen.SelectedPackage;
+
+        screen.SearchTerm = " NODE ";
+        Assert.Same(chosen, Assert.Single(screen.Packages));
+        Assert.Same(chosen, screen.SelectedPackage);
+
+        screen.SearchTerm = "nothing like it";
+        Assert.Empty(screen.Packages);
+        Assert.True(screen.NothingMatches);
+        Assert.False(screen.IsEmpty);
+
+        screen.SearchTerm = string.Empty;
+        Assert.Equal(["php", "git", "node"], screen.Packages.Select(row => row.PackageId.Value));
+        Assert.False(screen.NothingMatches);
+    }
+
+    [Fact]
+    public async Task The_list_can_show_what_is_installed_or_what_has_an_update()
+    {
+        var packages = new FakePackageOperations
+        {
+            Installed = new Dictionary<PackageId, IReadOnlyList<string>> { [Id("php")] = ["8.5.9"], [Id("git")] = ["2.55.0"] },
+            Updates = new Dictionary<PackageId, UpdateAvailability>
+            {
+                [Id("php")] = new() { PackageId = Id("php"), InstalledVersion = "8.5.9", SelectedVersion = "8.5.14", NextLineVersion = "8.6.1", Reason = UpdateAvailabilityReason.UpdateAvailable, Newer = [] },
+            },
+        };
+        var screen = Screen(new FakeRepositoryOperations { Found = [Found("php"), Found("git", "Git"), Found("node", "Node.js")] }, packages);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        Assert.True(screen.ShowsAll);
+        Assert.Equal(3, screen.Packages.Count);
+        Assert.Equal(Strings.Format(nameof(Strings.Packages_Filter_UpdatesCount), 1), screen.UpdatesFilterText);
+
+        screen.ShowsInstalled = true;
+        Assert.Equal(["php", "git"], screen.Packages.Select(row => row.PackageId.Value));
+
+        screen.ShowsUpdates = true;
+        var php = Assert.Single(screen.Packages);
+        Assert.Equal("8.5.9 \u2192 8.5.14", php.RowVersion);
+
+        // The newer line is offered, and not as an update.
+        Assert.True(php.HasNextLine);
+        Assert.Contains("8.6.1", php.NextLineText, StringComparison.Ordinal);
+        Assert.Contains("8.6.1", screen.NextLineButtonText, StringComparison.Ordinal);
+        Assert.Contains("8.5.14", screen.UpdateButtonText, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task An_empty_search_term_lists_every_package_again()
     {
         var screen = Screen(new FakeRepositoryOperations

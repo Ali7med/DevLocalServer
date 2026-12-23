@@ -36,7 +36,7 @@ public sealed record UpdateFeed
 
     /// <summary>
     /// Whether an update stays in the release line it started from. For a Package whose data the
-    /// next line cannot read: it is installed beside the old one instead of over it.
+    /// next line cannot read, or that Projects are written for: it is installed beside the old one.
     /// </summary>
     public bool StaysInLine { get; init; }
 

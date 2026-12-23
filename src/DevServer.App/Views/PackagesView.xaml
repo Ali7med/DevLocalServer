@@ -21,13 +21,8 @@
         them would say something untrue: reading, read and empty, read with something
         reported, and could not be read at all.
 
-        WHAT A ROW ANSWERS AT A GLANCE. Every row carries the three facts a user scanning a
-        catalog is actually asking for — is it installed, is there an update, and what is
-        the newest version available — so none of them needs the row to be opened. The
-        chip states it in words and the colour only reinforces it (`11` forbids meaning
-        carried by colour alone), and the two version numbers are rendered with PathText,
-        which pins them left-to-right so they stay readable when the shell is mirrored for
-        Arabic (§7.2 rule 12).
+        WHAT A ROW ANSWERS AT A GLANCE. Whether it is installed, whether there is an update, and one
+        version. The chip says it in words and the colour only repeats it (`11`).
 
         Every action goes through a command, so its enabled state is the ViewModel's answer
         rather than a rule repeated here, and none of them is testable only through a
@@ -40,23 +35,29 @@
 
     <UserControl.Resources>
 
-        <!-- The installed-version pair, hidden entirely when nothing is on the machine. -->
-        <Style x:Key="WhenInstalled" TargetType="StackPanel">
-            <Setter Property="Visibility" Value="Collapsed"/>
+        <!-- Three that share the width of the list, however long their words are. -->
+        <Style x:Key="PackageFilterOption" TargetType="RadioButton" BasedOn="{StaticResource SegmentedOption}">
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="Padding" Value="4,6"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+        </Style>
+
+        <!--
+            Whether it is installed, in a word. A Package that is not installed says nothing: in a
+            catalog that is most of them, and the same word on every row hides the ones that differ.
+        -->
+        <Style x:Key="RowChip" TargetType="Border" BasedOn="{StaticResource PackageChip}">
             <Style.Triggers>
-                <DataTrigger Binding="{Binding HasShownVersion, Mode=OneWay}" Value="True">
-                    <Setter Property="Visibility" Value="Visible"/>
+                <DataTrigger Binding="{Binding InstallState, Mode=OneWay}" Value="{x:Static pres:PackageInstallState.NotInstalled}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
 
         <!--
-            One row of the catalog.
-
-            Three lines: what it is, what state it is in, and the two version numbers that
-            answer "do I have it" and "is there something newer". Flat on purpose — a row
-            template is measured once per visible row on every scroll, and every extra
-            Border-in-a-Grid costs that measure again.
+            One row of the catalog, in two lines (CR-75): what it is and what state it is in, then its
+            kind and the one version that matters. Everything else is in the panel beside the list. A
+            row template is measured for every row on every scroll, so it stays flat.
         -->
         <DataTemplate x:Key="PackageRow" DataType="{x:Type vm:PackageListItem}">
             <Grid>
@@ -69,68 +70,47 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
 
                     <!-- Progress, present only while this row is the one being operated on. -->
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!--
-                    A column of its own spanning every line, not a fourth line of its own.
-                    An icon that sat beside the name alone would leave the type and the two
-                    version numbers indented under nothing, and the row would read as two
-                    unrelated blocks instead of one entry.
-
-                    Held at the top rather than centred: the row grows a progress bar while
-                    an operation runs on it, and a centred mark would drift down the moment
-                    that happened — motion the user has no reason to read anything into.
-
-                    Not an ImageSource and not a glyph from a font: the mark is geometry
-                    (Resources/PackageIcons.xaml), so it survives display scaling and never
-                    depends on a font being installed on the machine.
-
-                    Bare, with no tile behind it. The row's own container is already drawn in
-                    SurfaceAltBrush, so a tile in that same brush would be invisible on an
-                    unselected row and would appear out of nowhere on a selected one.
-                -->
-                <Path Grid.Row="0" Grid.RowSpan="4" Grid.Column="0"
+                <!-- Held at the top: the row grows while an operation runs on it, and the mark stays. -->
+                <Path Grid.RowSpan="3"
                       Style="{StaticResource PackageIcon}"
                       VerticalAlignment="Top"
                       Margin="{StaticResource Space.InlineGapWideEnd}"/>
 
-                <TextBlock Grid.Row="0" Grid.Column="1"
+                <TextBlock Grid.Column="1"
                            Text="{Binding Name, Mode=OneTime}"
                            Style="{StaticResource BodyText}"
                            FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis"
+                           TextWrapping="NoWrap"
                            VerticalAlignment="Center"/>
 
-                <Border Grid.Row="0" Grid.Column="2"
-                        Style="{StaticResource PackageChip}"
+                <Border Grid.Column="2"
+                        Style="{StaticResource RowChip}"
+                        VerticalAlignment="Center"
                         Margin="{StaticResource Space.InlineGap}">
-                    <TextBlock Text="{Binding InstallStateText, Mode=OneWay}"
-                               Style="{StaticResource PackageChipText}"/>
+                    <TextBlock Text="{Binding InstallStateText, Mode=OneWay}" Style="{StaticResource PackageChipText}"/>
                 </Border>
 
-                <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
-                           Text="{Binding TypeText, Mode=OneTime}"
-                           Style="{StaticResource CaptionText}"
-                           Margin="{StaticResource Space.TightGap}"/>
+                <!-- The version in an element of its own, which an Arabic line would otherwise reorder. -->
+                <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,2,0,0">
+                    <TextBlock Text="{Binding TypeText, Mode=OneTime}" Style="{StaticResource CaptionText}"/>
+                    <TextBlock Text="{Binding RowVersion, Mode=OneTime}"
+                               Style="{StaticResource PathText}"
+                               VerticalAlignment="Bottom"
+                               Margin="{StaticResource Space.InlineGap}"/>
+                </StackPanel>
 
                 <!--
-                    Progress, on the row it belongs to. It stays there when another Package is
-                    chosen, and no row can show a bar for work happening to a different one.
-
-                    Indeterminate whenever the source stated no length: a determinate bar
-                    would sit at zero for the whole download, which is how a working transfer
-                    reads as a hang.
+                    On the row it belongs to, so that no row shows a bar for work on another. It runs
+                    without an end whenever the source stated no length: a bar that stays at zero for a
+                    whole download reads as a hang.
                 -->
-                <!--
-                    A StackPanel, not a Grid. The first version put both children in one Grid
-                    cell with no rows defined, so the bar was drawn through the middle of its
-                    own caption — the text appeared struck out. Stacking them is the fix and
-                    the shape: a bar with a line under it is one thing read top to bottom.
-                -->
-                <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="{StaticResource Space.StackGap}">
+                <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="{StaticResource Space.StackGap}">
                     <StackPanel.Style>
                         <Style TargetType="StackPanel">
                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -151,46 +131,6 @@
                                TextTrimming="CharacterEllipsis"
                                Margin="{StaticResource Space.StackGap}"/>
                 </StackPanel>
-
-                <!--
-                    The two numbers. Label and value are separate runs rather than one
-                    formatted sentence, so the version stays inside a left-to-right element
-                    of its own instead of inside an Arabic paragraph that would reorder it.
-                -->
-                <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
-                            Orientation="Horizontal"
-                            Margin="{StaticResource Space.StackGap}">
-
-                    <StackPanel Orientation="Horizontal"
-                                Style="{StaticResource WhenInstalled}"
-                                Margin="{StaticResource Space.InlineGapWideEnd}">
-                        <TextBlock Text="{x:Static res:Strings.Packages_Field_InstalledVersion}"
-                                   Style="{StaticResource CaptionText}"/>
-                        <TextBlock Text="{Binding ShownVersion, Mode=OneWay}"
-                                   Style="{StaticResource PathText}"
-                                   Foreground="{DynamicResource TextPrimaryBrush}"
-                                   Margin="{StaticResource Space.InlineGap}"/>
-                    </StackPanel>
-
-                    <StackPanel Orientation="Horizontal">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding HasLatestVersion, Mode=OneTime}" Value="True">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                        <TextBlock Text="{x:Static res:Strings.Packages_Field_LatestVersion}"
-                                   Style="{StaticResource CaptionText}"/>
-                        <TextBlock Text="{Binding LatestVersion, Mode=OneTime}"
-                                   Style="{StaticResource PathText}"
-                                   Margin="{StaticResource Space.InlineGap}"/>
-                    </StackPanel>
-
-                </StackPanel>
             </Grid>
         </DataTemplate>
 
@@ -206,97 +146,31 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Heading, with the actions that belong to the screen rather than to a row. -->
-        <DockPanel Grid.Row="0">
-            <Button DockPanel.Dock="Right"
-                    Style="{StaticResource SecondaryButton}"
-                    Content="{x:Static res:Strings.Packages_Refresh}" pres:Glyph.Data="{StaticResource Icon.Refresh}"
-                    Command="{Binding CheckVersionsCommand}"
-                    VerticalAlignment="Top"
-                    Margin="{StaticResource Space.ColumnGap}"
-                    AutomationProperties.Name="{x:Static res:Strings.Packages_Refresh}"/>
-
-            <!--
-                T-402. Term-only, matching what `06` actually asks for ("search for
-                supported Packages available") — the type filter SearchRequest also
-                carries has no stated requirement behind it, so no control was built for
-                it (Working Rule 4). Explicit Search button rather than live-as-you-type:
-                every other read on this screen is triggered by a deliberate action, and
-                a full catalog re-read on every keystroke would be the one exception.
-            -->
-            <Button DockPanel.Dock="Right"
-                    Style="{StaticResource SecondaryButton}"
-                    Content="{x:Static res:Strings.Packages_Search}"
-                    Command="{Binding LoadCommand}"
-                    VerticalAlignment="Top"
-                    Margin="{StaticResource Space.InlineGap}"
-                    AutomationProperties.Name="{x:Static res:Strings.Packages_Search}"/>
-            <!--
-                The search control the shell already has, rather than a plain box asked to
-                stand in for one. The pill shape and the magnifier inside it are what tell
-                the user this field searches before they have read a word of it, and the
-                name is still carried separately: the placeholder disappears the moment
-                anything is typed, so it can never be the field's only label (`11`).
-            -->
-            <TextBox DockPanel.Dock="Right"
-                     Text="{Binding SearchTerm, UpdateSourceTrigger=PropertyChanged}"
-                     Style="{StaticResource SearchBox}"
-                     Tag="{x:Static res:Strings.Packages_SearchTerm_Placeholder}"
-                     Width="{StaticResource Size.SearchField}"
-                     VerticalAlignment="Top"
-                     Margin="{StaticResource Space.ColumnGap}"
-                     AutomationProperties.Name="{x:Static res:Strings.Packages_SearchTerm_Placeholder}">
-                <TextBox.InputBindings>
-                    <KeyBinding Key="Return" Command="{Binding LoadCommand}"/>
-                </TextBox.InputBindings>
-            </TextBox>
-
-            <!--
-                The whole catalog, by category. An icon because it sits beside a labelled
-                button and two words competing for the same corner is how a toolbar starts
-                being read as a sentence — and named for assistive technology and for the
-                tooltip, because a glyph with no name is a control only the sighted can find.
-
-                Docked after Refresh so it sits inboard of it — DockPanel gives the first
-                child docked to a side the outer edge. Neither button names a side: "Right"
-                is resolved against the flow direction, so the pair keeps its order and its
-                relationship to the heading in the mirrored Arabic shell without a second
-                layout written by hand.
-            -->
-            <Button DockPanel.Dock="Right"
-                    Style="{StaticResource IconButton}"
-                    Command="{Binding BrowseCatalogCommand}"
-                    VerticalAlignment="Top"
-                    Margin="{StaticResource Space.ColumnGap}"
-                    pres:Glyph.Data="{StaticResource Icon.Categories}"
-                    ToolTip="{x:Static res:Strings.Packages_Browse}"
-                    AutomationProperties.Name="{x:Static res:Strings.Packages_Browse}"/>
-            <StackPanel>
-                <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
+        <!-- Heading, with the one action that belongs to the screen rather than to a row. -->
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- What the providers answered when last asked (CR-54). Beside what asks them. -->
+                <TextBlock Text="{Binding VersionCheckText}"
+                           Style="{StaticResource CaptionText}"
+                           VerticalAlignment="Center"
+                           Margin="{StaticResource Space.InlineGapEnd}"
+                           AutomationProperties.LiveSetting="Polite"/>
+                <Button Style="{StaticResource SubtleButton}"
+                        Content="{x:Static res:Strings.Packages_Refresh}"
+                        pres:Glyph.Data="{StaticResource Icon.Refresh}"
+                        Command="{Binding CheckVersionsCommand}"/>
             </StackPanel>
-        </DockPanel>
+        </Grid>
 
         <StackPanel Grid.Row="1">
 
-            <!-- Under the heading rather than beside the buttons, which left it a narrow column. -->
             <TextBlock Text="{Binding Description}"
                        Style="{StaticResource PageDescription}"/>
-
-            <!-- What the providers answered when last asked for newer versions (CR-54). -->
-            <TextBlock Text="{Binding VersionCheckText}"
-                       AutomationProperties.LiveSetting="Polite">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
-                        <Setter Property="Margin" Value="{StaticResource Space.StackGap}"/>
-                        <Setter Property="Visibility" Value="Collapsed"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding HasVersionCheckText}" Value="True">
-                                <Setter Property="Visibility" Value="Visible"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
 
             <!-- Reading. It offers the way out of itself, which is the only wait on this screen. -->
             <Border Margin="{StaticResource Space.GroupGap}">
@@ -410,7 +284,7 @@
                 <Style TargetType="Grid">
                     <Setter Property="Visibility" Value="Visible"/>
                     <Style.Triggers>
-                        <DataTrigger Binding="{Binding Packages.Count}" Value="0">
+                        <DataTrigger Binding="{Binding HasCatalog}" Value="False">
                             <Setter Property="Visibility" Value="Collapsed"/>
                         </DataTrigger>
                     </Style.Triggers>
@@ -429,67 +303,59 @@
 
             <!-- Catalog -->
             <DockPanel Grid.Column="0">
-                <TextBlock DockPanel.Dock="Top"
-                           Text="{x:Static res:Strings.Packages_List_Heading}"
-                           Style="{StaticResource SubtitleText}"
-                           Margin="{StaticResource Space.CardGap}"/>
+                <!-- What is typed narrows the list at once, so there is no button to press. -->
+                <TextBox DockPanel.Dock="Top"
+                         Text="{Binding SearchTerm, UpdateSourceTrigger=PropertyChanged, Delay=120}"
+                         Style="{StaticResource SearchBox}"
+                         Tag="{x:Static res:Strings.Packages_SearchTerm_Placeholder}"
+                         AutomationProperties.Name="{x:Static res:Strings.Packages_SearchTerm_Placeholder}"/>
 
-                <!--
-                    Which Packages the list shows. Docked under the list rather than behind a
-                    dialog: the catalog grows, and a preference the user has to go looking for
-                    is one they will not find when the list first gets long.
-                -->
-                <Expander DockPanel.Dock="Bottom"
-                          Style="{StaticResource FluentExpander}"
-                          Header="{x:Static res:Strings.Packages_Choose_Heading}"
-                          Margin="{StaticResource Space.ItemGap}">
-                    <StackPanel Margin="{StaticResource Space.StackGap}">
-                        <ItemsControl ItemsSource="{Binding CatalogChoices}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <!--
-                                        Disabled rather than hidden when the Package is
-                                        installed: the user can see that the decision was
-                                        already made for it, instead of wondering where the
-                                        row went.
-                                    -->
-                                    <CheckBox Content="{Binding Name, Mode=OneTime}"
-                                              IsChecked="{Binding IsChosen, Mode=TwoWay}"
-                                              Margin="{StaticResource Space.RowGap}">
-                                        <CheckBox.Style>
-                                            <Style TargetType="CheckBox" BasedOn="{StaticResource FluentCheckBox}">
-                                                <Setter Property="IsEnabled" Value="True"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsLocked, Mode=OneTime}" Value="True">
-                                                        <Setter Property="IsEnabled" Value="False"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </CheckBox.Style>
-                                    </CheckBox>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,8,-8,8">
+                    <RadioButton Content="{x:Static res:Strings.Packages_Filter_All}"
+                                 Style="{StaticResource PackageFilterOption}"
+                                 IsChecked="{Binding ShowsAll, Mode=TwoWay}"
+                                 GroupName="PackageFilter"/>
+                    <RadioButton Content="{x:Static res:Strings.Packages_Filter_Installed}"
+                                 Style="{StaticResource PackageFilterOption}"
+                                 IsChecked="{Binding ShowsInstalled, Mode=TwoWay}"
+                                 GroupName="PackageFilter"/>
+                    <RadioButton Content="{Binding UpdatesFilterText}"
+                                 Style="{StaticResource PackageFilterOption}"
+                                 IsChecked="{Binding ShowsUpdates, Mode=TwoWay}"
+                                 GroupName="PackageFilter"/>
+                </UniformGrid>
 
-                        <TextBlock Text="{x:Static res:Strings.Packages_Choose_Installed}"
-                                   Style="{StaticResource CaptionText}"
-                                   TextWrapping="Wrap"
-                                   Margin="{StaticResource Space.TightGap}"/>
+                <!-- The same catalog by kind, where the user also chooses what this list shows. -->
+                <Button DockPanel.Dock="Bottom"
+                        Style="{StaticResource LinkButton}"
+                        Content="{x:Static res:Strings.Packages_Browse}"
+                        Command="{Binding BrowseCatalogCommand}"
+                        HorizontalAlignment="Left"
+                        Margin="{StaticResource Space.StackGap}"/>
 
-                        <Button Style="{StaticResource SecondaryButton}"
-                                Content="{x:Static res:Strings.Packages_Choose_Apply}" pres:Glyph.Data="{StaticResource Icon.Check}"
-                                Command="{Binding ApplyChoicesCommand}"
-                                HorizontalAlignment="Left"
-                                AutomationProperties.Name="{x:Static res:Strings.Packages_Choose_Apply}"/>
-                    </StackPanel>
-                </Expander>
-
-                <ListBox ItemsSource="{Binding Packages}"
-                         SelectedItem="{Binding SelectedPackage, Mode=TwoWay}"
-                         ItemTemplate="{StaticResource PackageRow}"
-                         Style="{StaticResource SelectionList}"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         AutomationProperties.Name="{x:Static res:Strings.Packages_List_Heading}"/>
+                <Grid>
+                    <TextBlock Text="{x:Static res:Strings.Packages_NothingMatches}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                                <Setter Property="TextWrapping" Value="Wrap"/>
+                                <Setter Property="Margin" Value="{StaticResource Space.ItemGap}"/>
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding NothingMatches}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <ListBox ItemsSource="{Binding Packages}"
+                             SelectedItem="{Binding SelectedPackage, Mode=TwoWay}"
+                             ItemTemplate="{StaticResource PackageRow}"
+                             ItemContainerStyle="{StaticResource SelectionItemCompact}"
+                             Style="{StaticResource SelectionList}"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             AutomationProperties.Name="{x:Static res:Strings.Packages_List_Heading}"/>
+                </Grid>
             </DockPanel>
 
             <views:PackageDetailsView Grid.Column="1" Margin="{StaticResource Space.ColumnGap}"/>

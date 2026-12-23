@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -132,6 +133,7 @@ public sealed partial class HomeViewModel : ObservableObject
         IAppPaths paths,
         IDiskUsageReporter diskUsage,
         IFixes fixes,
+        ProjectsViewModel projectList,
         ILogger<HomeViewModel> log)
     {
         ArgumentNullException.ThrowIfNull(report);
@@ -148,6 +150,8 @@ public sealed partial class HomeViewModel : ObservableObject
         _diskUsage = diskUsage;
         _fixes = fixes;
         _log = log;
+        ProjectList = projectList;
+        ProjectList.PropertyChanged += OnProjectsChanged;
 
         Title = Strings.Home_Title;
         Description = Strings.Home_Description;
@@ -174,6 +178,87 @@ public sealed partial class HomeViewModel : ObservableObject
 
     /// <summary>What the screen is for, in one sentence.</summary>
     public string Description { get; }
+
+    // ----- the projects (CR-75) -------------------------------------------------------
+
+    /// <summary>More than this and Home stops being a place to start from.</summary>
+    internal const int MostProjects = 5;
+
+    /// <summary>The Projects page itself, so that starting from here is starting from there.</summary>
+    public ProjectsViewModel ProjectList { get; }
+
+    /// <summary>
+    /// The running ones first, then the others. The order is worked out when the page opens and stays:
+    /// a row that moved when its Start was pressed would leave another one under the pointer.
+    /// </summary>
+    public ObservableCollection<ProjectListItem> Projects { get; } = [];
+
+    [ObservableProperty]
+    private bool nothingRegistered;
+
+    /// <summary>The way to the rest, with how many there are.</summary>
+    [ObservableProperty]
+    private string allProjectsText = Strings.Home_Projects_All;
+
+    [RelayCommand]
+    private void OpenProjects() => _navigation.NavigateTo(typeof(ProjectsViewModel));
+
+    /// <summary>Opens the Projects page with its form for a new one.</summary>
+    [RelayCommand]
+    private void NewProject()
+    {
+        OpenProjects();
+
+        if (_navigation.Current is ProjectsViewModel page)
+        {
+            page.New.OpenCommand.Execute(null);
+        }
+    }
+
+    /// <summary>While the page is on the screen: a shared site can stop being shared by itself.</summary>
+    public void Attach() => ProjectList.Attach();
+
+    public void Detach() => ProjectList.Detach();
+
+    private async Task ReadProjectsAsync()
+    {
+        if (!ProjectList.LoadCommand.CanExecute(null))
+        {
+            return;
+        }
+
+        await ProjectList.LoadCommand.ExecuteAsync(null).ConfigureAwait(true);
+        ShowProjects();
+    }
+
+    private void ShowProjects()
+    {
+        var all = ProjectList.Projects;
+
+        if (Projects.Any(shown => !all.Contains(shown)) || Projects.Count < Math.Min(all.Count, MostProjects))
+        {
+            Projects.Clear();
+
+            foreach (var project in all.OrderByDescending(project => project.IsRunning).Take(MostProjects))
+            {
+                Projects.Add(project);
+            }
+        }
+
+        NothingRegistered = ProjectList.IsEmpty;
+        AllProjectsText = all.Count > Projects.Count
+            ? Strings.Format(nameof(Strings.Home_Projects_AllCount), all.Count)
+            : Strings.Home_Projects_All;
+    }
+
+    private void OnProjectsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // A project was started or stopped here, and that is done to the servers below.
+        if (e.PropertyName == nameof(ProjectsViewModel.IsBusy) && !ProjectList.IsBusy && IsIdle && HasLoaded)
+        {
+            _ = RefreshServiceStatesAsync();
+        }
+    }
 
     /// <summary>The installed Packages, each with its versions and what the shell resolves.</summary>
     public ObservableCollection<HomeToolItem> Tools { get; } = [];
@@ -375,6 +460,7 @@ public sealed partial class HomeViewModel : ObservableObject
 
         try
         {
+            await ReadProjectsAsync().ConfigureAwait(true);
             await ReadAsync(cancellationToken).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
@@ -445,6 +531,7 @@ public sealed partial class HomeViewModel : ObservableObject
 
         // Every row, because one service can change what another one is missing (CR-40).
         await RefreshServiceStatesAsync().ConfigureAwait(true);
+        await ReadProjectsAsync().ConfigureAwait(true);
     }
 
     /// <summary>A button beside every service that has something wrong and something to do about it.</summary>
@@ -537,6 +624,7 @@ public sealed partial class HomeViewModel : ObservableObject
         }
 
         await RefreshServiceStatesAsync().ConfigureAwait(true);
+        await ReadProjectsAsync().ConfigureAwait(true);
     }
 
     /// <summary>

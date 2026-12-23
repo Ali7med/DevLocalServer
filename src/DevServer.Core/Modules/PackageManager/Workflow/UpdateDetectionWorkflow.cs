@@ -108,6 +108,32 @@ internal sealed class UpdateDetectionWorkflow
             };
         }
 
+        // Where an update may not leave its release line, each line that is installed is asked about: a
+        // developer who has 8.6 beside 8.5 still wants to hear of the next 8.5. The newest line first.
+        var starts = listing.UpdateLine is { } numbers
+            ? installed.Select(record => record.Version).DistinctBy(version => PackageVersion.LineOf(version, numbers)).ToArray()
+            : [current];
+        var answers = starts.Select(start => Judge(packageId, start, listing)).ToArray();
+
+        return (Array.Find(answers, answer => answer.IsUpdateAvailable) ?? answers[0]) with
+        {
+            NextLineVersion = NextLine(current, listing),
+        };
+    }
+
+    /// <summary>
+    /// The newest version of a release line that is newer than every installed one, or null. No update
+    /// leads there: it is installed beside what is there (CR-75).
+    /// </summary>
+    private static string? NextLine(string newestInstalled, VersionListing listing) =>
+        listing.UpdateLine is not null && PackageVersion.TryParse(newestInstalled, out var installed)
+            ? listing.Versions.FirstOrDefault(version =>
+                IsNewerThan(version, installed.Value) && !IsReachable(version, newestInstalled, listing.UpdateLine) && IsObtainable(version))?.Version
+            : null;
+
+    /// <summary>Whether one installed version can be updated, and to what.</summary>
+    private UpdateAvailability Judge(PackageId packageId, string current, VersionListing listing)
+    {
         if (!PackageVersion.TryParse(current, out var installedOrder))
         {
             // Nothing can be shown to be newer than a version this build cannot order, and

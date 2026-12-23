@@ -145,6 +145,33 @@ public sealed class UpdateDetectionTests
 
         Assert.Equal("18.7", staying.SelectedVersion);
         Assert.Equal(UpdateAvailabilityReason.AlreadyNewest, newest.Reason);
+
+        // It is named, so that it can be installed beside this one.
+        Assert.Equal(("19.0", "19.0"), (staying.NextLineVersion, newest.NextLineVersion));
+    }
+
+    [Fact]
+    public async Task Each_release_line_that_is_installed_hears_of_its_own_update()
+    {
+        string[] declared = ["8.6.1", "8.5.14", "8.4.29"];
+
+        var both = await Build(declared: declared, installed: ["8.6.1", "8.5.9"], updateLine: 2).AvailableUpdateAsync(Id("sample"));
+        Assert.Equal(("8.5.9", "8.5.14", null), (both.InstalledVersion, both.SelectedVersion, both.NextLineVersion));
+
+        // The newest line first, when several have one.
+        var older = await Build(declared: declared, installed: ["8.5.9", "8.4.24"], updateLine: 2).AvailableUpdateAsync(Id("sample"));
+        Assert.Equal(("8.5.9", "8.5.14", "8.6.1"), (older.InstalledVersion, older.SelectedVersion, older.NextLineVersion));
+
+        var none = await Build(declared: declared, installed: ["8.6.1", "8.5.14"], updateLine: 2).AvailableUpdateAsync(Id("sample"));
+        Assert.Equal(("8.6.1", UpdateAvailabilityReason.AlreadyNewest, null), (none.InstalledVersion, none.Reason, none.NextLineVersion));
+    }
+
+    [Fact]
+    public async Task Where_an_update_may_go_anywhere_no_line_is_named()
+    {
+        var answer = await Build(declared: ["8.6.1", "8.5.14"], installed: ["8.5.9"]).AvailableUpdateAsync(Id("sample"));
+
+        Assert.Equal(("8.6.1", null), (answer.SelectedVersion, answer.NextLineVersion));
     }
 
     [Fact]

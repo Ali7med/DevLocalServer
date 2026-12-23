@@ -208,7 +208,6 @@ public static class Strings
     public static string Packages_LoadFailed => Get(nameof(Packages_LoadFailed));
     public static string Packages_Notices_Heading => Get(nameof(Packages_Notices_Heading));
     public static string Packages_Refresh => Get(nameof(Packages_Refresh));
-    public static string Packages_Search => Get(nameof(Packages_Search));
     public static string Packages_SearchTerm_Placeholder => Get(nameof(Packages_SearchTerm_Placeholder));
     public static string Packages_CancelLoad => Get(nameof(Packages_CancelLoad));
     public static string Packages_NoSelection => Get(nameof(Packages_NoSelection));
@@ -232,15 +231,9 @@ public static class Strings
 
     public static string Packages_Outcome_Default_Refused => Get(nameof(Packages_Outcome_Default_Refused));
 
-    public static string Packages_Outcome_Choices_Refused => Get(nameof(Packages_Outcome_Choices_Refused));
 
-    public static string Packages_Choose_Heading => Get(nameof(Packages_Choose_Heading));
 
-    public static string Packages_Choose_Apply => Get(nameof(Packages_Choose_Apply));
 
-    public static string Packages_Choose_Installed => Get(nameof(Packages_Choose_Installed));
-    public static string Packages_Field_InstalledVersion => Get(nameof(Packages_Field_InstalledVersion));
-    public static string Packages_Field_LatestVersion => Get(nameof(Packages_Field_LatestVersion));
     public static string Packages_Field_ResolvedVersion => Get(nameof(Packages_Field_ResolvedVersion));
     public static string Packages_Field_Update => Get(nameof(Packages_Field_Update));
     public static string Packages_Field_UpdateTo => Get(nameof(Packages_Field_UpdateTo));
@@ -710,4 +703,21 @@ public static class Strings
     public static string Diagnostics_Severity_Error => Get(nameof(Diagnostics_Severity_Error));
     public static string Diagnostics_Severity_Warning => Get(nameof(Diagnostics_Severity_Warning));
     public static string Diagnostics_Severity_Information => Get(nameof(Diagnostics_Severity_Information));
+
+    public static string Packages_NextLine => Get(nameof(Packages_NextLine));
+    public static string Packages_NextLine_Database => Get(nameof(Packages_NextLine_Database));
+    public static string Packages_NextLine_Install => Get(nameof(Packages_NextLine_Install));
+    public static string Packages_Update_AlreadyNewest => Get(nameof(Packages_Update_AlreadyNewest));
+
+    public static string Home_Projects_New => Get(nameof(Home_Projects_New));
+    public static string Home_Projects_All => Get(nameof(Home_Projects_All));
+    public static string Home_Projects_AllCount => Get(nameof(Home_Projects_AllCount));
+    public static string Home_Projects_Empty => Get(nameof(Home_Projects_Empty));
+    public static string Home_Projects_Shared => Get(nameof(Home_Projects_Shared));
+
+    public static string Packages_Filter_All => Get(nameof(Packages_Filter_All));
+    public static string Packages_Filter_Installed => Get(nameof(Packages_Filter_Installed));
+    public static string Packages_Filter_Updates => Get(nameof(Packages_Filter_Updates));
+    public static string Packages_Filter_UpdatesCount => Get(nameof(Packages_Filter_UpdatesCount));
+    public static string Packages_NothingMatches => Get(nameof(Packages_NothingMatches));
 }

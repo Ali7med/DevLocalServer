@@ -158,6 +158,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallNextLineCommand))]
     [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
     [NotifyCanExecuteChangedFor(nameof(DiscoverCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
@@ -180,6 +181,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallNextLineCommand))]
     [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
     [NotifyCanExecuteChangedFor(nameof(DiscoverCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
@@ -201,11 +203,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// Narrows <see cref="LoadCommand"/>'s read to Packages whose identifier or name
     /// contains this term (T-402; `06`).
     /// </summary>
-    /// <remarks>
-    /// An empty term matches everything, the same rule <c>SearchWorkflow.Matches</c>
-    /// applies at the Core layer — this property does not re-decide what "matches" means,
-    /// it only carries the term across the boundary that method already owns.
-    /// </remarks>
+    /// <remarks>The list follows it while it is typed. See <c>IsListed</c> for what matches.</remarks>
     [ObservableProperty]
     private string searchTerm = string.Empty;
 
@@ -246,9 +244,11 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowInstall))]
     [NotifyPropertyChangedFor(nameof(ShowUpdate))]
     [NotifyPropertyChangedFor(nameof(UpdateButtonText))]
+    [NotifyPropertyChangedFor(nameof(NextLineButtonText))]
     [NotifyPropertyChangedFor(nameof(HasSeveralInstalled))]
     [NotifyPropertyChangedFor(nameof(OffersDiscovery))]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallNextLineCommand))]
     [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
     [NotifyCanExecuteChangedFor(nameof(DiscoverCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
@@ -265,6 +265,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// </remarks>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallNextLineCommand))]
     [NotifyPropertyChangedFor(nameof(ShowInstall))]
     private PackageVersionItem? selectedVersion;
 
@@ -534,15 +535,6 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// so every change to it has to happen on the user-interface thread.
     /// </remarks>
     public ObservableCollection<PackageListItem> Packages { get; } = [];
-
-    /// <summary>
-    /// Every Package the catalog declares, each with whether the user wants to see it.
-    /// </summary>
-    /// <remarks>
-    /// Always the whole catalog, never the filtered list — a chooser that only offered what
-    /// is already shown could hide a Package and never bring it back.
-    /// </remarks>
-    public ObservableCollection<PackageChoice> CatalogChoices { get; } = [];
 
     /// <summary>
     /// The settings the selected Package's operations substitute, as the user fills them
@@ -889,6 +881,17 @@ public sealed partial class PackagesViewModel : ObservableObject
                 return report.Result.IsCancelled ? null : PackageOperationOutcome.Installed(report);
             },
             cancellationToken);
+    }
+
+    private bool CanInstallNextLine => CanInstall && SelectedPackage is { HasNextLine: true };
+
+    /// <summary>Installs the newer release line beside the one that is there (CR-75).</summary>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanInstallNextLine))]
+    private Task InstallNextLineAsync(CancellationToken cancellationToken)
+    {
+        SelectedVersion = SelectedPackage?.Versions.FirstOrDefault(version => version.Version == SelectedPackage.NextLineVersion);
+
+        return InstallAsync(cancellationToken);
     }
 
     /// <summary>
@@ -1474,12 +1477,10 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// </remarks>
     private async Task ReadAsync(CancellationToken cancellationToken)
     {
-        // An empty term matches everything, which is what a package list is: `06` says
-        // the first thing a user does with one is look at it. SearchTerm carries whatever
-        // the user has since typed (T-402) — SearchWorkflow.Matches is where "matches"
-        // is actually decided, never here.
+        // Everything, whatever is typed: the list is narrowed from what is in hand (CR-75), and asking
+        // four modules about every Package at each letter would make typing wait.
         var outcome = await _repositories
-            .SearchAsync(new SearchRequest { Term = SearchTerm }, cancellationToken)
+            .SearchAsync(new SearchRequest(), cancellationToken)
             .ConfigureAwait(true);
 
         var rows = new List<PackageListItem>(outcome.Found.Count);
@@ -1517,11 +1518,9 @@ public sealed partial class PackagesViewModel : ObservableObject
 
     /// <summary>What the last question to the providers came to, or empty before the first.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasVersionCheckText))]
     private string versionCheckText = string.Empty;
 
     /// <summary>Whether there is something to say about the last check.</summary>
-    public bool HasVersionCheckText => VersionCheckText.Length > 0;
 
     /// <summary>
     /// Asks each Package's own provider which versions exist now, and lists them (CR-54).
@@ -1614,122 +1613,114 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// let a binding read "loaded" while the list was still the previous one.
     /// </remarks>
     /// <summary>
-    /// The rows the list shows, given what the user chose to see.
+    /// Opens the page that lists every declared Package under its category, where the user also chooses
+    /// which of them this list shows. A page and not a dialog: it reads the same catalog.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// An empty choice means everything. That is what keeps the default honest as the
-    /// catalog grows: a Package added in a later build appears, rather than staying hidden
-    /// behind a preference the user set before it existed.
-    /// </para>
-    /// <para>
-    /// <b>Anything installed is shown regardless.</b> Hiding a Package that is on the
-    /// machine would leave it with no way to be updated, repaired or removed — a display
-    /// preference quietly becoming a way to strand software.
-    /// </para>
-    /// </remarks>
-    /// <remarks>
-    /// The rule itself is <see cref="CatalogVisibility"/>, shared with the page that browses
-    /// the whole catalog by category. Two screens deciding "empty means everything"
-    /// separately is two chances for one of them to hide a Package the other shows, and
-    /// neither would report that they disagreed.
-    /// </remarks>
-    private IEnumerable<PackageListItem> Visible(IReadOnlyList<PackageListItem> rows)
-    {
-        var chosen = _settings.Current.VisiblePackages;
-
-        return rows.Where(row =>
-            CatalogVisibility.IsVisible(chosen, row.PackageId, row.HasInstalledVersions));
-    }
-
-    /// <summary>Rebuilds the chooser from the whole catalog and the current preference.</summary>
-    private void PublishChoices(IReadOnlyList<PackageListItem> rows)
-    {
-        var chosen = _settings.Current.VisiblePackages;
-
-        CatalogChoices.Clear();
-
-        foreach (var row in rows)
-        {
-            CatalogChoices.Add(new PackageChoice
-            {
-                PackageId = row.PackageId,
-                Name = row.Name,
-
-                // An empty preference shows everything, so every box starts ticked. Starting
-                // them clear would read as "nothing is shown", which is the opposite of what
-                // the list beside it is doing.
-                IsChosen = CatalogVisibility.IsChosen(chosen, row.PackageId),
-
-                // Ticked and locked: the row is on screen because it is installed, and
-                // unticking it would promise something this screen will not do.
-                IsLocked = row.HasInstalledVersions,
-            });
-        }
-    }
-
-    /// <summary>
-    /// Opens the page that lists every declared Package under its category.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The chooser docked under this list answers "which of these do I want to see" for a
-    /// user who already knows what they are looking at. It cannot answer "what is there",
-    /// because it is a flat list of names with no kinds in it — and the catalog is the one
-    /// thing on this screen that grows without the screen changing.
-    /// </para>
-    /// <para>
-    /// A destination rather than a dialog. The browse page reads the same catalog and writes
-    /// the same preference, and a modal over a list that is about to be re-filtered would
-    /// leave the user looking at the old filtering through the window they just changed it
-    /// in.
-    /// </para>
-    /// </remarks>
     [RelayCommand]
     private void BrowseCatalog() => _navigation.NavigateTo(typeof(PackageBrowserViewModel));
 
-    /// <summary>
-    /// Saves which Packages the catalog shows, and applies it without a reload.
-    /// </summary>
-    /// <remarks>
-    /// No reload, because nothing about the machine changed — the rows already in hand are
-    /// the same rows. Re-reading the catalog and every Package's status to answer a display
-    /// question would make a checkbox cost four module calls per Package.
-    /// </remarks>
-    [RelayCommand]
-    private async Task ApplyChoicesAsync()
+    // ----- what the list shows (CR-75) -----------------------------------------------
+
+    /// <summary>Which of the Packages are listed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsAll))]
+    [NotifyPropertyChangedFor(nameof(ShowsInstalled))]
+    [NotifyPropertyChangedFor(nameof(ShowsUpdates))]
+    private PackageFilter filter;
+
+    public bool ShowsAll
     {
-        var chosen = CatalogChoices
-            .Where(choice => choice.IsChosen || choice.IsLocked)
-            .Select(choice => choice.PackageId.Value)
-            .ToArray();
+        get => Filter == PackageFilter.All;
+        set => Choose(value, PackageFilter.All);
+    }
 
-        // Everything ticked is stored as "no preference" rather than as a list of all of
-        // them, which is CatalogVisibility's rule rather than this screen's — the browse
-        // page writes the same preference and has to store it the same way.
-        var value = CatalogVisibility.Store(chosen, CatalogChoices.Count);
+    public bool ShowsInstalled
+    {
+        get => Filter == PackageFilter.Installed;
+        set => Choose(value, PackageFilter.Installed);
+    }
 
-        var saved = await _settings
-            .UpdateAsync(current => current with { VisiblePackages = value })
-            .ConfigureAwait(true);
+    public bool ShowsUpdates
+    {
+        get => Filter == PackageFilter.Updates;
+        set => Choose(value, PackageFilter.Updates);
+    }
 
-        if (!saved.IsSuccess)
+    /// <summary>With how many there are, so that nobody has to look to know there are none.</summary>
+    [ObservableProperty]
+    private string updatesFilterText = Strings.Packages_Filter_Updates;
+
+    /// <summary>Whether there is a catalog and nothing in it is what was asked for.</summary>
+    [ObservableProperty]
+    private bool nothingMatches;
+
+    [ObservableProperty]
+    private bool hasCatalog;
+
+    private void Choose(bool chosen, PackageFilter value)
+    {
+        if (chosen)
         {
-            Outcome = PackageOperationOutcome.Refused("Packages_Outcome_Choices_Refused", saved.Problems);
-            return;
+            Filter = value;
+        }
+    }
+
+    partial void OnFilterChanged(PackageFilter value) => ShowRows();
+
+    partial void OnSearchTermChanged(string value) => ShowRows();
+
+    /// <summary>
+    /// Whether a row is listed now. What is typed looks through everything, also what the user chose not
+    /// to see in the list, and through the descriptions: Garnet is found by who looks for Redis.
+    /// </summary>
+    private bool IsListed(PackageListItem row)
+    {
+        var term = SearchTerm.Trim();
+
+        var asked = term.Length == 0
+            ? CatalogVisibility.IsVisible(_settings.Current.VisiblePackages, row.PackageId, row.HasInstalledVersions)
+            : new SearchRequest { Term = term }.Accepts(row.PackageId, row.Name) ||
+                row.Description.Contains(term, StringComparison.CurrentCultureIgnoreCase);
+
+        return asked && Filter switch
+        {
+            PackageFilter.Installed => row.HasInstalledVersions,
+            PackageFilter.Updates => row.IsUpdateAvailable,
+            _ => true,
+        };
+    }
+
+    /// <summary>
+    /// Brings the list to what is asked for. Rows that stay are left alone, so that the chosen one keeps
+    /// what the user is typing in its settings.
+    /// </summary>
+    private void ShowRows()
+    {
+        var wanted = _catalog.Where(IsListed).ToList();
+
+        for (var index = Packages.Count - 1; index >= 0; index--)
+        {
+            if (!wanted.Contains(Packages[index]))
+            {
+                Packages.RemoveAt(index);
+            }
         }
 
-        var previous = SelectedPackage?.PackageId;
-
-        Packages.Clear();
-
-        foreach (var row in Visible(_catalog))
+        for (var index = 0; index < wanted.Count; index++)
         {
-            Packages.Add(row);
+            if (index >= Packages.Count || !ReferenceEquals(Packages[index], wanted[index]))
+            {
+                Packages.Insert(index, wanted[index]);
+            }
         }
 
-        SelectedPackage = Packages.FirstOrDefault(row => row.PackageId == previous)
-            ?? Packages.FirstOrDefault();
+        HasCatalog = _catalog.Count > 0;
+        NothingMatches = HasCatalog && Packages.Count == 0;
+
+        if (SelectedPackage is null || !Packages.Contains(SelectedPackage))
+        {
+            SelectedPackage = Packages.FirstOrDefault();
+        }
     }
 
     private void Publish(IReadOnlyList<PackageListItem> rows, IReadOnlyList<Problem> problems)
@@ -1747,14 +1738,23 @@ public sealed partial class PackagesViewModel : ObservableObject
         // The rows are new, and work may still be running on one of them.
         OnOperationProgressChanged(OperationProgress);
 
+        var updates = rows.Count(row => row.IsUpdateAvailable);
+        UpdatesFilterText = updates == 0
+            ? Strings.Packages_Filter_Updates
+            : Strings.Format(nameof(Strings.Packages_Filter_UpdatesCount), updates);
+
+        // The same Package is a new row after a read, and is chosen again before the list is filled:
+        // choosing the first one in between would read its details for nothing.
+        var chosen = rows.FirstOrDefault(row => row.PackageId == previous && IsListed(row));
         Packages.Clear();
 
-        foreach (var row in Visible(rows))
+        if (chosen is not null)
         {
-            Packages.Add(row);
+            Packages.Add(chosen);
+            SelectedPackage = chosen;
         }
 
-        PublishChoices(rows);
+        ShowRows();
 
         Notices.Clear();
 
@@ -1763,15 +1763,12 @@ public sealed partial class PackagesViewModel : ObservableObject
             Notices.Add(text);
         }
 
-        SelectedPackage = Packages.FirstOrDefault(row => row.PackageId == previous)
-            ?? Packages.FirstOrDefault();
-
         HasNotices = Notices.Count > 0;
 
         // Empty only when the read succeeded, found nothing, and had nothing to report.
         // "Nothing found" and "nothing found because the only enabled repository is
         // unreachable" look identical to a user and mean opposite things (`14` §12.1).
-        IsEmpty = Packages.Count == 0 && !HasNotices;
+        IsEmpty = !HasCatalog && !HasNotices;
         HasLoaded = true;
     }
 

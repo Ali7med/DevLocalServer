@@ -409,9 +409,10 @@ public sealed record UpdateAvailability
 {
     public required PackageId PackageId { get; init; }
 
-    /// <summary>The newest version installed on this machine, or null when none is.</summary>
+    /// <summary>The installed version this answer is about, or null when none is installed.</summary>
     /// <remarks>
-    /// The version an update would move <em>from</em>. Named on the report so a caller can
+    /// The version an update would move <em>from</em>: the newest one, or where an update may not leave
+    /// its release line, the newest of the first line that has one. Named on the report so a caller can
     /// state both ends of the change without asking a second question and risking a
     /// different answer.
     /// </remarks>
@@ -427,6 +428,12 @@ public sealed record UpdateAvailability
     /// reason and is never this value (Section 12.5, Section 12.6).
     /// </remarks>
     public string? SelectedVersion { get; init; }
+
+    /// <summary>
+    /// The newest version of a newer release line, when an update may not go there. It is installed
+    /// beside what is there (CR-75).
+    /// </summary>
+    public string? NextLineVersion { get; init; }
 
     /// <summary>Why there is, or is not, an update to take.</summary>
     public required UpdateAvailabilityReason Reason { get; init; }

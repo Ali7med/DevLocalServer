@@ -84,6 +84,24 @@ public sealed record SearchRequest
 
     /// <summary>Restrict to one kind of Package. Null matches every kind.</summary>
     public PackageType? Type { get; init; }
+
+    /// <summary>
+    /// Whether a Package is what was asked for: a part of its name or its identity, whatever the case.
+    /// </summary>
+    /// <remarks>
+    /// Here, so that a list which is narrowed while the user types and a search of the catalog cannot
+    /// come to different answers. Ordinal, because a comparison that follows the culture would find
+    /// other Packages on a computer set to another language (CR-7).
+    /// </remarks>
+    public bool Accepts(PackageId packageId, string name)
+    {
+        // Trimmed, so a term pasted with a space at its end still matches.
+        var term = Term.Trim();
+
+        return term.Length == 0 ||
+            packageId.Value.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            name.Contains(term, StringComparison.OrdinalIgnoreCase);
+    }
 }
 
 /// <summary>What a search found, and the state of what it searched.</summary>

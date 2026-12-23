@@ -4601,3 +4601,17 @@ All eleven end-to-end runs were repeated on the final code: the usual one, `--si
 `--fixes`, `--blueprint`, `--data`, `--dumps`, `--share`, `--mcp` and `--new postgresql`. The last one failed once:
 two calls of `dump()` right after each other had arrived the wrong way round, because each comes over a connection
 of its own and both were read at once. They are now handed on in the order they were sent, and it passes.
+
+---
+
+# 2026-12-23 — projects first, updates within a line, a calmer list
+
+**Decision:** CR-75 · **Suite:** 2317/2317, 0 warnings
+
+**Proven in the real window**, off-screen with six servers and six Projects: Start on Home started a Project
+and moved no row; New project opened its form; PHP 8.5.9 was updated to 8.5.14, then 8.6.1 was installed beside
+them on a port of its own, and the Projects went on with the version they had. Looked at in both languages and
+themes. At the usual size of the window six Packages are in view, where there were not quite four.
+
+**Seen and not changed:** after an update of PHP the Projects stay on the version before it, until the user
+chooses the new one in each.

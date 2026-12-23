@@ -105,6 +105,7 @@ public sealed partial class PackageListItem : ObservableObject
         UpdateFromVersion = update.InstalledVersion ?? string.Empty;
         HasUpdateFromVersion = update.InstalledVersion is not null;
         IsUpdateAvailable = update.IsUpdateAvailable;
+        NextLineVersion = update.NextLineVersion ?? string.Empty;
 
         Versions = [.. versions.Versions.Select(version => new PackageVersionItem(version))];
         HasVersions = Versions.Count > 0;
@@ -255,6 +256,26 @@ public sealed partial class PackageListItem : ObservableObject
 
     /// <summary>True when there is a newer version this application can verify.</summary>
     public bool IsUpdateAvailable { get; }
+
+    /// <summary>A newer release line that is installed beside this one and never over it, or empty (CR-75).</summary>
+    public string NextLineVersion { get; }
+
+    /// <summary>
+    /// The one version worth reading in a list: what is installed, with where an update leads, or what
+    /// could be installed.
+    /// </summary>
+    public string RowVersion =>
+        !HasInstalledVersions ? LatestVersion
+        : IsUpdateAvailable ? $"{UpdateFromVersion} \u2192 {UpdateVersion}"
+        : InstalledVersion;
+
+    public bool HasNextLine => NextLineVersion.Length > 0;
+
+    /// <summary>What that means for what the user has.</summary>
+    public string NextLineText => HasNextLine
+        ? Strings.Format(
+            Type == PackageType.DatabaseServer ? nameof(Strings.Packages_NextLine_Database) : nameof(Strings.Packages_NextLine), Name, NextLineVersion)
+        : string.Empty;
 
     /// <summary>Every declared version with its availability, newest first.</summary>
     public IReadOnlyList<PackageVersionItem> Versions { get; }

@@ -22,11 +22,19 @@ public partial class HomeView : UserControl
         // beside the list does anyway.
         Loaded += (_, _) =>
         {
-            if (DataContext is HomeViewModel viewModel &&
-                viewModel.LoadCommand.CanExecute(null))
+            if (DataContext is not HomeViewModel viewModel)
+            {
+                return;
+            }
+
+            viewModel.Attach();
+
+            if (viewModel.LoadCommand.CanExecute(null))
             {
                 viewModel.LoadCommand.Execute(null);
             }
         };
+
+        Unloaded += (_, _) => (DataContext as HomeViewModel)?.Detach();
     }
 }

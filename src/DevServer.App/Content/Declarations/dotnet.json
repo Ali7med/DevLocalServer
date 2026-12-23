@@ -1,6 +1,6 @@
 {
   "id": "dotnet",
-  "name": ".NET",
+  "name": "Microsoft .NET",
   "type": "Runtime",
   "placement": "Shared",
   "descriptionCode": "PackageDescription_DotNet",

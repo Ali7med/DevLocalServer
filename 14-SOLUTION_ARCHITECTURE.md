@@ -4456,6 +4456,27 @@ than the application, so the program has a folder of its own, as the service hos
 installing at once and from working against each other. This one never installs, reads the same record of what
 runs as the window does, and starts and stops as the window would. An update ends it before it replaces files.
 
+## CR-75 — Projects first, updates within a line, and a list that can be scanned
+
+Built 2026-12-23. The owner chose these three from the notes of the design tour.
+
+**Home begins with the Projects**: the running ones first, five at most, each with Start, or Open and Stop. It
+uses the Projects page itself, so starting from Home gives an Environment, offers a fix and says why exactly as
+there. The order is worked out when the page opens and does not change under the pointer.
+
+**An update of PHP stays in its release line.** 8.5.9 is updated to 8.5.14 and not to 8.6.1, because Projects
+and extensions are written for a line. The newer line is named under the update and installed beside it with a
+press. PostgreSQL and MongoDB stayed in their line already, and now name the newer one too, with the note that
+databases stay where they are. Where several lines are installed, each hears of its own update.
+
+**The list of Packages has rows of two lines**: name and state, then kind and one version, with where an update
+leads. A Package that is not installed says nothing, because most are not. All, Installed and Updates replace the
+box of check marks that was under the list; those are on the page that shows the Packages by kind.
+
+**What is typed narrows the list at once.** The earlier rule, a button because each search read the catalog
+again, no longer holds: the list is narrowed from what was read. It looks in descriptions too, so whoever looks
+for Redis finds Garnet, and it also finds what the user chose not to list.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -5006,6 +5027,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-72** | **What pages show with dump() is read in DevServer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-73** | **A Project's site can be opened to others for a while.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-74** | **AI tools can look after the Projects.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-75** | **Projects first, updates within a line, and a list that can be scanned.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

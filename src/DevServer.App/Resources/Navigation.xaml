@@ -125,6 +125,61 @@
     </Style>
 
     <!-- ===================== Selection list ===================== -->
+    <Style x:Key="SelectionItem" TargetType="ListBoxItem">
+        <Setter Property="Margin" Value="0,0,0,4"/>
+        <Setter Property="Padding" Value="12,12"/>
+        <Setter Property="MinHeight" Value="{StaticResource Size.Row}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid>
+                        <Border x:Name="Bd"
+                                Background="{DynamicResource SurfaceAltBrush}"
+                                BorderBrush="{DynamicResource DividerBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{StaticResource Radius.Control}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="Stretch"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <Border x:Name="FocusRing"
+                                BorderBrush="Transparent"
+                                BorderThickness="2"
+                                CornerRadius="{StaticResource Radius.Control}"
+                                IsHitTestVisible="False"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background"
+                                    Value="{DynamicResource SurfaceHoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bd" Property="Background"
+                                    Value="{DynamicResource AccentMutedBrush}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush"
+                                    Value="{DynamicResource AccentBrush}"/>
+                        </Trigger>
+                        <!-- Focus must stay visible: a keyboard user has nothing else to go on. -->
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusRing" Property="BorderBrush"
+                                    Value="{DynamicResource FocusBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- For rows of two lines in a list that is long: more of it is in view (CR-75). -->
+    <Style x:Key="SelectionItemCompact" TargetType="ListBoxItem" BasedOn="{StaticResource SelectionItem}">
+        <Setter Property="Padding" Value="12,6"/>
+        <Setter Property="MinHeight" Value="0"/>
+    </Style>
+
     <!--
         A list whose rows are content rather than destinations: several lines each, chosen
         to show a detail beside them.
@@ -143,58 +198,7 @@
         <!-- Rows are recycled: a catalog is not three Packages forever. -->
         <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
         <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
-        <Setter Property="ItemContainerStyle">
-            <Setter.Value>
-                <Style TargetType="ListBoxItem">
-                    <Setter Property="Margin" Value="0,0,0,4"/>
-                    <Setter Property="Padding" Value="12,12"/>
-                    <Setter Property="MinHeight" Value="{StaticResource Size.Row}"/>
-                    <Setter Property="Cursor" Value="Hand"/>
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="ListBoxItem">
-                                <Grid>
-                                    <Border x:Name="Bd"
-                                            Background="{DynamicResource SurfaceAltBrush}"
-                                            BorderBrush="{DynamicResource DividerBrush}"
-                                            BorderThickness="1"
-                                            CornerRadius="{StaticResource Radius.Control}"
-                                            SnapsToDevicePixels="True">
-                                        <ContentPresenter Margin="{TemplateBinding Padding}"
-                                                          HorizontalAlignment="Stretch"
-                                                          VerticalAlignment="Center"/>
-                                    </Border>
-                                    <Border x:Name="FocusRing"
-                                            BorderBrush="Transparent"
-                                            BorderThickness="2"
-                                            CornerRadius="{StaticResource Radius.Control}"
-                                            IsHitTestVisible="False"/>
-                                </Grid>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Bd" Property="Background"
-                                                Value="{DynamicResource SurfaceHoverBrush}"/>
-                                    </Trigger>
-                                    <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="Bd" Property="Background"
-                                                Value="{DynamicResource AccentMutedBrush}"/>
-                                        <Setter TargetName="Bd" Property="BorderBrush"
-                                                Value="{DynamicResource AccentBrush}"/>
-                                    </Trigger>
-                                    <!-- Focus must stay visible: a keyboard user has nothing else to go on. -->
-                                    <Trigger Property="IsKeyboardFocused" Value="True">
-                                        <Setter TargetName="FocusRing" Property="BorderBrush"
-                                                Value="{DynamicResource FocusBrush}"/>
-                                    </Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                </Style>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource SelectionItem}"/>
     </Style>
 
     <!-- ===================== Tabs ===================== -->

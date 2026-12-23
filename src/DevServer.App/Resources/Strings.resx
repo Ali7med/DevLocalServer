@@ -36,10 +36,10 @@
   </data>
 
   <data name="Home_Title" xml:space="preserve">
-    <value>Overview</value>
+    <value>Home</value>
   </data>
   <data name="Home_Description" xml:space="preserve">
-    <value>What is installed on this machine, what is running right now, and which version your shell actually resolves.</value>
+    <value>Your projects, and what they run on.</value>
   </data>
   <data name="Home_Refresh" xml:space="preserve">
     <value>Refresh</value>
@@ -1026,7 +1026,7 @@
     <value>Packages</value>
   </data>
   <data name="Packages_Description" xml:space="preserve">
-    <value>Every package this application knows about, what is installed of it, and which of its versions can actually be obtained — and from here you can install, update, remove and repair one.</value>
+    <value>Install, update and remove what your projects run on.</value>
   </data>
   <data name="Packages_List_Heading" xml:space="preserve">
     <value>Catalog</value>
@@ -1046,23 +1046,14 @@
   <data name="Packages_Refresh" xml:space="preserve">
     <value>Check for updates</value>
   </data>
-  <data name="Packages_Search" xml:space="preserve">
-    <value>Search</value>
-  </data>
   <data name="Packages_SearchTerm_Placeholder" xml:space="preserve">
-    <value>Search by name or identifier</value>
+    <value>Search</value>
   </data>
   <data name="Packages_CancelLoad" xml:space="preserve">
     <value>Stop</value>
   </data>
   <data name="Packages_NoSelection" xml:space="preserve">
     <value>Choose a package to see what is known about it.</value>
-  </data>
-  <data name="Packages_Field_InstalledVersion" xml:space="preserve">
-    <value>Installed</value>
-  </data>
-  <data name="Packages_Field_LatestVersion" xml:space="preserve">
-    <value>Latest available</value>
   </data>
   <data name="Packages_Install_State_NotInstalled" xml:space="preserve">
     <value>Not installed</value>
@@ -1117,18 +1108,6 @@
   </data>
   <data name="Packages_Outcome_Default_Refused" xml:space="preserve">
     <value>The default version was not changed.</value>
-  </data>
-  <data name="Packages_Outcome_Choices_Refused" xml:space="preserve">
-    <value>The list of shown packages was not saved.</value>
-  </data>
-  <data name="Packages_Choose_Heading" xml:space="preserve">
-    <value>Show in the list</value>
-  </data>
-  <data name="Packages_Choose_Apply" xml:space="preserve">
-    <value>Apply</value>
-  </data>
-  <data name="Packages_Choose_Installed" xml:space="preserve">
-    <value>Installed packages are always shown, so they can still be updated or removed.</value>
   </data>
   <data name="Packages_Field_ResolvedVersion" xml:space="preserve">
     <value>Version in use</value>
@@ -1458,7 +1437,7 @@
     <value>A newer version is available.</value>
   </data>
   <data name="Packages_Update_AlreadyNewest" xml:space="preserve">
-    <value>Up to date — nothing declared is newer than what is installed.</value>
+    <value>Up to date.</value>
   </data>
   <data name="Packages_Update_NotInstalled" xml:space="preserve">
     <value>Nothing is installed, so there is nothing to update.</value>
@@ -1478,7 +1457,7 @@
     second name for one kind, and only one of the two would be translated next time.
   -->
   <data name="Packages_Browse" xml:space="preserve">
-    <value>Browse all packages by category</value>
+    <value>All packages by kind</value>
   </data>
   <data name="Browse_Title" xml:space="preserve">
     <value>All packages</value>
@@ -2993,5 +2972,44 @@ Cloudflare's program is downloaded first, about 55 MB.</value>
   </data>
   <data name="Diagnostics_Severity_Information" xml:space="preserve">
     <value>Information</value>
+  </data>
+  <data name="Packages_NextLine" xml:space="preserve">
+    <value>{0} {1} is out too. It is a new release line, so it is installed beside this one, and your projects stay on the version they use.</value>
+  </data>
+  <data name="Packages_NextLine_Database" xml:space="preserve">
+    <value>{0} {1} is out too. It is a new release line, so it is installed beside this one and starts empty. Your databases stay here.</value>
+  </data>
+  <data name="Packages_NextLine_Install" xml:space="preserve">
+    <value>Install {0} beside it</value>
+  </data>
+  <data name="Home_Projects_New" xml:space="preserve">
+    <value>New project</value>
+  </data>
+  <data name="Home_Projects_All" xml:space="preserve">
+    <value>All projects</value>
+  </data>
+  <data name="Home_Projects_AllCount" xml:space="preserve">
+    <value>All projects ({0})</value>
+  </data>
+  <data name="Home_Projects_Empty" xml:space="preserve">
+    <value>No project yet. Make a new one here, or add a folder or import from XAMPP and Laragon under All projects.</value>
+  </data>
+  <data name="Home_Projects_Shared" xml:space="preserve">
+    <value>Shared on the internet</value>
+  </data>
+  <data name="Packages_Filter_All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="Packages_Filter_Installed" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Packages_Filter_Updates" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="Packages_Filter_UpdatesCount" xml:space="preserve">
+    <value>Updates ({0})</value>
+  </data>
+  <data name="Packages_NothingMatches" xml:space="preserve">
+    <value>Nothing here matches.</value>
   </data>
 </root>

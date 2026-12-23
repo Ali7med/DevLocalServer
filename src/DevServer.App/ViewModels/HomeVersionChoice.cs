@@ -8,8 +8,7 @@ namespace DevServer.App.ViewModels;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A type of its own rather than a bare string, for the reason
-/// <see cref="PackageChoice"/> is: the user acts on these, so each one has to say whether
+/// A type of its own rather than a bare string: the user acts on these, so each one has to say whether
 /// it is the current answer and has to carry enough for the action to be performed without
 /// the screen working out which row it came from.
 /// </para>

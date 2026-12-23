@@ -92,7 +92,8 @@ public sealed class HomeViewModelTests
         FakeNavigationService? navigation = null,
         StartupReport? report = null,
         FakeDiskUsageReporter? diskUsage = null,
-        FakeFixes? fixes = null) =>
+        FakeFixes? fixes = null,
+        ProjectsViewModel? projects = null) =>
         new(
             catalog ?? new FakePackageIndexSource(),
             versions ?? new FakeVersionManager(),
@@ -104,7 +105,85 @@ public sealed class HomeViewModelTests
             report ?? new StartupReport(),
             new OverviewPaths(),
             diskUsage ?? new FakeDiskUsageReporter(),
-            fixes ?? new FakeFixes(), NullLogger<HomeViewModel>.Instance);
+            fixes ?? new FakeFixes(),
+            projects ?? ProjectsViewModelTests.Screen(new FakeProjectOperations()),
+            NullLogger<HomeViewModel>.Instance);
+
+    // ----- the projects (CR-75) -------------------------------------------------------
+
+    private static Project AProject(string name)
+    {
+        Assert.True(ProjectType.TryCreate("php", out var type));
+        return new Project
+        {
+            Id = ProjectId.New(), Name = name, Location = $@"D:\{name}", Type = type.Value, Origin = ProjectOrigin.Registered, RegisteredAt = DateTimeOffset.UnixEpoch,
+        };
+    }
+
+    private static (FakeProjectOperations Operations, Project[] All) Registered(int count)
+    {
+        var operations = new FakeProjectOperations();
+        var all = Enumerable.Range(1, count).Select(number => AProject($"site{number}")).ToArray();
+
+        foreach (var project in all)
+        {
+            operations.With(project);
+        }
+
+        return (operations, all);
+    }
+
+    [Fact]
+    public async Task The_running_projects_come_first_and_the_rest_is_one_press_away()
+    {
+        var (operations, all) = Registered(7);
+        await operations.StartAsync(all[6].Id);
+        var navigation = new FakeNavigationService();
+        var screen = Screen(navigation: navigation, projects: ProjectsViewModelTests.Screen(operations));
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal(["site7", "site1", "site2", "site3", "site4"], screen.Projects.Select(project => project.Name));
+        Assert.Equal(Strings.Format(nameof(Strings.Home_Projects_AllCount), 7), screen.AllProjectsText);
+        Assert.False(screen.NothingRegistered);
+
+        screen.OpenProjectsCommand.Execute(null);
+        Assert.Equal(typeof(ProjectsViewModel), navigation.Destinations[^1]);
+    }
+
+    [Fact]
+    public async Task Starting_one_from_here_moves_no_row()
+    {
+        var (operations, all) = Registered(3);
+        foreach (var project in all)
+        {
+            await operations.AssignEnvironmentAsync(project.Id, EnvironmentId.New());
+        }
+
+        var screen = Screen(projects: ProjectsViewModelTests.Screen(operations));
+        await screen.LoadCommand.ExecuteAsync(null);
+        var third = screen.Projects[2];
+
+        await screen.ProjectList.StartCommand.ExecuteAsync(third);
+
+        Assert.True(third.IsRunning);
+        Assert.Equal(["site1", "site2", "site3"], screen.Projects.Select(project => project.Name));
+        Assert.Same(third, screen.Projects[2]);
+    }
+
+    [Fact]
+    public async Task Without_projects_it_says_how_to_begin()
+    {
+        var screen = Screen();
+        Assert.False(screen.NothingRegistered);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        Assert.True(screen.NothingRegistered);
+        Assert.Empty(screen.Projects);
+        Assert.Equal(Strings.Home_Projects_All, screen.AllProjectsText);
+    }
+
 
     // ----- what is installed -------------------------------------------------------
 

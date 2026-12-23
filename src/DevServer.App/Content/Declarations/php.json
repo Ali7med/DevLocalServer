@@ -38,6 +38,7 @@
     ],
     "pattern": "\"path\":\\s*\"php-(?<version>\\d+\\.\\d+\\.\\d+)-nts-Win32-(?<toolset>v[cs]\\d+)-x64\\.zip\",\\s*\"size\":\\s*\"[^\"]*\",\\s*\"sha256\":\\s*\"(?<sha256>[0-9a-f]{64})\"",
     "line": 2,
+    "staysInLine": true,
     "source": "https://downloads.php.net/~windows/releases/archives/php-{version}-nts-Win32-{toolset}-x64.zip",
     "alternatives": [
       "https://windows.php.net/downloads/releases/archives/php-{version}-nts-Win32-{toolset}-x64.zip"

@@ -142,36 +142,7 @@ internal sealed class SearchWorkflow
         return consultation.Describe();
     }
 
-    /// <summary>
-    /// Whether one catalog entry matches the request.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Substring and case-insensitive, against identity and display name both. Exact
-    /// matching would make a search box that only works once you already know the answer,
-    /// and matching identity alone would hide a Package from a user searching for the name
-    /// they can actually see.
-    /// </para>
-    /// <para>
-    /// Ordinal, not culture-sensitive: a culture-sensitive comparison makes the same term
-    /// find different Packages on two machines whose operating systems are set to different
-    /// languages, and this application ships in more than one (CR-7).
-    /// </para>
-    /// </remarks>
-    private static bool Matches(PackageSummary summary, SearchRequest request)
-    {
-        if (request.Type is { } type && summary.Type != type)
-        {
-            return false;
-        }
-
-        // Trimmed, so a term pasted with a trailing space still matches. An empty term
-        // matches everything, because the first thing a user does with a package list is
-        // look at it.
-        var term = request.Term.Trim();
-
-        return term.Length == 0 ||
-               summary.PackageId.Value.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-               summary.Name.Contains(term, StringComparison.OrdinalIgnoreCase);
-    }
+    /// <summary>Whether a Package matches the request.</summary>
+    private static bool Matches(PackageSummary summary, SearchRequest request) =>
+        (request.Type is not { } type || summary.Type == type) && request.Accepts(summary.PackageId, summary.Name);
 }

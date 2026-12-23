@@ -35,10 +35,10 @@
   </data>
 
   <data name="Home_Title" xml:space="preserve">
-    <value>نظرة عامة</value>
+    <value>الرئيسية</value>
   </data>
   <data name="Home_Description" xml:space="preserve">
-    <value>ما المثبَّت على هذا الجهاز، وما الذي يعمل الآن، وأيّ إصدار تشغّله طرفيتك فعلياً.</value>
+    <value>مشاريعك وما تعمل عليه.</value>
   </data>
   <data name="Home_Refresh" xml:space="preserve">
     <value>تحديث</value>
@@ -953,7 +953,7 @@
     <value>الحزم</value>
   </data>
   <data name="Packages_Description" xml:space="preserve">
-    <value>كل حزمة يعرفها هذا التطبيق، وما هو مثبَّت منها، وأي إصداراتها يمكن الحصول عليه فعلاً — ومن هنا يمكنك تثبيت حزمة أو تحديثها أو إزالتها أو إصلاحها.</value>
+    <value>ثبّت ما تعمل عليه مشاريعك، وحدّثه، وأزِله.</value>
   </data>
   <data name="Packages_List_Heading" xml:space="preserve">
     <value>الفهرس</value>
@@ -973,23 +973,14 @@
   <data name="Packages_Refresh" xml:space="preserve">
     <value>التحقق من التحديثات</value>
   </data>
-  <data name="Packages_Search" xml:space="preserve">
-    <value>بحث</value>
-  </data>
   <data name="Packages_SearchTerm_Placeholder" xml:space="preserve">
-    <value>ابحث بالاسم أو المعرّف</value>
+    <value>بحث</value>
   </data>
   <data name="Packages_CancelLoad" xml:space="preserve">
     <value>إيقاف</value>
   </data>
   <data name="Packages_NoSelection" xml:space="preserve">
     <value>اختر حزمة لترى ما هو معروف عنها.</value>
-  </data>
-  <data name="Packages_Field_InstalledVersion" xml:space="preserve">
-    <value>المثبَّت</value>
-  </data>
-  <data name="Packages_Field_LatestVersion" xml:space="preserve">
-    <value>أحدث إصدار متاح</value>
   </data>
   <data name="Packages_Install_State_NotInstalled" xml:space="preserve">
     <value>غير مثبَّت</value>
@@ -1044,18 +1035,6 @@
   </data>
   <data name="Packages_Outcome_Default_Refused" xml:space="preserve">
     <value>لم يتغيّر الإصدار الافتراضي.</value>
-  </data>
-  <data name="Packages_Outcome_Choices_Refused" xml:space="preserve">
-    <value>لم تُحفَظ قائمة الحزم المعروضة.</value>
-  </data>
-  <data name="Packages_Choose_Heading" xml:space="preserve">
-    <value>أظهِر في القائمة</value>
-  </data>
-  <data name="Packages_Choose_Apply" xml:space="preserve">
-    <value>تطبيق</value>
-  </data>
-  <data name="Packages_Choose_Installed" xml:space="preserve">
-    <value>الحزم المثبَّتة تظهر دائماً، حتى يبقى تحديثها أو إزالتها ممكناً.</value>
   </data>
   <data name="Packages_Field_ResolvedVersion" xml:space="preserve">
     <value>الإصدار المعتمَد</value>
@@ -1377,7 +1356,7 @@
     <value>يتوفر إصدار أحدث.</value>
   </data>
   <data name="Packages_Update_AlreadyNewest" xml:space="preserve">
-    <value>محدَّثة — لا شيء معلن أحدث مما هو مثبَّت.</value>
+    <value>محدَّث.</value>
   </data>
   <data name="Packages_Update_NotInstalled" xml:space="preserve">
     <value>لا شيء مثبَّت، فلا شيء يُحدَّث.</value>
@@ -1396,7 +1375,7 @@
     غيرها. إضافة عنوان هنا تعني اسمين لنوع واحد، ولن يُترجَم منهما في المرة القادمة إلا واحد.
   -->
   <data name="Packages_Browse" xml:space="preserve">
-    <value>تصفّح كل الحزم حسب الفئة</value>
+    <value>كل الحزم حسب النوع</value>
   </data>
   <data name="Browse_Title" xml:space="preserve">
     <value>كل الحزم</value>
@@ -2915,5 +2894,44 @@ cloudflare.com/website-terms</value>
   </data>
   <data name="Diagnostics_Severity_Information" xml:space="preserve">
     <value>معلومة</value>
+  </data>
+  <data name="Packages_NextLine" xml:space="preserve">
+    <value>صدر أيضاً {0} {1}. وهو خط إصدارات جديد، لذلك يُثبَّت بجانب هذا، وتبقى مشاريعك على الإصدار الذي تستعمله.</value>
+  </data>
+  <data name="Packages_NextLine_Database" xml:space="preserve">
+    <value>صدر أيضاً {0} {1}. وهو خط إصدارات جديد، لذلك يُثبَّت بجانب هذا ويبدأ فارغاً. وتبقى قواعد بياناتك هنا.</value>
+  </data>
+  <data name="Packages_NextLine_Install" xml:space="preserve">
+    <value>ثبّت {0} بجانبه</value>
+  </data>
+  <data name="Home_Projects_New" xml:space="preserve">
+    <value>مشروع جديد</value>
+  </data>
+  <data name="Home_Projects_All" xml:space="preserve">
+    <value>كل المشاريع</value>
+  </data>
+  <data name="Home_Projects_AllCount" xml:space="preserve">
+    <value>كل المشاريع ({0})</value>
+  </data>
+  <data name="Home_Projects_Empty" xml:space="preserve">
+    <value>لا يوجد مشروع بعد. أنشئ واحداً من هنا، أو أضف مجلداً أو استورد من XAMPP وLaragon من كل المشاريع.</value>
+  </data>
+  <data name="Home_Projects_Shared" xml:space="preserve">
+    <value>مشارَك على الإنترنت</value>
+  </data>
+  <data name="Packages_Filter_All" xml:space="preserve">
+    <value>الكل</value>
+  </data>
+  <data name="Packages_Filter_Installed" xml:space="preserve">
+    <value>المثبَّتة</value>
+  </data>
+  <data name="Packages_Filter_Updates" xml:space="preserve">
+    <value>التحديثات</value>
+  </data>
+  <data name="Packages_Filter_UpdatesCount" xml:space="preserve">
+    <value>التحديثات ({0})</value>
+  </data>
+  <data name="Packages_NothingMatches" xml:space="preserve">
+    <value>لا يوجد ما يطابق.</value>
   </data>
 </root>

@@ -41,7 +41,7 @@ public sealed class ProjectsViewModelTests
         RegisteredAt = DateTimeOffset.UnixEpoch,
     };
 
-    private static ProjectsViewModel Screen(
+    internal static ProjectsViewModel Screen(
         FakeProjectOperations projects,
         FakeEnvironmentOperations? environments = null,
         FakeDialogService? dialogs = null,

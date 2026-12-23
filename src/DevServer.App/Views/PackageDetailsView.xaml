@@ -311,6 +311,19 @@
                                 Visibility="{Binding ShowUpdate, Converter={StaticResource Shown}}"/>
                     </WrapPanel>
 
+                    <!-- A newer release line. Quieter than an update, because it is a choice and not a care. -->
+                    <StackPanel Margin="{StaticResource Space.ItemGap}"
+                                Visibility="{Binding SelectedPackage.HasNextLine, Converter={StaticResource Shown}, FallbackValue=Collapsed}">
+                        <TextBlock Text="{Binding SelectedPackage.NextLineText}"
+                                   Style="{StaticResource CaptionText}"
+                                   TextWrapping="Wrap"/>
+                        <Button Content="{Binding NextLineButtonText}"
+                                Command="{Binding InstallNextLineCommand}"
+                                Style="{StaticResource LinkButton}"
+                                HorizontalAlignment="Left"
+                                Margin="{StaticResource Space.TightGap}"/>
+                    </StackPanel>
+
                     <!--
                         What is happening. Here and not under the button that started it: that button
                         may be anywhere in this panel, and this is where the panel returns to.

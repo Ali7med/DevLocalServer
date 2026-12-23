@@ -35,6 +35,10 @@ public sealed partial class PackagesViewModel
         ? Strings.Format(nameof(Strings.Packages_Update_To), $"\u2066{package.UpdateVersion}\u2069")
         : Strings.Packages_Update;
 
+    public string NextLineButtonText => SelectedPackage is { HasNextLine: true } package
+        ? Strings.Format(nameof(Strings.Packages_NextLine_Install), package.NextLineVersion)
+        : string.Empty;
+
     /// <summary>Whether the list of versions is open: it is the way in to a first installation.</summary>
     [ObservableProperty]
     private bool showVersions;

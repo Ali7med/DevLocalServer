@@ -8,7 +8,8 @@
     <!--
         The overview.
 
-        WHAT IT ANSWERS, IN THE ORDER A DEVELOPER ASKS IT. What is running (and one control
+        WHAT IT ANSWERS, IN THE ORDER A DEVELOPER ASKS IT. Their projects, to start and to open
+        (CR-75); what is running (and one control
         to stop all of it); what is installed, whether there is an update, and — the
         question this screen exists for — which version the shell actually resolves, with
         the CR-32 warning where something answers first. Beside them, a narrow column of
@@ -49,6 +50,87 @@
             <Setter Property="Visibility" Value="Collapsed"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding HasNotices}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- One project: what it is, whether it runs, and the two things done to it all day (CR-75). -->
+        <DataTemplate x:Key="ProjectRow" DataType="{x:Type vm:ProjectListItem}">
+            <Border Style="{StaticResource NestedRow}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Style="{StaticResource ServiceDot}" Margin="{StaticResource Space.InlineGapEnd}"/>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name, Mode=OneTime}"
+                                   Style="{StaticResource BodyText}"
+                                   FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="NoWrap"
+                                   ToolTip="{Binding Location, Mode=OneTime}"/>
+                        <TextBlock Text="{Binding Status}"
+                                   Style="{StaticResource ServiceStateText}"
+                                   Margin="{StaticResource Space.TightGap}"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="{x:Static res:Strings.Projects_OpenSite}"
+                                pres:Glyph.Data="{StaticResource Icon.Open}"
+                                Command="{Binding DataContext.ProjectList.OpenSiteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                ToolTip="{Binding AddressText}"
+                                Style="{StaticResource StopServiceButton}"/>
+                        <Button Content="{x:Static res:Strings.Projects_Start}"
+                                pres:Glyph.Data="{StaticResource Icon.Play}"
+                                Command="{Binding DataContext.ProjectList.StartCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource StartServiceButton}"/>
+                        <Button Content="{x:Static res:Strings.Projects_Stop}"
+                                pres:Glyph.Data="{StaticResource Icon.Stop}"
+                                Command="{Binding DataContext.ProjectList.StopCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource StopServiceButton}"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2">
+                        <TextBlock Text="{Binding Failure}" Style="{StaticResource ServiceFailure}"/>
+                        <Button Style="{StaticResource FixButton}"
+                                Command="{Binding DataContext.ProjectList.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                        <TextBlock Text="{Binding Notice}" Style="{StaticResource ServiceNote}"/>
+                        <!-- The one state that must not be forgotten, wherever the project is shown (CR-73). -->
+                        <TextBlock Text="{x:Static res:Strings.Home_Projects_Shared}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                    <Setter Property="Margin" Value="{StaticResource Space.TightGap}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsShared}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <Style x:Key="WhenNoProjects" TargetType="TextBlock" BasedOn="{StaticResource EmptyState}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding NothingRegistered}" Value="True">
                     <Setter Property="Visibility" Value="Visible"/>
                 </DataTrigger>
             </Style.Triggers>
@@ -442,19 +524,33 @@
     <ScrollViewer Style="{StaticResource PageScroll}">
         <StackPanel>
 
-            <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
+
+                <!-- One place for both: there is nothing to cancel until something is being read. -->
+                <Button Grid.Column="1" VerticalAlignment="Center">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource SubtleButton}">
+                            <Setter Property="Content" Value="{x:Static res:Strings.Home_Refresh}"/>
+                            <Setter Property="pres:Glyph.Data" Value="{StaticResource Icon.Refresh}"/>
+                            <Setter Property="Command" Value="{Binding LoadCommand}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsLoading}" Value="True">
+                                    <Setter Property="Content" Value="{x:Static res:Strings.Home_CancelLoad}"/>
+                                    <Setter Property="pres:Glyph.Data" Value="{StaticResource Icon.Close}"/>
+                                    <Setter Property="Command" Value="{Binding LoadCancelCommand}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </Grid>
             <TextBlock Text="{Binding Description}"
                        Style="{StaticResource PageDescription}"/>
-
-            <StackPanel Style="{StaticResource ActionRow}">
-                <Button Content="{x:Static res:Strings.Home_Refresh}" pres:Glyph.Data="{StaticResource Icon.Refresh}"
-                        Command="{Binding LoadCommand}"
-                        Style="{StaticResource SecondaryButton}"/>
-                <Button Content="{x:Static res:Strings.Home_CancelLoad}" pres:Glyph.Data="{StaticResource Icon.Close}"
-                        Command="{Binding LoadCancelCommand}"
-                        Style="{StaticResource SecondaryButton}"
-                        Margin="{StaticResource Space.InlineGap}"/>
-            </StackPanel>
 
             <TextBlock Text="{x:Static res:Strings.Home_Loading}"
                        Style="{StaticResource WhileLoading}"/>
@@ -479,10 +575,45 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- Leading column: what the machine is doing, and what is on it. -->
+                <!-- Leading column: the projects, what they run on, and what is on the machine. -->
                 <StackPanel Grid.Column="0">
 
                     <Border Style="{StaticResource LeadCard}">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Static res:Strings.Nav_Projects}"
+                                           Style="{StaticResource CardHeading}"
+                                           VerticalAlignment="Center"/>
+                                <Button Grid.Column="1"
+                                        Content="{x:Static res:Strings.Home_Projects_New}"
+                                        pres:Glyph.Data="{StaticResource Icon.Add}"
+                                        Command="{Binding NewProjectCommand}"
+                                        Style="{StaticResource PrimaryButton}"
+                                        VerticalAlignment="Center"
+                                        Margin="{StaticResource Space.InlineGapWide}"/>
+                            </Grid>
+
+                            <TextBlock Text="{x:Static res:Strings.Home_Projects_Empty}"
+                                       Style="{StaticResource WhenNoProjects}"/>
+
+                            <ItemsControl ItemsSource="{Binding Projects}"
+                                          ItemTemplate="{StaticResource ProjectRow}"
+                                          Focusable="False"
+                                          Margin="{StaticResource Space.ListInset}"/>
+
+                            <Button Content="{Binding AllProjectsText}"
+                                    Command="{Binding OpenProjectsCommand}"
+                                    Style="{StaticResource LinkButton}"
+                                    HorizontalAlignment="Left"
+                                    Margin="{StaticResource Space.BlockGap}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource SectionCard}">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
