@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:pres="clr-namespace:DevServer.App.Presentation"
              xmlns:res="clr-namespace:DevServer.App.Resources"
-             xmlns:vm="clr-namespace:DevServer.App.ViewModels">
+             xmlns:vm="clr-namespace:DevServer.App.ViewModels"
+             xmlns:views="clr-namespace:DevServer.App.Views">
 
     <!--
         T-301/T-302/T-303/T-304/T-307/T-308/T-310: add a Project over a directory that already
@@ -227,6 +228,9 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+
+                <views:ProjectProcessesView DataContext="{Binding DataContext.Processes, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            Margin="{StaticResource Space.ItemGap}"/>
 
                 <!-- Seldom needed, so closed. -->
                 <Expander Header="{x:Static res:Strings.Projects_Configuration_Heading}"

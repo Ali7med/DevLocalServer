@@ -84,6 +84,7 @@ public static class PresentationServiceRegistration
         services.TryAddTransient<ProjectsViewModel>();
         services.TryAddTransient<NewProjectViewModel>();
         services.TryAddTransient<ImportViewModel>();
+        services.TryAddTransient<ProjectProcessesViewModel>();
 
         // Transient, and for the strongest form of the same reason: it runs a diagnostic
         // pass across the machine the moment the view appears (T-501/T-503), which a

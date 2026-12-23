@@ -38,6 +38,9 @@ internal sealed class LogFiles : ILogFiles
             ],
             cancellationToken);
 
+    public LogFile OfService(ServiceName name) => new(LogKind.Service, ServiceLog(_paths, name));
+
+    /// <inheritdoc />
     public Task<LogFile?> OwnAsync(CancellationToken cancellationToken = default) =>
         Task.Run(
             () => Newest(Path.Combine(_paths.LogDirectory, "devserver-*.log")) is { } path

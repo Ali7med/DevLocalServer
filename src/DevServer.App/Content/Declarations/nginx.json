@@ -64,6 +64,8 @@
     "includedBy": "{root}/conf/nginx.conf",
     "publicFolders": ["public"],
     "secureTemplate": "nginx-site-secure.conf.template",
+    "appTemplate": "nginx-app.conf.template",
+    "secureAppTemplate": "nginx-app-secure.conf.template",
     "folderTemplate": "nginx-folder.conf.template",
     "foldersFile": "{root}/conf/folders.conf"
   },

@@ -62,7 +62,8 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
                 !TryReadPackages(entry.Needs, out var needs) ||
                 !TryReadPackages(entry.Uses, out var uses) ||
                 !TryReadSettings(entry.Settings, out var settings) ||
-                !TryReadRecipe(entry.Create, out var recipe))
+                !TryReadRecipe(entry.Create, out var recipe) ||
+                !TryReadProcesses(entry.Processes, out var processes))
             {
                 return Refused(entry.Id ?? "?");
             }
@@ -78,6 +79,9 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
                 Uses = uses,
                 Settings = settings,
                 Create = recipe,
+                Processes = processes,
+                IsApp = entry.App,
+                Environment = entry.Environment ?? NoValues,
             });
         }
 
@@ -124,6 +128,27 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
             Secrets = entry.Secrets ?? [],
             With = with,
         };
+
+        return true;
+    }
+
+    private static bool TryReadProcesses(IReadOnlyList<ProcessEntry>? entries, out IReadOnlyList<ProjectProcessMark> processes)
+    {
+        var read = new List<ProjectProcessMark>();
+        processes = read;
+
+        foreach (var entry in entries ?? [])
+        {
+            // The identifier becomes part of a file's name.
+            if (string.IsNullOrEmpty(entry.Id) || !entry.Id.All(letter => char.IsAsciiLetterLower(letter) || letter == '-') ||
+                string.IsNullOrWhiteSpace(entry.Command) ||
+                (entry.When is { } when && !IsInsideTheProject(when.File)))
+            {
+                return false;
+            }
+
+            read.Add(new ProjectProcessMark(entry.Id, entry.Command, entry.On, entry.When));
+        }
 
         return true;
     }
@@ -264,7 +289,12 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
         IReadOnlyList<IReadOnlyList<string>>? Needs,
         IReadOnlyList<IReadOnlyList<string>>? Uses,
         SettingsEntry? Settings,
-        CreateEntry? Create);
+        CreateEntry? Create,
+        IReadOnlyList<ProcessEntry>? Processes,
+        IReadOnlyDictionary<string, string>? Environment,
+        bool App);
+
+    private sealed record ProcessEntry(string? Id, string? Command, bool On, ProjectProcessCondition? When);
 
     private sealed record SettingsEntry(
         string? File,

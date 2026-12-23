@@ -632,6 +632,11 @@ is for old projects only.
   that is there is read, and only its first line.
 - `"onPath": true` makes the first version installed the one a terminal finds.
 
+## 3.15 Sites that pass on (CR-79)
+
+`"appTemplate"` and `"secureAppTemplate"` in `sites` write the site of a project that a program of its own answers for.
+They know `{appHost}` and `{appPort}` beside the rest. Without them the project is not served, and that is said.
+
 ---
 
 # 4. The Proof

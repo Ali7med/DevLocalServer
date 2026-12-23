@@ -52,7 +52,13 @@ internal sealed class SitePublisher : ISitePublisher, ISiteReader
 
             foreach (var site in sites)
             {
-                if (PublishedFolder(site, declared.PublicFolders) is not { } folder)
+                if (site.AppPort is not null && declared.AppTemplate is null)
+                {
+                    problems.Add(Problem.Warning(ProblemCodes.SiteAppNotServed, site.ProjectName));
+                    continue;
+                }
+
+                if (FolderOf(site, declared) is not { } folder)
                 {
                     _log.LogWarning("Project {Project} is not served: its folder cannot be used", site.ProjectName);
                     problems.Add(Problem.Warning(ProblemCodes.SiteFolderUnusable, site.ProjectName, site.Location));
@@ -83,15 +89,17 @@ internal sealed class SitePublisher : ISitePublisher, ISiteReader
 
             var content = new StringBuilder(Heading);
 
-            foreach (var (name, once) in templates)
+            foreach (var (usual, once) in templates)
             {
-                if (await _templates.ReadTemplateAsync(name, cancellationToken).ConfigureAwait(false) is not { } template)
-                {
-                    return OperationResult<bool>.Failure(Problem.Error(ProblemCodes.SitesNotWritten, name));
-                }
-
                 foreach (var (site, folder) in once ? usable.Take(1) : usable)
                 {
+                    var name = once ? usual : TemplateOf(declared, site, usual);
+
+                    if (await _templates.ReadTemplateAsync(name, cancellationToken).ConfigureAwait(false) is not { } template)
+                    {
+                        return OperationResult<bool>.Failure(Problem.Error(ProblemCodes.SitesNotWritten, name));
+                    }
+
                     if (!TemplateRenderer.TryRender(template, Values(declared, site, folder), out var rendered, out var unresolved))
                     {
                         return OperationResult<bool>.Failure(Problem.Error(
@@ -208,8 +216,8 @@ internal sealed class SitePublisher : ISitePublisher, ISiteReader
         try
         {
             return File.Exists(declared.File) &&
-                PublishedFolder(site, declared.PublicFolders) is { } folder &&
-                await _templates.ReadTemplateAsync(declared.Template, cancellationToken).ConfigureAwait(false) is { } template &&
+                FolderOf(site, declared) is { } folder &&
+                await _templates.ReadTemplateAsync(TemplateOf(declared, site, declared.Template), cancellationToken).ConfigureAwait(false) is { } template &&
                 TemplateRenderer.TryRender(template, Values(declared, site, folder), out var rendered, out _) &&
                 (await File.ReadAllTextAsync(declared.File, cancellationToken).ConfigureAwait(false))
                     .Contains(rendered, StringComparison.Ordinal);
@@ -282,6 +290,8 @@ internal sealed class SitePublisher : ISitePublisher, ISiteReader
             ["path"] = site.Path ?? string.Empty,
             ["documentRoot"] = Forward(folder),
             ["runtimeAddress"] = site.RuntimeAddress,
+            ["appHost"] = site.AppIsOnIpv6 ? "[::1]" : "127.0.0.1",
+            ["appPort"] = site.AppPort?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
         };
 
     private static string CertificateOf(DeclaredSites declared) => Path.ChangeExtension(declared.File, ".crt");
@@ -298,6 +308,15 @@ internal sealed class SitePublisher : ISitePublisher, ISiteReader
     private static async Task<bool> IsIncludedAsync(DeclaredSites declared, CancellationToken cancellationToken) =>
         File.Exists(declared.IncludedBy) &&
         Mentions(await File.ReadAllTextAsync(declared.IncludedBy, cancellationToken).ConfigureAwait(false), declared.File);
+
+    /// <summary>The folder that is given out. A program of the Project's own gives out what it likes.</summary>
+    private static string? FolderOf(ProjectSite site, DeclaredSites declared) =>
+        site.AppPort is null ? PublishedFolder(site, declared.PublicFolders) : site.Location;
+
+    private static string TemplateOf(DeclaredSites declared, ProjectSite site, string usual) =>
+        site.AppPort is null ? usual
+        : usual == declared.SecureTemplate ? declared.SecureAppTemplate ?? usual
+        : declared.AppTemplate ?? usual;
 
     /// <summary>
     /// The folder to publish, or null when it is missing or its name cannot be written: one name

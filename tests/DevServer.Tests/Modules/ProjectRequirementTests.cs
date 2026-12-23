@@ -150,6 +150,7 @@ public sealed class ProjectRequirementTests
                 new FakeServiceOperations(),
                 new FakeProjectServiceResolver(),
                 new FakeDeclaredDependencySource(),
+                new FakeProjectProcesses(),
                 FakeApprovalService.Approving(),
                 new TestClock(),
                 NullLogger<ProjectManagerModule>.Instance);

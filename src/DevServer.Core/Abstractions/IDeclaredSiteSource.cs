@@ -35,6 +35,12 @@ public sealed record DeclaredSites
     /// <summary>Describes one page as a folder of the web server's own address, or null when it cannot.</summary>
     public string? FolderTemplate { get; init; }
 
+    /// <summary>For a Project that a program of its own answers for, or null when this server cannot pass on (CR-79).</summary>
+    public string? AppTemplate { get; init; }
+
+    /// <summary>The same over HTTPS.</summary>
+    public string? SecureAppTemplate { get; init; }
+
     /// <summary>The file those are written to.</summary>
     public string? FoldersFile { get; init; }
 

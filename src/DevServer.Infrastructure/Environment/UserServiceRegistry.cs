@@ -99,6 +99,8 @@ public sealed class UserServiceRegistry : IServiceRegistry
                 WorkingDirectory = registration.WorkingDirectory,
                 Arguments = [.. registration.Arguments],
                 Environment = new Dictionary<string, string>(registration.Environment, StringComparer.Ordinal),
+                IsCommand = registration.IsCommand,
+                SearchFirst = [.. registration.SearchFirst],
             },
             cancellationToken).ConfigureAwait(false);
     }
@@ -245,15 +247,31 @@ public sealed class UserServiceRegistry : IServiceRegistry
             CreateNoWindow = true,
         };
 
+        // A command goes through the command prompt, as in a terminal: npm and composer are batch files.
+        var program = definition.IsCommand ? Path.Combine(Environment.SystemDirectory, "cmd.exe") : definition.Executable;
+        var arguments = definition.IsCommand ? ["/D", "/S", "/C", $"\"{definition.Executable}\""] : definition.Arguments;
+
+        if (definition.IsCommand)
+        {
+            // Now and not when it was written down: what the user has may have changed since.
+            start.Environment["PATH"] = string.Join(
+                Path.PathSeparator, definition.SearchFirst.Append(Environment.GetEnvironmentVariable("PATH")));
+        }
+
         foreach (var argument in new[]
         {
-            "--child", definition.Executable,
+            "--child", program,
             "--working-directory", definition.WorkingDirectory,
             "--stop-event", EventOf(name.Value),
             "--log", log,
         })
         {
             start.ArgumentList.Add(argument);
+        }
+
+        if (definition.IsCommand)
+        {
+            start.ArgumentList.Add("--command");
         }
 
         foreach (var (variable, value) in definition.Environment)
@@ -264,7 +282,7 @@ public sealed class UserServiceRegistry : IServiceRegistry
 
         start.ArgumentList.Add("--");
 
-        foreach (var argument in definition.Arguments)
+        foreach (var argument in arguments)
         {
             start.ArgumentList.Add(argument);
         }
@@ -334,5 +352,9 @@ public sealed class UserServiceRegistry : IServiceRegistry
         public required IReadOnlyList<string> Arguments { get; init; }
 
         public required IReadOnlyDictionary<string, string> Environment { get; init; }
+
+        public bool IsCommand { get; init; }
+
+        public IReadOnlyList<string> SearchFirst { get; init; } = [];
     }
 }

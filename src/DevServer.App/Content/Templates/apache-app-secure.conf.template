@@ -1,0 +1,16 @@
+<VirtualHost 127.0.0.1:{securePort}>
+    ServerName {host}
+    ServerAlias {hosts}
+
+    SSLEngine on
+    SSLCertificateFile "{certificate}"
+    SSLCertificateKeyFile "{certificateKey}"
+
+    RequestHeader set X-Forwarded-Proto https
+
+    ProxyPreserveHost On
+    ProxyPass "/" "http://{appHost}:{appPort}/" upgrade=websocket retry=0 connectiontimeout=1 timeout=3600 flushpackets=on
+
+    ErrorDocument 502 "<!doctype html><meta http-equiv=refresh content=2><title>{host}</title><body style=font:18px\ system-ui;text-align:center;margin-top:20vh><p>Starting, or stopped. This page looks again by itself.</p><p dir=rtl>قيد التشغيل أو متوقّف. تُعيد هذه الصفحة المحاولة وحدها.</p>"
+    ErrorDocument 503 "<!doctype html><meta http-equiv=refresh content=2><title>{host}</title><body style=font:18px\ system-ui;text-align:center;margin-top:20vh><p>Starting, or stopped. This page looks again by itself.</p><p dir=rtl>قيد التشغيل أو متوقّف. تُعيد هذه الصفحة المحاولة وحدها.</p>"
+</VirtualHost>

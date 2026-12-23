@@ -132,6 +132,48 @@ public sealed class UserServiceRegistryTests : IDisposable
         log ?? NullLogger<UserServiceRegistry>.Instance,
         Host());
 
+    [Fact]
+    public async Task A_command_runs_as_typed_keeps_what_it_says_and_ends_when_asked()
+    {
+        var tools = Directory.CreateDirectory(Path.Combine(_directory.Path, "tools")).FullName;
+        File.WriteAllText(Path.Combine(tools, "greet.cmd"), $"@echo off\r\necho hello %~1 from %GREETER%\r\necho oh 1>&2\r\n\"{Waits}\" /T 600 DevServerTest{Guid.NewGuid():N}\r\n");
+
+        await Registry().RegisterAsync(new ServiceRegistration
+        {
+            Name = _name,
+            DisplayName = "Command",
+            StartType = ServiceStartType.Manual,
+            Account = ServiceAccount.LocalSystem,
+            Executable = "greet \"my friend\" && echo done",
+            Arguments = [],
+            Environment = new Dictionary<string, string> { ["GREETER"] = "me" },
+            SearchFirst = [tools],
+            WorkingDirectory = _directory.Path,
+            IsCommand = true,
+        });
+
+        var started = await Registry().StartAsync(_name);
+        Assert.True(started.IsSuccess, Describe(started));
+
+        var log = Path.Combine(_services.GetRequiredService<IAppPaths>().LogDirectory, "services", _name.Value + ".log");
+        var said = string.Empty;
+
+        for (var waited = 0; waited < 50 && !said.Contains("oh", StringComparison.Ordinal); waited++)
+        {
+            await Task.Delay(100);
+            using var reader = new StreamReader(new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            said = await reader.ReadToEndAsync();
+        }
+
+        Assert.Contains("hello my friend from me", said, StringComparison.Ordinal);
+
+        // A batch file would ask whether it may end, and wait.
+        var clock = Stopwatch.StartNew();
+        var stopped = await Registry().StopAsync(_name);
+        Assert.True(stopped.IsSuccess, Describe(stopped));
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), clock.Elapsed.ToString());
+    }
+
     private async Task Register(string executable, params string[] arguments)
     {
         var registered = await Registry().RegisterAsync(new ServiceRegistration

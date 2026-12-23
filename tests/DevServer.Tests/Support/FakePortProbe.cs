@@ -31,6 +31,11 @@ internal sealed class FakePortProbe : IPortProbe
         return Task.FromResult(Asked.Count > FreeAtFirst && InUse.Contains(port));
     }
 
+    /// <summary>Whether what listens does so on <c>::1</c> only.</summary>
+    public bool OnIpv6 { get; set; }
+
+    public Task<bool> IsOnlyOnIpv6Async(int port, CancellationToken cancellationToken = default) => Task.FromResult(OnIpv6);
+
     public Task<string?> DescribeListenerAsync(int port, CancellationToken cancellationToken = default) =>
         Task.FromResult(InUse.Contains(port) ? Listener : null);
 }

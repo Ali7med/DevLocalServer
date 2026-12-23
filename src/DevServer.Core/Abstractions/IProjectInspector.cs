@@ -28,6 +28,12 @@ namespace DevServer.Core.Abstractions;
 /// </remarks>
 public interface IProjectInspector
 {
+    /// <summary>The declared commands that fit what is in this folder, one for each identifier (CR-78).</summary>
+    Task<IReadOnlyList<ProjectProcessMark>> ProcessesAsync(
+        string location,
+        ProjectTypeMarks type,
+        CancellationToken cancellationToken = default);
+
     /// <summary>
     /// The first line of the first of these files that the Project has, or null (CR-77). Short files
     /// that hold one word, such as the version it wants.

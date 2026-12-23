@@ -64,8 +64,10 @@ public sealed class ServiceHostArguments
         IReadOnlyList<string> childArguments,
         IReadOnlyDictionary<string, string> environment,
         string? stopEvent,
-        string? logFile)
+        string? logFile,
+        bool isCommand)
     {
+        IsCommand = isCommand;
         StopEvent = stopEvent;
         LogFile = logFile;
         ChildExecutablePath = childExecutablePath;
@@ -116,13 +118,22 @@ public sealed class ServiceHostArguments
     /// <summary>The grammar, in the form it has to be written into the service image path.</summary>
     public static string Usage =>
         $"{ChildOption} <executable> {WorkingDirectoryOption} <directory> " +
-        $"[{EnvironmentOption} NAME=VALUE...] [{StopEventOption} <name>] [{LogOption} <file>] [{ChildArgumentSeparator} <argument>...]";
+        $"[{EnvironmentOption} NAME=VALUE...] [{StopEventOption} <name>] [{LogOption} <file>] [{CommandOption}] [{ChildArgumentSeparator} <argument>...]";
 
     /// <summary>The option naming the event that means "running", and whose setting means "stop".</summary>
     public const string StopEventOption = "--stop-event";
 
     /// <summary>The option naming the file this host writes its own log to.</summary>
     public const string LogOption = "--log";
+
+    /// <summary>Says that the child is a command of the user's own, as typed in a terminal (CR-78).</summary>
+    public const string CommandOption = "--command";
+
+    /// <summary>
+    /// Whether it is a command and not a server. Everything it says is kept, because it has no log of
+    /// its own, and it is started again when it ends after it has worked.
+    /// </summary>
+    public bool IsCommand { get; }
 
     /// <summary>
     /// The named event this host holds while its child runs, or <see langword="null"/> when the
@@ -156,6 +167,7 @@ public sealed class ServiceHostArguments
         string? workingDirectory = null;
         string? stopEvent = null;
         string? logFile = null;
+        var isCommand = false;
         var childArguments = new List<string>();
         var environment = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -215,6 +227,10 @@ public sealed class ServiceHostArguments
                         return false;
                     }
 
+                    break;
+
+                case CommandOption:
+                    isCommand = true;
                     break;
 
                 case EnvironmentOption:
@@ -279,7 +295,7 @@ public sealed class ServiceHostArguments
         }
 
         parsed = new ServiceHostArguments(
-            childExecutablePath, workingDirectory, childArguments, environment, stopEvent, logFile);
+            childExecutablePath, workingDirectory, childArguments, environment, stopEvent, logFile, isCommand);
         return true;
     }
 

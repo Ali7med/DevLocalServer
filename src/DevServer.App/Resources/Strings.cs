@@ -732,4 +732,27 @@ public static class Strings
 
     public static string Packages_Outcome_Default_Moved => Get(nameof(Packages_Outcome_Default_Moved));
     public static string Projects_Runtime_None => Get(nameof(Projects_Runtime_None));
+
+    public static string Process_App => Get(nameof(Process_App));
+    public static string Process_Queue => Get(nameof(Process_Queue));
+    public static string Process_Schedule => Get(nameof(Process_Schedule));
+    public static string Process_Vite => Get(nameof(Process_Vite));
+    public static string Process_Reverb => Get(nameof(Process_Reverb));
+    public static string Projects_Processes_Heading => Get(nameof(Projects_Processes_Heading));
+    public static string Projects_Processes_Description => Get(nameof(Projects_Processes_Description));
+    public static string Projects_Processes_Running => Get(nameof(Projects_Processes_Running));
+    public static string Projects_Processes_Off => Get(nameof(Projects_Processes_Off));
+    public static string Projects_Processes_Waiting => Get(nameof(Projects_Processes_Waiting));
+    public static string Projects_Processes_Ended => Get(nameof(Projects_Processes_Ended));
+    public static string Projects_Processes_Name => Get(nameof(Projects_Processes_Name));
+    public static string Projects_Processes_Command => Get(nameof(Projects_Processes_Command));
+    public static string Projects_Processes_Command_Hint => Get(nameof(Projects_Processes_Command_Hint));
+    public static string Projects_Processes_App_Hint => Get(nameof(Projects_Processes_App_Hint));
+    public static string Projects_Processes_Port => Get(nameof(Projects_Processes_Port));
+    public static string Projects_Processes_Add => Get(nameof(Projects_Processes_Add));
+    public static string Projects_Processes_Save => Get(nameof(Projects_Processes_Save));
+    public static string Projects_Processes_Change => Get(nameof(Projects_Processes_Change));
+    public static string Projects_Processes_Remove => Get(nameof(Projects_Processes_Remove));
+    public static string Projects_Processes_Log => Get(nameof(Projects_Processes_Log));
+    public static string Projects_Processes_Failed => Get(nameof(Projects_Processes_Failed));
 }

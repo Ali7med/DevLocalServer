@@ -1,0 +1,37 @@
+# {host}
+server {
+    listen       127.0.0.1:{port};
+    server_name  {hosts};
+
+    client_max_body_size  64m;
+
+    # A shared site is opened over https, and only the last step to here is not.
+    set $visited $scheme;
+    if ($http_x_forwarded_proto = "https") {
+        set $visited "https";
+    }
+
+    location / {
+        proxy_pass            http://{appHost}:{appPort};
+        proxy_http_version    1.1;
+        proxy_set_header      Host               $http_host;
+        proxy_set_header      Upgrade            $http_upgrade;
+        proxy_set_header      Connection         $http_connection;
+        proxy_set_header      X-Real-IP          $remote_addr;
+        proxy_set_header      X-Forwarded-For    $proxy_add_x_forwarded_for;
+        proxy_set_header      X-Forwarded-Host   $http_host;
+        proxy_set_header      X-Forwarded-Proto  $visited;
+        proxy_buffering       off;
+        # It is on this computer: it answers at once or not at all. nginx itself would wait two seconds.
+        proxy_connect_timeout 500ms;
+        proxy_read_timeout    1h;
+        proxy_send_timeout    1h;
+
+        error_page  502 504  =503 @starting;
+    }
+
+    location @starting {
+        default_type  "text/html; charset=utf-8";
+        return 503 '<!doctype html><meta http-equiv="refresh" content="2"><title>{host}</title><body style="font:18px system-ui;text-align:center;margin-top:20vh"><p>Starting, or stopped. This page looks again by itself.</p><p dir="rtl">قيد التشغيل أو متوقّف. تُعيد هذه الصفحة المحاولة وحدها.</p>';
+    }
+}

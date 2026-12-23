@@ -52,7 +52,8 @@ public sealed class ProjectsViewModelTests
         FakeFixes? fixes = null,
         FakeProjectBlueprints? blueprints = null,
         FakeSiteNames? names = null,
-        FakeSharedSites? sharing = null) =>
+        FakeSharedSites? sharing = null,
+        FakeProjectProcesses? processes = null) =>
         new(
             projects,
             environments ?? new FakeEnvironmentOperations(),
@@ -65,7 +66,10 @@ public sealed class ProjectsViewModelTests
                 creator ?? new FakeProjectCreator(), new FakeApplicationSettingsService(), new FakeDialogService(), fixes ?? new FakeFixes(), NullLogger<NewProjectViewModel>.Instance),
             new ImportViewModel(
                 new FakeProjectImporter(), new FakeApplicationSettingsService(), new FakeDialogService(), fixes ?? new FakeFixes(), NullLogger<ImportViewModel>.Instance),
-            fixes ?? new FakeFixes(), blueprints ?? new FakeProjectBlueprints(), names ?? new FakeSiteNames(), sharing ?? new FakeSharedSites(), NullLogger<ProjectsViewModel>.Instance);
+            fixes ?? new FakeFixes(), blueprints ?? new FakeProjectBlueprints(), names ?? new FakeSiteNames(), sharing ?? new FakeSharedSites(),
+            new ProjectProcessesViewModel(
+                processes ?? new FakeProjectProcesses(), new FakeProjectProcesses.Logs(), dialogs ?? new FakeDialogService(), NullLogger<ProjectProcessesViewModel>.Instance),
+            NullLogger<ProjectsViewModel>.Instance);
 
     [Fact]
     public async Task A_project_that_will_not_start_offers_what_would_fix_it()

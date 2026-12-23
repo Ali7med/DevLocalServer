@@ -79,6 +79,15 @@ internal sealed class TcpPortProbe : IPortProbe
     /// a machine whose network stack simply would not answer, and every one of them would
     /// be false.
     /// </remarks>
+    /// <inheritdoc />
+    public Task<bool> IsOnlyOnIpv6Async(int port, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // One that listens on every address takes calls to 127.0.0.1 as well.
+        return Task.FromResult(Listeners(port) is { Length: > 0 } listeners && listeners.All(endpoint => endpoint.Address.Equals(IPAddress.IPv6Loopback)));
+    }
+
     private IPEndPoint[] Listeners(int port)
     {
         try

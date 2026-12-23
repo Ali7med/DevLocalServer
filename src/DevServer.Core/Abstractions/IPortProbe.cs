@@ -17,6 +17,9 @@ namespace DevServer.Core.Abstractions;
 /// </remarks>
 public interface IPortProbe
 {
+    /// <summary>Whether something answers at this port on <c>::1</c> and nothing on <c>127.0.0.1</c>.</summary>
+    Task<bool> IsOnlyOnIpv6Async(int port, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// True when something on this machine is already listening on the port.
     /// </summary>

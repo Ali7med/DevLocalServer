@@ -58,6 +58,8 @@
     "includedBy": "{root}/conf/httpd.conf",
     "publicFolders": ["public"],
     "secureTemplate": "apache-site-secure.conf.template",
+    "appTemplate": "apache-app.conf.template",
+    "secureAppTemplate": "apache-app-secure.conf.template",
     "secureServerTemplate": "apache-secure.conf.template",
     "folderTemplate": "apache-folder.conf.template",
     "foldersFile": "{root}/conf/folders.conf"

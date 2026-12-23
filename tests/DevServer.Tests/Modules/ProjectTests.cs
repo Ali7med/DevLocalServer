@@ -167,7 +167,8 @@ public sealed class ProjectTests
             FakeServiceOperations? services = null,
             FakeProjectServiceResolver? resolver = null,
             FakeDeclaredDependencySource? dependencies = null,
-            FakeProjectSites? sites = null)
+            FakeProjectSites? sites = null,
+            FakeProjectProcesses? processes = null)
         {
             var application = new TemporaryDirectory();
             var sources = new TemporaryDirectory();
@@ -226,6 +227,7 @@ public sealed class ProjectTests
                 services,
                 resolver,
                 dependencies,
+                processes ?? new FakeProjectProcesses(),
                 approval,
                 new TestClock(),
                 NullLogger<ProjectManagerModule>.Instance);
@@ -1368,6 +1370,76 @@ public sealed class ProjectTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(["start:acme-database", "start:acme-web"], services.Operations);
+    }
+
+    [Fact]
+    public async Task What_runs_with_a_project_starts_after_its_servers_and_stops_before_them()
+    {
+        var order = new List<string>();
+        var services = new FakeServiceOperations { Startable = true };
+        var resolver = new FakeProjectServiceResolver();
+        var dependencies = new FakeDeclaredDependencySource();
+        var processes = new FakeProjectProcesses();
+        using var fixture = Fixture.Create(services: services, resolver: resolver, dependencies: dependencies, processes: processes);
+        var project = await Chained(fixture, services, resolver, dependencies);
+
+        processes.Asked = operation => order.Add($"{operation} with {services.Operations.Count}");
+        await fixture.Projects.StartAsync(project.Id);
+        await fixture.Projects.StopAsync(project.Id);
+
+        // Its port is known before the web server is told about its site.
+        Assert.Equal(["prepare with 0", "start with 2", "stop with 2"], order);
+        Assert.Equal(4, services.Operations.Count);
+    }
+
+    [Fact]
+    public async Task A_command_that_fails_is_said_and_leaves_the_project_running()
+    {
+        var services = new FakeServiceOperations { Startable = true };
+        var resolver = new FakeProjectServiceResolver();
+        var dependencies = new FakeDeclaredDependencySource();
+        var processes = new FakeProjectProcesses { Refusal = Problem.Error(ProblemCodes.ProjectProcessFailed, component: "Worker") };
+        using var fixture = Fixture.Create(services: services, resolver: resolver, dependencies: dependencies, processes: processes);
+        var project = await Chained(fixture, services, resolver, dependencies);
+
+        var result = await fixture.Projects.StartAsync(project.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Worker", Assert.Single(result.Problems).Component);
+        Assert.Equal(ProjectStatus.Running, (await fixture.Projects.StatusAsync(project.Id)).Value!.Status);
+    }
+
+    [Theory]
+    [InlineData(null, ProjectStatus.Running)]     // a web server answers, or somebody else starts the program
+    [InlineData(true, ProjectStatus.Running)]
+    [InlineData(false, ProjectStatus.Stopped)]
+    public async Task A_project_whose_own_program_ended_does_not_run(bool? answers, ProjectStatus expected)
+    {
+        var services = new FakeServiceOperations { Startable = true };
+        var resolver = new FakeProjectServiceResolver();
+        var dependencies = new FakeDeclaredDependencySource();
+        using var fixture = Fixture.Create(
+            services: services, resolver: resolver, dependencies: dependencies, processes: new FakeProjectProcesses { Answers = answers });
+        var project = await Chained(fixture, services, resolver, dependencies);
+
+        await fixture.Projects.StartAsync(project.Id);
+
+        Assert.Equal(expected, (await fixture.Projects.StatusAsync(project.Id)).Value!.Status);
+    }
+
+    [Fact]
+    public async Task What_a_removed_project_ran_is_forgotten()
+    {
+        var processes = new FakeProjectProcesses();
+        using var fixture = Fixture.Create(processes: processes);
+        var project = (await fixture.Projects.RegisterAsync(new ProjectRegistrationRequest
+        {
+            Name = "Shop", Location = fixture.CreateSourceTree(), Type = SampleType(),
+        })).Value!;
+
+        await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project.Id, DeleteProjectFiles = false });
+
+        Assert.Equal(["forget"], processes.Operations);
     }
 
     [Fact]

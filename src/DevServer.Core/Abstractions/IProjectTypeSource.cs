@@ -45,6 +45,17 @@ public sealed record ProjectTypeMarks
 
     /// <summary>How a new one is made, or null when the application makes none of this kind.</summary>
     public ProjectRecipe? Create { get; init; }
+
+    /// <summary>
+    /// The commands that can run with it (CR-78). Of several with one identifier the first that fits is used.
+    /// </summary>
+    public IReadOnlyList<ProjectProcessMark> Processes { get; init; } = [];
+
+    /// <summary>Whether a program of its own answers for it, and a web server only passes on (CR-79).</summary>
+    public bool IsApp { get; init; }
+
+    /// <summary>What its commands find in their environment. <c>{port}</c> is that of its own program.</summary>
+    public IReadOnlyDictionary<string, string> Environment { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }
 
 /// <summary>A JSON manifest and a package its <c>require</c> section has to name.</summary>

@@ -4650,3 +4650,17 @@ after a repair, with every library sites use. The Dumps page caught `dump()` and
 
 **Proven with real programs** (`--apps`): 22.23.2 and 24.18.1 side by side. A project with `v22` in `.nvmrc` ran on the
 first, one that says nothing on the second, and after a change its terminal and npm followed.
+
+---
+
+# 2026-12-23 — what runs with a project, and addresses for Node.js and other programs
+
+**Decisions:** CR-78, CR-79 · **Suite:** 2429/2429, 0 warnings
+
+**Proven with real programs** (`--apps`), through nginx and through Apache: a Node.js program with a worker beside it
+started with its project, answered at its address over HTTP and HTTPS, kept a live connection, sent a stream bit by bit,
+was started again after a crash, and ended when asked in about a second. A command with a mistake was named with its
+reason while the rest ran. A Vite project ran as it comes, and an open page heard of a change.
+
+**Found on the way:** a program on `::1` cost two seconds at each request through nginx. A language in a project's
+environment was reported as having no service at every start.

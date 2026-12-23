@@ -32,6 +32,9 @@ public interface ILogFiles
     Task<IReadOnlyList<LogFile>> OfAsync(InstallationRecord record, CancellationToken cancellationToken = default);
 
     /// <summary>This application's own newest log, or null.</summary>
+    /// <summary>What something started by its name says, whether or not it has said anything yet.</summary>
+    LogFile OfService(ServiceName name);
+
     Task<LogFile?> OwnAsync(CancellationToken cancellationToken = default);
 
     /// <summary>The end of a log.</summary>

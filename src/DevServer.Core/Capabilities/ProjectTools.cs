@@ -1,7 +1,6 @@
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager;
-using DevServer.Core.Modules.ProjectManager;
 using DevServer.Core.Modules.VersionManager;
 using DevServer.Core.Results;
 
@@ -10,14 +9,14 @@ namespace DevServer.Core.Capabilities;
 /// <summary>Finds the tools a Project's terminal should offer (CR-58).</summary>
 public sealed class ProjectTools : IProjectTools
 {
-    private readonly IProjectOperations _projects;
+    private readonly IProjectStore _projects;
     private readonly IEnvironmentOperations _environments;
     private readonly IVersionManager _versions;
     private readonly IPackageIndexSource _packages;
     private readonly IDeclaredCommandSource _commands;
 
     public ProjectTools(
-        IProjectOperations projects,
+        IProjectStore projects,
         IEnvironmentOperations environments,
         IVersionManager versions,
         IPackageIndexSource packages,
@@ -40,7 +39,7 @@ public sealed class ProjectTools : IProjectTools
             return OperationResult<ProjectToolset>.Failure([.. project.Problems]);
         }
 
-        var assigned = await _projects.AssignedEnvironmentAsync(projectId, cancellationToken).ConfigureAwait(false);
+        var assigned = await _projects.GetAssignedEnvironmentAsync(projectId, cancellationToken).ConfigureAwait(false);
         var environment = assigned.Value is { } id
             ? (await _environments.GetAsync(id, cancellationToken).ConfigureAwait(false)).Value
             : null;

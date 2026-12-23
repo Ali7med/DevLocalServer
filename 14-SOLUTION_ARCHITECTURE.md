@@ -4518,6 +4518,42 @@ Built 2026-12-23.
 
 **Known:** what `npm install -g` put into one version is not in another, as with nvm.
 
+## CR-78 — Commands that run with a Project
+
+Built 2026-12-23. A queue worker, the scheduler and Vite were left to terminals the user had to keep open.
+
+- **A Project has a list of commands**, on its details. Its kind offers some (`processes` in `ProjectTypes.json`: for
+  Laravel a queue worker, the scheduler, Vite and Reverb where the project has them), all off until switched on, and
+  the user adds others with a name and one line.
+- **They run as if typed in the Project's terminal**: its folder, and its versions of PHP and Node.js first. They
+  start after its servers and stop before them, and like the servers they go on when the window closes.
+- **The same host runs them as runs the servers**, told that it is a command: all it says is kept in one log, and one
+  that ends after working ten seconds is started again. A worker ends by itself to take up new code. One that ends
+  sooner has a mistake in it, so the user is told, with its own last word, and the Project goes on.
+- **A command is asked to end, not killed**, within six seconds. Vite removes a file then that would otherwise
+  leave every page pointing at a server that is gone. The command prompt asks whether to end a batch file and waits;
+  its input is closed first, which answers it.
+- They are kept with the Project's settings on this computer and not in `devserver.json`: that file comes with a
+  repository, and should not decide what runs on whoever opens it.
+
+## CR-79 — Node.js and other programs have an address
+
+Built 2026-12-23. A Node.js Project was recognised and had no address.
+
+- **A kind of Project can answer by itself** (`"app": true`). Its web server then only passes on, live connections and
+  streams included, from the same kind of address as any other Project, with HTTPS and `.test` as they have it.
+- **What starts it is read from the project**: `npm run dev`, with the port said in words where Vite, Astro and
+  Angular need that, or `npm start`. For Django and Go it is known too. Any other program is recognised by its files,
+  and the user says what starts it, or starts it and only gives its port, as with Docker.
+- **It gets a port of its own**, kept, and found in `PORT`. If somebody else has the port, that is said before the
+  start: many programs would quietly take the next one, where nobody looks.
+- Until it answers, its address shows a page that says so and looks again.
+- **Where it really listens is looked up.** Told "localhost", some programs choose `::1`. nginx asked `127.0.0.1` first
+  and waited two seconds at every request.
+- A Project whose own program ended does not count as running.
+
+**Known:** nginx and Apache are declared to need PHP, so who only uses Node.js installs PHP too.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -5071,6 +5107,8 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-75** | **Projects first, updates within a line, and a list that can be scanned.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-76** | **PHP 7.4, 8.0 and 8.1 for old projects.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-77** | **A Node.js version per Project.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-78** | **Commands that run with a Project.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-79** | **Node.js and other programs have an address.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

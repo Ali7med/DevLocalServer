@@ -1,5 +1,7 @@
 using DevServer.App.Presentation;
 using DevServer.App.ViewModels;
+using DevServer.App.Resources;
+using DevServer.Core.Modules.ProjectManager;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Tests.Support;
@@ -39,8 +41,13 @@ public sealed class LogsViewModelTests
                 [Id("nginx")] = [.. versions.Select(version => FakeVersionManager.Record(Id("nginx"), version))],
             },
         },
+        _projects,
+        _processes,
         _dialogs,
         NullLogger<LogsViewModel>.Instance);
+
+    private readonly FakeProjectOperations _projects = new();
+    private readonly FakeProjectProcesses _processes = new();
 
     private async Task<LogsViewModel> Loaded()
     {
@@ -60,6 +67,20 @@ public sealed class LogsViewModelTests
         Assert.Equal(["2026/12/23 [error] 1#1: broke", "fine"], page.Lines.Select(line => line.Text));
         Assert.False(page.HasNote);
         Assert.False(page.IsEmpty);
+    }
+
+    [Fact]
+    public async Task What_runs_with_a_project_has_its_log_here_too()
+    {
+        Assert.True(ProjectType.TryCreate("laravel", out var type));
+        await _projects.RegisterAsync(new ProjectRegistrationRequest { Name = "Shop", Location = @"D:\shop", Type = type.Value });
+        _processes.Processes.Add(new ProjectProcess { Id = "queue", Command = "php artisan queue:work", IsOn = true });
+        _processes.Processes.Add(new ProjectProcess { Id = "schedule", Command = "php artisan schedule:work", IsOn = false });
+
+        var page = await Loaded();
+
+        Assert.Equal($"\u2066Shop: {Strings.Process_Queue}\u2069", page.Sources[^1].Title);
+        Assert.Equal(2, page.Sources.Count);
     }
 
     [Fact]
@@ -239,6 +260,8 @@ public sealed class LogsViewModelTests
     /// <summary>One file, kept as text.</summary>
     private sealed class Files : ILogFiles
     {
+        public LogFile OfService(ServiceName name) => new(LogKind.Service, $@"C:\logs\{name.Value}.log");
+
         public string? Text { get; set; } = string.Empty;
 
         public int Reads { get; private set; }

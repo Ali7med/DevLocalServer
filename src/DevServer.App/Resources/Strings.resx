@@ -3039,4 +3039,79 @@ Cloudflare's program is downloaded first, about 55 MB.</value>
   <data name="Projects_Runtime_None" xml:space="preserve">
     <value>Not chosen</value>
   </data>
+  <data name="Problem_ProjectProcessFailed" xml:space="preserve">
+    <value>"{0}" ended right away. {1}</value>
+  </data>
+  <data name="Problem_ProjectProcessInvalid" xml:space="preserve">
+    <value>A command needs a name and one line to run.</value>
+  </data>
+  <data name="Problem_SiteAppNotServed" xml:space="preserve">
+    <value>The web server of this project cannot pass its address on to a program. Choose nginx or Apache for it.</value>
+  </data>
+  <data name="Process_App" xml:space="preserve">
+    <value>The project's own program</value>
+  </data>
+  <data name="Process_Queue" xml:space="preserve">
+    <value>Queue worker</value>
+  </data>
+  <data name="Process_Schedule" xml:space="preserve">
+    <value>Scheduler</value>
+  </data>
+  <data name="Process_Vite" xml:space="preserve">
+    <value>Vite</value>
+  </data>
+  <data name="Process_Reverb" xml:space="preserve">
+    <value>Reverb</value>
+  </data>
+  <data name="Projects_Processes_Heading" xml:space="preserve">
+    <value>Runs with the project</value>
+  </data>
+  <data name="Projects_Processes_Description" xml:space="preserve">
+    <value>Started after its servers and stopped before them.</value>
+  </data>
+  <data name="Projects_Processes_Running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="Projects_Processes_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Projects_Processes_Waiting" xml:space="preserve">
+    <value>Starts with the project</value>
+  </data>
+  <data name="Projects_Processes_Ended" xml:space="preserve">
+    <value>Not running</value>
+  </data>
+  <data name="Projects_Processes_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Projects_Processes_Command" xml:space="preserve">
+    <value>Command</value>
+  </data>
+  <data name="Projects_Processes_Command_Hint" xml:space="preserve">
+    <value>As you would type it in the project's terminal, such as: node worker.js</value>
+  </data>
+  <data name="Projects_Processes_App_Hint" xml:space="preserve">
+    <value>What starts it. "{port}" becomes the port below. Empty if you start it yourself.</value>
+  </data>
+  <data name="Projects_Processes_Port" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="Projects_Processes_Add" xml:space="preserve">
+    <value>Add a command</value>
+  </data>
+  <data name="Projects_Processes_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Projects_Processes_Change" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="Projects_Processes_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Projects_Processes_Log" xml:space="preserve">
+    <value>Log</value>
+  </data>
+  <data name="Projects_Processes_Failed" xml:space="preserve">
+    <value>That could not be done.</value>
+  </data>
 </root>

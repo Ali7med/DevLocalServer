@@ -140,6 +140,10 @@ public static class CoreServiceRegistration
         // Manager, which the Project Manager has no edge to (§6.11).
         services.TryAddSingleton<IProjectEnvironmentSetup, ProjectEnvironmentSetup>();
 
+        // CR-78. The commands that run with a Project. The Project Manager starts them, so nothing they
+        // are made of may ask it anything: what they need of a Project they read from its store.
+        services.TryAddSingleton<IProjectProcesses, ProjectProcesses>();
+
         // CR-75. The Projects go along with an update.
         services.TryAddSingleton<IProjectUpdates, ProjectUpdates>();
 

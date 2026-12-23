@@ -53,6 +53,12 @@ internal static class ProblemText
             return Strings.Format(key, projects, LeftToRight(services));
         }
 
+        // Its own last word is the reason, whatever program it is.
+        if (problem is { Code: ProblemCodes.ProjectProcessFailed, Component: { } process })
+        {
+            return Strings.Format(key, ProcessText.Name(process), problem.Detail is { Length: > 0 } said ? LeftToRight(said) : string.Empty).TrimEnd();
+        }
+
         // Which port and which program: the one detail that is about the user's own computer
         // and that they need in order to do anything about it.
         return problem is { Code: ProblemCodes.ServicePortInUse or ProblemCodes.SitesSecurePortInUse, Detail: { } detail }

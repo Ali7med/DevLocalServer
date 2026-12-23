@@ -131,13 +131,34 @@ internal sealed class FileSystemProjectInspector : IProjectInspector
         return Task.Run(() => types.FirstOrDefault(type => Fits(fullPath, type)), cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ProjectProcessMark>> ProcessesAsync(
+        string location,
+        ProjectTypeMarks type,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+        ArgumentNullException.ThrowIfNull(type);
+
+        return type.Processes.Count == 0
+            ? Task.FromResult<IReadOnlyList<ProjectProcessMark>>([])
+            : Task.Run<IReadOnlyList<ProjectProcessMark>>(
+                () => [.. type.Processes.Where(mark => mark.When is not { } when || Has(Path.Combine(location, when.File), when)).DistinctBy(mark => mark.Id)],
+                cancellationToken);
+    }
+
+    private bool Has(string manifest, ProjectProcessCondition wanted) =>
+        File.Exists(manifest) &&
+        (wanted.Script is not { } script || Names(manifest, script, "scripts")) &&
+        (wanted.Package is not { } package || Names(manifest, package, "require", "dependencies", "devDependencies"));
+
     private bool Fits(string folder, ProjectTypeMarks type) =>
         type.All.All(file => File.Exists(Path.Combine(folder, file))) &&
         (type.Any.Count == 0 || type.Any.Any(file => File.Exists(Path.Combine(folder, file)))) &&
-        (type.Requires is not { } required || Names(Path.Combine(folder, required.File), required.Package));
+        (type.Requires is not { } required || Names(Path.Combine(folder, required.File), required.Package, "require"));
 
     /// <summary>Whether a JSON manifest requires a package.</summary>
-    private bool Names(string manifest, string package)
+    private bool Names(string manifest, string name, params ReadOnlySpan<string> lists)
     {
         try
         {
@@ -145,10 +166,18 @@ internal sealed class FileSystemProjectInspector : IProjectInspector
             using var document = JsonDocument.Parse(
                 stream, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
 
-            return document.RootElement.ValueKind == JsonValueKind.Object &&
-                document.RootElement.TryGetProperty("require", out var requires) &&
-                requires.ValueKind == JsonValueKind.Object &&
-                requires.TryGetProperty(package, out _);
+            foreach (var list in lists)
+            {
+                if (document.RootElement.ValueKind == JsonValueKind.Object &&
+                    document.RootElement.TryGetProperty(list, out var named) &&
+                    named.ValueKind == JsonValueKind.Object &&
+                    named.TryGetProperty(name, out _))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {

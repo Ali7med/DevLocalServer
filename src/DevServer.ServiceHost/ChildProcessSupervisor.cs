@@ -150,6 +150,17 @@ public sealed class ChildProcessSupervisor : BackgroundService
     /// <remarks>Bounded, because a worker it left behind can hold the pipe open for good.</remarks>
     private static readonly TimeSpan ErrorDrain = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// How long a command has to have worked before it is started again (CR-78). One that ends sooner
+    /// would only fail again, and the user is told instead.
+    /// </summary>
+    public static readonly TimeSpan WorkedFor = TimeSpan.FromSeconds(10);
+
+    /// <summary>A command holds no data that has to be written, and people wait for it to stop.</summary>
+    public static readonly TimeSpan CommandGrace = TimeSpan.FromSeconds(6);
+
+    private TimeSpan Grace => _arguments.IsCommand ? CommandGrace : StopGrace;
+
     private Process? _child;
     private bool _stopCanBeRequested;
 
@@ -220,14 +231,41 @@ public sealed class ChildProcessSupervisor : BackgroundService
     {
         var child = _child!;
 
-        try
+        while (true)
         {
-            await child.WaitForExitAsync(stoppingToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            RelayStop(child);
-            return;
+            var since = System.Diagnostics.Stopwatch.StartNew();
+
+            try
+            {
+                await child.WaitForExitAsync(stoppingToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                RelayStop(child);
+                return;
+            }
+
+            if (!_arguments.IsCommand || since.Elapsed < WorkedFor ||
+                _lifetime.ApplicationStopping.IsCancellationRequested || stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+
+            // A worker ends by itself to take up new code, and a tool crashes. Neither is the end of it.
+            _logger.LogWarning("The command ended with code {ExitCode} and is started again.", child.ExitCode);
+
+            try
+            {
+                child.Dispose();
+                _child = child = Launch();
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                _logger.LogError(ex, "The command could not be started again.");
+                Environment.ExitCode = ServiceHostExitCode.ChildExited;
+                _lifetime.StopApplication();
+                return;
+            }
         }
 
         if (_lifetime.ApplicationStopping.IsCancellationRequested || stoppingToken.IsCancellationRequested)
@@ -299,6 +337,11 @@ public sealed class ChildProcessSupervisor : BackgroundService
                 _arguments.ChildExecutablePath);
         }
 
+        return Launch();
+    }
+
+    private Process Launch()
+    {
         var startInfo = new ProcessStartInfo
         {
             FileName = _arguments.ChildExecutablePath,
@@ -317,7 +360,17 @@ public sealed class ChildProcessSupervisor : BackgroundService
             // difference between an event log entry that says "exit code 1" and one that
             // says why.
             RedirectStandardError = true,
+
+            // A command has no log of its own, so all it says is kept. Its input stays open and silent:
+            // some tools take the end of it for a request to end.
+            RedirectStandardOutput = _arguments.IsCommand,
+            RedirectStandardInput = _arguments.IsCommand,
         };
+
+        if (_arguments.IsCommand)
+        {
+            startInfo.StandardOutputEncoding = startInfo.StandardErrorEncoding = System.Text.Encoding.UTF8;
+        }
 
         // The declared environment (CR-42), applied before the child starts and taken only
         // from the image path the registration wrote. ProcessStartInfo.Environment begins as a
@@ -330,9 +383,18 @@ public sealed class ChildProcessSupervisor : BackgroundService
             startInfo.Environment[name] = value;
         }
 
-        foreach (var argument in _arguments.ChildArguments)
+        if (_arguments.IsCommand)
         {
-            startInfo.ArgumentList.Add(argument);
+            // As it was typed. The command prompt has rules of its own for quotes, and separate
+            // arguments would be quoted by others.
+            startInfo.Arguments = string.Join(' ', _arguments.ChildArguments);
+        }
+        else
+        {
+            foreach (var argument in _arguments.ChildArguments)
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
         }
 
         var child = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
@@ -351,6 +413,12 @@ public sealed class ChildProcessSupervisor : BackgroundService
         }
 
         child.BeginErrorReadLine();
+
+        if (_arguments.IsCommand)
+        {
+            child.OutputDataReceived += RememberError;
+            child.BeginOutputReadLine();
+        }
 
         if (child.WaitForExit((int)StartSettle.TotalMilliseconds))
         {
@@ -423,7 +491,20 @@ public sealed class ChildProcessSupervisor : BackgroundService
             "Stop requested; asking '{Executable}' (process {ProcessId}) to end, and waiting up to {Grace}.",
             _arguments.ChildExecutablePath,
             child.Id,
-            StopGrace);
+            Grace);
+
+        if (_arguments.IsCommand)
+        {
+            // The command prompt asks whether to end a batch file, such as npm, and waits for an answer.
+            // The end of its input is one.
+            try
+            {
+                child.StandardInput.Close();
+            }
+            catch (System.IO.IOException)
+            {
+            }
+        }
 
         var asked = _stopCanBeRequested && ConsoleSignal.TryRequestStop();
 
@@ -433,7 +514,7 @@ public sealed class ChildProcessSupervisor : BackgroundService
                 "A stop event could not be delivered to '{Executable}'; it will be terminated instead.",
                 _arguments.ChildExecutablePath);
         }
-        else if (child.WaitForExit((int)StopGrace.TotalMilliseconds))
+        else if (child.WaitForExit((int)Grace.TotalMilliseconds))
         {
             _logger.LogInformation(
                 "'{Executable}' ended on request with code {ExitCode}.",
@@ -446,7 +527,7 @@ public sealed class ChildProcessSupervisor : BackgroundService
             _logger.LogWarning(
                 "'{Executable}' did not end within {Grace}; terminating it and its descendants. Data it had not yet written is lost, and that is the deliberate trade against leaving this service stuck in Stopping.",
                 _arguments.ChildExecutablePath,
-                StopGrace);
+                Grace);
         }
 
         Terminate(child);

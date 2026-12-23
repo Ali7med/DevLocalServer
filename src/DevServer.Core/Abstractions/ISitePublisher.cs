@@ -44,6 +44,12 @@ public sealed record ProjectSite
 
     public required string RuntimeAddress { get; init; }
 
+    /// <summary>Where the Project's own program answers, or null when the web server answers itself (CR-79).</summary>
+    public int? AppPort { get; init; }
+
+    /// <summary>Whether it answers on <c>::1</c> and not on <c>127.0.0.1</c>.</summary>
+    public bool AppIsOnIpv6 { get; init; }
+
     /// <summary>Its folder under the web server's own address as well, or null for none.</summary>
     public string? Path { get; init; }
 }

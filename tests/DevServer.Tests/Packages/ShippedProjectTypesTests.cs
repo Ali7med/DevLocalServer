@@ -28,6 +28,8 @@ public sealed class ShippedProjectTypesTests : IDisposable
     [InlineData("php", "artisan", "composer.json=broken")]        // unreadable proves nothing
     [InlineData("php", "index.php", "wp-load.php")]               // half of WordPress
     [InlineData("node", "package.json", "index.html")]            // a front end's own page
+    [InlineData("app", "manage.py", "requirements.txt")]
+    [InlineData("app", "go.mod")]
     [InlineData("static", "index.html")]
     [InlineData(null, "notes.txt")]
     [InlineData(null, "shop/artisan", "shop/composer.json=laravel")] // the folder above the project
@@ -50,7 +52,40 @@ public sealed class ShippedProjectTypesTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{ "scripts": { "dev": "vite" }, "devDependencies": { "vite": "^7" } }""", "npm run dev -- --port {port} --strictPort --host 127.0.0.1")]
+    [InlineData("""{ "scripts": { "dev": "next dev" }, "dependencies": { "next": "^16" } }""", "npm run dev")]
+    [InlineData("""{ "scripts": { "start": "node server.js" } }""", "npm start")]
+    [InlineData("""{ "scripts": { "start": "ng serve" }, "dependencies": { "@angular/core": "^21" } }""", "npm start -- --port {port} --host 127.0.0.1")]
+    [InlineData("""{ "scripts": { "build": "tsc" } }""", null)]
+    [InlineData("{ not json", null)]
+    public async Task What_starts_a_node_project_is_read_from_its_own_list(string manifest, string? expected)
+    {
+        File.WriteAllText(_directory.File("package.json"), manifest);
+        var node = Shipped().Single(type => type.Type.Value == "node");
+
+        Assert.True(node.IsApp);
+        Assert.Equal("{port}", node.Environment["PORT"]);
+        Assert.Equal(expected, (await _inspector.ProcessesAsync(_directory.Path, node)).SingleOrDefault()?.Command);
+    }
+
+    [Fact]
+    public async Task A_laravel_project_can_have_a_worker_and_nothing_of_it_is_on_by_itself()
+    {
+        File.WriteAllText(_directory.File("package.json"), """{ "scripts": { "dev": "vite" } }""");
+        File.WriteAllText(_directory.File("composer.json"), LaravelManifest);
+        var laravel = Shipped().Single(type => type.Type.Value == "laravel");
+
+        var processes = await _inspector.ProcessesAsync(_directory.Path, laravel);
+
+        Assert.False(laravel.IsApp);
+        Assert.Equal(["queue", "schedule", "vite"], processes.Select(process => process.Id));
+        Assert.DoesNotContain(processes, process => process.IsOn);
+    }
+
+    [Theory]
     [InlineData("not json")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "processes": [ { "id": "../x", "command": "y" } ] } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "processes": [ { "id": "x", "command": "" } ] } ] }""")]
     [InlineData("""{ "types": [] }""")]
     [InlineData("""{ "types": [ { "id": "any", "name": "Fits everything" } ] }""")]
     [InlineData("""{ "types": [ { "id": "Bad Id", "name": "x", "all": ["a"] } ] }""")]

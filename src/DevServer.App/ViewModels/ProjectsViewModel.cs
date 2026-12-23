@@ -71,6 +71,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         IProjectBlueprints blueprints,
         ISiteNames names,
         ISharedSites sharing,
+        ProjectProcessesViewModel processes,
         ILogger<ProjectsViewModel> log)
     {
         _projects = projects;
@@ -84,6 +85,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         _blueprints = blueprints;
         _names = names;
         _sharing = sharing;
+        Processes = processes;
         _log = log;
 
         New = newProject;
@@ -94,6 +96,9 @@ public sealed partial class ProjectsViewModel : ObservableObject
         Title = Strings.Projects_Title;
         Description = Strings.Projects_Description;
     }
+
+    /// <summary>The commands that run with the selected Project.</summary>
+    public ProjectProcessesViewModel Processes { get; }
 
     /// <summary>The form that makes a Project from nothing.</summary>
     public NewProjectViewModel New { get; }
@@ -419,7 +424,11 @@ public sealed partial class ProjectsViewModel : ObservableObject
         SelectedEnvironmentToAssign = AvailableEnvironments.FirstOrDefault(option => option.Id == project?.AssignedEnvironmentId);
 
         _ = LoadRuntimeAsync(project?.Id);
+        ShowingProcesses = Processes.ShowAsync(project?.Id, project is { IsRunning: true });
     }
+
+    /// <summary>The reading of what runs with the selected Project, while it goes on.</summary>
+    internal Task ShowingProcesses { get; private set; } = Task.CompletedTask;
 
     /// <summary>Opens one row's detail, or closes it when it is the open one.</summary>
     [RelayCommand]
@@ -1336,9 +1345,10 @@ public sealed partial class ProjectsViewModel : ObservableObject
     /// because a refusal is exactly when the user needs to see where the Project actually
     /// stands.
     /// </remarks>
-    private static bool IsAboutSites(Problem problem) => problem.Code
+    private static bool IsWorthSaying(Problem problem) => problem.Code
         is ProblemCodes.SitesNotIncluded or ProblemCodes.SiteFolderUnusable or ProblemCodes.SiteRuntimeUnknown
-        or ProblemCodes.SitesSecurePortInUse or ProblemCodes.LocalHttpsFailed;
+        or ProblemCodes.SitesSecurePortInUse or ProblemCodes.LocalHttpsFailed or ProblemCodes.SiteAppNotServed
+        or ProblemCodes.ProjectProcessFailed or ProblemCodes.ServicePortInUse;
 
     private bool CanOpenSite(ProjectListItem? item) => IsIdle && (item ?? Selected) is { HasAddress: true };
 
@@ -1414,7 +1424,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
                 result = await control(project.Id, cancellationToken).ConfigureAwait(true);
             }
 
-            if (!result.IsSuccess || result.Problems.Any(IsAboutSites))
+            if (!result.IsSuccess || result.Problems.Any(IsWorthSaying))
             {
                 _fix = await _fixes.ForAsync(result.Problems, new ProblemContext { Project = project.Id }).ConfigureAwait(true);
             }
@@ -1423,10 +1433,10 @@ public sealed partial class ProjectsViewModel : ObservableObject
             {
                 StatusMessage = OperationText.Describe(result, fallback);
             }
-            else if (result.Problems.FirstOrDefault(IsAboutSites) is { } site)
+            else if (result.Problems.FirstOrDefault(IsWorthSaying) is { } site)
             {
-                // Everything started and a Project still will not answer. Said here, because the
-                // browser would only show an empty or a wrong page.
+                // Its servers started, and a Project still will not answer or not all of it runs. Said
+                // here, because the browser would only show an empty or a wrong page.
                 StatusMessage = site.Code is ProblemCodes.SiteFolderUnusable or ProblemCodes.SiteRuntimeUnknown
                     ? $"{site.Component}: {ProblemText.Describe(site)}"
                     : ProblemText.Describe(site);

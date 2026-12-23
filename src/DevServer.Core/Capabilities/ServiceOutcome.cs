@@ -43,10 +43,13 @@ internal static class ServiceOutcome
             : Refused(report, code, component);
 
     /// <summary>A success that still carries whatever the Service Manager observed.</summary>
-    private static OperationResult Reported(ServiceReport report) =>
-        report.Problems.Count > 0
-            ? OperationResult.SuccessWithProblems([.. report.Problems])
-            : OperationResult.Success();
+    private static OperationResult Reported(ServiceReport report)
+    {
+        // A language or a tool has nothing to start, and what was asked for has been done without it.
+        var problems = report.Problems.Where(problem => problem.Code != ProblemCodes.ServiceNotDeclared).ToArray();
+
+        return problems.Length > 0 ? OperationResult.SuccessWithProblems(problems) : OperationResult.Success();
+    }
 
     /// <summary>
     /// A failure carrying the reported conditions, and a stable code when there are none.

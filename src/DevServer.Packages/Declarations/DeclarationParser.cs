@@ -259,6 +259,8 @@ public static class DeclarationParser
                 PublicFolders = ReadStrings(sites, "publicFolders"),
                 SecureTemplate = GetString(sites, "secureTemplate"),
                 SecureServerTemplate = GetString(sites, "secureServerTemplate"),
+                AppTemplate = GetString(sites, "appTemplate"),
+                SecureAppTemplate = GetString(sites, "secureAppTemplate"),
                 FolderTemplate = GetString(sites, "folderTemplate"),
                 FoldersFile = GetString(sites, "foldersFile"),
             }

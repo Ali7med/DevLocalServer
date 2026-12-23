@@ -58,6 +58,14 @@ public readonly record struct ServiceName
     /// <summary>The name as the Service Control Manager holds it.</summary>
     public string Value { get; }
 
+    /// <summary>The name of a command that runs with a Project (CR-78).</summary>
+    public static ServiceName ForProject(ProjectId projectId, string id)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+
+        return new ServiceName($"{Prefix}project_{projectId.Value}_{id}");
+    }
+
     /// <summary>
     /// The name one installed version's service is registered under.
     /// </summary>

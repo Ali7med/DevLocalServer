@@ -105,6 +105,9 @@ internal sealed class JsonProjectConfigurationStore : IProjectConfigurationStore
         {
             ProjectId = projectId,
             Values = read.Value?.Values ?? new Dictionary<string, string>(),
+            Processes = read.Value?.Processes ?? [],
+            AppPort = read.Value?.AppPort,
+            AppIsOnIpv6 = read.Value?.AppIsOnIpv6 ?? false,
         });
     }
 
@@ -124,7 +127,13 @@ internal sealed class JsonProjectConfigurationStore : IProjectConfigurationStore
         var written = await _files
             .WriteAsync(
                 path,
-                new StoredProjectConfiguration { Values = new Dictionary<string, string>(configuration.Values) },
+                new StoredProjectConfiguration
+                {
+                    Values = new Dictionary<string, string>(configuration.Values),
+                    Processes = [.. configuration.Processes],
+                    AppPort = configuration.AppPort,
+                    AppIsOnIpv6 = configuration.AppIsOnIpv6,
+                },
                 cancellationToken)
             .ConfigureAwait(false);
 
@@ -212,5 +221,11 @@ internal sealed class JsonProjectConfigurationStore : IProjectConfigurationStore
         /// what any of them meant would be the Core learning a vocabulary Rule 3 keeps out.
         /// </remarks>
         public Dictionary<string, string> Values { get; set; } = [];
+
+        public List<ConfiguredProcess>? Processes { get; set; }
+
+        public int? AppPort { get; set; }
+
+        public bool AppIsOnIpv6 { get; set; }
     }
 }

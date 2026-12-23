@@ -2961,4 +2961,79 @@ cloudflare.com/website-terms</value>
   <data name="Projects_Runtime_None" xml:space="preserve">
     <value>غير محدّد</value>
   </data>
+  <data name="Problem_ProjectProcessFailed" xml:space="preserve">
+    <value>انتهى «{0}» فور تشغيله. {1}</value>
+  </data>
+  <data name="Problem_ProjectProcessInvalid" xml:space="preserve">
+    <value>يحتاج الأمر إلى اسم وسطر واحد يُشغَّل.</value>
+  </data>
+  <data name="Problem_SiteAppNotServed" xml:space="preserve">
+    <value>لا يستطيع خادم الويب لهذا المشروع تحويل عنوانه إلى برنامج. اختر له nginx أو Apache.</value>
+  </data>
+  <data name="Process_App" xml:space="preserve">
+    <value>برنامج المشروع</value>
+  </data>
+  <data name="Process_Queue" xml:space="preserve">
+    <value>عامل الطابور</value>
+  </data>
+  <data name="Process_Schedule" xml:space="preserve">
+    <value>المهام المجدولة</value>
+  </data>
+  <data name="Process_Vite" xml:space="preserve">
+    <value>Vite</value>
+  </data>
+  <data name="Process_Reverb" xml:space="preserve">
+    <value>Reverb</value>
+  </data>
+  <data name="Projects_Processes_Heading" xml:space="preserve">
+    <value>يعمل مع المشروع</value>
+  </data>
+  <data name="Projects_Processes_Description" xml:space="preserve">
+    <value>تبدأ بعد خوادمه وتتوقّف قبلها.</value>
+  </data>
+  <data name="Projects_Processes_Running" xml:space="preserve">
+    <value>يعمل</value>
+  </data>
+  <data name="Projects_Processes_Off" xml:space="preserve">
+    <value>متوقّف</value>
+  </data>
+  <data name="Projects_Processes_Waiting" xml:space="preserve">
+    <value>يبدأ مع المشروع</value>
+  </data>
+  <data name="Projects_Processes_Ended" xml:space="preserve">
+    <value>لا يعمل</value>
+  </data>
+  <data name="Projects_Processes_Name" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="Projects_Processes_Command" xml:space="preserve">
+    <value>الأمر</value>
+  </data>
+  <data name="Projects_Processes_Command_Hint" xml:space="preserve">
+    <value>كما تكتبه في طرفية المشروع، مثل: node worker.js</value>
+  </data>
+  <data name="Projects_Processes_App_Hint" xml:space="preserve">
+    <value>ما يشغّله. يصير «{port}» رقم المنفذ أدناه. اتركه فارغاً إن كنت تشغّله بنفسك.</value>
+  </data>
+  <data name="Projects_Processes_Port" xml:space="preserve">
+    <value>المنفذ</value>
+  </data>
+  <data name="Projects_Processes_Add" xml:space="preserve">
+    <value>أضف أمراً</value>
+  </data>
+  <data name="Projects_Processes_Save" xml:space="preserve">
+    <value>احفظ</value>
+  </data>
+  <data name="Projects_Processes_Change" xml:space="preserve">
+    <value>غيّر</value>
+  </data>
+  <data name="Projects_Processes_Remove" xml:space="preserve">
+    <value>أزِل</value>
+  </data>
+  <data name="Projects_Processes_Log" xml:space="preserve">
+    <value>السجل</value>
+  </data>
+  <data name="Projects_Processes_Failed" xml:space="preserve">
+    <value>تعذّر تنفيذ ذلك.</value>
+  </data>
 </root>

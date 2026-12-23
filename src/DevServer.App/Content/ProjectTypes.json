@@ -6,6 +6,12 @@
       "all": ["artisan"],
       "requires": { "file": "composer.json", "package": "laravel/framework" },
       "needs": [["php"], ["nginx", "apache"]],
+      "processes": [
+        { "id": "queue", "command": "php artisan queue:work --tries=3" },
+        { "id": "schedule", "command": "php artisan schedule:work" },
+        { "id": "vite", "command": "npm run dev", "when": { "file": "package.json", "script": "dev" } },
+        { "id": "reverb", "command": "php artisan reverb:start", "when": { "file": "composer.json", "package": "laravel/reverb" } }
+      ],
       "uses": [["mariadb", "mysql", "postgresql"], ["mailpit"], ["garnet"], ["node"]],
       "settings": {
         "file": ".env",
@@ -120,7 +126,49 @@
       "id": "node",
       "name": "Node.js",
       "all": ["package.json"],
-      "uses": [["node"]]
+      "app": true,
+      "needs": [["nginx", "apache"]],
+      "uses": [["node"]],
+      "processes": [
+        {
+          "id": "app",
+          "on": true,
+          "command": "npm run dev -- --port {port} --strictPort --host 127.0.0.1",
+          "when": { "file": "package.json", "script": "dev", "package": "vite" }
+        },
+        {
+          "id": "app",
+          "on": true,
+          "command": "npm run dev -- --port {port} --host 127.0.0.1",
+          "when": { "file": "package.json", "script": "dev", "package": "astro" }
+        },
+        {
+          "id": "app",
+          "on": true,
+          "command": "npm start -- --port {port} --host 127.0.0.1",
+          "when": { "file": "package.json", "script": "start", "package": "@angular/core" }
+        },
+        { "id": "app", "on": true, "command": "npm run dev", "when": { "file": "package.json", "script": "dev" } },
+        { "id": "app", "on": true, "command": "npm start", "when": { "file": "package.json", "script": "start" } }
+      ],
+      "environment": {
+        "PORT": "{port}",
+        "HOST": "127.0.0.1",
+        "BROWSER": "none",
+        "__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS": ".test"
+      }
+    },
+    {
+      "id": "app",
+      "name": "Another program",
+      "any": ["manage.py", "requirements.txt", "pyproject.toml", "go.mod", "Gemfile", "compose.yaml", "docker-compose.yml"],
+      "app": true,
+      "needs": [["nginx", "apache"]],
+      "processes": [
+        { "id": "app", "on": true, "command": "python manage.py runserver 127.0.0.1:{port}", "when": { "file": "manage.py" } },
+        { "id": "app", "on": true, "command": "go run .", "when": { "file": "go.mod" } }
+      ],
+      "environment": { "PORT": "{port}", "HOST": "127.0.0.1" }
     },
     {
       "id": "static",

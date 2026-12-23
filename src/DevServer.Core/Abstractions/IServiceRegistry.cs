@@ -183,4 +183,13 @@ public sealed record ServiceRegistration
     /// configuration would resolve it there.
     /// </remarks>
     public required string WorkingDirectory { get; init; }
+
+    /// <summary>
+    /// Whether it is a command as typed in a terminal and not a server (CR-78). All it says is kept, and
+    /// it is started again when it ends after it has worked.
+    /// </summary>
+    public bool IsCommand { get; init; }
+
+    /// <summary>For a command: the folders its programs are looked for in, before the user's own.</summary>
+    public IReadOnlyList<string> SearchFirst { get; init; } = [];
 }

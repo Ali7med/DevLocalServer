@@ -71,6 +71,7 @@ public sealed class ProjectManagerModule : IProjectOperations
     private readonly IServiceOperations _services;
     private readonly IProjectServiceResolver _resolver;
     private readonly IDeclaredDependencySource _dependencies;
+    private readonly IProjectProcesses _processes;
     private readonly ProjectRegistrar _registrar;
     private readonly ProjectRemover _remover;
     private readonly ILogger<ProjectManagerModule> _log;
@@ -100,6 +101,7 @@ public sealed class ProjectManagerModule : IProjectOperations
         IServiceOperations services,
         IProjectServiceResolver resolver,
         IDeclaredDependencySource dependencies,
+        IProjectProcesses processes,
         IApprovalService approval,
         IClock clock,
         ILogger<ProjectManagerModule> log)
@@ -115,6 +117,7 @@ public sealed class ProjectManagerModule : IProjectOperations
         _services = services;
         _resolver = resolver;
         _dependencies = dependencies;
+        _processes = processes;
         _log = log;
         _registrar = new ProjectRegistrar(store, inspector, clock, log);
         _remover = new ProjectRemover(store, configuration, files, approval, log);
@@ -270,7 +273,8 @@ public sealed class ProjectManagerModule : IProjectOperations
         // started must not keep them up when that one is stopped (CR-48). Its address may also
         // still answer with a page that is not its own (CR-53).
         var status = started && declared.Length > 0 && declared.All(report => report.IsRunning) &&
-            await _sites.IsServedAsync(projectId, cancellationToken).ConfigureAwait(false)
+            await _sites.IsServedAsync(projectId, cancellationToken).ConfigureAwait(false) &&
+            await _processes.AnswersAsync(projectId, cancellationToken).ConfigureAwait(false) is not false
             ? ProjectStatus.Running
             : ProjectStatus.Stopped;
 
@@ -325,6 +329,30 @@ public sealed class ProjectManagerModule : IProjectOperations
                 await _started.SetStartedAsync(other, started: false, cancellationToken).ConfigureAwait(false);
             }
         }
+    }
+
+    /// <summary>
+    /// Starts the commands of a Project whose servers run (CR-78). What fails is said, and the Project
+    /// goes on: a page still answers when what works through its queue does not.
+    /// </summary>
+    private async Task<OperationResult> WithProcessesAsync(ProjectId projectId, OperationResult result, CancellationToken cancellationToken)
+    {
+        if (!result.IsSuccess)
+        {
+            return result;
+        }
+
+        var processes = await _processes.StartAsync(projectId, cancellationToken).ConfigureAwait(false);
+
+        if (await _processes.HasMovedAsync(projectId, cancellationToken).ConfigureAwait(false))
+        {
+            // Starting what runs already only tells the web server about its sites again.
+            await ProjectStarter.StartAsync(projectId, _resolver, _services, _dependencies, cancellationToken).ConfigureAwait(false);
+        }
+
+        return processes.Problems.Count == 0
+            ? result
+            : OperationResult.SuccessWithProblems([.. result.Problems, .. processes.Problems]);
     }
 
     /// <summary>
@@ -395,9 +423,10 @@ public sealed class ProjectManagerModule : IProjectOperations
             return OperationResult<ProjectConfiguration>.Failure([.. problems]);
         }
 
-        var configuration = new ProjectConfiguration
+        // What runs with the Project is kept beside them, and is not theirs to clear.
+        var before = await _configuration.ReadAsync(request.ProjectId, cancellationToken).ConfigureAwait(false);
+        var configuration = (before.Value ?? new ProjectConfiguration { ProjectId = request.ProjectId, Values = request.Values }) with
         {
-            ProjectId = request.ProjectId,
             Values = request.Values,
         };
 
@@ -415,13 +444,16 @@ public sealed class ProjectManagerModule : IProjectOperations
     }
 
     /// <inheritdoc />
-    public Task<ProjectRemovalReport> RemoveAsync(
+    public async Task<ProjectRemovalReport> RemoveAsync(
         RemoveProjectRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return _remover.RemoveAsync(request, cancellationToken);
+        // While its folder and what it runs are still known.
+        await _processes.ForgetAsync(request.ProjectId, cancellationToken).ConfigureAwait(false);
+
+        return await _remover.RemoveAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -540,12 +572,14 @@ public sealed class ProjectManagerModule : IProjectOperations
         }
 
         await ForgetStoppedAsync(projectId, cancellationToken).ConfigureAwait(false);
+        await _processes.PrepareAsync(projectId, cancellationToken).ConfigureAwait(false);
 
         var result = await ProjectStarter
             .StartAsync(projectId, _resolver, _services, _dependencies, cancellationToken)
             .ConfigureAwait(false);
 
         result = await RememberStartedAsync(projectId, result, cancellationToken).ConfigureAwait(false);
+        result = await WithProcessesAsync(projectId, result, cancellationToken).ConfigureAwait(false);
 
         _log.LogInformation(
             "Project {Project} start: {Outcome}", projectId.Value, result.Status);
@@ -568,6 +602,14 @@ public sealed class ProjectManagerModule : IProjectOperations
         ProjectId projectId,
         CancellationToken cancellationToken = default)
     {
+        // Before what they work with, or a worker is cut off from its database in the middle of something.
+        var ended = await _processes.StopAsync(projectId, cancellationToken).ConfigureAwait(false);
+
+        if (!ended.IsSuccess)
+        {
+            return ended;
+        }
+
         var others = await OthersRunningAsync(projectId, cancellationToken).ConfigureAwait(false);
         var needed = others
             .SelectMany(other => other.Services)
@@ -608,11 +650,21 @@ public sealed class ProjectManagerModule : IProjectOperations
             return unmet;
         }
 
+        var ended = await _processes.StopAsync(projectId, cancellationToken).ConfigureAwait(false);
+
+        if (!ended.IsSuccess)
+        {
+            return ended;
+        }
+
+        await _processes.PrepareAsync(projectId, cancellationToken).ConfigureAwait(false);
+
         var result = await ProjectStarter
             .RestartAsync(projectId, _resolver, _services, _dependencies, cancellationToken)
             .ConfigureAwait(false);
 
         result = await RememberStartedAsync(projectId, result, cancellationToken).ConfigureAwait(false);
+        result = await WithProcessesAsync(projectId, result, cancellationToken).ConfigureAwait(false);
 
         _log.LogInformation(
             "Project {Project} restart: {Outcome}", projectId.Value, result.Status);

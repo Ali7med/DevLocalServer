@@ -49,6 +49,33 @@ public sealed class SitePublisherTests : IDisposable
         Assert.DoesNotContain("shop.localhost", Written(), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(false, "127.0.0.1")]
+    [InlineData(true, "[::1]")]
+    public async Task A_program_of_the_projects_own_is_passed_on_to_where_it_answers(bool isOnIpv6, string host)
+    {
+        var declared = _declared with { AppTemplate = "app.template", SecureAppTemplate = "secureApp.template" };
+        var site = Site(Folder("shop")) with { AppPort = 3001, AppIsOnIpv6 = isOnIpv6 };
+
+        await _publisher.PublishAsync(declared, [site, Site(Folder("blog")) with { Host = "blog.localhost" }], running: false);
+
+        Assert.Contains($"app shop.localhost {host}:3001", Written(), StringComparison.Ordinal);
+        Assert.Contains("blog.localhost|80|", Written(), StringComparison.Ordinal);
+        Assert.True(await _publisher.ServesAsync(declared, site));
+        Assert.False(await _publisher.ServesAsync(declared, site with { AppPort = 3002 }));
+    }
+
+    [Fact]
+    public async Task A_web_server_that_cannot_pass_on_says_so_and_serves_the_others()
+    {
+        var result = await _publisher.PublishAsync(
+            _declared, [Site(Folder("shop")) with { AppPort = 3001 }, Site(Folder("blog")) with { Host = "blog.localhost" }], running: false);
+
+        Assert.Equal(ProblemCodes.SiteAppNotServed, Assert.Single(result.Problems).Code);
+        Assert.DoesNotContain("shop.localhost", Written(), StringComparison.Ordinal);
+        Assert.Contains("blog.localhost", Written(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task The_public_folder_is_published_when_the_first_page_is_there()
     {
@@ -247,6 +274,8 @@ public sealed class SitePublisherTests : IDisposable
             {
                 "secure.template" => "secure {host} {securePort} {certificate} {certificateKey}\n",
                 "folder.template" => "folder /{path} {documentRoot} {runtimeAddress}\n",
+                "app.template" => "app {host} {appHost}:{appPort}\n",
+                "secureApp.template" => "secureApp {host} {appHost}:{appPort} {certificate}\n",
                 "once.template" => "once {securePort}\n",
                 _ => "{host}|{port}|{documentRoot}|{runtimeAddress}\n",
             });

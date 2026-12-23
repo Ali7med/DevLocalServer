@@ -19,6 +19,11 @@ public sealed record SitesDeclaration
     /// <summary>One site over HTTPS, written after <see cref="Template"/>, or null when there is none (CR-55).</summary>
     public string? SecureTemplate { get; init; }
 
+    /// <summary>For a Project that a program of its own answers for (CR-79).</summary>
+    public string? AppTemplate { get; init; }
+
+    public string? SecureAppTemplate { get; init; }
+
     /// <summary>What HTTPS needs once, before every site, or null when it needs nothing.</summary>
     public string? SecureServerTemplate { get; init; }
 
@@ -77,6 +82,8 @@ public sealed class DeclaredSiteSource : IDeclaredSiteSource
                 ? endpoint.Port + SecurePortDistance
                 : null,
             SecureTemplate = sites.SecureTemplate,
+            AppTemplate = sites.AppTemplate,
+            SecureAppTemplate = sites.SecureAppTemplate,
             SecureServerTemplate = sites.SecureServerTemplate,
             FolderTemplate = sites.FolderTemplate,
             FoldersFile = sites.FoldersFile is { } folders ? InRoot(record, folders) : null,

@@ -296,6 +296,9 @@ public sealed class ProjectEnvironmentSetupTests
 
     private sealed class Folder(string? word) : IProjectInspector
     {
+        public Task<IReadOnlyList<ProjectProcessMark>> ProcessesAsync(string location, ProjectTypeMarks type, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<string?> ReadWordAsync(string location, IReadOnlyList<string> files, CancellationToken cancellationToken = default) =>
             Task.FromResult(files is [".script"] ? word : throw new ArgumentException("asked for another file"));
 

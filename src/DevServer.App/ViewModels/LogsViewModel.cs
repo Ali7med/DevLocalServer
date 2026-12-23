@@ -5,6 +5,8 @@ using DevServer.App.Presentation;
 using DevServer.App.Resources;
 using DevServer.App.Services;
 using DevServer.Core.Abstractions;
+using DevServer.Core.Domain;
+using DevServer.Core.Modules.ProjectManager;
 using DevServer.Core.Modules.VersionManager;
 using Microsoft.Extensions.Logging;
 
@@ -22,6 +24,8 @@ public sealed partial class LogsViewModel : ObservableObject
     private readonly ILogFiles _files;
     private readonly IPackageIndexSource _catalog;
     private readonly IVersionManager _versions;
+    private readonly IProjectOperations _projects;
+    private readonly IProjectProcesses _processes;
     private readonly IDialogService _dialogs;
     private readonly ILogger<LogsViewModel> _log;
 
@@ -44,9 +48,13 @@ public sealed partial class LogsViewModel : ObservableObject
         ILogFiles files,
         IPackageIndexSource catalog,
         IVersionManager versions,
+        IProjectOperations projects,
+        IProjectProcesses processes,
         IDialogService dialogs,
         ILogger<LogsViewModel> log)
     {
+        _projects = projects;
+        _processes = processes;
         _files = files;
         _catalog = catalog;
         _versions = versions;
@@ -144,6 +152,15 @@ public sealed partial class LogsViewModel : ObservableObject
                     found.AddRange((await _files.OfAsync(record, cancellationToken).ConfigureAwait(true))
                         .Select(file => new LogSourceItem($"{package.Name} {record.Version}", file)));
                 }
+            }
+
+            // What runs with a Project has no log but this one (CR-78).
+            foreach (var project in await _projects.ListAsync(cancellationToken).ConfigureAwait(true))
+            {
+                found.AddRange((await _processes.ListAsync(project.Id, cancellationToken).ConfigureAwait(true))
+                    .Where(process => process is { IsOn: true, Command.Length: > 0 })
+                    .Select(process => new LogSourceItem(
+                        $"{project.Name}: {process.Name ?? ProcessText.Name(process.Id)}", _files.OfService(ServiceName.ForProject(project.Id, process.Id)))));
             }
 
             if (await _files.OwnAsync(cancellationToken).ConfigureAwait(true) is { } own)

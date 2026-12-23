@@ -1002,6 +1002,15 @@ public static class ProblemCodes
     /// </summary>
     public const string ProjectServicesKept = "project.services_kept";
 
+    /// <summary>A command that runs with a Project ended at once, or did not start (CR-78).</summary>
+    public const string ProjectProcessFailed = "project.process_failed";
+
+    /// <summary>The web server of a Project cannot pass on to a program of its own (CR-79).</summary>
+    public const string SiteAppNotServed = "site.app_not_served";
+
+    /// <summary>A command without a name, or one that is not one line (CR-78).</summary>
+    public const string ProjectProcessInvalid = "project.process_invalid";
+
     /// <summary>One of the Project's services was not started, because a dependency failed.</summary>
     /// <remarks>
     /// A warning rather than an error: nothing is wrong with this service. The error is the one

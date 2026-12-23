@@ -122,4 +122,19 @@ public sealed record ProjectConfiguration
     /// </para>
     /// </remarks>
     public required IReadOnlyDictionary<string, string> Values { get; init; }
+
+    /// <summary>What the user decided about the commands that run with it (CR-78).</summary>
+    public IReadOnlyList<ConfiguredProcess> Processes { get; init; } = [];
+
+    /// <summary>
+    /// Where its own program answers on this computer, or null for a Project that a web server answers for
+    /// (CR-79). Given once and kept, so that its address goes on leading to it.
+    /// </summary>
+    public int? AppPort { get; init; }
+
+    /// <summary>
+    /// Whether that program was last seen on <c>::1</c> only. Told "localhost", some choose the one and some
+    /// the other, and a web server that asks at the wrong one waits before it asks at the right one.
+    /// </summary>
+    public bool AppIsOnIpv6 { get; init; }
 }

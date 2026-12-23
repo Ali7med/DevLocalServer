@@ -2,7 +2,6 @@ using DevServer.Core.Abstractions;
 using DevServer.Core.Capabilities;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager;
-using DevServer.Core.Modules.ProjectManager;
 using DevServer.Packages.Declarations;
 using DevServer.Tests.Support;
 using Xunit;
@@ -12,7 +11,7 @@ namespace DevServer.Tests.Capabilities;
 /// <summary>Which tools a Project's terminal offers (CR-58).</summary>
 public sealed class ProjectToolsTests
 {
-    private readonly FakeProjectOperations _projects = new();
+    private readonly FakeProjectStore _projects = new();
     private readonly FakeEnvironmentOperations _environments = new();
     private readonly Dictionary<PackageId, IReadOnlyList<InstallationRecord>> _installed = new()
     {
@@ -97,8 +96,11 @@ public sealed class ProjectToolsTests
     private async Task<ProjectId> ProjectAsync(params (string Package, string Version)[] supplies)
     {
         Assert.True(ProjectType.TryCreate("site", out var type));
-        var project = (await _projects.RegisterAsync(
-            new ProjectRegistrationRequest { Name = "shop", Location = @"D:\shop", Type = type.Value })).Value!.Id;
+        var project = ProjectId.New();
+        await _projects.AddAsync(new Project
+        {
+            Id = project, Name = "shop", Location = @"D:\shop", Type = type.Value, Origin = ProjectOrigin.Registered, RegisteredAt = DateTimeOffset.UnixEpoch,
+        });
 
         if (supplies.Length > 0)
         {
@@ -108,7 +110,7 @@ public sealed class ProjectToolsTests
                 Supplies = [.. supplies.Select(entry => new SuppliedPackage { PackageId = Id(entry.Package), Version = entry.Version })],
             });
 
-            await _projects.AssignEnvironmentAsync(project, environment.Value!.Id);
+            await _projects.SetAssignedEnvironmentAsync(project, environment.Value!.Id);
         }
 
         return project;

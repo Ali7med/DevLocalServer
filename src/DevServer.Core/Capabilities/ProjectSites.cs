@@ -204,13 +204,15 @@ public sealed class ProjectSites : IProjectSites
         string host,
         CancellationToken cancellationToken)
     {
-        if (await RuntimeAddressAsync(environment, declared, cancellationToken).ConfigureAwait(false) is not { } address)
+        // Unreadable settings leave the folder to be recognised, rather than the Project unserved.
+        var settings = await _projectConfiguration.ReadAsync(project.Id, cancellationToken).ConfigureAwait(false);
+        var port = settings.Value?.AppPort;
+
+        // A program of the Project's own answers for it, so whatever else runs its code is not asked (CR-79).
+        if ((port is null ? await RuntimeAddressAsync(environment, declared, cancellationToken).ConfigureAwait(false) : string.Empty) is not { } address)
         {
             return null;
         }
-
-        // Unreadable settings leave the folder to be recognised, rather than the Project unserved.
-        var settings = await _projectConfiguration.ReadAsync(project.Id, cancellationToken).ConfigureAwait(false);
 
         return new ProjectSite
         {
@@ -226,6 +228,8 @@ public sealed class ProjectSites : IProjectSites
             Location = project.Location,
             PublicFolder = settings.Value?.Values.GetValueOrDefault(PublicFolderKey),
             RuntimeAddress = address,
+            AppPort = port,
+            AppIsOnIpv6 = settings.Value?.AppIsOnIpv6 ?? false,
         };
     }
 
