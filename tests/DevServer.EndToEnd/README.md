@@ -48,6 +48,7 @@ With `--sites` it proves this instead, in about 25 seconds once cached:
 - Changing one project's PHP version changes only that project.
 - With HTTPS on, the sites answer to a client that trusts the run's own authority, and to no other.
   Windows' trusted certificates are not touched. Ports 80 and 443 are used when they are free.
+- Typing `php` and `composer` in a project runs that project's PHP version.
 - A page answers while three slow ones run, and PHP restarts five times under load.
 
 Everything is composed as the application composes it, except the approval prompt, which always

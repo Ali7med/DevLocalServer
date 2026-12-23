@@ -94,15 +94,10 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
 
         if (environment is null)
         {
-            var created = await _environments
-                .CreateAsync(
-                    new CreateEnvironmentRequest
-                    {
-                        Name = string.Join(", ", needed.Select(pick => $"{NameOf(pick.Package, names)} {pick.Version}")),
-                        Supplies = [.. needed.Select(pick => new SuppliedPackage { PackageId = pick.Package, Version = pick.Version })],
-                    },
-                    cancellationToken)
-                .ConfigureAwait(false);
+            var created = await CreateAsync(
+                [.. needed.Select(pick => new SuppliedPackage { PackageId = pick.Package, Version = pick.Version })],
+                names,
+                cancellationToken).ConfigureAwait(false);
 
             if (created.Value is not { } fresh)
             {
@@ -112,6 +107,109 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
             environment = fresh;
         }
 
+        return await AssignAsync(projectId, environment, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<ProjectRuntime?> RuntimeAsync(ProjectId projectId, CancellationToken cancellationToken = default)
+    {
+        if (await EnvironmentOfAsync(projectId, cancellationToken).ConfigureAwait(false) is not { } environment)
+        {
+            return null;
+        }
+
+        var listed = await _packages.ReadAsync(cancellationToken).ConfigureAwait(false);
+
+        foreach (var supplied in environment.Supplies)
+        {
+            if ((listed.Value ?? []).FirstOrDefault(package => package.PackageId == supplied.PackageId) is { Type: PackageType.Runtime } package)
+            {
+                var installed = await _versions.InstalledAsync(supplied.PackageId, cancellationToken).ConfigureAwait(false);
+
+                return new ProjectRuntime
+                {
+                    PackageId = supplied.PackageId,
+                    Name = package.Name,
+                    Version = supplied.Version,
+                    Installed = [.. installed.Select(record => record.Version)],
+                };
+            }
+        }
+
+        return null;
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<ProjectEnvironmentOutcome>> UseRuntimeAsync(
+        ProjectId projectId,
+        string version,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(version);
+
+        if (await RuntimeAsync(projectId, cancellationToken).ConfigureAwait(false) is not { } runtime ||
+            await EnvironmentOfAsync(projectId, cancellationToken).ConfigureAwait(false) is not { } current)
+        {
+            return Failed([Problem.Error(ProblemCodes.ProjectEnvironmentUnassigned, detail: projectId.Value)]);
+        }
+
+        if (!runtime.Installed.Contains(version, StringComparer.Ordinal))
+        {
+            return Failed([Problem.Error(ProblemCodes.RequestedVersionNotInstalled, runtime.PackageId.Value, version)]);
+        }
+
+        SuppliedPackage[] wanted =
+        [
+            .. current.Supplies.Select(supplied => supplied.PackageId == runtime.PackageId ? supplied with { Version = version } : supplied),
+        ];
+
+        var environments = await _environments.ListAsync(cancellationToken).ConfigureAwait(false);
+        var environment = environments
+            .Where(candidate => candidate.Supplies.Count == wanted.Length && wanted.All(candidate.Supplies.Contains))
+            .OrderBy(candidate => candidate.CreatedAt)
+            .FirstOrDefault();
+
+        if (environment is null)
+        {
+            var names = await NamesAsync(cancellationToken).ConfigureAwait(false);
+            var created = await CreateAsync(wanted, names, cancellationToken).ConfigureAwait(false);
+
+            if (created.Value is not { } fresh)
+            {
+                return Failed(created.Problems);
+            }
+
+            environment = fresh;
+        }
+
+        return await AssignAsync(projectId, environment, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<DevelopmentEnvironment?> EnvironmentOfAsync(ProjectId projectId, CancellationToken cancellationToken)
+    {
+        var assigned = await _projects.AssignedEnvironmentAsync(projectId, cancellationToken).ConfigureAwait(false);
+
+        return assigned.Value is { } id
+            ? (await _environments.GetAsync(id, cancellationToken).ConfigureAwait(false)).Value
+            : null;
+    }
+
+    private Task<OperationResult<DevelopmentEnvironment>> CreateAsync(
+        IReadOnlyList<SuppliedPackage> supplies,
+        Dictionary<PackageId, string> names,
+        CancellationToken cancellationToken) => _environments.CreateAsync(
+            new CreateEnvironmentRequest
+            {
+                Name = string.Join(", ", supplies.Select(supplied => $"{NameOf(supplied.PackageId, names)} {supplied.Version}")),
+                Supplies = supplies,
+            },
+            cancellationToken);
+
+    private async Task<OperationResult<ProjectEnvironmentOutcome>> AssignAsync(
+        ProjectId projectId,
+        DevelopmentEnvironment environment,
+        CancellationToken cancellationToken)
+    {
         var result = await _projects.AssignEnvironmentAsync(projectId, environment.Id, cancellationToken).ConfigureAwait(false);
 
         return result.IsSuccess

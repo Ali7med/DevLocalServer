@@ -22,7 +22,7 @@ public sealed class ProjectEnvironmentSetupTests
         _environments,
         new FakeVersionManager { Installed = _installed, DefaultVersions = _defaults },
         new Kinds(),
-        new FakePackageIndexSource { Packages = [FakePackageIndexSource.Summary("runtime") with { Name = "Runtime" }] });
+        new FakePackageIndexSource { Packages = [FakePackageIndexSource.Summary("runtime", PackageType.Runtime) with { Name = "Runtime" }] });
 
     [Fact]
     public async Task The_first_project_gets_an_environment_made_of_what_is_installed()
@@ -144,6 +144,45 @@ public sealed class ProjectEnvironmentSetupTests
 
         Assert.Equal("Chosen by hand", result.Value?.EnvironmentName);
         Assert.Equal(chosen, (await _projects.AssignedEnvironmentAsync(project)).Value);
+    }
+
+    [Fact]
+    public async Task Another_version_moves_one_project_and_leaves_the_shared_environment_alone()
+    {
+        Install("runtime", "8.5", "8.3");
+        Install("server-a", "1.0");
+        var environment = Have("Shared", ("server-a", "1.0"), ("runtime", "8.5"));
+        var moving = await RegisterAsync("site");
+        var staying = await RegisterAsync("site");
+        await _projects.AssignEnvironmentAsync(moving, environment);
+        await _projects.AssignEnvironmentAsync(staying, environment);
+
+        var before = await Setup().RuntimeAsync(moving);
+        Assert.Equal(("Runtime", "8.5"), (before?.Name, before?.Version));
+        Assert.Equal(["8.5", "8.3"], before!.Installed);
+
+        Assert.Equal("server-a 1.0, Runtime 8.3", (await Setup().UseRuntimeAsync(moving, "8.3")).Value?.EnvironmentName);
+
+        Assert.Equal("8.3", (await Setup().RuntimeAsync(moving))?.Version);
+        Assert.Equal("8.5", (await Setup().RuntimeAsync(staying))?.Version);
+
+        // Back again: the environment it came from is there, and no third one is made.
+        await Setup().UseRuntimeAsync(moving, "8.5");
+        Assert.Equal(environment, (await _projects.AssignedEnvironmentAsync(moving)).Value);
+        Assert.Equal(2, _environments.Created.Count);
+    }
+
+    [Fact]
+    public async Task A_version_that_is_not_installed_is_refused()
+    {
+        Install("runtime", "8.5");
+        var project = await RegisterAsync("site");
+        await _projects.AssignEnvironmentAsync(project, Have("E", ("runtime", "8.5")));
+
+        var result = await Setup().UseRuntimeAsync(project, "8.1");
+
+        Assert.Equal(ProblemCodes.RequestedVersionNotInstalled, Assert.Single(result.Problems).Code);
+        Assert.Equal("8.5", (await Setup().RuntimeAsync(project))?.Version);
     }
 
     private async Task<(ProjectEnvironmentOutcome Outcome, IReadOnlyList<string> Supplies)> SetUpAsync(string kind = "site")

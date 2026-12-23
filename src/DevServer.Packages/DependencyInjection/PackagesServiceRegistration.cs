@@ -63,6 +63,9 @@ public static class PackagesServiceRegistration
         // CR-54. Versions the providers have published since this application was built.
         services.TryAddSingleton<IProviderReleases, ProviderReleases>();
 
+        // CR-58. Where a Package keeps the program people type.
+        services.TryAddSingleton<IDeclaredCommandSource, DeclaredCommandSource>();
+
         // CR-26. The kinds of Project the application recognises.
         services.TryAddSingleton<IProjectTypeSource, DeclaredProjectTypes>();
 

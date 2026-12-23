@@ -1,6 +1,7 @@
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
 using DevServer.App.ViewModels;
+using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Modules.PackageManager;
@@ -45,12 +46,15 @@ public sealed class ProjectsViewModelTests
         FakeEnvironmentOperations? environments = null,
         FakeDialogService? dialogs = null,
         FakeProjectSites? sites = null,
-        FakeProjectEnvironmentSetup? setup = null) =>
+        FakeProjectEnvironmentSetup? setup = null,
+        FakeTerminalService? terminal = null) =>
         new(
             projects,
             environments ?? new FakeEnvironmentOperations(),
             sites ?? new FakeProjectSites(),
             setup ?? new FakeProjectEnvironmentSetup(),
+            new FakeProjectTools(),
+            terminal ?? new FakeTerminalService(),
             dialogs ?? new FakeDialogService(),
             NullLogger<ProjectsViewModel>.Instance);
 
@@ -378,6 +382,78 @@ public sealed class ProjectsViewModelTests
         setup.Outcome = new() { EnvironmentName = "PHP, nginx" };
         await screen.StartCommand.ExecuteAsync(null);
         Assert.Single(projects.Operations);
+    }
+
+    [Fact]
+    public async Task Choosing_another_version_moves_the_project_and_showing_one_does_not()
+    {
+        var setup = new FakeProjectEnvironmentSetup { Runtime = Runtime("8.5.9", "8.5.9", "8.3.33") };
+        var screen = Screen(new FakeProjectOperations().With(SampleProject()).With(SampleProject("blog")), setup: setup);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.Selected = screen.Projects[1];
+        Assert.Equal(("PHP", "8.5.9"), (screen.RuntimeName, screen.RuntimeVersion));
+        Assert.Equal(["8.5.9", "8.3.33"], screen.RuntimeVersions);
+        Assert.Empty(setup.Used);
+
+        screen.RuntimeVersion = "8.3.33";
+        Assert.Equal(["8.3.33"], setup.Used);
+        Assert.Equal("8.3.33", screen.RuntimeVersion);
+        Assert.Contains("PHP 8.3.33", screen.NoticeMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_refused_version_leaves_the_real_one_on_screen()
+    {
+        var setup = new FakeProjectEnvironmentSetup
+        {
+            Runtime = Runtime("8.5.9", "8.5.9", "8.3.33"),
+            RuntimeRefusal = Problem.Error(ProblemCodes.RequestedVersionNotInstalled),
+        };
+
+        var screen = Screen(new FakeProjectOperations().With(SampleProject()), setup: setup);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        screen.RuntimeVersion = "8.3.33";
+
+        Assert.Equal("8.5.9", screen.RuntimeVersion);
+        Assert.NotEqual(string.Empty, screen.StatusMessage);
+        Assert.Single(setup.Used);
+    }
+
+    [Fact]
+    public async Task A_project_that_runs_no_code_shows_no_versions()
+    {
+        var screen = Screen(new FakeProjectOperations().With(SampleProject()));
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        Assert.False(screen.HasRuntime);
+    }
+
+    private static ProjectRuntime Runtime(string version, params string[] installed) => new()
+    {
+        PackageId = PackageId.TryCreate("php", out var id) ? id.Value : default,
+        Name = "PHP",
+        Version = version,
+        Installed = installed,
+    };
+
+    [Fact]
+    public async Task The_terminal_opens_for_the_selected_project_and_a_failure_is_said()
+    {
+        var terminal = new FakeTerminalService();
+        var screen = Screen(new FakeProjectOperations().With(SampleProject()), terminal: terminal);
+        Assert.False(screen.OpenTerminalCommand.CanExecute(null));
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.OpenTerminalCommand.ExecuteAsync(null);
+        Assert.Single(terminal.Opened);
+        Assert.Equal(string.Empty, screen.StatusMessage);
+
+        terminal.Opens = false;
+        await screen.OpenTerminalCommand.ExecuteAsync(null);
+        Assert.Equal(Strings.Projects_TerminalFailed, screen.StatusMessage);
     }
 
     [Fact]

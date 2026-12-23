@@ -191,7 +191,8 @@ internal class Scenario : IAsyncDisposable
         string package,
         CancellationToken cancellationToken,
         string branch = "",
-        IReadOnlyDictionary<string, string>? changed = null)
+        IReadOnlyDictionary<string, string>? changed = null,
+        bool hasService = true)
     {
         var id = Id(package);
         var listing = await _services.GetRequiredService<IRepositoryOperations>().VersionsAsync(id, cancellationToken);
@@ -253,6 +254,11 @@ internal class Scenario : IAsyncDisposable
             $"{package} {version}: install",
             result.Result.Status == OperationStatus.Succeeded && subject is not null,
             $"{Seconds(clock)}{(subject is null ? "" : result.FromCache ? ", from the cache" : ", downloaded")} {Describe(result.Result.Problems)}"));
+
+        if (!hasService)
+        {
+            return subject!;
+        }
 
         var status = await _control.StatusAsync(subject!, cancellationToken);
         Require(_report.Check(

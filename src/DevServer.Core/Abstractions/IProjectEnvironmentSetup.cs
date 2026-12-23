@@ -13,6 +13,31 @@ public interface IProjectEnvironmentSetup
     Task<OperationResult<ProjectEnvironmentOutcome>> SetUpAsync(
         ProjectId projectId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>The runtime of the Project's Environment and the versions it could use, or null (CR-60).</summary>
+    Task<ProjectRuntime?> RuntimeAsync(ProjectId projectId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Moves one Project to another installed version of its runtime. Its Environment may be shared,
+    /// so it is never changed: the Project is given one that differs only in that version.
+    /// </summary>
+    Task<OperationResult<ProjectEnvironmentOutcome>> UseRuntimeAsync(
+        ProjectId projectId,
+        string version,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>What a Project's code runs on.</summary>
+public sealed record ProjectRuntime
+{
+    public required PackageId PackageId { get; init; }
+
+    public required string Name { get; init; }
+
+    public required string Version { get; init; }
+
+    /// <summary>Newest first. Without <see cref="Version"/> when that one is no longer installed.</summary>
+    public required IReadOnlyList<string> Installed { get; init; }
 }
 
 /// <summary>What the Project was given, or what it still lacks. Both empty for a kind that needs nothing.</summary>

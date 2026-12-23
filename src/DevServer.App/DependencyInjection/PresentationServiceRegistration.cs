@@ -30,6 +30,7 @@ public static class PresentationServiceRegistration
         services.TryAddSingleton<IThemeService, ThemeService>();
         services.TryAddSingleton<INavigationService, NavigationService>();
         services.TryAddSingleton<IDialogService, DialogService>();
+        services.TryAddSingleton<ITerminalService, TerminalService>();
         services.TryAddSingleton<StartupReport>();
 
         // The approval contract is declared in DevServer.Core and realized here

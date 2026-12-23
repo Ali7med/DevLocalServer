@@ -1,0 +1,108 @@
+using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
+using DevServer.Core.Domain;
+using DevServer.Core.Modules.EnvironmentManager;
+using DevServer.Core.Modules.ProjectManager;
+using DevServer.Packages.Declarations;
+using DevServer.Tests.Support;
+using Xunit;
+
+namespace DevServer.Tests.Capabilities;
+
+/// <summary>Which tools a Project's terminal offers (CR-58).</summary>
+public sealed class ProjectToolsTests
+{
+    private readonly FakeProjectOperations _projects = new();
+    private readonly FakeEnvironmentOperations _environments = new();
+    private readonly Dictionary<PackageId, IReadOnlyList<InstallationRecord>> _installed = new()
+    {
+        [Id("runtime")] = [FakeVersionManager.Record(Id("runtime"), "8.5"), FakeVersionManager.Record(Id("runtime"), "8.3")],
+        [Id("server")] = [FakeVersionManager.Record(Id("server"), "1.0")],
+        [Id("database")] = [FakeVersionManager.Record(Id("database"), "11")],
+        [Id("manager")] = [FakeVersionManager.Record(Id("manager"), "2.9")],
+    };
+
+    [Fact]
+    public async Task The_environment_s_versions_come_first_and_its_database_last()
+    {
+        var project = await ProjectAsync(("server", "1.0"), ("database", "11"), ("runtime", "8.3"));
+
+        Assert.Equal(["runtime 8.3", "manager 2.9", "database 11"], await ToolsAsync(project));
+    }
+
+    [Fact]
+    public async Task Without_an_environment_the_default_versions_are_offered_and_no_database() =>
+        Assert.Equal(["manager 2.9", "runtime 8.5"], await ToolsAsync(await ProjectAsync()));
+
+    [Fact]
+    public async Task A_version_that_is_gone_is_not_replaced_by_another() =>
+        Assert.Equal(["manager 2.9"], await ToolsAsync(await ProjectAsync(("runtime", "8.1"))));
+
+    [Theory]
+    [InlineData("php", "")]
+    [InlineData("composer", "")]
+    [InlineData("git", "cmd")]
+    [InlineData("mariadb", "bin")]
+    public void The_shipped_declarations_say_where_the_program_is(string package, string folder)
+    {
+        var provider = new PackageCatalogProvider();
+        provider.Set(PackageCatalog.Load(Directory
+            .GetFiles(Path.Combine(AppContext.BaseDirectory, "Content", "Declarations"), "*.json")
+            .ToDictionary(file => Path.GetFileName(file), File.ReadAllText)));
+
+        var record = FakeVersionManager.Record(Id(package), "1");
+
+        Assert.Equal(
+            Path.TrimEndingDirectorySeparator(Path.Combine(record.InstallRoot, folder)),
+            Path.TrimEndingDirectorySeparator(new DeclaredCommandSource(provider).DirectoryOf(record)!));
+    }
+
+    private async Task<IReadOnlyList<string>> ToolsAsync(ProjectId project)
+    {
+        var tools = new ProjectTools(
+            _projects,
+            _environments,
+            new FakeVersionManager { Installed = _installed },
+            new FakePackageIndexSource
+            {
+                Packages =
+                [
+                    FakePackageIndexSource.Summary("database", PackageType.DatabaseServer),
+                    FakePackageIndexSource.Summary("manager"),
+                    FakePackageIndexSource.Summary("server", PackageType.WebServer),
+                    FakePackageIndexSource.Summary("runtime", PackageType.Runtime),
+                    FakePackageIndexSource.Summary("not-installed"),
+                ],
+            },
+            new AtTheRoot());
+
+        return [.. (await tools.ForAsync(project)).Value!.Tools.Select(tool => $"{tool.Name} {tool.Version}")];
+    }
+
+    private async Task<ProjectId> ProjectAsync(params (string Package, string Version)[] supplies)
+    {
+        Assert.True(ProjectType.TryCreate("site", out var type));
+        var project = (await _projects.RegisterAsync(
+            new ProjectRegistrationRequest { Name = "shop", Location = @"D:\shop", Type = type.Value })).Value!.Id;
+
+        if (supplies.Length > 0)
+        {
+            var environment = await _environments.CreateAsync(new CreateEnvironmentRequest
+            {
+                Name = "E",
+                Supplies = [.. supplies.Select(entry => new SuppliedPackage { PackageId = Id(entry.Package), Version = entry.Version })],
+            });
+
+            await _projects.AssignEnvironmentAsync(project, environment.Value!.Id);
+        }
+
+        return project;
+    }
+
+    private static PackageId Id(string value) => PackageId.TryCreate(value, out var id) ? id.Value : throw new ArgumentException(value);
+
+    private sealed class AtTheRoot : IDeclaredCommandSource
+    {
+        public string? DirectoryOf(InstallationRecord record) => record.InstallRoot;
+    }
+}

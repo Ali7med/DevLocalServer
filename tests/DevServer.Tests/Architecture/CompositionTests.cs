@@ -134,6 +134,7 @@ public sealed class CompositionTests
     [InlineData(typeof(ISuppliedServiceControl))]
     [InlineData(typeof(IProjectSites))]
     [InlineData(typeof(IProjectEnvironmentSetup))]
+    [InlineData(typeof(IProjectTools))]
     public void The_capabilities_that_belong_to_no_module_resolve_too(Type contract)
     {
         // §8.2 Category A: an outward contract owned by nothing in §6. They are registered
@@ -159,6 +160,7 @@ public sealed class CompositionTests
         Assert.Null(services.GetService(typeof(Core.Capabilities.SuppliedServiceControl)));
         Assert.Null(services.GetService(typeof(Core.Capabilities.ProjectSites)));
         Assert.Null(services.GetService(typeof(Core.Capabilities.ProjectEnvironmentSetup)));
+        Assert.Null(services.GetService(typeof(Core.Capabilities.ProjectTools)));
     }
 
     [Fact]

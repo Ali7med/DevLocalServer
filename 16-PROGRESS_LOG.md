@@ -4262,3 +4262,32 @@ marks and does nothing else. It is recognised, given the newest PHP and nginx, s
 at its address.
 
 **Not proven:** the same by clicking in the application's window.
+
+---
+
+# 2026-12-23 — a terminal for each project
+
+**Decision:** CR-58 · **Suite:** 1741/1741, 0 warnings · **Roadmap:** `22`, 1.10
+
+A button on each project opens a terminal in its folder with that project's PHP, Composer and Node.
+
+**Proven with the real programs:** the `--sites` run, 64 checks, types `php` and `composer` in two
+projects. One runs on PHP 8.5.9 and the other on 8.3.33, and Composer reports the same versions.
+
+**Found by opening it for real:** no window appeared, because the prompt attached itself to the one
+DevServer was started from. It now always gets its own.
+
+**Not proven:** the button in the application's window, and Node, which that run does not install.
+
+---
+
+# 2026-12-23 — the PHP version is chosen on the project
+
+**Decision:** CR-60 · **Suite:** 1746/1746, 0 warnings · **Roadmap:** `22`, 1.3
+
+A list on each project shows the installed versions and moves only that project. Before, it took a
+second environment made by hand.
+
+**Proven with the real programs:** the `--sites` run, 65 checks, moves one project from 8.5.9 to
+8.3.33 and the project beside it does not change. The list itself was operated in a drawn window,
+not in the application's.

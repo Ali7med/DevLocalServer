@@ -2137,4 +2137,13 @@
   <data name="Projects_NeedsPackages_Or" xml:space="preserve">
     <value> or </value>
   </data>
+  <data name="Projects_OpenTerminal" xml:space="preserve">
+    <value>Open terminal</value>
+  </data>
+  <data name="Projects_TerminalFailed" xml:space="preserve">
+    <value>The terminal could not be opened. Check that the project's folder still exists.</value>
+  </data>
+  <data name="Projects_RuntimeChanged" xml:space="preserve">
+    <value>{0} now uses {1} {2}. Press Start to apply it. Your other projects are unchanged.</value>
+  </data>
 </root>

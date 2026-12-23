@@ -1,0 +1,92 @@
+using DevServer.Core.Abstractions;
+using DevServer.Core.Domain;
+using DevServer.Core.Modules.EnvironmentManager;
+using DevServer.Core.Modules.ProjectManager;
+using DevServer.Core.Modules.VersionManager;
+using DevServer.Core.Results;
+
+namespace DevServer.Core.Capabilities;
+
+/// <summary>Finds the tools a Project's terminal should offer (CR-58).</summary>
+public sealed class ProjectTools : IProjectTools
+{
+    private readonly IProjectOperations _projects;
+    private readonly IEnvironmentOperations _environments;
+    private readonly IVersionManager _versions;
+    private readonly IPackageIndexSource _packages;
+    private readonly IDeclaredCommandSource _commands;
+
+    public ProjectTools(
+        IProjectOperations projects,
+        IEnvironmentOperations environments,
+        IVersionManager versions,
+        IPackageIndexSource packages,
+        IDeclaredCommandSource commands)
+    {
+        _projects = projects;
+        _environments = environments;
+        _versions = versions;
+        _packages = packages;
+        _commands = commands;
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<ProjectToolset>> ForAsync(ProjectId projectId, CancellationToken cancellationToken = default)
+    {
+        var project = await _projects.GetAsync(projectId, cancellationToken).ConfigureAwait(false);
+
+        if (project.Value is not { } known)
+        {
+            return OperationResult<ProjectToolset>.Failure([.. project.Problems]);
+        }
+
+        var assigned = await _projects.AssignedEnvironmentAsync(projectId, cancellationToken).ConfigureAwait(false);
+        var environment = assigned.Value is { } id
+            ? (await _environments.GetAsync(id, cancellationToken).ConfigureAwait(false)).Value
+            : null;
+
+        var listed = await _packages.ReadAsync(cancellationToken).ConfigureAwait(false);
+        var tools = new List<(int Order, ProjectTool Tool)>();
+
+        foreach (var package in listed.Value ?? [])
+        {
+            var supplied = environment?.Supplies.FirstOrDefault(candidate => candidate.PackageId == package.PackageId);
+
+            // A web server is started, not typed, and its folder holds copies of common tools that
+            // would hide the user's own. A database the Project does not use is somebody else's.
+            if (package.Type == PackageType.WebServer || (package.Type == PackageType.DatabaseServer && supplied is null))
+            {
+                continue;
+            }
+
+            if (await InstalledAsync(package.PackageId, supplied?.Version, cancellationToken).ConfigureAwait(false) is { } record &&
+                _commands.DirectoryOf(record) is { } directory)
+            {
+                // The Environment first. A database brings the most programs, so it comes last.
+                var order = package.Type == PackageType.DatabaseServer ? 2 : supplied is null ? 1 : 0;
+                tools.Add((order, new ProjectTool(package.Name, record.Version, directory)));
+            }
+        }
+
+        return OperationResult<ProjectToolset>.Success(new ProjectToolset
+        {
+            Location = known.Location,
+            Tools = [.. tools.OrderBy(entry => entry.Order).ThenBy(entry => entry.Tool.Name, StringComparer.Ordinal).Select(entry => entry.Tool)],
+        });
+    }
+
+    private async Task<InstallationRecord?> InstalledAsync(PackageId package, string? version, CancellationToken cancellationToken)
+    {
+        var installed = await _versions.InstalledAsync(package, cancellationToken).ConfigureAwait(false);
+
+        if (version is not null)
+        {
+            // Never another version: the terminal would then disagree with the site.
+            return installed.FirstOrDefault(record => string.Equals(record.Version, version, StringComparison.Ordinal));
+        }
+
+        var preferred = await _versions.DefaultVersionAsync(package, cancellationToken).ConfigureAwait(false);
+
+        return installed.FirstOrDefault(record => record.Version == preferred) ?? installed.FirstOrDefault();
+    }
+}

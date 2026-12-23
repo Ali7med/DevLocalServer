@@ -285,6 +285,34 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
+                    <!-- What the project's code runs on. Only here when its environment has one. -->
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DataContext.HasRuntime,
+                                                     RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="{Binding DataContext.RuntimeName, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                   Style="{StaticResource GroupHeading}"/>
+                        <ComboBox ItemsSource="{Binding DataContext.RuntimeVersions,
+                                       RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  SelectedItem="{Binding DataContext.RuntimeVersion,
+                                       RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
+                                  IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  Style="{StaticResource FluentComboBox}"
+                                  HorizontalAlignment="Left"
+                                  Width="{StaticResource Size.FormField}"
+                                  Margin="{StaticResource Space.StackGap}"
+                                  AutomationProperties.Name="{Binding DataContext.RuntimeName,
+                                       RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                    </StackPanel>
+
                     <!-- Project Operations (T-308; `04`). Enabled whenever a Project is
                          selected: a start with an unmet requirement or no Environment is
                          refused with a reason, and a disabled button would say only that
@@ -309,6 +337,11 @@
                                 Margin="{StaticResource Space.InlineGap}"/>
                         <Button Content="{x:Static res:Strings.Projects_OpenSite}"
                                 Command="{Binding DataContext.OpenSiteCommand,
+                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="{StaticResource Space.InlineGap}"/>
+                        <Button Content="{x:Static res:Strings.Projects_OpenTerminal}"
+                                Command="{Binding DataContext.OpenTerminalCommand,
                                     RelativeSource={RelativeSource AncestorType=UserControl}}"
                                 Style="{StaticResource SecondaryButton}"
                                 Margin="{StaticResource Space.InlineGap}"/>

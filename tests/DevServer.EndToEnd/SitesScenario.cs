@@ -78,6 +78,8 @@ internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Repo
         var nginx = await InstallAsync("nginx", cancellationToken, changed: Server(ports[2]));
         var apache = await InstallAsync("apache", cancellationToken, changed: Server(ports[3]));
 
+        await InstallAsync("composer", cancellationToken, hasService: false);
+
         // The shapes of a Laravel and a WordPress project, and a name no address can hold.
         var work = Path.Combine(_paths.DataDirectory, "my projects");
         var shop = Path.Combine(work, "shop");
@@ -141,8 +143,12 @@ internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Repo
         await CheckSlowPageAsync(addresses[shopId], cancellationToken);
         await CheckResolvesAsync(addresses[shopId], cancellationToken);
 
+        await CheckTerminalAsync("Shop's terminal", shopId, newerVersion, cancellationToken);
+        await CheckTerminalAsync("the Arabic project's terminal", arabicId, olderVersion, cancellationToken);
+
         // Another PHP version for one project, and nothing else.
-        await AssignAsync(shopId, nginxOlder, cancellationToken);
+        var moved = await _services.GetRequiredService<IProjectEnvironmentSetup>().UseRuntimeAsync(shopId, olderVersion, cancellationToken);
+        Require(_report.Check("Shop is moved to the older PHP", moved.IsSuccess, moved.Value?.EnvironmentName ?? Describe(moved.Problems)));
         await StartAsync("Shop after changing its PHP version", shopId, cancellationToken);
         await CheckAsync("Shop now runs on the older PHP", addresses[shopId], "shop", olderVersion, cancellationToken);
         await CheckAsync("the Arabic project is unaffected", addresses[arabicId], "arabic", olderVersion, cancellationToken);
@@ -167,6 +173,43 @@ internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Repo
             var stopped = await _control.StopAsync(subject, cancellationToken);
             _report.Check($"stop: {subject.Installation.PackageId.Value} {subject.Installation.Version}", !stopped.IsRunning, $"{stopped.State} {Describe(stopped.Problems)}");
         }
+    }
+
+    /// <summary>What typing <c>php</c> and <c>composer</c> finds in a Project's folder.</summary>
+    private async Task CheckTerminalAsync(string name, ProjectId project, string version, CancellationToken cancellationToken)
+    {
+        var tools = (await _services.GetRequiredService<IProjectTools>().ForAsync(project, cancellationToken)).Value!;
+
+        async Task<string> TypeAsync(string command)
+        {
+            var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"))
+            {
+                Arguments = $"/D /C {command}",
+                WorkingDirectory = tools.Location,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                RedirectStandardInput = true,
+            };
+
+            start.Environment["PATH"] = string.Join(
+                Path.PathSeparator, tools.Tools.Select(tool => tool.Directory).Append(Environment.GetEnvironmentVariable("PATH")));
+
+            using var process = Process.Start(start)!;
+            process.StandardInput.Close();
+            var error = process.StandardError.ReadToEndAsync(cancellationToken);
+            var output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
+            await process.WaitForExitAsync(cancellationToken);
+            return (output + await error).Trim();
+        }
+
+        var php = await TypeAsync("php -r \"echo PHP_VERSION;\"");
+        _report.Check($"{name} runs its own PHP", php == version, php);
+
+        var composer = await TypeAsync("composer --version --no-ansi --no-interaction");
+        _report.Check(
+            $"{name} runs Composer on that PHP",
+            composer.Contains("Composer version", StringComparison.Ordinal) && composer.Contains($"PHP version {version}", StringComparison.Ordinal),
+            composer.ReplaceLineEndings(" "));
     }
 
     public override async Task CleanUpAsync()

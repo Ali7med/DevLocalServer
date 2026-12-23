@@ -4062,6 +4062,39 @@ smallest is taken, because everything in it is started with the Project.
 typed by hand is left alone. When something is missing nothing is created: the screen names it, and
 pressing Start later sets the Project up.
 
+## CR-58 — a terminal with the Project's own tools
+
+Built 2026-12-23, on the owner's instruction (`22`, 1.10).
+
+**Only that window changes.** The terminal starts in the Project's folder with the tools' folders in
+front of the user's search path. The user's own `PATH` is not touched, so two terminals can use two
+PHP versions at once. Composer follows, because it runs on whichever PHP is found first.
+
+**Which tools.** Those of the Project's Environment in the versions it names, then every other
+installed tool in its default version, then the Environment's database. A version that is gone is
+left out, never replaced: the terminal would disagree with the site. Web servers are left out,
+because nobody types them and Apache's folder has copies of common tools.
+
+**Where a tool is** comes from the program its declaration already asks for the version.
+
+**The command prompt, not PowerShell.** Windows blocks PowerShell scripts by default, and there `npm`
+is one. Weakening that setting for the user is not this application's to do. It is opened through
+`start`, which always gives a new window: started directly, it wrote into the window DevServer had
+been started from.
+
+## CR-60 — the PHP version is chosen on the Project
+
+Built 2026-12-23. It completes `22`, 1.3.
+
+**The Environment still holds the version**, so there is one answer to what a Project runs on.
+Environments are shared, so choosing another version never edits one: the Project moves to an
+Environment that differs only in that version, reused when it exists and created when it does not.
+The other Projects stay where they are.
+
+**Only installed versions are listed**, and the choice takes effect at the next start, which restarts
+the web server because the site changed (CR-53). The list belongs to whatever runtime the
+Environment supplies; no code names PHP.
+
 ## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
 
 > **Reopened by the owner 2026-12-22: Apache installs, from Apache Lounge.** The digest is the
@@ -4540,6 +4573,8 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-54** | **New versions come from each Package's own provider.** The owner's instruction. Verified against what the provider publishes at the time; MySQL by its signature. **BUILT 2026-12-23** | No | — |
 | **CR-55** | **Ports 80 and 443, and local HTTPS.** Carries out CR-51. **BUILT 2026-12-23** | No | — |
 | **CR-57** | **A Project is given its Environment from what is installed.** **ANSWERED by the owner 2026-12-23 and built** | No — answered | — |
+| **CR-58** | **A terminal with the Project's own tools.** **BUILT 2026-12-23** on the owner's instruction | No | — |
+| **CR-60** | **The runtime version is chosen on the Project.** **BUILT 2026-12-23** | No | — |
 | **CR-27** | **Whether the Local Cache Repository's directory is relocatable by the user.** CR-6 defines the Local Cache Repository as "the application's own download directory" — singular, and the application's — while the Repository Definitions format carries a per-repository `directory` that a user edits by hand, and `06` puts repository storage implementation out of scope. The two cannot both be taken at face value. If the directory is configurable then "the cache" is not one place: several `LocalCache` definitions may each name a different one, and nothing in the approved documents says which of them a *download* is written into — which the single `IArtifactCache` registration and §12.6's "one type decides the layout" both assume has an answer. If it is not configurable, the field exists only to state where artifacts are kept, and any other value is a configuration error. **Version 1 takes the second reading and reports the first**: a `LocalCache` definition naming any other folder is refused with `repository_definitions.cache_directory_unsupported`, because the previous behaviour — accepting the value and never reading it — was a setting the application honoured silently in the negative (§17.4 rule 1, Rule 12). What is needed is the product decision: may a user relocate the cache, and if so, which of several named directories receives a download. Not blocking: the reporting behaviour is complete and the default configuration is unaffected. | No | new |
 
 ---

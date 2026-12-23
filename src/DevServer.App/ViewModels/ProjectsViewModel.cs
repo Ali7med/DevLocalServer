@@ -47,6 +47,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
     private readonly IEnvironmentOperations _environments;
     private readonly IProjectSites _sites;
     private readonly IProjectEnvironmentSetup _setup;
+    private readonly IProjectTools _tools;
+    private readonly ITerminalService _terminal;
     private readonly IDialogService _dialogs;
     private readonly ILogger<ProjectsViewModel> _log;
 
@@ -55,6 +57,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
         IEnvironmentOperations environments,
         IProjectSites sites,
         IProjectEnvironmentSetup setup,
+        IProjectTools tools,
+        ITerminalService terminal,
         IDialogService dialogs,
         ILogger<ProjectsViewModel> log)
     {
@@ -62,6 +66,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
         _environments = environments;
         _sites = sites;
         _setup = setup;
+        _tools = tools;
+        _terminal = terminal;
         _dialogs = dialogs;
         _log = log;
 
@@ -90,6 +96,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenTerminalCommand))]
     private bool isLoading;
 
     [ObservableProperty]
@@ -105,6 +112,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenTerminalCommand))]
     private bool isBusy;
 
     [ObservableProperty]
@@ -129,10 +137,30 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenTerminalCommand))]
     private ProjectListItem? selected;
 
     /// <summary>The selected Project's configuration values (T-305; `05`).</summary>
     public ObservableCollection<ConfigurationValueItem> ProjectConfigurationValues { get; } = [];
+
+    /// <summary>The installed versions the selected Project's code could run on (CR-60).</summary>
+    public ObservableCollection<string> RuntimeVersions { get; } = [];
+
+    /// <summary>What those are versions of, or empty when the Project runs no code.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRuntime))]
+    private string runtimeName = string.Empty;
+
+    public bool HasRuntime => RuntimeName.Length > 0;
+
+    /// <summary>The version in use. Choosing another moves the Project to it.</summary>
+    [ObservableProperty]
+    private string? runtimeVersion;
+
+    private int _runtimeGeneration;
+
+    /// <summary>What the Project is on, so that filling the list in is not mistaken for a choice.</summary>
+    private string? _currentRuntimeVersion;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddProjectConfigurationValueCommand))]
@@ -266,7 +294,83 @@ public sealed partial class ProjectsViewModel : ObservableObject
     /// fixed keys, so nothing about it is needed until a Project is actually open, the same
     /// reasoning <see cref="IProjectOperations.GetConfigurationAsync"/> itself documents.
     /// </remarks>
-    partial void OnSelectedChanged(ProjectListItem? value) => _ = LoadProjectConfigurationAsync(value?.Id);
+    partial void OnSelectedChanged(ProjectListItem? value)
+    {
+        _ = LoadProjectConfigurationAsync(value?.Id);
+        _ = LoadRuntimeAsync(value?.Id);
+    }
+
+    private async Task LoadRuntimeAsync(ProjectId? projectId)
+    {
+        var generation = ++_runtimeGeneration;
+        ProjectRuntime? runtime = null;
+
+        try
+        {
+            runtime = projectId is { } id ? await _setup.RuntimeAsync(id).ConfigureAwait(true) : null;
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "The runtime of {Project} could not be read", projectId?.Value);
+        }
+
+        if (generation != _runtimeGeneration)
+        {
+            return;
+        }
+
+        _currentRuntimeVersion = null;
+        RuntimeVersions.Clear();
+
+        foreach (var version in runtime?.Installed ?? [])
+        {
+            RuntimeVersions.Add(version);
+        }
+
+        _currentRuntimeVersion = runtime?.Version;
+        RuntimeVersion = _currentRuntimeVersion;
+        RuntimeName = runtime?.Name ?? string.Empty;
+    }
+
+    partial void OnRuntimeVersionChanged(string? value)
+    {
+        if (value is not null && _currentRuntimeVersion is not null && value != _currentRuntimeVersion && Selected is { } project)
+        {
+            _ = UseRuntimeAsync(project, value);
+        }
+    }
+
+    private async Task UseRuntimeAsync(ProjectListItem project, string version)
+    {
+        var name = RuntimeName;
+        OperationResult<ProjectEnvironmentOutcome>? result = null;
+        IsBusy = true;
+
+        try
+        {
+            result = await _setup.UseRuntimeAsync(project.Id, version).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "{Project} could not be moved to {Version}", project.Id.Value, version);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        // Read again whatever happened, so that the list shows the version really in use.
+        await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+
+        if (result is { IsSuccess: true })
+        {
+            NoticeMessage = Strings.Format(nameof(Strings.Projects_RuntimeChanged), project.Name, name, version);
+        }
+        else
+        {
+            StatusMessage = result is null ? Strings.Projects_AssignFailed : OperationText.Describe(result, Strings.Projects_AssignFailed);
+        }
+    }
 
     private async Task LoadProjectConfigurationAsync(ProjectId? projectId)
     {
@@ -576,6 +680,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
             project.Address = (await _sites.AddressesAsync(cancellationToken).ConfigureAwait(true))
                 .GetValueOrDefault(project.Id);
             OpenSiteCommand.NotifyCanExecuteChanged();
+            await LoadRuntimeAsync(project.Id).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
         {
@@ -709,6 +814,29 @@ public sealed partial class ProjectsViewModel : ObservableObject
         if (Selected?.Address is { } address)
         {
             _dialogs.OpenPage(address);
+        }
+    }
+
+    /// <summary>Opens a terminal in the Project's folder, with the Project's own tools (CR-58).</summary>
+    [RelayCommand(CanExecute = nameof(CanActOnSelected))]
+    private async Task OpenTerminalAsync()
+    {
+        if (Selected is not { } project)
+        {
+            return;
+        }
+
+        StatusMessage = string.Empty;
+
+        var tools = await _tools.ForAsync(project.Id).ConfigureAwait(true);
+
+        if (tools.Value is not { } toolset)
+        {
+            StatusMessage = OperationText.Describe(tools, Strings.Projects_TerminalFailed);
+        }
+        else if (!_terminal.Open(toolset))
+        {
+            StatusMessage = Strings.Projects_TerminalFailed;
         }
     }
 
