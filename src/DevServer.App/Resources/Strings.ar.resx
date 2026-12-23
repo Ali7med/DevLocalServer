@@ -2408,4 +2408,142 @@
   <data name="NewProject_Stage_Finishing" xml:space="preserve">
     <value>جارٍ إعداده…</value>
   </data>
+  <data name="Nav_Databases" xml:space="preserve">
+    <value>قواعد البيانات</value>
+  </data>
+  <data name="Databases_Description" xml:space="preserve">
+    <value>كل قواعد البيانات الموجودة على خوادمك، مع نسخ احتياطية يمكنك الرجوع إليها.</value>
+  </data>
+  <data name="Databases_Schedule_Heading" xml:space="preserve">
+    <value>النسخ الاحتياطي التلقائي</value>
+  </data>
+  <data name="Databases_Schedule_Daily" xml:space="preserve">
+    <value>كل يوم</value>
+  </data>
+  <data name="Databases_Schedule_Weekly" xml:space="preserve">
+    <value>كل أسبوع</value>
+  </data>
+  <data name="Databases_Schedule_Off" xml:space="preserve">
+    <value>متوقف</value>
+  </data>
+  <data name="Databases_Schedule_Help" xml:space="preserve">
+    <value>تُنشأ عندما يكون DevServer مفتوحاً وخادم قواعد البيانات يعمل.</value>
+  </data>
+  <data name="Databases_Kept" xml:space="preserve">
+    <value>عدد النسخ التلقائية المحفوظة لكل قاعدة بيانات</value>
+  </data>
+  <data name="Databases_Folder" xml:space="preserve">
+    <value>مكان حفظ النسخ</value>
+  </data>
+  <data name="Databases_Folder_Change" xml:space="preserve">
+    <value>تغيير المجلد</value>
+  </data>
+  <data name="Databases_Folder_Title" xml:space="preserve">
+    <value>اختر مكان حفظ النسخ الاحتياطية</value>
+  </data>
+  <data name="Databases_FolderEmpty" xml:space="preserve">
+    <value>لا توجد نسخ بعد، لذلك لم يُنشأ المجلد.</value>
+  </data>
+  <data name="Databases_Empty" xml:space="preserve">
+    <value>لا يوجد خادم قواعد بيانات مثبّت. ثبّت MySQL أو MariaDB أو PostgreSQL من صفحة الحزم.</value>
+  </data>
+  <data name="Databases_Running" xml:space="preserve">
+    <value>يعمل</value>
+  </data>
+  <data name="Databases_Stopped" xml:space="preserve">
+    <value>متوقف</value>
+  </data>
+  <data name="Databases_StartToSee" xml:space="preserve">
+    <value>شغّله لرؤية قواعد بياناته.</value>
+  </data>
+  <data name="Databases_None" xml:space="preserve">
+    <value>لا توجد قواعد بيانات بعد.</value>
+  </data>
+  <data name="Databases_NoBackup" xml:space="preserve">
+    <value>لا توجد نسخة بعد</value>
+  </data>
+  <data name="Databases_LastBackup" xml:space="preserve">
+    <value>آخر نسخة: {0}</value>
+  </data>
+  <data name="Databases_Today" xml:space="preserve">
+    <value>اليوم الساعة {0}</value>
+  </data>
+  <data name="Databases_Yesterday" xml:space="preserve">
+    <value>أمس الساعة {0}</value>
+  </data>
+  <data name="Databases_Gone" xml:space="preserve">
+    <value>لم تعد موجودة على الخادم. استرجاع نسخة يعيدها.</value>
+  </data>
+  <data name="Databases_Backups" xml:space="preserve">
+    <value>النسخ: {0}</value>
+  </data>
+  <data name="Databases_BackUp" xml:space="preserve">
+    <value>نسخ الآن</value>
+  </data>
+  <data name="Databases_Restore" xml:space="preserve">
+    <value>استرجاع</value>
+  </data>
+  <data name="Databases_Delete" xml:space="preserve">
+    <value>حذف</value>
+  </data>
+  <data name="Databases_Reason_Asked" xml:space="preserve">
+    <value>بطلب منك</value>
+  </data>
+  <data name="Databases_Reason_Scheduled" xml:space="preserve">
+    <value>تلقائية</value>
+  </data>
+  <data name="Databases_Reason_BeforeRestore" xml:space="preserve">
+    <value>قبل استرجاع</value>
+  </data>
+  <data name="Databases_Starting" xml:space="preserve">
+    <value>جارٍ تشغيل {0}…</value>
+  </data>
+  <data name="Databases_StartFailed" xml:space="preserve">
+    <value>لم يعمل خادم قواعد البيانات.</value>
+  </data>
+  <data name="Databases_BackingUp" xml:space="preserve">
+    <value>جارٍ نسخ {0}…</value>
+  </data>
+  <data name="Databases_BackupDone" xml:space="preserve">
+    <value>تم النسخ.</value>
+  </data>
+  <data name="Databases_BackupFailed" xml:space="preserve">
+    <value>تعذّر إنشاء النسخة.</value>
+  </data>
+  <data name="Databases_Restoring" xml:space="preserve">
+    <value>جارٍ استرجاع {0}. يرجى الانتظار…</value>
+  </data>
+  <data name="Databases_RestoreDone" xml:space="preserve">
+    <value>تم الاسترجاع إلى {0}.</value>
+  </data>
+  <data name="Databases_RestoreFailed" xml:space="preserve">
+    <value>تعذّر استرجاع النسخة.</value>
+  </data>
+  <data name="Databases_Restore_Title" xml:space="preserve">
+    <value>هل تريد استرجاع هذه النسخة؟</value>
+  </data>
+  <data name="Databases_Restore_Message" xml:space="preserve">
+    <value>سيُستبدل كل ما في {0} بالنسخة المأخوذة في {1}. ويُنسخ الموجود الآن أولاً.</value>
+  </data>
+  <data name="Databases_Delete_Title" xml:space="preserve">
+    <value>هل تريد حذف هذه النسخة؟</value>
+  </data>
+  <data name="Databases_Delete_Message" xml:space="preserve">
+    <value>ستُحذف نسخة {0} المأخوذة في {1} نهائياً.</value>
+  </data>
+  <data name="Databases_DeleteFailed" xml:space="preserve">
+    <value>تعذّر حذف النسخة.</value>
+  </data>
+  <data name="Databases_LoadFailed" xml:space="preserve">
+    <value>تعذّرت قراءة قواعد البيانات. السبب موجود في سجل DevServer.</value>
+  </data>
+  <data name="Problem_DatabaseRestoreUndone" xml:space="preserve">
+    <value>تعذّر استرجاع النسخة، فأُعيدت قاعدة البيانات كما كانت. السبب موجود في سجل DevServer.</value>
+  </data>
+  <data name="Problem_DatabaseRestoreIncomplete" xml:space="preserve">
+    <value>فشل الاسترجاع وقاعدة البيانات غير مكتملة. محتواها السابق محفوظ في النسخة المعلّمة «قبل استرجاع».</value>
+  </data>
+  <data name="Problem_DatabaseBackupNotDeleted" xml:space="preserve">
+    <value>تعذّر حذف ملف النسخة.</value>
+  </data>
 </root>

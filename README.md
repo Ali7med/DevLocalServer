@@ -24,6 +24,7 @@ In **English and Arabic**, with full right-to-left layout.
 | Diagnose | Port conflicts, damaged installations, unreadable configuration, stopped services. Two of these can be repaired from the screen |
 | Update | When a newer version is published, a button appears; one click installs it |
 | Manage databases | On Services, choose a database and press Open: Adminer for PostgreSQL, MySQL and MariaDB, phpMyAdmin for the last two |
+| Back up databases | Every database once a day, the last seven kept, and restored from the Databases page. A restore keeps what it replaces |
 | Test mail | Mailpit catches what your sites send and shows it in the browser. PHP's `mail()` goes there by itself, and nothing reaches a real inbox |
 | Set up PHP | A switch for every extension, and one for Xdebug, which is downloaded when you turn it on |
 | Read logs | Errors, requests and starts of every server on one page, with search. New lines appear by themselves |

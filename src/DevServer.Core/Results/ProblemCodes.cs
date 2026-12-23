@@ -1917,6 +1917,14 @@ public static class ProblemCodes
     /// <summary>The file could not be read, or is damaged.</summary>
     public const string DatabaseFileUnreadable = "database.file_unreadable";
 
+    /// <summary>A restore failed, and the database is what it was before.</summary>
+    public const string DatabaseRestoreUndone = "database.restore_undone";
+
+    /// <summary>A restore failed, and what was there could not be put back. The detail is the backup that holds it.</summary>
+    public const string DatabaseRestoreIncomplete = "database.restore_incomplete";
+
+    public const string DatabaseBackupNotDeleted = "database.backup_not_deleted";
+
     /// <summary>A declaration names a log outside the installation and its data.</summary>
     public const string DeclarationLogInvalid = "declaration.log_invalid";
 

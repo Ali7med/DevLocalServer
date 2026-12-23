@@ -1,7 +1,7 @@
 namespace DevServer.EndToEnd;
 
 /// <summary>What the command line asked for.</summary>
-internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects)
+internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases)
 {
     public const string Usage =
         """
@@ -16,6 +16,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
                          servers, instead of the usual run.
           --new <db>     Make a new Laravel and a new WordPress project instead, with their
                          databases in mysql, mariadb or postgresql.
+          --databases    Back up and restore a database of each server instead.
         """;
 
     /// <summary>Reads the arguments, or returns null and says what is wrong with them.</summary>
@@ -26,6 +27,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
         var keep = false;
         var sites = false;
         string? newProjects = null;
+        var databases = false;
         error = string.Empty;
 
         for (var index = 0; index < args.Length; index++)
@@ -43,6 +45,10 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
                 case "--root" or "--cache" or "--new" when index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal):
                     error = $"{args[index]} needs a value.";
                     return null;
+
+                case "--databases":
+                    databases = true;
+                    break;
 
                 case "--new":
                     newProjects = args[++index];
@@ -71,7 +77,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
             return null;
         }
 
-        return new RunOptions(root, cache, keep, sites, newProjects);
+        return new RunOptions(root, cache, keep, sites, newProjects, databases);
     }
 
     private static bool IsInside(string path, string folder)

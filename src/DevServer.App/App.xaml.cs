@@ -388,6 +388,9 @@ public partial class App : Application
         // area nobody may even have is not an application that failed to start.
         _services.GetRequiredService<ITrayIconService>().Start();
 
+        // CR-66. Backups that are due, now and then.
+        _services.GetRequiredService<IBackupScheduler>().Start();
+
         // Stage 12 — deferred load. Nothing to load yet: registered Projects and installed
         // Packages arrive in Phases 2 and 3.
         log.LogInformation("DevServer started");

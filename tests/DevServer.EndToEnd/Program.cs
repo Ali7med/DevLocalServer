@@ -53,6 +53,7 @@ try
     await using Scenario run = options switch
     {
         { NewProjects: { } database } => new NewProjectScenario(paths, processes, report, database),
+        { Databases: true } => new DatabasesScenario(paths, processes, report),
         { Sites: true } => new SitesScenario(paths, processes, report),
         _ => new Scenario(paths, processes, report),
     };

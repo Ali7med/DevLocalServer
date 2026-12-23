@@ -2491,4 +2491,142 @@
   <data name="NewProject_Stage_Finishing" xml:space="preserve">
     <value>Setting it up…</value>
   </data>
+  <data name="Nav_Databases" xml:space="preserve">
+    <value>Databases</value>
+  </data>
+  <data name="Databases_Description" xml:space="preserve">
+    <value>Every database on your database servers, with a backup you can go back to.</value>
+  </data>
+  <data name="Databases_Schedule_Heading" xml:space="preserve">
+    <value>Automatic backups</value>
+  </data>
+  <data name="Databases_Schedule_Daily" xml:space="preserve">
+    <value>Every day</value>
+  </data>
+  <data name="Databases_Schedule_Weekly" xml:space="preserve">
+    <value>Every week</value>
+  </data>
+  <data name="Databases_Schedule_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Databases_Schedule_Help" xml:space="preserve">
+    <value>Made while DevServer is open and the database server is running.</value>
+  </data>
+  <data name="Databases_Kept" xml:space="preserve">
+    <value>Automatic backups to keep of each database</value>
+  </data>
+  <data name="Databases_Folder" xml:space="preserve">
+    <value>Backups are kept in</value>
+  </data>
+  <data name="Databases_Folder_Change" xml:space="preserve">
+    <value>Change folder</value>
+  </data>
+  <data name="Databases_Folder_Title" xml:space="preserve">
+    <value>Choose where backups are kept</value>
+  </data>
+  <data name="Databases_FolderEmpty" xml:space="preserve">
+    <value>There are no backups yet, so the folder does not exist.</value>
+  </data>
+  <data name="Databases_Empty" xml:space="preserve">
+    <value>No database server is installed. Install MySQL, MariaDB or PostgreSQL from Packages.</value>
+  </data>
+  <data name="Databases_Running" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="Databases_Stopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="Databases_StartToSee" xml:space="preserve">
+    <value>Start it to see its databases.</value>
+  </data>
+  <data name="Databases_None" xml:space="preserve">
+    <value>No databases yet.</value>
+  </data>
+  <data name="Databases_NoBackup" xml:space="preserve">
+    <value>No backup yet</value>
+  </data>
+  <data name="Databases_LastBackup" xml:space="preserve">
+    <value>Last backup: {0}</value>
+  </data>
+  <data name="Databases_Today" xml:space="preserve">
+    <value>today at {0}</value>
+  </data>
+  <data name="Databases_Yesterday" xml:space="preserve">
+    <value>yesterday at {0}</value>
+  </data>
+  <data name="Databases_Gone" xml:space="preserve">
+    <value>No longer on the server. Restoring a backup brings it back.</value>
+  </data>
+  <data name="Databases_Backups" xml:space="preserve">
+    <value>Backups: {0}</value>
+  </data>
+  <data name="Databases_BackUp" xml:space="preserve">
+    <value>Back up now</value>
+  </data>
+  <data name="Databases_Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="Databases_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Databases_Reason_Asked" xml:space="preserve">
+    <value>Made by you</value>
+  </data>
+  <data name="Databases_Reason_Scheduled" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="Databases_Reason_BeforeRestore" xml:space="preserve">
+    <value>Before a restore</value>
+  </data>
+  <data name="Databases_Starting" xml:space="preserve">
+    <value>Starting {0}…</value>
+  </data>
+  <data name="Databases_StartFailed" xml:space="preserve">
+    <value>The database server did not start.</value>
+  </data>
+  <data name="Databases_BackingUp" xml:space="preserve">
+    <value>Backing up {0}…</value>
+  </data>
+  <data name="Databases_BackupDone" xml:space="preserve">
+    <value>Backed up.</value>
+  </data>
+  <data name="Databases_BackupFailed" xml:space="preserve">
+    <value>The backup could not be made.</value>
+  </data>
+  <data name="Databases_Restoring" xml:space="preserve">
+    <value>Restoring {0}. Please wait…</value>
+  </data>
+  <data name="Databases_RestoreDone" xml:space="preserve">
+    <value>Restored to {0}.</value>
+  </data>
+  <data name="Databases_RestoreFailed" xml:space="preserve">
+    <value>The backup could not be restored.</value>
+  </data>
+  <data name="Databases_Restore_Title" xml:space="preserve">
+    <value>Restore this backup?</value>
+  </data>
+  <data name="Databases_Restore_Message" xml:space="preserve">
+    <value>Everything in {0} is replaced with the backup from {1}. What is there now is backed up first.</value>
+  </data>
+  <data name="Databases_Delete_Title" xml:space="preserve">
+    <value>Delete this backup?</value>
+  </data>
+  <data name="Databases_Delete_Message" xml:space="preserve">
+    <value>The backup of {0} from {1} is deleted for good.</value>
+  </data>
+  <data name="Databases_DeleteFailed" xml:space="preserve">
+    <value>The backup could not be deleted.</value>
+  </data>
+  <data name="Databases_LoadFailed" xml:space="preserve">
+    <value>The databases could not be read. The reason is in the DevServer log.</value>
+  </data>
+  <data name="Problem_DatabaseRestoreUndone" xml:space="preserve">
+    <value>The backup could not be restored, so the database was put back as it was. The reason is in the DevServer log.</value>
+  </data>
+  <data name="Problem_DatabaseRestoreIncomplete" xml:space="preserve">
+    <value>The restore failed and the database is incomplete. What was in it is safe in the backup marked "Before a restore".</value>
+  </data>
+  <data name="Problem_DatabaseBackupNotDeleted" xml:space="preserve">
+    <value>The backup file could not be deleted.</value>
+  </data>
 </root>

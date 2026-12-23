@@ -71,6 +71,12 @@ internal sealed class FakeDatabases : IDatabases
         return Task.FromResult(OperationResult<string>.Success(name));
     }
 
+    public Task<OperationResult> MakeAsync(DatabaseServer server, string database, CancellationToken cancellationToken = default)
+    {
+        Content[Key(server)].Add(database);
+        return Task.FromResult(Done($"make {database}"));
+    }
+
     public Task<OperationResult> RemoveAsync(DatabaseServer server, string database, CancellationToken cancellationToken = default)
     {
         Content[Key(server)].Remove(database);

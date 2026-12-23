@@ -4231,6 +4231,31 @@ user's website and not a program DevServer runs. *Decided for the owner while aw
 as the account of a fresh installation, which has no password. A server the user gave one is refused, and
 says so. A name reaches the programs only in letters none of them can misread.
 
+## CR-66 — Databases are backed up on a schedule and restored
+
+Built 2026-12-23, on the owner's instruction (`22`, 2.4).
+
+**Every day by default, and the last seven are kept.** A backup nobody turned on is the one that is
+missing. The user can choose weekly or off, another number and another folder. *Chosen for the owner while
+away; to be confirmed.*
+
+**It happens while the application is open and the server runs.** A task in Windows would need another
+program that runs without the user seeing it. A server that is stopped has not changed since its last
+backup, and one that is due is made within minutes of starting.
+
+**A restore cannot lose what is there.** The backup is read to its end first, so a damaged one changes
+nothing. Then the present database is backed up, replaced, and put back if the server refuses the text.
+From the moment it is replaced it is finished, whatever is pressed.
+
+**Only automatic backups are deleted by themselves.** One the user asked for stays until the user deletes
+it. The five last ones made before a restore are kept.
+
+**The path of a backup says everything about it**: server, version, database, time and reason. There is no
+list to lose, and a folder copied to another computer is complete. A backup of a version that is gone is
+shown under the version that replaced it.
+
+**A server whose account was given a password is not backed up**, and says so on its page.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -4772,6 +4797,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-60** | **The runtime version is chosen on the Project.** **BUILT 2026-12-23** | No | — |
 | **CR-61** | **A service is controlled on its own row, on Home too.** **ANSWERED by the owner 2026-12-23 and built** | No — answered | — |
 | **CR-65** | **A new Laravel or WordPress project in one step.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-66** | **Databases are backed up on a schedule and restored.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

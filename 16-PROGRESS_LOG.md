@@ -4447,3 +4447,18 @@ It is now part of the end-to-end run (`--new`).
 **Laravel takes about two minutes here.** It took five; most of that was Windows' virus scanner.
 
 **Not proven:** the form in the application's own window.
+
+---
+
+# 2026-12-23 — databases have backups
+
+**Decision:** CR-66 · **Suite:** 2105/2105, 0 warnings · **Roadmap:** `22`, 2.4
+
+**Proven on real servers**, MySQL 8.4, MariaDB 11.8 and PostgreSQL 19, each with 25,000 rows and with
+Arabic, quotes and an emoji: every row and letter came back. A backup cut in half was refused and changed
+nothing. One the server could not read was undone. A database that had been removed came back. The
+schedule made what was missing, once. It is now part of the end-to-end run (`--databases`, 40 checks).
+
+**CR-65 on MySQL too:** a new Laravel and a new WordPress project, 32 checks.
+
+**Not proven:** the page in the application's own window, and a schedule left alone for days.

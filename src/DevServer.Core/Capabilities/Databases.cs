@@ -119,6 +119,17 @@ public sealed class Databases : IDatabases
     }
 
     /// <inheritdoc />
+    public Task<OperationResult> MakeAsync(
+        DatabaseServer server,
+        string database,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+
+        return RunAsync(server, server.Declared.Create, database, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<OperationResult> RemoveAsync(
         DatabaseServer server,
         string database,

@@ -136,6 +136,7 @@ public sealed class CompositionTests
     [InlineData(typeof(IProjectEnvironmentSetup))]
     [InlineData(typeof(IProjectTools))]
     [InlineData(typeof(IDatabases))]
+    [InlineData(typeof(IDatabaseBackups))]
     [InlineData(typeof(IProjectCreator))]
     [InlineData(typeof(IProjectSettings))]
     public void The_capabilities_that_belong_to_no_module_resolve_too(Type contract)

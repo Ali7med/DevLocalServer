@@ -785,35 +785,7 @@ public sealed partial class HomeViewModel : ObservableObject
     /// a number. The unit travels in the resource string with it, so the two never end up on
     /// opposite sides of a bidirectional run.
     /// </remarks>
-    private static string SizeText(long bytes)
-    {
-        const long Kilobyte = 1024;
-        const long Megabyte = Kilobyte * 1024;
-        const long Gigabyte = Megabyte * 1024;
-
-        if (bytes >= Gigabyte)
-        {
-            return Strings.Format(
-                nameof(Strings.Home_Storage_Gigabytes),
-                Math.Round((double)bytes / Gigabyte, 1));
-        }
-
-        if (bytes >= Megabyte)
-        {
-            return Strings.Format(
-                nameof(Strings.Home_Storage_Megabytes),
-                Math.Round((double)bytes / Megabyte, 1));
-        }
-
-        if (bytes >= Kilobyte)
-        {
-            return Strings.Format(
-                nameof(Strings.Home_Storage_Kilobytes),
-                Math.Round((double)bytes / Kilobyte, 1));
-        }
-
-        return Strings.Format(nameof(Strings.Home_Storage_Bytes), bytes);
-    }
+    private static string SizeText(long bytes) => Presentation.SizeText.Of(bytes);
 
     /// <summary>
     /// Asks what shadows each installed Package, all at once and off the dispatcher.

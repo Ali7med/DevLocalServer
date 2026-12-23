@@ -66,6 +66,15 @@ public sealed record ApplicationSettings
     /// <summary>Where the last new Project was made, or null to suggest the usual place (CR-65).</summary>
     public string? ProjectsFolder { get; init; }
 
+    /// <summary>How often databases are backed up by themselves (CR-66).</summary>
+    public BackupSchedule BackupSchedule { get; init; } = BackupSchedule.Daily;
+
+    /// <summary>How many scheduled backups of each database are kept.</summary>
+    public int BackupsKept { get; init; } = 7;
+
+    /// <summary>Where backups go, or null for this application's own data folder.</summary>
+    public string? BackupFolder { get; init; }
+
     /// <summary>The settings schema version this build writes.</summary>
     public const int CurrentSettingsVersion = 1;
 
@@ -94,6 +103,9 @@ public sealed record ApplicationSettings
         Theme == other.Theme &&
         DownloadLocation == other.DownloadLocation &&
         ProjectsFolder == other.ProjectsFolder &&
+        BackupSchedule == other.BackupSchedule &&
+        BackupsKept == other.BackupsKept &&
+        BackupFolder == other.BackupFolder &&
         VisiblePackages.SequenceEqual(other.VisiblePackages, StringComparer.Ordinal);
 
     public override int GetHashCode()
@@ -105,6 +117,9 @@ public sealed record ApplicationSettings
         hash.Add(Theme);
         hash.Add(DownloadLocation);
         hash.Add(ProjectsFolder);
+        hash.Add(BackupSchedule);
+        hash.Add(BackupsKept);
+        hash.Add(BackupFolder);
 
         foreach (var package in VisiblePackages)
         {

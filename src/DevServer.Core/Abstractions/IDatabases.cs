@@ -21,6 +21,9 @@ public interface IDatabases
     /// </summary>
     Task<OperationResult<string>> CreateAsync(DatabaseServer server, string wanted, CancellationToken cancellationToken = default);
 
+    /// <summary>Makes an empty database of exactly this name.</summary>
+    Task<OperationResult> MakeAsync(DatabaseServer server, string database, CancellationToken cancellationToken = default);
+
     /// <summary>Removes one. For what this application made itself, or has saved first.</summary>
     Task<OperationResult> RemoveAsync(DatabaseServer server, string database, CancellationToken cancellationToken = default);
 

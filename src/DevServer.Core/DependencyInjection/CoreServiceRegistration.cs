@@ -151,6 +151,9 @@ public static class CoreServiceRegistration
         // CR-65. The databases inside the installed servers.
         services.TryAddSingleton<IDatabases, Databases>();
         services.TryAddSingleton<IProjectSettings, ProjectSettings>();
+
+        // CR-66. Copies of them, made on request and on a schedule.
+        services.TryAddSingleton<IDatabaseBackups, DatabaseBackups>();
         services.TryAddSingleton<IProjectCreator, ProjectCreator>();
 
         // CR-59. Where an installed runtime answers, for the Package that hands it work.

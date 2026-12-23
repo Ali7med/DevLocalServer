@@ -48,6 +48,7 @@ public static class PresentationServiceRegistration
         // singletons — TrayIconService starts and stops the watcher itself, so there is
         // exactly one poll loop no matter how many places resolve either interface.
         services.TryAddSingleton<IServiceHealthWatcher, ServiceHealthWatcher>();
+        services.TryAddSingleton<IBackupScheduler, BackupScheduler>();
         services.TryAddSingleton<ITrayIconService, TrayIconService>();
 
         // Per view. The shell is resolved again whenever the language changes and the
@@ -87,6 +88,7 @@ public static class PresentationServiceRegistration
         // singleton would make stale the instant anything else on the machine changed.
         services.TryAddTransient<DiagnosticsViewModel>();
         services.TryAddTransient<LogsViewModel>();
+        services.TryAddTransient<DatabasesViewModel>();
 
         services.TryAddTransient<SettingsViewModel>();
         services.TryAddTransient<ShellWindow>();

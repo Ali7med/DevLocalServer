@@ -39,6 +39,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             // CR-16 — so its position costs no more than the read it performs.
             new NavigationItem(Strings.Nav_Services, typeof(ServicesViewModel)),
 
+            // A database is inside a service, and is what the user means by "my data" (CR-66).
+            new NavigationItem(Strings.Nav_Databases, typeof(DatabasesViewModel)),
+
             // Environments before Projects: a Project's Environment picker reads what is
             // already defined, so a user who follows the rail top to bottom has something
             // to assign before the screen that asks them to.
