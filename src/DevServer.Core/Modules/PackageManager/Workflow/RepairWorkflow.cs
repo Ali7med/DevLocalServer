@@ -315,7 +315,7 @@ internal sealed class RepairWorkflow
 
                 if (!retrieved.IsSuccess || retrieved.Value is null)
                 {
-                    return OperationResult<IReadOnlyList<ResolvedStep>>.Failure([.. retrieved.Problems]);
+                    return retrieved.IsCancelled ? OperationResult<IReadOnlyList<ResolvedStep>>.Cancelled() : OperationResult<IReadOnlyList<ResolvedStep>>.Failure([.. retrieved.Problems]);
                 }
 
                 artifactPath = retrieved.Value.LocalPath;
@@ -327,7 +327,7 @@ internal sealed class RepairWorkflow
 
             if (additions.Value is not { } additionPaths)
             {
-                return OperationResult<IReadOnlyList<ResolvedStep>>.Failure([.. additions.Problems]);
+                return additions.IsCancelled ? OperationResult<IReadOnlyList<ResolvedStep>>.Cancelled() : OperationResult<IReadOnlyList<ResolvedStep>>.Failure([.. additions.Problems]);
             }
 
             var resolved = _resolver.Resolve(

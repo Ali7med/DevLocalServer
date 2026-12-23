@@ -47,6 +47,9 @@ internal sealed class FakeArtifactSource : IArtifactSource
     /// </remarks>
     public bool ServesFromCache { get; init; }
 
+    /// <summary>Whether the user stops every retrieval, without the caller's token.</summary>
+    public bool IsStopped { get; init; }
+
     /// <summary>Where the artifacts this source reports are said to live.</summary>
     /// <remarks>
     /// Defaults under the system temporary directory. No machine-specific path is written
@@ -80,7 +83,7 @@ internal sealed class FakeArtifactSource : IArtifactSource
 
         _requests.Add(request);
 
-        if (cancellationToken.IsCancellationRequested)
+        if (IsStopped || cancellationToken.IsCancellationRequested)
         {
             return Task.FromResult(OperationResult<RetrievedArtifact>.Cancelled());
         }

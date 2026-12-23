@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.Repository;
@@ -206,6 +207,61 @@ public sealed class ArtifactCacheTests
         Assert.True(await cache.ContainsAsync(Tool, Version, Location));
     }
 
+    [Fact]
+    public async Task A_download_is_shown_while_it_runs_and_a_file_from_the_cache_is_none()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var downloads = new Downloads();
+        var seen = new List<DownloadState>();
+        var changes = 0;
+        downloads.Changed += (_, _) => changes++;
+        var source = CreateSource(paths, new StubHandler(Content), downloads);
+
+        // Reported from inside the transfer.
+        await source.RetrieveAsync(Request(), new Now(() => seen.AddRange(downloads.Current)));
+
+        Assert.Equal((Tool, Version, new Uri(Location)), (seen[0].Subject.Package!.Value, seen[0].Subject.Version, seen[0].Address));
+        Assert.Equal((Content.Length, false), (seen[0].BytesReceived, seen[0].IsChecking));
+        Assert.True(seen[^1].IsChecking);
+        Assert.Empty(downloads.Current);
+        Assert.Equal(2, changes);
+
+        Assert.True((await source.RetrieveAsync(Request())).Value!.FromCache);
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
+    public async Task A_download_stopped_on_its_page_is_no_failure_and_leaves_nothing()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var downloads = new Downloads();
+        var source = CreateSource(paths, new Waiting(() => downloads.Stop(downloads.Current[0].Id)), downloads);
+
+        var result = await source.RetrieveAsync(Request());
+
+        Assert.True(result.IsCancelled);
+        Assert.Empty(downloads.Current);
+        Assert.False(await new FileArtifactCache(paths).ContainsAsync(Tool, Version, Location));
+    }
+
+    /// <summary>A server that does not answer.</summary>
+    private sealed class Waiting(Action asked) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            asked();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            throw new InvalidOperationException();
+        }
+    }
+
+    private sealed class Now(Action report) : IProgress<RetrievalProgress>
+    {
+        public void Report(RetrievalProgress value) => report();
+    }
+
     /// <summary>The bytes these tests treat as the vendor's file.</summary>
     private static byte[] Content { get; } = Encoding.UTF8.GetBytes("the vendor's archive");
 
@@ -225,8 +281,8 @@ public sealed class ArtifactCacheTests
     };
 
     /// <summary>A source over a stub transport and an index that expects <see cref="Content"/>.</summary>
-    private static HttpArtifactSource CreateSource(IAppPaths paths, StubHandler handler) =>
-        new(new HttpClient(handler), new StubIntegrityIndex(), paths, NullLogger<HttpArtifactSource>.Instance);
+    private static HttpArtifactSource CreateSource(IAppPaths paths, HttpMessageHandler handler, IDownloads? downloads = null) =>
+        new(new HttpClient(handler), new StubIntegrityIndex(), paths, NullLogger<HttpArtifactSource>.Instance, downloads: downloads);
 
     /// <summary>The digest the index records for these bytes.</summary>
     private static string Sha256Hex(byte[] content) =>

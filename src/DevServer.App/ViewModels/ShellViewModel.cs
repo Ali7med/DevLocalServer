@@ -34,6 +34,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             new NavigationItem(Strings.Nav_Home, typeof(HomeViewModel)),
             new NavigationItem(Strings.Nav_Packages, typeof(PackagesViewModel)),
 
+            // Beside Packages, where most of them begin (CR-85).
+            new NavigationItem(Strings.Nav_Downloads, typeof(DownloadsViewModel)),
+
             // After Packages, because a service belongs to something installed and reading
             // the rail in order is how a user finds out. Navigating here starts nothing —
             // CR-16 — so its position costs no more than the read it performs.

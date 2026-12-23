@@ -8,6 +8,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.Paths;
 using Microsoft.Extensions.Logging;
@@ -34,6 +35,7 @@ public sealed class GitHubApplicationUpdater : IApplicationUpdater
     private static readonly TimeSpan StallLimit = TimeSpan.FromSeconds(60);
 
     private readonly HttpClient _http;
+    private readonly IDownloads _downloads;
     private readonly ILogger<GitHubApplicationUpdater> _log;
     private readonly string _directory;
     private readonly ApplicationUpdateSource _source;
@@ -42,11 +44,13 @@ public sealed class GitHubApplicationUpdater : IApplicationUpdater
         HttpClient http,
         IAppPaths paths,
         ILogger<GitHubApplicationUpdater> log,
-        ApplicationUpdateSource? source = null)
+        ApplicationUpdateSource? source = null,
+        IDownloads? downloads = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
 
         _http = http;
+        _downloads = downloads ?? new Downloads();
         _log = log;
         _directory = Path.Combine(paths.DataDirectory, "updates");
         _source = source ?? ApplicationUpdateSource.ForThisCopy(LatestRelease, paths.InstallationContentDirectory);
@@ -98,7 +102,7 @@ public sealed class GitHubApplicationUpdater : IApplicationUpdater
     public async Task<OperationResult> InstallAsync(
         ApplicationUpdate update,
         IProgress<double>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken caller = default)
     {
         ArgumentNullException.ThrowIfNull(update);
 
@@ -107,6 +111,9 @@ public sealed class GitHubApplicationUpdater : IApplicationUpdater
             return OperationResult.Failure(Problem.Error(ProblemCodes.ApplicationUpdateNotInstallable));
         }
 
+        await using var download = _downloads.Begin(new DownloadSubject("DevServer", update.Version.ToString(3)), caller);
+        var cancellationToken = download.Token;
+
         try
         {
             Directory.CreateDirectory(_directory);
@@ -114,7 +121,9 @@ public sealed class GitHubApplicationUpdater : IApplicationUpdater
             var file = Path.Combine(_directory, $"DevServer-{update.Version}-setup-{Guid.NewGuid():N}.exe");
             var signature = await ReadSignatureAsync(signatureAddress, cancellationToken).ConfigureAwait(false);
 
-            await DownloadAsync(installer, file, update.Size, progress, cancellationToken).ConfigureAwait(false);
+            await DownloadAsync(installer, file, update.Size, download, progress, cancellationToken).ConfigureAwait(false);
+
+            download.Checking();
 
             // Held open from the check until the installer has started, without sharing writes,
             // so the file that runs is the file that was checked.
@@ -126,8 +135,12 @@ public sealed class GitHubApplicationUpdater : IApplicationUpdater
                 await held.DisposeAsync().ConfigureAwait(false);
                 File.Delete(file);
 
+                await download.EndAsync(DownloadOutcome.Failed, ProblemCodes.ApplicationUpdateNotTrusted).ConfigureAwait(false);
                 return OperationResult.Failure(Problem.Error(ProblemCodes.ApplicationUpdateNotTrusted));
             }
+
+            // Before the installer, which closes this application.
+            await download.EndAsync(DownloadOutcome.Completed).ConfigureAwait(false);
 
             _log.LogInformation("Starting the installer for {Version}", update.Version);
             _source.Start(file);
@@ -141,6 +154,7 @@ public sealed class GitHubApplicationUpdater : IApplicationUpdater
         catch (Exception ex) when (IsExpected(ex))
         {
             _log.LogError(ex, "The update to {Version} did not complete", update.Version);
+            await download.EndAsync(DownloadOutcome.Failed, ProblemCodes.ApplicationUpdateFailed).ConfigureAwait(false);
 
             return OperationResult.Failure(Problem.Error(ProblemCodes.ApplicationUpdateFailed, detail: ex.Message));
         }
@@ -220,6 +234,7 @@ public sealed class GitHubApplicationUpdater : IApplicationUpdater
         Uri address,
         string file,
         long size,
+        IDownload download,
         IProgress<double>? progress,
         CancellationToken cancellationToken)
     {
@@ -232,6 +247,7 @@ public sealed class GitHubApplicationUpdater : IApplicationUpdater
             .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stalled.Token)
             .ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
+        download.From(address, size > 0 ? size : response.Content.Headers.ContentLength);
 
         await using var source = await response.Content.ReadAsStreamAsync(stalled.Token).ConfigureAwait(false);
         await using var target = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None);
@@ -244,6 +260,7 @@ public sealed class GitHubApplicationUpdater : IApplicationUpdater
         {
             await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
             received += read;
+            download.Received(read);
             stalled.CancelAfter(StallLimit);
 
             if (size > 0)

@@ -284,6 +284,22 @@ public sealed class InstallationTests
     }
 
     [Fact]
+    public async Task A_download_the_user_stopped_ends_the_install_without_a_failure()
+    {
+        // On the Downloads page, so nothing cancelled the install itself (CR-85).
+        var resolver = new FakeStepPlanResolver();
+        var store = new FakeInstalledPackageStore();
+
+        var report = await Build(artifacts: new FakeRepositoryOperations { IsStopped = true }, store: store, resolver: resolver)
+            .InstallAsync(Request());
+
+        Assert.True(report.Result.IsCancelled);
+        Assert.Empty(report.Result.Problems);
+        Assert.Empty(resolver.Requests);
+        Assert.Empty(await store.GetAllAsync());
+    }
+
+    [Fact]
     public async Task A_plan_that_cannot_be_resolved_runs_no_steps_and_records_nothing()
     {
         // The state the shipped catalog is in whenever an artifact is missing, and the

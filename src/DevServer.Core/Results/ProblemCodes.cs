@@ -34,6 +34,9 @@ public static class ProblemCodes
     public const string SettingsInvalidDownloadLocation = "settings.invalid_download_location";
 
     // Operational storage — 10-TECHNOLOGY_STACK.md
+    /// <summary>The list of earlier downloads could not be read or changed (CR-85).</summary>
+    public const string DownloadHistoryUnavailable = "download_history.unavailable";
+
     public const string StorageOpenFailed = "storage.open_failed";
     public const string StorageMigrationFailed = "storage.migration_failed";
 

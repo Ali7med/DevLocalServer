@@ -3198,4 +3198,124 @@ Cloudflare's program is downloaded first, about 55 MB.</value>
   <data name="Packages_Value_Key_Hint" xml:space="preserve">
     <value>Your sites send it with every request. Without it, web pages of others could read and change what is in here. At least 16 letters.</value>
   </data>
+  <data name="Nav_Downloads" xml:space="preserve">
+    <value>Downloads</value>
+  </data>
+  <data name="Downloads_Title" xml:space="preserve">
+    <value>Downloads</value>
+  </data>
+  <data name="Downloads_Description" xml:space="preserve">
+    <value>Everything DevServer downloads: packages, updates and WordPress. You can leave this page; downloads go on.</value>
+  </data>
+  <data name="Downloads_Current" xml:space="preserve">
+    <value>Downloading now</value>
+  </data>
+  <data name="Downloads_NoneCurrent" xml:space="preserve">
+    <value>Nothing is downloading. Install something from Packages and it shows up here.</value>
+  </data>
+  <data name="Downloads_Together" xml:space="preserve">
+    <value>{0} downloads, {1} together</value>
+  </data>
+  <data name="Downloads_Earlier" xml:space="preserve">
+    <value>Earlier downloads</value>
+  </data>
+  <data name="Downloads_NoneEarlier" xml:space="preserve">
+    <value>Nothing has been downloaded yet. DevServer keeps the last 200 here.</value>
+  </data>
+  <data name="Downloads_Clear" xml:space="preserve">
+    <value>Clear list</value>
+  </data>
+  <data name="Downloads_Clear_Confirm" xml:space="preserve">
+    <value>Clear the list of earlier downloads? What you installed stays.</value>
+  </data>
+  <data name="Downloads_Stop" xml:space="preserve">
+    <value>Stop this download</value>
+  </data>
+  <data name="Downloads_Connecting" xml:space="preserve">
+    <value>Connecting</value>
+  </data>
+  <data name="Downloads_Checking" xml:space="preserve">
+    <value>Checking the file</value>
+  </data>
+  <data name="Downloads_PerSecond" xml:space="preserve">
+    <value>{0}/s</value>
+  </data>
+  <data name="Downloads_Progress" xml:space="preserve">
+    <value>{0} of {1} ({2}%)</value>
+  </data>
+  <data name="Downloads_SizeOf" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="Downloads_Left" xml:space="preserve">
+    <value>About {0} left</value>
+  </data>
+  <data name="Downloads_Hours" xml:space="preserve">
+    <value>{0} h {1} min</value>
+  </data>
+  <data name="Downloads_Minutes" xml:space="preserve">
+    <value>{0} min {1} s</value>
+  </data>
+  <data name="Downloads_Seconds" xml:space="preserve">
+    <value>{0} s</value>
+  </data>
+  <data name="Downloads_Chart" xml:space="preserve">
+    <value>Download speed over time</value>
+  </data>
+  <data name="Downloads_Chart_Point" xml:space="preserve">
+    <value>{0}, {1} ago</value>
+  </data>
+  <data name="Downloads_Ago" xml:space="preserve">
+    <value>{0} ago</value>
+  </data>
+  <data name="Downloads_Now" xml:space="preserve">
+    <value>Now</value>
+  </data>
+  <data name="Downloads_Average" xml:space="preserve">
+    <value>Average speed</value>
+  </data>
+  <data name="Downloads_Highest" xml:space="preserve">
+    <value>Highest speed</value>
+  </data>
+  <data name="Downloads_From" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="Downloads_File" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="Downloads_Started" xml:space="preserve">
+    <value>Started</value>
+  </data>
+  <data name="Downloads_Column_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Downloads_Column_Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="Downloads_Column_Speed" xml:space="preserve">
+    <value>Speed</value>
+  </data>
+  <data name="Downloads_Column_Took" xml:space="preserve">
+    <value>Took</value>
+  </data>
+  <data name="Downloads_Column_Result" xml:space="preserve">
+    <value>Result</value>
+  </data>
+  <data name="Downloads_None" xml:space="preserve">
+    <value>–</value>
+  </data>
+  <data name="Downloads_Completed" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Downloads_Stopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="Downloads_Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="Problem_DownloadHistoryUnavailable" xml:space="preserve">
+    <value>The list of earlier downloads is not available.</value>
+  </data>
+  <data name="Downloads_WholeMinutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
 </root>

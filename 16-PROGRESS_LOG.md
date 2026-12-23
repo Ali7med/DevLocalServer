@@ -4747,3 +4747,18 @@ had the port 9002 twice, and now has 9002 and 9003 and runs. A Meilisearch witho
 
 **Found on the way:** a value that only the environment of a service names was never asked for or suggested. This package is the first
 to have one.
+
+---
+
+# 2026-12-23 — a page for the downloads
+
+**Decision:** CR-85 · **Suite:** 2622/2622, 0 warnings
+
+**Proven** with the real downloader, tracker, store and page over a connection held at 1 MB/s: two at once were shown at 1 MB/s each in every second,
+one was stopped and the other went on, and both were in the table afterwards. A copy of the owner's records went from schema 8 to
+9 with all 12 packages. The page was drawn in both languages and themes, also at 700 wide, and with the pointer on the chart.
+
+**Found on the way:** an install whose download was cancelled was reported as failed, without a reason. It is reported as cancelled now. Drawing the
+chart found a fault that would have ended the application, so a test draws it from now on.
+
+**Not proven:** the page in the running window, and a download from the internet on it.

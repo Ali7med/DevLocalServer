@@ -35,6 +35,9 @@ internal sealed class FakeRepositoryOperations : IRepositoryOperations
     /// <summary>Makes every retrieval report that it came from the local cache.</summary>
     public bool ServesFromCache { get; init; }
 
+    /// <summary>Whether the user stops every retrieval, without the caller's token.</summary>
+    public bool IsStopped { get; init; }
+
     /// <summary>
     /// The retrieval double, created on first use so the init-only switches above are set
     /// before it exists.
@@ -46,7 +49,7 @@ internal sealed class FakeRepositoryOperations : IRepositoryOperations
     /// differently from what the test asked for.
     /// </remarks>
     private FakeArtifactSource Artifacts =>
-        _artifacts ??= new FakeArtifactSource { Fails = Fails, ServesFromCache = ServesFromCache };
+        _artifacts ??= new FakeArtifactSource { Fails = Fails, ServesFromCache = ServesFromCache, IsStopped = IsStopped };
 
     /// <summary>Requests that reached retrieval, in order.</summary>
     public IReadOnlyList<ArtifactRequest> Requests => Artifacts.Requests;

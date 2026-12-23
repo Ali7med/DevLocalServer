@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.Packages.Steps;
 using Microsoft.Extensions.Logging;
@@ -27,11 +28,13 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
     private static readonly TimeSpan SilenceLimit = TimeSpan.FromMinutes(10);
 
     private readonly HttpClient _http;
+    private readonly IDownloads _downloads;
     private readonly ILogger<ProjectBuilder> _log;
     private readonly ConcurrentDictionary<string, bool> _claimed = new(StringComparer.OrdinalIgnoreCase);
 
-    public ProjectBuilder(HttpClient http, ILogger<ProjectBuilder> log)
+    public ProjectBuilder(HttpClient http, ILogger<ProjectBuilder> log, IDownloads? downloads = null)
     {
+        _downloads = downloads ?? new Downloads();
         _http = http;
         _log = log;
     }
@@ -386,8 +389,12 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
         Uri archive,
         ProjectWork work,
         IProgress<string>? activity,
-        CancellationToken cancellationToken)
+        CancellationToken caller)
     {
+        // Under the name of its file, since nobody here knows what is in it.
+        await using var download = _downloads.Begin(new DownloadSubject(Path.GetFileName(archive.LocalPath)), caller);
+        var cancellationToken = download.Token;
+
         // Beside the user's temporary files and not in the folder, which holds the Project only.
         var file = Path.Combine(Path.GetTempPath(), $"devserver-{Guid.NewGuid():N}.zip");
 
@@ -399,9 +406,12 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
             {
                 response.EnsureSuccessStatusCode();
                 RequireSecure(response);
+                download.From(archive, response.Content.Headers.ContentLength);
 
-                received = await ReceiveAsync(response, file, activity, cancellationToken).ConfigureAwait(false);
+                received = await ReceiveAsync(response, file, activity, download, cancellationToken).ConfigureAwait(false);
             }
+
+            download.Checking();
 
             if (work.Checksum is { } checksum)
             {
@@ -414,9 +424,12 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
                 if (!string.Equals(published, received, StringComparison.OrdinalIgnoreCase))
                 {
                     _log.LogError("{Archive} does not match its published checksum", archive);
+                    await download.EndAsync(DownloadOutcome.Failed, ProblemCodes.RepositoryHashMismatch).ConfigureAwait(false);
                     return OperationResult.Failure(Problem.Error(ProblemCodes.ProjectDownloadFailed, archive.Host, "checksum"));
                 }
             }
+
+            await download.EndAsync(DownloadOutcome.Completed).ConfigureAwait(false);
 
             var refusal = await Task
                 .Run(() => ArchiveExtractor.Extract(file, folder, work.Strip, archive.Host, _log, cancellationToken), cancellationToken)
@@ -431,6 +444,7 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
         catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             _log.LogError(ex, "{Archive} could not be downloaded", archive);
+            await download.EndAsync(DownloadOutcome.Failed, ProblemCodes.ProjectDownloadFailed).ConfigureAwait(false);
             return OperationResult.Failure(Problem.Error(ProblemCodes.ProjectDownloadFailed, archive.Host, ex.Message));
         }
         finally
@@ -448,6 +462,7 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
         HttpResponseMessage response,
         string file,
         IProgress<string>? activity,
+        IDownload download,
         CancellationToken cancellationToken)
     {
         const int Megabyte = 1024 * 1024;
@@ -475,6 +490,7 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
                 break;
             }
 
+            download.Received(count);
             hash.AppendData(buffer, 0, count);
             await target.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
 

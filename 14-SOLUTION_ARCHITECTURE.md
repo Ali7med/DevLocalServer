@@ -4652,6 +4652,22 @@ not chosen in CR-81. RustFS allows no other website, so its known key is enough 
 **Two ports of one package are always two.** RustFS listens twice, on 9000 and 9001. Where both were taken, as by two versions
 of PHP, an installation by one press gave it 9002 twice, and "Use port ... instead" could offer it its own other port.
 
+## CR-85 — Everything that is downloaded, on one page
+
+Built 2026-12-23. A download was seen only on the page that began it, and only as a bar. Whoever left that page saw nothing, and
+afterwards there was no trace of what came from where.
+
+- **Whoever downloads says so in one place** (`IDownloads`): packages and what is added to them, the archives of new projects, and the
+  application's own updates. The page only looks there, so it shows a download whichever page began it, and leaving stops none.
+- **The speed is what arrived in each whole second**, kept for two minutes and drawn as one line. The number beside it is the average of three
+  seconds, because one alone jumps about. Silence is drawn as nothing arriving. The wait for an answer and the check of the file are not counted.
+- **One can be stopped without the others.** The install it belongs to ends as when it is cancelled, not as a failure.
+- **The last 200 are kept** in the operational store (schema step 9), with address, size, time and the reason when one failed. The address is the
+  one asked, never the one it led to, which can carry a signature that opens the file.
+
+**Known:** what Composer, npm and Cargo fetch is fetched by those programs, and is not seen here. A file from the cache is no download. One that runs
+when DevServer is closed is not in the list.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -5212,6 +5228,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-82** | **Active services are the active ones.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-83** | **One card for each application, whatever versions it has.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-84** | **A key of its own for a server every web page can reach.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-85** | **Everything that is downloaded, on one page.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

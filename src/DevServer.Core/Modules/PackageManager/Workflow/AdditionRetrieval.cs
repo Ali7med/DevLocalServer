@@ -31,7 +31,7 @@ internal static class AdditionRetrieval
 
             if (!retrieved.IsSuccess || retrieved.Value is null)
             {
-                return OperationResult<IReadOnlyDictionary<string, string>>.Failure([.. retrieved.Problems]);
+                return retrieved.IsCancelled ? OperationResult<IReadOnlyDictionary<string, string>>.Cancelled() : OperationResult<IReadOnlyDictionary<string, string>>.Failure([.. retrieved.Problems]);
             }
 
             paths[addition.Artifact.IntegrityReference] = retrieved.Value.LocalPath;

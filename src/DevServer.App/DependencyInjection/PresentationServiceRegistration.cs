@@ -92,6 +92,7 @@ public static class PresentationServiceRegistration
         services.TryAddTransient<DiagnosticsViewModel>();
         services.TryAddTransient<LogsViewModel>();
         services.TryAddTransient<DumpsViewModel>();
+        services.TryAddTransient<DownloadsViewModel>();
         services.TryAddTransient<DatabasesViewModel>();
 
         services.TryAddTransient<SettingsViewModel>();

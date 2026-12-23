@@ -54,6 +54,7 @@ public static class InfrastructureServiceRegistration
         services.TryAddSingleton<IApplicationSettingsService, ApplicationSettingsService>();
         services.TryAddSingleton<IOperationalStore, SqliteOperationalStore>();
         services.TryAddSingleton<IInstalledPackageStore, SqliteInstalledPackageStore>();
+        services.TryAddSingleton<IDownloadHistory, SqliteDownloadHistory>();
 
         // SQLite for the same reason as Registered Projects (`10`): a record the
         // application creates and manages through its own interface, not a file a user

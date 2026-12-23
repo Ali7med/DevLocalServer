@@ -35,6 +35,7 @@ internal static class SchemaMigrations
         new(6, ProjectRequirementTable),
         new(7, ProjectEnvironmentColumn),
         new(8, ProjectStartedColumn),
+        new(9, DownloadTable),
     ];
 
     /// <summary>
@@ -455,5 +456,24 @@ internal static class SchemaMigrations
     private const string ProjectStartedColumn =
         """
         ALTER TABLE RegisteredProject ADD COLUMN StartRequested INTEGER NOT NULL DEFAULT 0;
+        """;
+
+    /// <summary>The downloads that are over (CR-85). A name and not a Package alone: WordPress is none.</summary>
+    private const string DownloadTable =
+        """
+        CREATE TABLE Download (
+            Sequence         INTEGER PRIMARY KEY AUTOINCREMENT,
+            DownloadId       TEXT    NOT NULL UNIQUE,
+            Name             TEXT    NOT NULL,
+            Version          TEXT        NULL,
+            PackageId        TEXT        NULL,
+            Address          TEXT        NULL,
+            StartedAt        TEXT    NOT NULL,
+            TookMilliseconds INTEGER NOT NULL,
+            BytesReceived    INTEGER NOT NULL,
+            TotalBytes       INTEGER     NULL,
+            Outcome          TEXT    NOT NULL,
+            ProblemCode      TEXT        NULL
+        );
         """;
 }

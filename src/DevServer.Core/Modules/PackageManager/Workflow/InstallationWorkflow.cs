@@ -241,7 +241,7 @@ internal sealed class InstallationWorkflow
 
                 if (!retrieved.IsSuccess || retrieved.Value is null)
                 {
-                    return OperationResult<IReadOnlyList<ResolvedStep>>.Failure([.. retrieved.Problems]);
+                    return retrieved.IsCancelled ? OperationResult<IReadOnlyList<ResolvedStep>>.Cancelled() : OperationResult<IReadOnlyList<ResolvedStep>>.Failure([.. retrieved.Problems]);
                 }
 
                 // Resolution, at the only point it can happen: the artifact has been
@@ -256,7 +256,7 @@ internal sealed class InstallationWorkflow
 
                 if (additions.Value is not { } additionPaths)
                 {
-                    return OperationResult<IReadOnlyList<ResolvedStep>>.Failure([.. additions.Problems]);
+                    return additions.IsCancelled ? OperationResult<IReadOnlyList<ResolvedStep>>.Cancelled() : OperationResult<IReadOnlyList<ResolvedStep>>.Failure([.. additions.Problems]);
                 }
 
                 return _resolver.Resolve(

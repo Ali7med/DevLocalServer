@@ -2,6 +2,7 @@ using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Results;
 using Microsoft.Extensions.Logging;
 
@@ -68,6 +69,7 @@ internal sealed class HttpArtifactSource : IArtifactSource
 
     /// <summary>How long a server may send nothing before its address is given up.</summary>
     private readonly TimeSpan _stallLimit;
+    private readonly IDownloads _downloads;
 
     /// <summary>Creates the source over an already-configured transport.</summary>
     /// <remarks>
@@ -82,8 +84,10 @@ internal sealed class HttpArtifactSource : IArtifactSource
         IIntegrityIndex index,
         IAppPaths paths,
         ILogger<HttpArtifactSource> log,
-        TimeSpan? stallLimit = null)
+        TimeSpan? stallLimit = null,
+        IDownloads? downloads = null)
     {
+        _downloads = downloads ?? new Downloads();
         _stallLimit = stallLimit ?? TimeSpan.FromSeconds(60);
         _http = http;
         _index = index;
@@ -177,8 +181,17 @@ internal sealed class HttpArtifactSource : IArtifactSource
                 cachePath, integrity, component, progress, cancellationToken).ConfigureAwait(false);
         }
 
-        return await DownloadFromFirstUsableAsync(
-            locations, cachePath, integrity, component, progress, cancellationToken).ConfigureAwait(false);
+        // Its own token from here on: it can also be stopped on the Downloads page (CR-85).
+        await using var download = _downloads.Begin(
+            new DownloadSubject(request.PackageId.Value, request.Version, request.PackageId), cancellationToken);
+        var result = await DownloadFromFirstUsableAsync(
+            locations, cachePath, integrity, component, download, progress, download.Token).ConfigureAwait(false);
+
+        await download.EndAsync(
+            result.IsSuccess ? DownloadOutcome.Completed : result.IsCancelled ? DownloadOutcome.Stopped : DownloadOutcome.Failed,
+            result.IsSuccess ? null : result.Problems.FirstOrDefault()?.Code).ConfigureAwait(false);
+
+        return result;
     }
 
     /// <summary>Tries each address in order until one gives the file the index describes.</summary>
@@ -191,6 +204,7 @@ internal sealed class HttpArtifactSource : IArtifactSource
         string cachePath,
         ArtifactIntegrity integrity,
         string component,
+        IDownload download,
         IProgress<RetrievalProgress>? progress,
         CancellationToken cancellationToken)
     {
@@ -202,7 +216,7 @@ internal sealed class HttpArtifactSource : IArtifactSource
         foreach (var location in locations)
         {
             var attempt = await DownloadAndVerifyAsync(
-                location, cachePath, integrity, component, progress, cancellationToken).ConfigureAwait(false);
+                location, cachePath, integrity, component, download, progress, cancellationToken).ConfigureAwait(false);
 
             if (attempt.IsSuccess || attempt.IsCancelled)
             {
@@ -344,6 +358,7 @@ internal sealed class HttpArtifactSource : IArtifactSource
         string cachePath,
         ArtifactIntegrity integrity,
         string component,
+        IDownload tracked,
         IProgress<RetrievalProgress>? progress,
         CancellationToken cancellationToken)
     {
@@ -371,7 +386,7 @@ internal sealed class HttpArtifactSource : IArtifactSource
         var partialPath = $"{cachePath}{PartialSuffix}-{Guid.NewGuid():N}";
 
         var download = await DownloadAsync(
-            location, partialPath, integrity, component, progress, cancellationToken).ConfigureAwait(false);
+            location, partialPath, integrity, component, tracked, progress, cancellationToken).ConfigureAwait(false);
 
         if (!download.IsSuccess)
         {
@@ -381,6 +396,8 @@ internal sealed class HttpArtifactSource : IArtifactSource
                 ? OperationResult<RetrievedArtifact>.Cancelled()
                 : OperationResult<RetrievedArtifact>.Failure([.. download.Problems]);
         }
+
+        tracked.Checking();
 
         var verification = await VerifyAsync(partialPath, integrity, component, progress, cancellationToken)
             .ConfigureAwait(false);
@@ -434,6 +451,7 @@ internal sealed class HttpArtifactSource : IArtifactSource
         string partialPath,
         ArtifactIntegrity integrity,
         string component,
+        IDownload tracked,
         IProgress<RetrievalProgress>? progress,
         CancellationToken cancellationToken)
     {
@@ -492,6 +510,9 @@ internal sealed class HttpArtifactSource : IArtifactSource
             }
 
             var total = response.Content.Headers.ContentLength;
+
+            // The address asked and not the one it led to, which is long and can carry a signature.
+            tracked.From(location, total ?? integrity.SizeInBytes);
 
             // Refused before the transfer: the bytes could not verify, and downloading them
             // first would delay the next address by the length of a whole archive.
@@ -553,6 +574,7 @@ internal sealed class HttpArtifactSource : IArtifactSource
 
                 await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                 received += read;
+                tracked.Received(read);
 
                 // TotalBytes stays null when the server did not say. Reported as null
                 // rather than guessed, so the user is not shown a progress bar that is

@@ -273,7 +273,9 @@ internal sealed class OperationPipeline
 
             if (!prepared.IsSuccess)
             {
-                _log.LogError(
+                // Stopped by the user, here or on the Downloads page (CR-85), is no failure.
+                _log.Log(
+                    prepared.IsCancelled ? LogLevel.Information : LogLevel.Error,
                     "Operation {Operation} for {Package} stopped before its first step",
                     request.Operation,
                     component);
@@ -283,11 +285,11 @@ internal sealed class OperationPipeline
                 return await FinishAsync(
                     request,
                     started,
-                    OperationOutcome.Failed,
+                    prepared.IsCancelled ? OperationOutcome.Declined : OperationOutcome.Failed,
                     completed: 0,
                     stepsTotal,
                     point: null,
-                    OperationResult.Failure([.. prepared.Problems]),
+                    prepared.IsCancelled ? OperationResult.Cancelled() : OperationResult.Failure([.. prepared.Problems]),
                     cancellationToken).ConfigureAwait(false);
             }
 

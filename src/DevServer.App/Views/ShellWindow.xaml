@@ -61,6 +61,9 @@
         <DataTemplate DataType="{x:Type vm:LogsViewModel}">
             <views:LogsView/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:DownloadsViewModel}">
+            <views:DownloadsView/>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:DumpsViewModel}">
             <views:DumpsView/>
         </DataTemplate>
@@ -178,6 +181,11 @@
                                              Value="{x:Type vm:LogsViewModel}">
                                     <Setter TargetName="Glyph" Property="Data"
                                             Value="{StaticResource Icon.Nav.Logs}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
+                                             Value="{x:Type vm:DownloadsViewModel}">
+                                    <Setter TargetName="Glyph" Property="Data"
+                                            Value="{StaticResource Icon.Download}"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
                                              Value="{x:Type vm:DumpsViewModel}">

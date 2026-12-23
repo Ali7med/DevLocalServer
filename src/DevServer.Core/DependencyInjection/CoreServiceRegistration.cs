@@ -177,6 +177,9 @@ public static class CoreServiceRegistration
         // CR-66. Copies of them, made on request and on a schedule.
         services.TryAddSingleton<IDatabaseBackups, DatabaseBackups>();
         services.TryAddSingleton<IDumps, Dumps>();
+
+        // CR-85. What is downloaded, whoever does it.
+        services.TryAddSingleton<IDownloads, Downloads>();
         services.TryAddSingleton<IPublicNames, PublicNames>();
         services.TryAddSingleton<ISharedSites, SharedSites>();
         services.TryAddSingleton<IProjectCreator, ProjectCreator>();

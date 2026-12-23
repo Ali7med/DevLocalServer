@@ -3120,4 +3120,124 @@ cloudflare.com/website-terms</value>
   <data name="Packages_Value_Key_Hint" xml:space="preserve">
     <value>ترسله مواقعك مع كل طلب. وبدونه تستطيع صفحات الآخرين قراءة ما هنا وتغييره. 16 حرفاً على الأقل.</value>
   </data>
+  <data name="Nav_Downloads" xml:space="preserve">
+    <value>التنزيلات</value>
+  </data>
+  <data name="Downloads_Title" xml:space="preserve">
+    <value>التنزيلات</value>
+  </data>
+  <data name="Downloads_Description" xml:space="preserve">
+    <value>كل ما ينزّله DevServer: الحزم والتحديثات و WordPress. يمكنك مغادرة هذه الصفحة وتستمر التنزيلات.</value>
+  </data>
+  <data name="Downloads_Current" xml:space="preserve">
+    <value>يجري تنزيله الآن</value>
+  </data>
+  <data name="Downloads_NoneCurrent" xml:space="preserve">
+    <value>لا يوجد تنزيل الآن. ثبّت شيئاً من صفحة الحزم وسيظهر هنا.</value>
+  </data>
+  <data name="Downloads_Together" xml:space="preserve">
+    <value>التنزيلات الآن: {0}، بسرعة {1} معاً</value>
+  </data>
+  <data name="Downloads_Earlier" xml:space="preserve">
+    <value>التنزيلات السابقة</value>
+  </data>
+  <data name="Downloads_NoneEarlier" xml:space="preserve">
+    <value>لم يُنزَّل شيء بعد. يحتفظ DevServer بآخر 200 تنزيل هنا.</value>
+  </data>
+  <data name="Downloads_Clear" xml:space="preserve">
+    <value>امسح القائمة</value>
+  </data>
+  <data name="Downloads_Clear_Confirm" xml:space="preserve">
+    <value>هل تريد مسح قائمة التنزيلات السابقة؟ يبقى كل ما ثبّتّه.</value>
+  </data>
+  <data name="Downloads_Stop" xml:space="preserve">
+    <value>أوقف هذا التنزيل</value>
+  </data>
+  <data name="Downloads_Connecting" xml:space="preserve">
+    <value>جارٍ الاتصال</value>
+  </data>
+  <data name="Downloads_Checking" xml:space="preserve">
+    <value>جارٍ فحص الملف</value>
+  </data>
+  <data name="Downloads_PerSecond" xml:space="preserve">
+    <value>{0}/ث</value>
+  </data>
+  <data name="Downloads_Progress" xml:space="preserve">
+    <value>{0} من {1} ({2}%)</value>
+  </data>
+  <data name="Downloads_SizeOf" xml:space="preserve">
+    <value>{0} من {1}</value>
+  </data>
+  <data name="Downloads_Left" xml:space="preserve">
+    <value>يتبقى نحو {0}</value>
+  </data>
+  <data name="Downloads_Hours" xml:space="preserve">
+    <value>{0} س {1} د</value>
+  </data>
+  <data name="Downloads_Minutes" xml:space="preserve">
+    <value>{0} د {1} ث</value>
+  </data>
+  <data name="Downloads_Seconds" xml:space="preserve">
+    <value>{0} ث</value>
+  </data>
+  <data name="Downloads_Chart" xml:space="preserve">
+    <value>سرعة التنزيل مع الوقت</value>
+  </data>
+  <data name="Downloads_Chart_Point" xml:space="preserve">
+    <value>{0}، قبل {1}</value>
+  </data>
+  <data name="Downloads_Ago" xml:space="preserve">
+    <value>قبل {0}</value>
+  </data>
+  <data name="Downloads_Now" xml:space="preserve">
+    <value>الآن</value>
+  </data>
+  <data name="Downloads_Average" xml:space="preserve">
+    <value>متوسط السرعة</value>
+  </data>
+  <data name="Downloads_Highest" xml:space="preserve">
+    <value>أعلى سرعة</value>
+  </data>
+  <data name="Downloads_From" xml:space="preserve">
+    <value>من</value>
+  </data>
+  <data name="Downloads_File" xml:space="preserve">
+    <value>الملف</value>
+  </data>
+  <data name="Downloads_Started" xml:space="preserve">
+    <value>بدأ</value>
+  </data>
+  <data name="Downloads_Column_Name" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="Downloads_Column_Size" xml:space="preserve">
+    <value>الحجم</value>
+  </data>
+  <data name="Downloads_Column_Speed" xml:space="preserve">
+    <value>السرعة</value>
+  </data>
+  <data name="Downloads_Column_Took" xml:space="preserve">
+    <value>استغرق</value>
+  </data>
+  <data name="Downloads_Column_Result" xml:space="preserve">
+    <value>النتيجة</value>
+  </data>
+  <data name="Downloads_None" xml:space="preserve">
+    <value>–</value>
+  </data>
+  <data name="Downloads_Completed" xml:space="preserve">
+    <value>اكتمل</value>
+  </data>
+  <data name="Downloads_Stopped" xml:space="preserve">
+    <value>أوقفته</value>
+  </data>
+  <data name="Downloads_Failed" xml:space="preserve">
+    <value>فشل</value>
+  </data>
+  <data name="Problem_DownloadHistoryUnavailable" xml:space="preserve">
+    <value>قائمة التنزيلات السابقة غير متاحة.</value>
+  </data>
+  <data name="Downloads_WholeMinutes" xml:space="preserve">
+    <value>{0} د</value>
+  </data>
 </root>
