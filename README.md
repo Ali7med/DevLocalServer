@@ -27,6 +27,7 @@ In **English and Arabic**, with full right-to-left layout.
 | Manage databases | On Services, choose a database and press Open: Adminer for PostgreSQL, MySQL and MariaDB, phpMyAdmin for the last two |
 | Back up databases | Every database once a day, the last seven kept, and restored from the Databases page. A restore keeps what it replaces |
 | Cache and queues | Garnet, by Microsoft, understands Redis commands and keeps its data. The `redis` and `mongodb` extensions of PHP are switched on in its details, and downloaded then |
+| Dumps | What your code passes to `dump()` and `dd()` appears on a page of DevServer, with its file and line, and the site stays as it is. Works with and without Laravel |
 | Test mail | Mailpit catches what your sites send and shows it in the browser. PHP's `mail()` goes there by itself, and nothing reaches a real inbox |
 | Set up PHP | A switch for every extension, and one for Xdebug, which is downloaded when you turn it on |
 | Read logs | Errors, requests and starts of every server on one page, with search. New lines appear by themselves |

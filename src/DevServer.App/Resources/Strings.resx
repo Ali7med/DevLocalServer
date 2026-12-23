@@ -2845,4 +2845,73 @@
   <data name="Problem_StepLibraryNeedsNewer" xml:space="preserve">
     <value>This extension is made for a newer release. Update the package first, then turn the extension on.</value>
   </data>
+  <data name="Problem_DeclarationDumpsInvalid" xml:space="preserve">
+    <value>A package definition names a file for dump() outside its own folder.</value>
+  </data>
+  <data name="Problem_DumpsNotListening" xml:space="preserve">
+    <value>DevServer could not start catching dump(). Turn it on again, or restart DevServer.</value>
+  </data>
+  <data name="Nav_Dumps" xml:space="preserve">
+    <value>Dumps</value>
+  </data>
+  <data name="Dumps_Title" xml:space="preserve">
+    <value>Dumps</value>
+  </data>
+  <data name="Dumps_Description" xml:space="preserve">
+    <value>See what your code passes to dump() and dd() here. Your page stays as it is.</value>
+  </data>
+  <data name="Dumps_On" xml:space="preserve">
+    <value>Catching</value>
+  </data>
+  <data name="Dumps_On_Hint" xml:space="preserve">
+    <value>Works in every PHP site on this computer. dump() and dd() are there even in a site without Laravel.</value>
+  </data>
+  <data name="Dumps_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Dumps_Off_Hint" xml:space="preserve">
+    <value>dump() and dd() behave as they always do.</value>
+  </data>
+  <data name="Dumps_TurnOn" xml:space="preserve">
+    <value>Start catching</value>
+  </data>
+  <data name="Dumps_TurnOff" xml:space="preserve">
+    <value>Stop catching</value>
+  </data>
+  <data name="Dumps_Clear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Dumps_Empty_Off" xml:space="preserve">
+    <value>Start catching, put dump($order) in your code, and open the page.</value>
+  </data>
+  <data name="Dumps_Empty_On" xml:space="preserve">
+    <value>Nothing yet. Put dump($order) in your code and open the page.</value>
+  </data>
+  <data name="Dumps_NoneInstalled" xml:space="preserve">
+    <value>No PHP is installed yet. Install one from Packages.</value>
+  </data>
+  <data name="Dumps_NeedsRepair" xml:space="preserve">
+    <value>{0} was installed before this page existed. Repair writes its settings again and keeps your own.</value>
+  </data>
+  <data name="Dumps_Ended" xml:space="preserve">
+    <value>The page stopped here</value>
+  </data>
+  <data name="Dumps_Shortened" xml:space="preserve">
+    <value>Only the beginning is shown. Copy takes all of it.</value>
+  </data>
+  <data name="Dumps_Copy" xml:space="preserve">
+    <value>Copy the value</value>
+  </data>
+  <data name="Dumps_OpenFile" xml:space="preserve">
+    <value>Open the file</value>
+  </data>
+  <data name="Dumps_LoadFailed" xml:space="preserve">
+    <value>The installed PHP versions could not be read. The log has the details.</value>
+  </data>
+  <data name="Dumps_CopyFailed" xml:space="preserve">
+    <value>It could not be copied. Another program is using the clipboard.</value>
+  </data>
+  <data name="Dumps_OpenFailed" xml:space="preserve">
+    <value>{0} could not be opened.</value>
+  </data>
 </root>

@@ -1,7 +1,7 @@
 namespace DevServer.EndToEnd;
 
 /// <summary>What the command line asked for.</summary>
-internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases, string? Import, bool Fixes, bool Blueprint, bool Data)
+internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases, string? Import, bool Fixes, bool Blueprint, bool Data, bool Dumps)
 {
     public const string Usage =
         """
@@ -19,6 +19,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
           --databases    Back up and restore a database of each server instead.
           --blueprint    Describe a project in a file, and set up a copy of it from nothing instead.
           --data         Let a site use the Redis-compatible server and MongoDB instead.
+          --dumps        Catch what pages show with dump() instead.
           --fixes        Break things and mend them with what is offered instead.
           --import <dir> Bring sites and databases from this XAMPP folder instead. It is copied
                          first and never changed.
@@ -37,6 +38,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
         var fixes = false;
         var blueprint = false;
         var data = false;
+        var dumps = false;
         error = string.Empty;
 
         for (var index = 0; index < args.Length; index++)
@@ -65,6 +67,10 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
 
                 case "--data":
                     data = true;
+                    break;
+
+                case "--dumps":
+                    dumps = true;
                     break;
 
                 case "--fixes":
@@ -102,7 +108,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
             return null;
         }
 
-        return new RunOptions(root, cache, keep, sites, newProjects, databases, import, fixes, blueprint, data);
+        return new RunOptions(root, cache, keep, sites, newProjects, databases, import, fixes, blueprint, data, dumps);
     }
 
     private static bool IsInside(string path, string folder)

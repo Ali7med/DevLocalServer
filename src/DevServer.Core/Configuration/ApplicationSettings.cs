@@ -78,6 +78,9 @@ public sealed record ApplicationSettings
     /// <summary>Where backups go, or null for this application's own data folder.</summary>
     public string? BackupFolder { get; init; }
 
+    /// <summary>Whether what pages show with dump() is caught (CR-72).</summary>
+    public bool CatchDumps { get; init; }
+
     /// <summary>The settings schema version this build writes.</summary>
     public const int CurrentSettingsVersion = 1;
 
@@ -110,6 +113,7 @@ public sealed record ApplicationSettings
         BackupSchedule == other.BackupSchedule &&
         BackupsKept == other.BackupsKept &&
         BackupFolder == other.BackupFolder &&
+        CatchDumps == other.CatchDumps &&
         VisiblePackages.SequenceEqual(other.VisiblePackages, StringComparer.Ordinal);
 
     public override int GetHashCode()
@@ -125,6 +129,7 @@ public sealed record ApplicationSettings
         hash.Add(BackupSchedule);
         hash.Add(BackupsKept);
         hash.Add(BackupFolder);
+        hash.Add(CatchDumps);
 
         foreach (var package in VisiblePackages)
         {

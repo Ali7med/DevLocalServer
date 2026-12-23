@@ -90,6 +90,53 @@ internal sealed class NewProjectScenario(RunPaths paths, ProcessGroup processes,
 
         await CheckPageAsync("the new Laravel project", made.Project, "Laravel", cancellationToken);
         _report.Check("Laravel made its tables there", await HasContentAsync(server, made.Database!, "migrations", cancellationToken), made.Database!);
+        await CheckDumpsAsync(made.Project, cancellationToken);
+    }
+
+    /// <summary>
+    /// What Laravel's own code shows: a function, a method that calls it from a library, and a view. Left
+    /// on, so that WordPress is made and used with it too (CR-72).
+    /// </summary>
+    private async Task CheckDumpsAsync(Project project, CancellationToken cancellationToken)
+    {
+        var dumps = _services.GetRequiredService<IDumps>();
+        await dumps.TurnOnAsync(cancellationToken);
+        var routes = Path.Combine(project.Location, "routes", "web.php");
+        var view = Path.Combine(project.Location, "resources", "views", "look.blade.php");
+        await File.WriteAllTextAsync(view, "<p>the view</p>\n@dump($cities)\n", cancellationToken);
+        await File.AppendAllTextAsync(routes,
+            """
+
+            Route::get('/look', function () {
+                dump(new App\Models\User(['name' => 'علي']));
+                collect(['Baghdad'])->dump();
+                Illuminate\Support\Facades\DB::table('users')->where('id', 5)->dump();
+
+                return view('look', ['cities' => ['Basra']]);
+            });
+            Route::get('/stop', fn () => dd(now()));
+            """, cancellationToken);
+        var lines = await File.ReadAllLinesAsync(routes, cancellationToken);
+        var first = Array.FindIndex(lines, line => line.Contains("dump(new", StringComparison.Ordinal)) + 1;
+
+        var address = (await _services.GetRequiredService<IProjectSites>().AddressesAsync(cancellationToken))[project.Id];
+        var page = await _http.GetStringAsync(new Uri(address, "look"), cancellationToken);
+        await Task.Delay(500, cancellationToken);
+        var caught = dumps.Caught.Reverse().ToList();
+        _report.Check("dump() in Laravel is caught, and the page stays as it is",
+            page.Trim() == "<p>the view</p>" && caught.Count >= 4 &&
+                caught[0].File == routes && caught[0].Line == first && caught[0].Values[0].Text.Contains("App\\Models\\User", StringComparison.Ordinal) && caught[0].Values[0].Text.Contains("علي", StringComparison.Ordinal) &&
+                caught[1].File == routes && caught[1].Line == first + 1 && caught[1].Values[0].Text.Contains("Baghdad", StringComparison.Ordinal) &&
+                caught[2].File == routes && caught[2].Line == first + 2 && caught[2].Values.Any(value => value.Text.Contains("select * from", StringComparison.Ordinal)) &&
+                Path.GetFullPath(caught[^1].File) == view && caught[^1].Values[0].Text.Contains("Basra", StringComparison.Ordinal),
+            $"{page.Trim()} {string.Join(" | ", caught.Select(one => $"{Path.GetFileName(one.File)}:{one.Line} {one.Values.FirstOrDefault()?.Text.ReplaceLineEndings(" ")[..Math.Min(60, one.Values[0].Text.ReplaceLineEndings(" ").Length)]}"))}");
+
+        dumps.Clear();
+        using var stopped = await _http.GetAsync(new Uri(address, "stop"), cancellationToken);
+        await Task.Delay(300, cancellationToken);
+        _report.Check("dd() in Laravel is caught and ends the page",
+            dumps.Caught is [{ Ended: true }] && (await stopped.Content.ReadAsStringAsync(cancellationToken)).StartsWith("Stopped by dd()", StringComparison.Ordinal),
+            $"{(int)stopped.StatusCode} {dumps.Caught.FirstOrDefault()?.Values[0].Text.ReplaceLineEndings(" ")}");
     }
 
     private async Task CheckWordPressAsync(ProjectType type, ServiceSubject server, CancellationToken cancellationToken)

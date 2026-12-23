@@ -109,6 +109,7 @@ public static class InfrastructureServiceRegistration
         services.TryAddSingleton<IUserSettingsFiles, UserSettingsFiles>();
         services.TryAddSingleton<IPackageModules, InstalledModules>();
         services.TryAddSingleton<ILogFiles, Logging.LogFiles>();
+        services.TryAddSingleton<IDumpListener, Debugging.DumpListener>();
 
 
         // CR-65. What making a new Project does on disk.

@@ -1962,6 +1962,12 @@ public static class ProblemCodes
     /// <summary>A declaration names a log outside the installation and its data.</summary>
     public const string DeclarationLogInvalid = "declaration.log_invalid";
 
+    /// <summary>A declaration names a file for dump() that is not inside its installation (CR-72).</summary>
+    public const string DeclarationDumpsInvalid = "declaration.dumps_invalid";
+
+    /// <summary>What pages show with dump() cannot be caught, because no port could be opened (CR-72).</summary>
+    public const string DumpsNotListening = "dumps.not_listening";
+
     /// <summary>No installed web server can serve this page.</summary>
     public const string WebToolServerMissing = "web_tool.server_missing";
 

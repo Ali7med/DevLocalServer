@@ -2757,14 +2757,83 @@
     <value>يربط PHP مع MongoDB.</value>
   </data>
   <data name="Packages_Place_Address_Garnet_Hint" xml:space="preserve">
-    <value>شغّل إضافة redis من تفاصيل PHP. وفي Laravel، ضع هذا في ملف ⁦.env⁩:
+    <value>شغّل إضافة redis من تفاصيل PHP. وفي Laravel، ضع هذا في ملف ‎.env‎:
 ⁦REDIS_HOST=127.0.0.1⁩
 ⁦REDIS_PORT={0}⁩</value>
   </data>
   <data name="Packages_Place_Address_Mongodb_Hint" xml:space="preserve">
-    <value>تتصل مواقعك عبر ⁦mongodb://127.0.0.1:{0}⁩ بدون كلمة مرور. شغّل أولاً إضافة mongodb من تفاصيل PHP.</value>
+    <value>تتصل مواقعك عبر ‎mongodb://127.0.0.1:{0}‎ بدون كلمة مرور. شغّل أولاً إضافة mongodb من تفاصيل PHP.</value>
   </data>
   <data name="Problem_StepLibraryNeedsNewer" xml:space="preserve">
     <value>هذه الإضافة مبنية لإصدار أحدث. حدّث الحزمة أولاً، ثم شغّل الإضافة.</value>
+  </data>
+  <data name="Problem_DeclarationDumpsInvalid" xml:space="preserve">
+    <value>يذكر تعريف حزمة ملفاً لدالة ‎dump()‎ خارج مجلده.</value>
+  </data>
+  <data name="Problem_DumpsNotListening" xml:space="preserve">
+    <value>تعذّر على DevServer بدء التقاط ‎dump()‎. شغّله مرة أخرى، أو أعد تشغيل DevServer.</value>
+  </data>
+  <data name="Nav_Dumps" xml:space="preserve">
+    <value>قيم dump</value>
+  </data>
+  <data name="Dumps_Title" xml:space="preserve">
+    <value>قيم dump</value>
+  </data>
+  <data name="Dumps_Description" xml:space="preserve">
+    <value>شاهد هنا ما يمرّره كودك إلى ‎dump()‎ و‎dd()‎. وتبقى صفحتك كما هي.</value>
+  </data>
+  <data name="Dumps_On" xml:space="preserve">
+    <value>يلتقط الآن</value>
+  </data>
+  <data name="Dumps_On_Hint" xml:space="preserve">
+    <value>يعمل في كل مواقع PHP على هذا الجهاز. وتتوفر ‎dump()‎ و‎dd()‎ حتى في موقع بدون Laravel.</value>
+  </data>
+  <data name="Dumps_Off" xml:space="preserve">
+    <value>متوقف</value>
+  </data>
+  <data name="Dumps_Off_Hint" xml:space="preserve">
+    <value>تعمل ‎dump()‎ و‎dd()‎ كعادتها.</value>
+  </data>
+  <data name="Dumps_TurnOn" xml:space="preserve">
+    <value>ابدأ الالتقاط</value>
+  </data>
+  <data name="Dumps_TurnOff" xml:space="preserve">
+    <value>أوقف الالتقاط</value>
+  </data>
+  <data name="Dumps_Clear" xml:space="preserve">
+    <value>مسح</value>
+  </data>
+  <data name="Dumps_Empty_Off" xml:space="preserve">
+    <value>ابدأ الالتقاط، ثم ضع ‎dump($order)‎ في كودك وافتح الصفحة.</value>
+  </data>
+  <data name="Dumps_Empty_On" xml:space="preserve">
+    <value>لا شيء بعد. ضع ‎dump($order)‎ في كودك وافتح الصفحة.</value>
+  </data>
+  <data name="Dumps_NoneInstalled" xml:space="preserve">
+    <value>لم يُثبَّت PHP بعد. ثبّته من صفحة الحزم.</value>
+  </data>
+  <data name="Dumps_NeedsRepair" xml:space="preserve">
+    <value>ثُبّت {0} قبل وجود هذه الصفحة. يعيد الإصلاح كتابة إعداداته ويُبقي إعداداتك.</value>
+  </data>
+  <data name="Dumps_Ended" xml:space="preserve">
+    <value>توقفت الصفحة هنا</value>
+  </data>
+  <data name="Dumps_Shortened" xml:space="preserve">
+    <value>يظهر هنا الجزء الأول فقط. النسخ يأخذ النص كاملاً.</value>
+  </data>
+  <data name="Dumps_Copy" xml:space="preserve">
+    <value>نسخ القيمة</value>
+  </data>
+  <data name="Dumps_OpenFile" xml:space="preserve">
+    <value>فتح الملف</value>
+  </data>
+  <data name="Dumps_LoadFailed" xml:space="preserve">
+    <value>تعذّرت قراءة إصدارات PHP المثبّتة. التفاصيل في السجل.</value>
+  </data>
+  <data name="Dumps_CopyFailed" xml:space="preserve">
+    <value>تعذّر النسخ. برنامج آخر يستعمل الحافظة.</value>
+  </data>
+  <data name="Dumps_OpenFailed" xml:space="preserve">
+    <value>تعذّر فتح {0}.</value>
   </data>
 </root>

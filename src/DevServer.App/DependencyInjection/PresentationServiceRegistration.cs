@@ -90,6 +90,7 @@ public static class PresentationServiceRegistration
         // singleton would make stale the instant anything else on the machine changed.
         services.TryAddTransient<DiagnosticsViewModel>();
         services.TryAddTransient<LogsViewModel>();
+        services.TryAddTransient<DumpsViewModel>();
         services.TryAddTransient<DatabasesViewModel>();
 
         services.TryAddTransient<SettingsViewModel>();

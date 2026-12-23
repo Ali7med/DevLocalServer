@@ -3,7 +3,7 @@
   "name": "PHP",
   "type": "Runtime",
   "descriptionCode": "PackageDescription_Php",
-  "revision": "8",
+  "revision": "9",
 
   "versions": [
     {
@@ -72,6 +72,11 @@
     { "kind": "errors", "file": "{root}/logs/php-errors.log" }
   ],
 
+  "dumps": {
+    "script": "{root}/devserver-prepend.php",
+    "watch": "{root}/devserver-dumps.json"
+  },
+
   "defaults": {
     "port": "9000",
     "extensions": "curl,fileinfo,gd,intl,mbstring,exif,mysqli,openssl,pdo_mysql,pdo_pgsql,pgsql,pdo_sqlite,zip"
@@ -89,13 +94,20 @@
       },
       {
         "kind": "renderTemplate",
+        "template": "prepend.php.template",
+        "target": "{root}/devserver-prepend.php",
+        "values": {}
+      },
+      {
+        "kind": "renderTemplate",
         "template": "php.ini.template",
         "target": "{root}/php.ini",
         "values": {
           "extensionDir": "{root}/ext",
           "extensionLines": "{extensions}",
           "errorLog": "{root}/logs/php-errors.log",
-          "trustedCertificates": "{root}/cacert.pem"
+          "trustedCertificates": "{root}/cacert.pem",
+          "prepended": "{root}/devserver-prepend.php"
         }
       },
       {
@@ -121,13 +133,20 @@
       },
       {
         "kind": "renderTemplate",
+        "template": "prepend.php.template",
+        "target": "{root}/devserver-prepend.php",
+        "values": {}
+      },
+      {
+        "kind": "renderTemplate",
         "template": "php.ini.template",
         "target": "{root}/php.ini",
         "values": {
           "extensionDir": "{root}/ext",
           "extensionLines": "{extensions}",
           "errorLog": "{root}/logs/php-errors.log",
-          "trustedCertificates": "{root}/cacert.pem"
+          "trustedCertificates": "{root}/cacert.pem",
+          "prepended": "{root}/devserver-prepend.php"
         }
       },
       {
@@ -153,13 +172,20 @@
       },
       {
         "kind": "renderTemplate",
+        "template": "prepend.php.template",
+        "target": "{root}/devserver-prepend.php",
+        "values": {}
+      },
+      {
+        "kind": "renderTemplate",
         "template": "php.ini.template",
         "target": "{root}/php.ini",
         "values": {
           "extensionDir": "{root}/ext",
           "extensionLines": "{extensions}",
           "errorLog": "{root}/logs/php-errors.log",
-          "trustedCertificates": "{root}/cacert.pem"
+          "trustedCertificates": "{root}/cacert.pem",
+          "prepended": "{root}/devserver-prepend.php"
         }
       },
       {

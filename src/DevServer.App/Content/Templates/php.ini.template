@@ -49,6 +49,10 @@ display_startup_errors = On
 log_errors = On
 error_log = "{errorLog}"
 
+; Read before every page. It sends what dump() and dd() show to DevServer's Dumps page while that
+; page is catching, and does nothing the rest of the time.
+auto_prepend_file = "{prepended}"
+
 memory_limit = 512M
 max_execution_time = 120
 upload_max_filesize = 64M

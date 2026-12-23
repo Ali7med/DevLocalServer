@@ -48,6 +48,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             new NavigationItem(Strings.Nav_Environments, typeof(EnvironmentsViewModel)),
             new NavigationItem(Strings.Nav_Projects, typeof(ProjectsViewModel)),
 
+            // Beside Projects: it is what their own code says (CR-72).
+            new NavigationItem(Strings.Nav_Dumps, typeof(DumpsViewModel)),
+
             // After Projects: diagnostics reads across Packages, Services and Projects
             // together (`07`'s five categories), so a user following the rail top to
             // bottom has met everything a finding could name before reaching the screen

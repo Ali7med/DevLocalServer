@@ -133,6 +133,9 @@ public static class DeclarationParser
                 Enum.TryParse<LogKind>(GetString(element, "kind"), ignoreCase: true, out var kind)
                     ? new LogDeclaration(kind, GetString(element, "file") ?? string.Empty)
                     : new LogDeclaration(LogKind.Errors, string.Empty)).OfType<LogDeclaration>()],
+            Dumps = root.TryGetProperty("dumps", out var dumps) && dumps.ValueKind == JsonValueKind.Object
+                ? new DumpsDeclaration(GetString(dumps, "script") ?? string.Empty, GetString(dumps, "watch") ?? string.Empty)
+                : null,
             PartOf = partOf,
             IsPersonal = root.TryGetProperty("personal", out var personal) && personal.ValueKind == JsonValueKind.True,
         };

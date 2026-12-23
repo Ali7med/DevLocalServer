@@ -1,0 +1,205 @@
+<?php
+
+// Written by DevServer. Repair writes it again, so nothing you change here is kept.
+//
+// PHP reads this before every page. While DevServer's Dumps page is catching, dump() and dd() are
+// sent there instead of into the page. The rest of the time this file does nothing.
+
+if (PHP_SAPI !== 'cli' && is_file(__DIR__ . '/devserver-dumps.json') && !function_exists('dump') && !function_exists('dd')) {
+    final class DevServerDumps
+    {
+        private const LONGEST = 500000;
+        private const MOST = 500;
+        private const DEEPEST = 8;
+
+        /** Whether DevServer took them. */
+        public static function send(array $values, bool $ends): bool
+        {
+            $to = json_decode((string) @file_get_contents(__DIR__ . '/devserver-dumps.json'), true);
+
+            // DevServer is on this computer or it is closed, so there is nothing to wait for.
+            $line = isset($to['port'], $to['key'])
+                ? @stream_socket_client('tcp://127.0.0.1:' . (int) $to['port'], $code, $reason, 0.3)
+                : false;
+
+            if (!$line) {
+                return false;
+            }
+
+            [$file, $number] = self::caller();
+            $texts = [];
+
+            foreach ($values as $name => $value) {
+                $texts[] = ['label' => is_string($name) ? $name : '', 'text' => substr(self::text($value), 0, self::LONGEST)];
+            }
+
+            stream_set_timeout($line, 2);
+            $message = json_encode([
+                'key' => $to['key'],
+                'file' => $file,
+                'line' => $number,
+                'address' => self::address(),
+                'ends' => $ends,
+                'values' => $texts,
+            ], JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $left = (string) $message;
+
+            while ($left !== '' && ($written = @fwrite($line, $left))) {
+                $left = substr($left, $written);
+            }
+
+            fclose($line);
+
+            return $message !== false && $left === '';
+        }
+
+        /** What a page shows when DevServer is closed. */
+        public static function show(array $values): void
+        {
+            foreach ($values as $value) {
+                if (class_exists('Symfony\Component\VarDumper\VarDumper')) {
+                    \Symfony\Component\VarDumper\VarDumper::dump($value);
+                } else {
+                    echo '<pre>', htmlspecialchars(self::text($value)), '</pre>';
+                }
+            }
+        }
+
+        /** The line of the user's own code, also when a library called for it, as in $query->dump(). */
+        private static function caller(): array
+        {
+            $first = null;
+
+            foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 25) as $frame) {
+                if (!isset($frame['file']) || $frame['file'] === __FILE__) {
+                    continue;
+                }
+
+                $first ??= [$frame['file'], $frame['line']];
+
+                if (!preg_match('~[\\\\/]vendor[\\\\/]~', $frame['file'])) {
+                    return self::original($frame['file'], $frame['line']);
+                }
+            }
+
+            return $first ?? ['', 0];
+        }
+
+        /** Blade turns a view into another file, and writes at its end which one it was. */
+        private static function original(string $file, int $line): array
+        {
+            return preg_match('~[\\\\/]framework[\\\\/]views[\\\\/]~', $file)
+                && preg_match('~/\*\*PATH (.*?) ENDPATH\*\*/~', (string) @file_get_contents($file), $found)
+                    ? [$found[1], 0]
+                    : [$file, $line];
+        }
+
+        private static function address(): string
+        {
+            $secure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+
+            return ($_SERVER['REQUEST_METHOD'] ?? '') . ' ' . ($secure ? 'https' : 'http') . '://'
+                . ($_SERVER['HTTP_HOST'] ?? '') . ($_SERVER['REQUEST_URI'] ?? '');
+        }
+
+        private static function text(mixed $value): string
+        {
+            // It knows how to show the objects of most libraries.
+            if (class_exists('Symfony\Component\VarDumper\Dumper\CliDumper')) {
+                try {
+                    $dumper = new \Symfony\Component\VarDumper\Dumper\CliDumper();
+                    $dumper->setColors(false);
+
+                    return rtrim((string) $dumper->dump((new \Symfony\Component\VarDumper\Cloner\VarCloner())->cloneVar($value), true));
+                } catch (\Throwable) {
+                }
+            }
+
+            return self::plain($value, 0, []);
+        }
+
+        private static function plain(mixed $value, int $depth, array $above): string
+        {
+            if (is_string($value)) {
+                return '"' . substr($value, 0, self::LONGEST) . '"';
+            }
+
+            if ($value === null || is_scalar($value)) {
+                return strtolower(var_export($value, true));
+            }
+
+            if ($value instanceof \UnitEnum) {
+                return $value::class . '::' . $value->name;
+            }
+
+            if ($value instanceof \DateTimeInterface) {
+                return $value::class . ' ' . $value->format('Y-m-d H:i:s.u e');
+            }
+
+            if (!is_array($value) && !is_object($value)) {
+                return get_debug_type($value);
+            }
+
+            $title = is_array($value) ? 'array:' . count($value) : $value::class . ' #' . spl_object_id($value);
+            [$open, $close] = is_array($value) ? ['[', ']'] : ['{', '}'];
+
+            if (is_object($value) && in_array($value, $above, true)) {
+                return $title . ' (above)';
+            }
+
+            $members = (array) $value;
+
+            if (!$members) {
+                return $title . ' ' . $open . $close;
+            }
+
+            if ($depth >= self::DEEPEST) {
+                return $title . ' ' . $open . '…' . $close;
+            }
+
+            $above[] = $value;
+            $space = str_repeat('  ', $depth + 1);
+            $lines = [];
+
+            foreach ($members as $name => $member) {
+                if (count($lines) === self::MOST) {
+                    $lines[] = $space . '…' . (count($members) - self::MOST);
+                    break;
+                }
+
+                // PHP marks a private member with its class and a protected one with a star.
+                $parts = explode("\0", (string) $name);
+                $sign = is_array($value) ? '' : (count($parts) === 1 ? '+' : ($parts[1] === '*' ? '#' : '-'));
+                $shown = is_int($name) ? $name : '"' . end($parts) . '"';
+                $lines[] = $space . (is_array($value) ? $shown . ' => ' : $sign . end($parts) . ': ') . self::plain($member, $depth + 1, $above);
+            }
+
+            return $title . ' ' . $open . "\n" . implode("\n", $lines) . "\n" . str_repeat('  ', $depth) . $close;
+        }
+    }
+
+    function dump(mixed ...$values): mixed
+    {
+        if (!DevServerDumps::send($values, false)) {
+            DevServerDumps::show($values);
+        }
+
+        // What Symfony's answers, for code that goes on with it.
+        return count($values) > 1 ? $values : ($values ? reset($values) : null);
+    }
+
+    function dd(mixed ...$values): never
+    {
+        if (!headers_sent()) {
+            header('HTTP/1.1 500 Internal Server Error');
+        }
+
+        if (DevServerDumps::send($values, true)) {
+            echo 'Stopped by dd(). The values are in DevServer, on the Dumps page.';
+        } else {
+            DevServerDumps::show($values);
+        }
+
+        exit(1);
+    }
+}

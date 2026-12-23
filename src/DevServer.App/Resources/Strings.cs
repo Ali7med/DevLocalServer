@@ -663,4 +663,26 @@ public static class Strings
     public static string PackageDescription_DotNet => Get(nameof(PackageDescription_DotNet));
     public static string Packages_Module_Redis_Hint => Get(nameof(Packages_Module_Redis_Hint));
     public static string Packages_Module_Mongodb_Hint => Get(nameof(Packages_Module_Mongodb_Hint));
+
+    public static string Nav_Dumps => Get(nameof(Nav_Dumps));
+    public static string Dumps_Title => Get(nameof(Dumps_Title));
+    public static string Dumps_Description => Get(nameof(Dumps_Description));
+    public static string Dumps_On => Get(nameof(Dumps_On));
+    public static string Dumps_On_Hint => Get(nameof(Dumps_On_Hint));
+    public static string Dumps_Off => Get(nameof(Dumps_Off));
+    public static string Dumps_Off_Hint => Get(nameof(Dumps_Off_Hint));
+    public static string Dumps_TurnOn => Get(nameof(Dumps_TurnOn));
+    public static string Dumps_TurnOff => Get(nameof(Dumps_TurnOff));
+    public static string Dumps_Clear => Get(nameof(Dumps_Clear));
+    public static string Dumps_Empty_Off => Get(nameof(Dumps_Empty_Off));
+    public static string Dumps_Empty_On => Get(nameof(Dumps_Empty_On));
+    public static string Dumps_NoneInstalled => Get(nameof(Dumps_NoneInstalled));
+    public static string Dumps_NeedsRepair => Get(nameof(Dumps_NeedsRepair));
+    public static string Dumps_Ended => Get(nameof(Dumps_Ended));
+    public static string Dumps_Shortened => Get(nameof(Dumps_Shortened));
+    public static string Dumps_Copy => Get(nameof(Dumps_Copy));
+    public static string Dumps_OpenFile => Get(nameof(Dumps_OpenFile));
+    public static string Dumps_LoadFailed => Get(nameof(Dumps_LoadFailed));
+    public static string Dumps_CopyFailed => Get(nameof(Dumps_CopyFailed));
+    public static string Dumps_OpenFailed => Get(nameof(Dumps_OpenFailed));
 }

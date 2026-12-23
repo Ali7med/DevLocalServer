@@ -124,6 +124,9 @@ public sealed record PackageDeclaration
     /// <summary>The parts its settings file turns on one by one, or null.</summary>
     public ModulesDeclaration? Modules { get; init; }
 
+    /// <summary>How its pages send what they show with dump(), when it can (CR-72).</summary>
+    public DumpsDeclaration? Dumps { get; init; }
+
     /// <summary>How the databases inside it are listed, made, saved and loaded, or null when it holds none (CR-65).</summary>
     public DatabasesDeclaration? Databases { get; init; }
 

@@ -125,6 +125,18 @@ public static class DeclarationValidator
         ValidateModules(declaration, component, problems);
         ValidateDatabases(declaration.Databases, component, problems);
 
+        foreach (var file in declaration.Dumps is { } dumps ? new[] { dumps.Script, dumps.Watch } : [])
+        {
+            if (!file.StartsWith(DeclaredSiteSource.RootPrefix, StringComparison.Ordinal))
+            {
+                problems.Add(Problem.Error(ProblemCodes.DeclarationDumpsInvalid, component, file));
+                continue;
+            }
+
+            RequireContainedPath(file, component, problems);
+            RequireRelative(file[DeclaredSiteSource.RootPrefix.Length..], component, problems);
+        }
+
         foreach (var log in declaration.Logs)
         {
             var prefix = new[] { DeclaredSiteSource.RootPrefix, DeclaredLogSource.DataPrefix }

@@ -398,6 +398,9 @@ public partial class App : Application
         // CR-66. Backups that are due, now and then.
         _services.GetRequiredService<IBackupScheduler>().Start();
 
+        // CR-72. Goes on catching what pages show, if it did the last time.
+        await _services.GetRequiredService<IDumps>().RestoreAsync().ConfigureAwait(true);
+
         // Stage 12 — deferred load. Nothing to load yet: registered Projects and installed
         // Packages arrive in Phases 2 and 3.
         log.LogInformation("DevServer started");

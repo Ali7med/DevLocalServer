@@ -148,7 +148,16 @@ public sealed class ProblemFixes : IProblemFixes
                 return await StartAsync(other.Other, cancellationToken).ConfigureAwait(false);
 
             case ProblemFix.Repair repair:
-                return await WriteAsync(repair.Service, repair.Service.ConfigurationValues, repair.SettingsOnly, cancellationToken).ConfigureAwait(false);
+                var ran = (await _services.StatusAsync(repair.Service, cancellationToken).ConfigureAwait(false)).IsRunning;
+                var repaired = await WriteAsync(repair.Service, repair.Service.ConfigurationValues, repair.SettingsOnly, cancellationToken).ConfigureAwait(false);
+
+                // It read its settings when it started.
+                return repaired.IsSuccess && ran
+                    ? ServiceOutcome.Started(
+                        await _services.RestartAsync(
+                            new ServiceStartRequest { Subject = repair.Service, RequestedBy = ServiceRequester.Person }, cancellationToken).ConfigureAwait(false),
+                        ProblemCodes.ServiceStartFailed, Component)
+                    : repaired;
 
             case ProblemFix.ChooseEnvironment choose:
                 var chosen = await _setup.ChooseAgainAsync(choose.Project, cancellationToken).ConfigureAwait(false);

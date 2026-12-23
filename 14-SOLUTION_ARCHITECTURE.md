@@ -4376,6 +4376,30 @@ in archives, so `placeArtifact` can take one file out of one. A driver is what a
 not load in PHP 8.5.9 from July: PHP starts without them and says so only in a log. What a library
 calls is written in it, so it is compared with what PHP has, and the user is told to update PHP first.
 
+## CR-72 — What pages show with dump() is read in DevServer
+
+Built 2026-12-23, from the list of what competitors have (Herd calls it Dumps).
+
+**A file PHP reads before every page defines `dump()` and `dd()`** and sends what they are given to this
+application. Symfony's library, which Laravel uses, defines them only where they do not exist, so it needs no
+change in the Project, and it is still what turns the values into text. The line that is shown is the
+user's own, also when a library made the call, and a Blade view is named instead of what it was compiled to.
+
+**It is off until the user starts it, and off means nothing is there**: no function is defined and nothing is
+sent. While it is on, `dump()` exists in every site, also in one without Laravel. A site that defines its own
+`dump()` without looking whether there is one fails meanwhile, which is why it is not on all the time.
+
+**When DevServer is closed the page shows its values itself.** It finds out within a third of a second.
+
+**Only this computer can send, and only with a key** that is made anew each time and kept in PHP's own folder.
+Any page in a browser can reach a port here, so without the key it could put words on the screen. What arrives
+is text and is never run.
+
+**The terminal is left alone.** `artisan` and queues run there, and their output belongs there.
+
+**PHP installed earlier needs one repair**, because its settings file has to name the new file. The page says so
+and has the button; only the settings are written, and the user's own part of them stays.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -4923,6 +4947,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-69** | **One file describes what a Project runs on.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-70** | **Projects also answer at .test.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-71** | **MongoDB, and Garnet for what uses Redis.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-72** | **What pages show with dump() is read in DevServer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

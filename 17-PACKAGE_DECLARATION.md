@@ -604,6 +604,9 @@ something a Project needs (`14` CR-71).
 `{programs}` is the folder with the tools there is one of (`placement: Shared`). A digest in `updates` is
 called `sha256` or `sha512`, whichever the provider publishes.
 
+`dumps` names two files inside the installation (`14` CR-72): `script`, which the Package reads before every page and
+which is there once it can send what `dump()` shows, and `watch`, where it looks whether anybody listens.
+
 ## 3.12 Databases
 
 `databases` says how to work with what is inside a database server (`14` CR-65). `user` is the account of a

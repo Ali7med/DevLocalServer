@@ -4527,3 +4527,17 @@ PHP starts without them and only writes it to a log. An extension is now compare
 refused with a reason. `devserver.json` did not bring an extension that has to be downloaded; it does now.
 
 **Not proven:** a real Laravel project with Garnet as its cache.
+
+---
+
+# 2026-12-23 — what pages show with dump() is read in DevServer
+
+**Decision:** CR-72 · **Suite:** 2273/2273, 0 warnings
+
+**Proven with real programs** (`--dumps`, 23 checks, and `--new mariadb`): values, labels, Arabic text and bytes
+that are no text arrive with their file and line; `dd()` ends the page and says where to look; twenty at once
+all arrive; something too large is cut; a stranger on the port is not heard; and with DevServer gone the page
+shows its values itself. In a new Laravel project the line named is the user's own for `dump()`, for a
+collection and for a query, and `@dump` names the Blade view. WordPress is made and answers while it is on.
+
+**Not proven:** the page in the application's own window. It was drawn in both languages and looked at.
