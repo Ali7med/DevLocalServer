@@ -149,7 +149,7 @@ internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Repo
         await CheckTerminalAsync("the Arabic project's terminal", arabicId, olderVersion, cancellationToken);
 
         // Another PHP version for one project, and nothing else.
-        var moved = await _services.GetRequiredService<IProjectEnvironmentSetup>().UseRuntimeAsync(shopId, olderVersion, cancellationToken);
+        var moved = await _services.GetRequiredService<IProjectEnvironmentSetup>().UseRuntimeAsync(shopId, Id("php"), olderVersion, cancellationToken);
         Require(_report.Check("Shop is moved to the older PHP", moved.IsSuccess, moved.Value?.EnvironmentName ?? Describe(moved.Problems)));
         await StartAsync("Shop after changing its PHP version", shopId, cancellationToken);
         await CheckAsync("Shop now runs on the older PHP", addresses[shopId], "shop", olderVersion, cancellationToken);
@@ -247,34 +247,10 @@ internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Repo
     /// <summary>What typing <c>php</c> and <c>composer</c> finds in a Project's folder.</summary>
     private async Task CheckTerminalAsync(string name, ProjectId project, string version, CancellationToken cancellationToken)
     {
-        var tools = (await _services.GetRequiredService<IProjectTools>().ForAsync(project, cancellationToken)).Value!;
-
-        async Task<string> TypeAsync(string command)
-        {
-            var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"))
-            {
-                Arguments = $"/D /C {command}",
-                WorkingDirectory = tools.Location,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                RedirectStandardInput = true,
-            };
-
-            start.Environment["PATH"] = string.Join(
-                Path.PathSeparator, tools.Tools.Select(tool => tool.Directory).Append(Environment.GetEnvironmentVariable("PATH")));
-
-            using var process = Process.Start(start)!;
-            process.StandardInput.Close();
-            var error = process.StandardError.ReadToEndAsync(cancellationToken);
-            var output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-            await process.WaitForExitAsync(cancellationToken);
-            return (output + await error).Trim();
-        }
-
-        var php = await TypeAsync("php -r \"echo PHP_VERSION;\"");
+        var php = await TypeAsync(project, "php -r \"echo PHP_VERSION;\"", cancellationToken);
         _report.Check($"{name} runs its own PHP", php == version, php);
 
-        var composer = await TypeAsync("composer --version --no-ansi --no-interaction");
+        var composer = await TypeAsync(project, "composer --version --no-ansi --no-interaction", cancellationToken);
         _report.Check(
             $"{name} runs Composer on that PHP",
             composer.Contains("Composer version", StringComparison.Ordinal) && composer.Contains($"PHP version {version}", StringComparison.Ordinal),

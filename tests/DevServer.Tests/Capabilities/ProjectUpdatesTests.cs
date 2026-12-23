@@ -16,13 +16,17 @@ public sealed class ProjectUpdatesTests
 {
     private readonly FakeProjectOperations _projects = new();
     private readonly Dictionary<PackageId, IReadOnlyList<InstallationRecord>> _installed = [];
+    private readonly Dictionary<PackageId, string> _defaults = [];
+    private readonly FakeVersionManager _versions;
     private readonly Servers _servers = new();
     private FakeEnvironmentOperations _environments = new();
+
+    public ProjectUpdatesTests() => _versions = new FakeVersionManager { Installed = _installed, DefaultVersions = _defaults };
 
     private ProjectUpdates Updates() => new(
         _projects,
         _environments,
-        new FakeVersionManager { Installed = _installed },
+        _versions,
         new FakePackageIndexSource
         {
             Packages =
@@ -84,6 +88,19 @@ public sealed class ProjectUpdatesTests
         Assert.Equal(goes ? [] : ["Shop"], moved.Staying);
         Assert.Empty(moved.Problems);
         Assert.Equal([$"Mine: {package} {(goes ? to : from)}"], Environments());
+    }
+
+    [Theory]
+    [InlineData("8.5.9", "8.5.14", true)]
+    [InlineData("8.3.1", "8.5.14", false)]    // another version is the default, by choice
+    [InlineData("8.5.9", "8.6.1", false)]     // another release line
+    public async Task What_a_terminal_finds_goes_along_too(string preferred, string to, bool goes)
+    {
+        Install("runtime", to, "8.5.9", "8.3.1");
+        _defaults[Id("runtime")] = preferred;
+
+        Assert.Equal(goes, (await MoveAsync("runtime", "8.5.9", to)).IsDefault);
+        Assert.Equal(goes ? [(Id("runtime"), to)] : [], _versions.DefaultsSet);
     }
 
     [Fact]

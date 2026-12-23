@@ -419,6 +419,27 @@ public sealed class InstallationTests
         Assert.Contains(report.InstalledRoot, path.Entries);
     }
 
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]     // another version is the default already
+    [InlineData(false, false, false)]   // one that is not typed
+    public async Task The_first_version_of_what_is_typed_can_be_typed_right_away(bool typed, bool hasDefault, bool expected)
+    {
+        var store = new FakeInstalledPackageStore().With("node", "22.23.2", @"C:\packages\node\22.23.2");
+        var path = new FakeUserPathRegistry();
+
+        if (hasDefault)
+        {
+            path.Register(@"C:\packages\node\22.23.2");
+        }
+
+        var report = await BuildShared(store, path).InstallAsync(Request() with { PackageId = Id("node"), Version = "24.18.1", OnPath = typed });
+
+        Assert.True(report.Result.IsSuccess);
+        Assert.Equal(expected, path.Entries.Contains(report.InstalledRoot!));
+        Assert.Equal(hasDefault, path.Entries.Contains(@"C:\packages\node\22.23.2"));
+    }
+
     [Fact]
     public async Task A_default_the_user_already_chose_is_kept()
     {

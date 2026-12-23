@@ -37,6 +37,15 @@ public sealed record PackageDeclaration
     public PackagePlacement Placement { get; init; } = PackagePlacement.Managed;
 
     /// <summary>
+    /// Whether its first version can be typed in a terminal right away, without being made the default
+    /// by hand (CR-77).
+    /// </summary>
+    public bool OnPath { get; init; }
+
+    /// <summary>The files in which a project says which version it wants, the first that is there (CR-77).</summary>
+    public IReadOnlyList<string> VersionFiles { get; init; } = [];
+
+    /// <summary>
     /// A stable code describing the package, translated at the presentation boundary.
     /// </summary>
     public string? DescriptionCode { get; init; }

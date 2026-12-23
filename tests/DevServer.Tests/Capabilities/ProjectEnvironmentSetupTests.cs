@@ -22,7 +22,18 @@ public sealed class ProjectEnvironmentSetupTests
         _environments,
         new FakeVersionManager { Installed = _installed, DefaultVersions = _defaults },
         new Kinds(),
-        new FakePackageIndexSource { Packages = [FakePackageIndexSource.Summary("runtime", PackageType.Runtime) with { Name = "Runtime" }] });
+        new FakePackageIndexSource
+        {
+            Packages =
+            [
+                FakePackageIndexSource.Summary("runtime", PackageType.Runtime) with { Name = "Runtime" },
+                FakePackageIndexSource.Summary("script", PackageType.Runtime) with { Name = "Script", ReleaseLine = 1, VersionFiles = [".script"] },
+            ],
+        },
+        new Folder(_word));
+
+    /// <summary>What the Project's own file says about the version it wants.</summary>
+    private string? _word;
 
     [Fact]
     public async Task The_first_project_gets_an_environment_made_of_what_is_installed()
@@ -175,17 +186,17 @@ public sealed class ProjectEnvironmentSetupTests
         await _projects.AssignEnvironmentAsync(moving, environment);
         await _projects.AssignEnvironmentAsync(staying, environment);
 
-        var before = await Setup().RuntimeAsync(moving);
-        Assert.Equal(("Runtime", "8.5"), (before?.Name, before?.Version));
-        Assert.Equal(["8.5", "8.3"], before!.Installed);
+        var before = Assert.Single(await Setup().RuntimesAsync(moving));
+        Assert.Equal(("Runtime", "8.5"), (before.Name, before.Version));
+        Assert.Equal(["8.5", "8.3"], before.Installed);
 
-        Assert.Equal("server-a 1.0, Runtime 8.3", (await Setup().UseRuntimeAsync(moving, "8.3")).Value?.EnvironmentName);
+        Assert.Equal("server-a 1.0, Runtime 8.3", (await Setup().UseRuntimeAsync(moving, Id("runtime"), "8.3")).Value?.EnvironmentName);
 
-        Assert.Equal("8.3", (await Setup().RuntimeAsync(moving))?.Version);
-        Assert.Equal("8.5", (await Setup().RuntimeAsync(staying))?.Version);
+        Assert.Equal("8.3", Assert.Single(await Setup().RuntimesAsync(moving)).Version);
+        Assert.Equal("8.5", Assert.Single(await Setup().RuntimesAsync(staying)).Version);
 
         // Back again: the environment it came from is there, and no third one is made.
-        await Setup().UseRuntimeAsync(moving, "8.5");
+        await Setup().UseRuntimeAsync(moving, Id("runtime"), "8.5");
         Assert.Equal(environment, (await _projects.AssignedEnvironmentAsync(moving)).Value);
         Assert.Equal(2, _environments.Created.Count);
     }
@@ -197,10 +208,52 @@ public sealed class ProjectEnvironmentSetupTests
         var project = await RegisterAsync("site");
         await _projects.AssignEnvironmentAsync(project, Have("E", ("runtime", "8.5")));
 
-        var result = await Setup().UseRuntimeAsync(project, "8.1");
+        var result = await Setup().UseRuntimeAsync(project, Id("runtime"), "8.1");
 
         Assert.Equal(ProblemCodes.RequestedVersionNotInstalled, Assert.Single(result.Problems).Code);
-        Assert.Equal("8.5", (await Setup().RuntimeAsync(project))?.Version);
+        Assert.Equal("8.5", Assert.Single(await Setup().RuntimesAsync(project)).Version);
+    }
+
+    [Theory]
+    [InlineData(null, "24.18.1")]        // says nothing: the newest
+    [InlineData("22", "22.23.2")]
+    [InlineData("v22.11.0", "22.23.2")]  // that one is not here, and this is mending of it
+    [InlineData("24.1.0", "24.1.0")]
+    [InlineData("24", "24.18.1")]
+    [InlineData("18", "24.18.1")]        // none of that line
+    [InlineData("lts/*", "24.18.1")]
+    public async Task The_version_a_project_names_itself_is_used_where_it_is_installed(string? word, string expected)
+    {
+        Install("script", "24.18.1", "24.1.0", "22.23.2");
+        _word = word;
+
+        Assert.Equal([$"script {expected}"], (await SetUpAsync("scripts")).Supplies);
+    }
+
+    [Fact]
+    public async Task What_is_only_used_never_holds_a_project_back()
+    {
+        var (outcome, supplies) = await SetUpAsync("scripts");
+
+        Assert.Empty(outcome.Missing);
+        Assert.Empty(supplies);
+        Assert.Empty(_environments.Created);
+    }
+
+    [Fact]
+    public async Task A_runtime_the_project_does_not_have_yet_can_be_added_to_it()
+    {
+        Install("runtime", "8.5");
+        Install("script", "24.18.1", "22.23.2");
+        var project = await RegisterAsync("site");
+        await _projects.AssignEnvironmentAsync(project, Have("Mine", ("runtime", "8.5")));
+
+        var runtimes = await Setup().RuntimesAsync(project);
+        Assert.Equal([("Runtime", "8.5"), ("Script", null)], runtimes.Select(runtime => (runtime.Name, runtime.Version)));
+
+        await Setup().UseRuntimeAsync(project, Id("script"), "22.23.2");
+        runtimes = await Setup().RuntimesAsync(project);
+        Assert.Equal([("Runtime", "8.5"), ("Script", "22.23.2")], runtimes.Select(runtime => (runtime.Name, runtime.Version)));
     }
 
     private async Task<(ProjectEnvironmentOutcome Outcome, IReadOnlyList<string> Supplies)> SetUpAsync(string kind = "site")
@@ -241,6 +294,18 @@ public sealed class ProjectEnvironmentSetupTests
 
     private static PackageId Id(string value) => PackageId.TryCreate(value, out var id) ? id.Value : throw new ArgumentException(value);
 
+    private sealed class Folder(string? word) : IProjectInspector
+    {
+        public Task<string?> ReadWordAsync(string location, IReadOnlyList<string> files, CancellationToken cancellationToken = default) =>
+            Task.FromResult(files is [".script"] ? word : throw new ArgumentException("asked for another file"));
+
+        public Task<OperationResult<ProjectLocation>> InspectAsync(string location, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<ProjectTypeMarks?> RecogniseAsync(
+            string fullPath, IReadOnlyList<ProjectTypeMarks> types, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
     private sealed class Kinds : IProjectTypeSource
     {
         public Task<OperationResult<IReadOnlyList<ProjectTypeMarks>>> ReadAsync(CancellationToken cancellationToken = default) =>
@@ -252,7 +317,14 @@ public sealed class ProjectEnvironmentSetupTests
                     Name = "Site",
                     All = ["index"],
                     Needs = [[Id("runtime")], [Id("server-a"), Id("server-b")]],
-                    Uses = [[Id("database")]],
+                    Uses = [[Id("database")], [Id("script")]],
+                },
+                new ProjectTypeMarks
+                {
+                    Type = ProjectType.TryCreate("scripts", out var scripts) ? scripts.Value : default,
+                    Name = "Scripts",
+                    All = ["scripts"],
+                    Uses = [[Id("script")]],
                 },
             ]));
     }

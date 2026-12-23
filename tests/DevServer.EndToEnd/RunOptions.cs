@@ -1,7 +1,7 @@
 namespace DevServer.EndToEnd;
 
 /// <summary>What the command line asked for.</summary>
-internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases, string? Import, bool Fixes, bool Blueprint, bool Data, bool Dumps, bool Share, bool Mcp, bool Update, string? Php)
+internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases, string? Import, bool Fixes, bool Blueprint, bool Data, bool Dumps, bool Share, bool Mcp, bool Update, string? Php, bool Apps)
 {
     public const string Usage =
         """
@@ -24,6 +24,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
           --share        Open a site to others instead, with a stand-in for Cloudflare's servers.
           --mcp          Ask as an AI tool does instead.
           --update       Update what a running site stands on instead.
+          --apps         Run what is not PHP: Node.js in two versions, each project on its own.
           --fixes        Break things and mend them with what is offered instead.
           --import <dir> Bring sites and databases from this XAMPP folder instead. It is copied
                          first and never changed.
@@ -47,6 +48,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
         var mcp = false;
         var update = false;
         string? php = null;
+        var apps = false;
         error = string.Empty;
 
         for (var index = 0; index < args.Length; index++)
@@ -93,6 +95,10 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
                     update = true;
                     break;
 
+                case "--apps":
+                    apps = true;
+                    break;
+
                 case "--fixes":
                     fixes = true;
                     break;
@@ -132,7 +138,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
             return null;
         }
 
-        return new RunOptions(root, cache, keep, sites, newProjects, databases, import, fixes, blueprint, data, dumps, share, mcp, update, php);
+        return new RunOptions(root, cache, keep, sites, newProjects, databases, import, fixes, blueprint, data, dumps, share, mcp, update, php, apps);
     }
 
     private static bool IsInside(string path, string folder)

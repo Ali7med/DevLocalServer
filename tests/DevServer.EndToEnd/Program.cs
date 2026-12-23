@@ -60,6 +60,7 @@ try
         { Dumps: true } => new DumpsScenario(paths, processes, report),
         { Share: true } => new ShareScenario(paths, processes, report),
         { Mcp: true } => new McpScenario(paths, processes, report, folder.Path),
+        { Apps: true } => new AppsScenario(paths, processes, report),
         { Update: true } => new UpdateScenario(paths, processes, report),
         { Fixes: true } => new FixesScenario(paths, processes, report),
         { Import: { } original } => new ImportScenario(paths, processes, report, original),

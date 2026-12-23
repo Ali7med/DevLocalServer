@@ -729,4 +729,7 @@ public static class Strings
     public static string Packages_Outcome_Updated_Replaced => Get(nameof(Packages_Outcome_Updated_Replaced));
 
     public static string Packages_Version_Ended => Get(nameof(Packages_Version_Ended));
+
+    public static string Packages_Outcome_Default_Moved => Get(nameof(Packages_Outcome_Default_Moved));
+    public static string Projects_Runtime_None => Get(nameof(Projects_Runtime_None));
 }

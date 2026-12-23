@@ -235,24 +235,10 @@ public sealed partial class ProjectsViewModel : ObservableObject
     /// <summary>The selected Project's configuration values (T-305; `05`).</summary>
     public ObservableCollection<ConfigurationValueItem> ProjectConfigurationValues { get; } = [];
 
-    /// <summary>The installed versions the selected Project's code could run on (CR-60).</summary>
-    public ObservableCollection<string> RuntimeVersions { get; } = [];
-
-    /// <summary>What those are versions of, or empty when the Project runs no code.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasRuntime))]
-    private string runtimeName = string.Empty;
-
-    public bool HasRuntime => RuntimeName.Length > 0;
-
-    /// <summary>The version in use. Choosing another moves the Project to it.</summary>
-    [ObservableProperty]
-    private string? runtimeVersion;
+    /// <summary>What the selected Project's code runs on. Choosing another version moves the Project to it.</summary>
+    public ObservableCollection<ProjectRuntimeChoice> Runtimes { get; } = [];
 
     private int _runtimeGeneration;
-
-    /// <summary>What the Project is on, so that filling the list in is not mistaken for a choice.</summary>
-    private string? _currentRuntimeVersion;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddProjectConfigurationValueCommand))]
@@ -442,11 +428,11 @@ public sealed partial class ProjectsViewModel : ObservableObject
     private async Task LoadRuntimeAsync(ProjectId? projectId)
     {
         var generation = ++_runtimeGeneration;
-        ProjectRuntime? runtime = null;
+        IReadOnlyList<ProjectRuntime> runtimes = [];
 
         try
         {
-            runtime = projectId is { } id ? await _setup.RuntimeAsync(id).ConfigureAwait(true) : null;
+            runtimes = projectId is { } id ? await _setup.RuntimesAsync(id).ConfigureAwait(true) : [];
         }
         catch (Exception ex)
         {
@@ -458,36 +444,31 @@ public sealed partial class ProjectsViewModel : ObservableObject
             return;
         }
 
-        _currentRuntimeVersion = null;
-        RuntimeVersions.Clear();
+        Runtimes.Clear();
 
-        foreach (var version in runtime?.Installed ?? [])
+        foreach (var runtime in runtimes)
         {
-            RuntimeVersions.Add(version);
-        }
-
-        _currentRuntimeVersion = runtime?.Version;
-        RuntimeVersion = _currentRuntimeVersion;
-        RuntimeName = runtime?.Name ?? string.Empty;
-    }
-
-    partial void OnRuntimeVersionChanged(string? value)
-    {
-        if (value is not null && _currentRuntimeVersion is not null && value != _currentRuntimeVersion && Selected is { } project)
-        {
-            _ = UseRuntimeAsync(project, value);
+            Runtimes.Add(new ProjectRuntimeChoice(runtime, (choice, version) =>
+            {
+                if (Selected is { } project)
+                {
+                    ChangingRuntime = UseRuntimeAsync(project, choice, version);
+                }
+            }));
         }
     }
 
-    private async Task UseRuntimeAsync(ProjectListItem project, string version)
+    /// <summary>The move to another version, while it runs.</summary>
+    internal Task ChangingRuntime { get; private set; } = Task.CompletedTask;
+
+    private async Task UseRuntimeAsync(ProjectListItem project, ProjectRuntimeChoice runtime, string version)
     {
-        var name = RuntimeName;
         OperationResult<ProjectEnvironmentOutcome>? result = null;
         IsBusy = true;
 
         try
         {
-            result = await _setup.UseRuntimeAsync(project.Id, version).ConfigureAwait(true);
+            result = await _setup.UseRuntimeAsync(project.Id, runtime.PackageId, version).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -504,7 +485,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
 
         if (result is { IsSuccess: true })
         {
-            NoticeMessage = Strings.Format(nameof(Strings.Projects_RuntimeChanged), project.Name, name, version);
+            NoticeMessage = Strings.Format(nameof(Strings.Projects_RuntimeChanged), project.Name, runtime.Name, version);
         }
         else
         {

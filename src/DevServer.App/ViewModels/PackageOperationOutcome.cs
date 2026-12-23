@@ -467,6 +467,11 @@ public sealed class PackageOperationOutcome
             yield return Strings.Format("Packages_Outcome_Projects_Moved", Join(projects.Moved));
         }
 
+        if (projects is { IsDefault: true })
+        {
+            yield return Strings.Packages_Outcome_Default_Moved;
+        }
+
         if (projects is { Staying.Count: > 0 })
         {
             yield return Strings.Format(

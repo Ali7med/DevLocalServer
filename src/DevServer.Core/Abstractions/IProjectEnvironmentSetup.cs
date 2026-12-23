@@ -30,15 +30,19 @@ public interface IProjectEnvironmentSetup
     /// </summary>
     Task<OperationResult<ProjectEnvironmentOutcome>> ChooseAgainAsync(ProjectId projectId, CancellationToken cancellationToken = default);
 
-    /// <summary>The runtime of the Project's Environment and the versions it could use, or null (CR-60).</summary>
-    Task<ProjectRuntime?> RuntimeAsync(ProjectId projectId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// What the Project's code can run on, with the versions installed: what its Environment has, and
+    /// what its kind uses and this one does not have yet (CR-60, CR-77).
+    /// </summary>
+    Task<IReadOnlyList<ProjectRuntime>> RuntimesAsync(ProjectId projectId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Moves one Project to another installed version of its runtime. Its Environment may be shared,
-    /// so it is never changed: the Project is given one that differs only in that version.
+    /// Gives the Project another version of one of them. Everything else it uses stays, and no other
+    /// Project is affected.
     /// </summary>
     Task<OperationResult<ProjectEnvironmentOutcome>> UseRuntimeAsync(
         ProjectId projectId,
+        PackageId packageId,
         string version,
         CancellationToken cancellationToken = default);
 }
@@ -50,7 +54,8 @@ public sealed record ProjectRuntime
 
     public required string Name { get; init; }
 
-    public required string Version { get; init; }
+    /// <remarks>Null when the Project does not have it yet.</remarks>
+    public required string? Version { get; init; }
 
     /// <summary>Newest first. Without <see cref="Version"/> when that one is no longer installed.</summary>
     public required IReadOnlyList<string> Installed { get; init; }

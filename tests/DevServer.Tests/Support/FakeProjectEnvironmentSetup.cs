@@ -21,20 +21,27 @@ internal sealed class FakeProjectEnvironmentSetup : IProjectEnvironmentSetup
     public Task<OperationResult<ProjectEnvironmentOutcome>> ChooseAgainAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
         SetUpAsync(projectId, cancellationToken);
 
-    public Task<ProjectRuntime?> RuntimeAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Runtime);
+    /// <summary>One more, that the Project does not have yet.</summary>
+    public ProjectRuntime? Unused { get; set; }
+
+    public Task<IReadOnlyList<ProjectRuntime>> RuntimesAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ProjectRuntime>>([.. new[] { Runtime, Unused }.OfType<ProjectRuntime>()]);
 
     public Task<OperationResult<ProjectEnvironmentOutcome>> UseRuntimeAsync(
-        ProjectId projectId, string version, CancellationToken cancellationToken = default)
+        ProjectId projectId, PackageId packageId, string version, CancellationToken cancellationToken = default)
     {
-        Used.Add(version);
+        Used.Add($"{packageId.Value} {version}");
 
         if (RuntimeRefusal is { } refusal)
         {
             return Task.FromResult(OperationResult<ProjectEnvironmentOutcome>.Failure(refusal));
         }
 
-        Runtime = Runtime! with { Version = version };
+        if (Runtime?.PackageId == packageId)
+        {
+            Runtime = Runtime with { Version = version };
+        }
+
         return Task.FromResult(OperationResult<ProjectEnvironmentOutcome>.Success(new ProjectEnvironmentOutcome { EnvironmentName = version }));
     }
 

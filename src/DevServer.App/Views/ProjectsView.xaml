@@ -151,28 +151,30 @@
                                   AutomationProperties.Name="{x:Static res:Strings.Projects_Field_Environment}"/>
                     </StackPanel>
 
-                    <!-- What the project's code runs on. Only here when its environment has one. -->
-                    <StackPanel Grid.Column="1" Margin="{StaticResource Space.InlineGapWide}">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding DataContext.HasRuntime, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                        <TextBlock Text="{Binding DataContext.RuntimeName, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                   Style="{StaticResource FieldLabel}"/>
-                        <ComboBox ItemsSource="{Binding DataContext.RuntimeVersions, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                  SelectedItem="{Binding DataContext.RuntimeVersion, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
-                                  IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                  Style="{StaticResource FluentComboBox}"
-                                  Width="{StaticResource Size.FormFieldNarrow}"
-                                  Margin="{StaticResource Space.TightGap}"
-                                  AutomationProperties.Name="{Binding DataContext.RuntimeName, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
-                    </StackPanel>
+                    <!-- What the project's code runs on. Only here when its environment has something. -->
+                    <ItemsControl Grid.Column="1"
+                                  ItemsSource="{Binding DataContext.Runtimes, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ProjectRuntimeChoice}">
+                                <StackPanel Margin="{StaticResource Space.InlineGapWide}">
+                                    <TextBlock Text="{Binding Name, Mode=OneTime}" Style="{StaticResource FieldLabel}"/>
+                                    <ComboBox ItemsSource="{Binding Versions, Mode=OneTime}"
+                                              SelectedItem="{Binding Version, Mode=TwoWay}"
+                                              IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                              Style="{StaticResource FluentComboBox}"
+                                              Width="{StaticResource Size.FormFieldNarrow}"
+                                              Margin="{StaticResource Space.TightGap}"
+                                              AutomationProperties.Name="{Binding Name, Mode=OneTime}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </Grid>
 
                 <TextBlock Text="{x:Static res:Strings.Projects_NoEnvironment}">

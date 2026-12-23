@@ -565,13 +565,15 @@ public sealed class ProjectsViewModelTests
 
         await screen.LoadCommand.ExecuteAsync(null);
         screen.Selected = screen.Projects[1];
-        Assert.Equal(("PHP", "8.5.9"), (screen.RuntimeName, screen.RuntimeVersion));
-        Assert.Equal(["8.5.9", "8.3.33"], screen.RuntimeVersions);
+        var shown = Assert.Single(screen.Runtimes);
+        Assert.Equal(("PHP", "8.5.9"), (shown.Name, shown.Version));
+        Assert.Equal(["8.5.9", "8.3.33"], shown.Versions);
         Assert.Empty(setup.Used);
 
-        screen.RuntimeVersion = "8.3.33";
-        Assert.Equal(["8.3.33"], setup.Used);
-        Assert.Equal("8.3.33", screen.RuntimeVersion);
+        shown.Version = "8.3.33";
+        await screen.ChangingRuntime;
+        Assert.Equal(["php 8.3.33"], setup.Used);
+        Assert.Equal("8.3.33", Assert.Single(screen.Runtimes).Version);
         Assert.Contains("PHP 8.3.33", screen.NoticeMessage, StringComparison.Ordinal);
     }
 
@@ -606,9 +608,10 @@ public sealed class ProjectsViewModelTests
         await screen.LoadCommand.ExecuteAsync(null);
         screen.Selected = screen.Projects[0];
 
-        screen.RuntimeVersion = "8.3.33";
+        screen.Runtimes[0].Version = "8.3.33";
+        await screen.ChangingRuntime;
 
-        Assert.Equal("8.5.9", screen.RuntimeVersion);
+        Assert.Equal("8.5.9", screen.Runtimes[0].Version);
         Assert.NotEqual(string.Empty, screen.StatusMessage);
         Assert.Single(setup.Used);
     }
@@ -620,7 +623,28 @@ public sealed class ProjectsViewModelTests
 
         await screen.LoadCommand.ExecuteAsync(null);
 
-        Assert.False(screen.HasRuntime);
+        Assert.Empty(screen.Runtimes);
+    }
+
+    [Fact]
+    public async Task One_the_project_does_not_have_says_so_and_can_be_chosen()
+    {
+        Assert.True(PackageId.TryCreate("node", out var node));
+        var setup = new FakeProjectEnvironmentSetup
+        {
+            Runtime = Runtime("8.5.9", "8.5.9"),
+            Unused = new ProjectRuntime { PackageId = node.Value, Name = "Node.js", Version = null, Installed = ["24.18.1", "22.23.2"] },
+        };
+        var screen = Screen(new FakeProjectOperations().With(SampleProject()), setup: setup);
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.Selected = screen.Projects[0];
+
+        Assert.Equal([Strings.Projects_Runtime_None, "24.18.1", "22.23.2"], screen.Runtimes[1].Versions);
+        Assert.Equal(Strings.Projects_Runtime_None, screen.Runtimes[1].Version);
+
+        screen.Runtimes[1].Version = "22.23.2";
+        await screen.ChangingRuntime;
+        Assert.Equal(["node 22.23.2"], setup.Used);
     }
 
     private static ProjectRuntime Runtime(string version, params string[] installed) => new()

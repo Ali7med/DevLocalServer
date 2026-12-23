@@ -285,6 +285,12 @@ internal sealed class InstallationWorkflow
             {
                 result = await CompleteSharedAsync(request, root, result, cancellationToken).ConfigureAwait(false);
             }
+            else if (request.OnPath && await _versions.DefaultVersionAsync(request.PackageId, cancellationToken).ConfigureAwait(false) is null)
+            {
+                // Installed and working either way, so this is reported and never fails it.
+                var made = await _versions.MakeDefaultAsync(request.PackageId, request.Version, cancellationToken).ConfigureAwait(false);
+                result = made.Problems.Count == 0 ? result : OperationResult.SuccessWithProblems([.. result.Problems, .. made.Problems]);
+            }
 
             result = await CompleteServiceAsync(request, root, result, cancellationToken).ConfigureAwait(false);
         }

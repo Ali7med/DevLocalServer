@@ -15,14 +15,17 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
     private readonly IVersionManager _versions;
     private readonly IProjectTypeSource _types;
     private readonly IPackageIndexSource _packages;
+    private readonly IProjectInspector _files;
 
     public ProjectEnvironmentSetup(
         IProjectOperations projects,
         IEnvironmentOperations environments,
         IVersionManager versions,
         IProjectTypeSource types,
-        IPackageIndexSource packages)
+        IPackageIndexSource packages,
+        IProjectInspector files)
     {
+        _files = files;
         _projects = projects;
         _environments = environments;
         _versions = versions;
@@ -74,7 +77,7 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
         var types = await _types.ReadAsync(cancellationToken).ConfigureAwait(false);
 
         // A kind the user typed, or one that runs nothing here. There is nothing to suggest.
-        if (types.Value?.FirstOrDefault(type => type.Type == known.Type) is not { Needs.Count: > 0 } kind)
+        if (types.Value?.FirstOrDefault(type => type.Type == known.Type) is not { } kind || (kind.Needs.Count == 0 && kind.Uses.Count == 0))
         {
             return types.IsSuccess ? Done(new ProjectEnvironmentOutcome()) : Failed(types.Problems);
         }
@@ -84,7 +87,7 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
 
         foreach (var group in kind.Needs)
         {
-            if (await PickAsync(group, chosen, cancellationToken).ConfigureAwait(false) is { } pick)
+            if (await PickAsync(group, chosen, known.Location, cancellationToken).ConfigureAwait(false) is { } pick)
             {
                 needed.Add(pick);
             }
@@ -106,10 +109,16 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
 
         foreach (var group in kind.Uses)
         {
-            if (await PickAsync(group, chosen, cancellationToken).ConfigureAwait(false) is { } pick)
+            if (await PickAsync(group, chosen, known.Location, cancellationToken).ConfigureAwait(false) is { } pick)
             {
                 needed.Add(pick);
             }
+        }
+
+        // Nothing of what it could use is installed, and it needs none of it.
+        if (needed.Count == 0)
+        {
+            return Done(new ProjectEnvironmentOutcome());
         }
 
         var environment = await FittingAsync(needed, cancellationToken).ConfigureAwait(false);
@@ -133,57 +142,74 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
     }
 
     /// <inheritdoc />
-    public async Task<ProjectRuntime?> RuntimeAsync(ProjectId projectId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<ProjectRuntime>> RuntimesAsync(ProjectId projectId, CancellationToken cancellationToken = default)
     {
-        if (await EnvironmentOfAsync(projectId, cancellationToken).ConfigureAwait(false) is not { } environment)
+        var project = await _projects.GetAsync(projectId, cancellationToken).ConfigureAwait(false);
+
+        if (project.Value is not { } known ||
+            await EnvironmentOfAsync(projectId, cancellationToken).ConfigureAwait(false) is not { } environment)
         {
-            return null;
+            return [];
         }
 
         var listed = await _packages.ReadAsync(cancellationToken).ConfigureAwait(false);
+        var types = await _types.ReadAsync(cancellationToken).ConfigureAwait(false);
+        var kind = types.Value?.FirstOrDefault(type => type.Type == known.Type);
+        var runtimes = new List<ProjectRuntime>();
 
-        foreach (var supplied in environment.Supplies)
+        // Its own first, in their order.
+        foreach (var package in environment.Supplies.Select(supplied => supplied.PackageId)
+            .Concat((kind?.Needs ?? []).Concat(kind?.Uses ?? []).SelectMany(group => group))
+            .Distinct())
         {
-            if ((listed.Value ?? []).FirstOrDefault(package => package.PackageId == supplied.PackageId) is { Type: PackageType.Runtime } package)
+            if ((listed.Value ?? []).FirstOrDefault(candidate => candidate.PackageId == package) is not { Type: PackageType.Runtime } described)
             {
-                var installed = await _versions.InstalledAsync(supplied.PackageId, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
 
-                return new ProjectRuntime
+            var installed = await _versions.InstalledAsync(package, cancellationToken).ConfigureAwait(false);
+            var supplied = environment.Supplies.FirstOrDefault(candidate => candidate.PackageId == package);
+
+            if (supplied is not null || installed.Count > 0)
+            {
+                runtimes.Add(new ProjectRuntime
                 {
-                    PackageId = supplied.PackageId,
-                    Name = package.Name,
-                    Version = supplied.Version,
+                    PackageId = package,
+                    Name = described.Name,
+                    Version = supplied?.Version,
                     Installed = [.. installed.Select(record => record.Version)],
-                };
+                });
             }
         }
 
-        return null;
+        return runtimes;
     }
 
     /// <inheritdoc />
     public async Task<OperationResult<ProjectEnvironmentOutcome>> UseRuntimeAsync(
         ProjectId projectId,
+        PackageId packageId,
         string version,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(version);
 
-        if (await RuntimeAsync(projectId, cancellationToken).ConfigureAwait(false) is not { } runtime ||
-            await EnvironmentOfAsync(projectId, cancellationToken).ConfigureAwait(false) is not { } current)
+        if (await EnvironmentOfAsync(projectId, cancellationToken).ConfigureAwait(false) is not { } current)
         {
             return Failed([Problem.Error(ProblemCodes.ProjectEnvironmentUnassigned, detail: projectId.Value)]);
         }
 
-        if (!runtime.Installed.Contains(version, StringComparer.Ordinal))
+        var installed = await _versions.InstalledAsync(packageId, cancellationToken).ConfigureAwait(false);
+
+        if (installed.All(record => record.Version != version))
         {
-            return Failed([Problem.Error(ProblemCodes.RequestedVersionNotInstalled, runtime.PackageId.Value, version)]);
+            return Failed([Problem.Error(ProblemCodes.RequestedVersionNotInstalled, packageId.Value, version)]);
         }
 
-        SuppliedPackage[] wanted =
-        [
-            .. current.Supplies.Select(supplied => supplied.PackageId == runtime.PackageId ? supplied with { Version = version } : supplied),
-        ];
+        var chosen = new SuppliedPackage { PackageId = packageId, Version = version };
+        SuppliedPackage[] wanted = current.Supplies.Any(supplied => supplied.PackageId == packageId)
+            ? [.. current.Supplies.Select(supplied => supplied.PackageId == packageId ? chosen : supplied)]
+            : [.. current.Supplies, chosen];
 
         var environments = await _environments.ListAsync(cancellationToken).ConfigureAwait(false);
         var environment = environments
@@ -297,6 +323,7 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
     private async Task<Pick?> PickAsync(
         IReadOnlyList<PackageId> alternatives,
         SuppliedPackage? chosen,
+        string location,
         CancellationToken cancellationToken)
     {
         // Alone among its alternatives, so that an Environment with another one does not fit.
@@ -314,13 +341,39 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
                 continue;
             }
 
-            var preferred = await _versions.DefaultVersionAsync(package, cancellationToken).ConfigureAwait(false);
+            var preferred = await AskedForAsync(package, installed, location, cancellationToken).ConfigureAwait(false)
+                ?? await _versions.DefaultVersionAsync(package, cancellationToken).ConfigureAwait(false);
             var record = installed.FirstOrDefault(candidate => candidate.Version == preferred) ?? installed[0];
 
             return new Pick(package, record.Version, alternatives);
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The installed version the Project itself names, in a file such as <c>.nvmrc</c> (CR-77). "22" is any
+    /// 22, and "22.11.0" is that one or another of its release line.
+    /// </summary>
+    private async Task<string?> AskedForAsync(
+        PackageId package,
+        IReadOnlyList<InstallationRecord> installed,
+        string location,
+        CancellationToken cancellationToken)
+    {
+        var listed = await _packages.ReadAsync(cancellationToken).ConfigureAwait(false);
+
+        if (listed.Value?.FirstOrDefault(candidate => candidate.PackageId == package) is not { VersionFiles.Count: > 0 } described ||
+            (await _files.ReadWordAsync(location, described.VersionFiles, cancellationToken).ConfigureAwait(false))?.TrimStart('v') is not { Length: > 0 } word)
+        {
+            return null;
+        }
+
+        var numbers = word.Split('.').Length;
+        var line = Math.Min(numbers, described.ReleaseLine ?? numbers);
+
+        return (installed.FirstOrDefault(record => PackageVersion.LineOf(record.Version, numbers) == word)
+            ?? installed.FirstOrDefault(record => PackageVersion.LineOf(record.Version, line) == PackageVersion.LineOf(word, line)))?.Version;
     }
 
     private async Task<Dictionary<PackageId, string>> NamesAsync(CancellationToken cancellationToken)

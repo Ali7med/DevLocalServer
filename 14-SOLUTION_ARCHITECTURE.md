@@ -4502,6 +4502,22 @@ Open Server offer them.
 - Xdebug is offered for all three. The Redis driver is for 8.0 and 8.1 and the MongoDB driver for 8.1: nobody
   publishes one that can be verified for the others, and the switch is then not there.
 
+## CR-77 — A Node.js version per Project
+
+Built 2026-12-23.
+
+- Node.js is kept in several versions side by side, as PHP is, instead of one that is replaced. Its update stays in
+  its release line, and a newer line is installed beside it.
+- A Project is given the version it asks for in `.nvmrc` or `.node-version` where that is installed, or another of
+  its line, and otherwise the default. PHP reads `.php-version` the same way. The files are read and never written.
+- On the Project every runtime it uses has its own box. One its Environment does not have yet reads "Not chosen",
+  and choosing it adds it.
+- A kind of Project may use something without needing it. Node.js that is not installed holds nothing back.
+- The first version can be typed in a terminal right away (`"onPath": true`). What a terminal finds goes along with an
+  update now, for PHP too: a new Project is given the default, so it would have begun on the version just left.
+
+**Known:** what `npm install -g` put into one version is not in another, as with nvm.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -5054,6 +5070,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-74** | **AI tools can look after the Projects.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-75** | **Projects first, updates within a line, and a list that can be scanned.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-76** | **PHP 7.4, 8.0 and 8.1 for old projects.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-77** | **A Node.js version per Project.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

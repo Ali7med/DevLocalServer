@@ -6,7 +6,7 @@
       "all": ["artisan"],
       "requires": { "file": "composer.json", "package": "laravel/framework" },
       "needs": [["php"], ["nginx", "apache"]],
-      "uses": [["mariadb", "mysql", "postgresql"], ["mailpit"], ["garnet"]],
+      "uses": [["mariadb", "mysql", "postgresql"], ["mailpit"], ["garnet"], ["node"]],
       "settings": {
         "file": ".env",
         "from": ".env.example",
@@ -119,7 +119,8 @@
     {
       "id": "node",
       "name": "Node.js",
-      "all": ["package.json"]
+      "all": ["package.json"],
+      "uses": [["node"]]
     },
     {
       "id": "static",

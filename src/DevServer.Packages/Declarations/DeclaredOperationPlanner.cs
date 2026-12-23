@@ -105,6 +105,7 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
                     // permitted to read one (Rule 3), and carried on the request so the
                     // module can act on it without ever seeing the document.
                     Placement = declaration.Placement,
+                    OnPath = declaration.OnPath,
                     SharedProgramsRoot = request.SharedProgramsRoot,
 
                     // As the declaration names it, never rewritten here. CR-6 makes the
@@ -151,6 +152,7 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
                         Version = version.Version,
                         PackagesRoot = request.PackagesRoot,
                         Placement = declaration.Placement,
+                        OnPath = declaration.OnPath,
                         SharedProgramsRoot = request.SharedProgramsRoot,
                         Location = version.Source,
                         AlternativeLocations = version.Alternatives,

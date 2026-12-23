@@ -227,10 +227,10 @@ public sealed class ProjectCreatorTests
         public Task<OperationResult<ProjectEnvironmentOutcome>> ChooseAgainAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
-        public Task<ProjectRuntime?> RuntimeAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
-            Task.FromResult<ProjectRuntime?>(null);
+        public Task<IReadOnlyList<ProjectRuntime>> RuntimesAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ProjectRuntime>>([]);
 
         public Task<OperationResult<ProjectEnvironmentOutcome>> UseRuntimeAsync(
-            ProjectId projectId, string version, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+            ProjectId projectId, PackageId packageId, string version, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 }

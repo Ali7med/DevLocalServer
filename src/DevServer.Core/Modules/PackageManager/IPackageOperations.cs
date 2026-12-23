@@ -306,6 +306,9 @@ public sealed record InstallRequest
     /// </remarks>
     public PackagePlacement Placement { get; init; } = PackagePlacement.Managed;
 
+    /// <summary>Whether its first version becomes the one a terminal finds (CR-77).</summary>
+    public bool OnPath { get; init; }
+
     /// <summary>
     /// The base directory a <see cref="PackagePlacement.Shared"/> Package installs under.
     /// </summary>

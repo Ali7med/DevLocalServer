@@ -4641,3 +4641,12 @@ which Windows still held for a moment; removal now waits up to two seconds for i
 after a repair, with every library sites use. The Dumps page caught `dump()` and `dd()` on 7.4.
 
 **Found on the way:** a value with broken text was shown as nothing on PHP before 8.1, when DevServer was closed.
+
+---
+
+# 2026-12-23 — a Node.js version per project
+
+**Decision:** CR-77 · **Suite:** 2386/2386, 0 warnings
+
+**Proven with real programs** (`--apps`): 22.23.2 and 24.18.1 side by side. A project with `v22` in `.nvmrc` ran on the
+first, one that says nothing on the second, and after a change its terminal and npm followed.

@@ -115,6 +115,8 @@ public static class DeclarationParser
             Name = GetString(root, "name") ?? string.Empty,
             Type = type,
             Placement = placement,
+            OnPath = root.TryGetProperty("onPath", out var onPath) && onPath.ValueKind == JsonValueKind.True,
+            VersionFiles = ReadStrings(root, "versionFiles"),
             DescriptionCode = GetString(root, "descriptionCode"),
             Revision = GetString(root, "revision") ?? string.Empty,
             Versions = ReadVersions(root),

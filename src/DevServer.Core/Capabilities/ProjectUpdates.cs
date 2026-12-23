@@ -60,17 +60,17 @@ public sealed class ProjectUpdates : IProjectUpdates
         var (environments, projects) = await UsingAsync(packageId, from, cancellationToken).ConfigureAwait(false);
         var names = Names(projects);
 
-        if (environments.Count == 0)
-        {
-            return new ProjectsMoved();
-        }
-
         var installed = await _versions.InstalledAsync(packageId, cancellationToken).ConfigureAwait(false);
 
         if (installed.Any(record => record.Version == from) &&
             !await IsSameLineAsync(packageId, from, to, cancellationToken).ConfigureAwait(false))
         {
             return new ProjectsMoved { Staying = names };
+        }
+
+        if (environments.Count == 0)
+        {
+            return new ProjectsMoved { IsDefault = await FollowAsync(packageId, from, to).ConfigureAwait(false) };
         }
 
         // All or none. Both versions answer at the same address, so only one of them can run.
@@ -97,7 +97,7 @@ public sealed class ProjectUpdates : IProjectUpdates
 
         if (problems.Count == 0)
         {
-            return new ProjectsMoved { Moved = names };
+            return new ProjectsMoved { Moved = names, IsDefault = await FollowAsync(packageId, from, to).ConfigureAwait(false) };
         }
 
         _log.LogWarning("The projects stay on {Package} {Version}: {Codes}",
@@ -146,6 +146,28 @@ public sealed class ProjectUpdates : IProjectUpdates
 
             return started.Problems;
         }
+    }
+
+    /// <summary>
+    /// What a terminal finds goes along too. New Projects are given the default version, so they would
+    /// otherwise begin on the one just left.
+    /// </summary>
+    private async Task<bool> FollowAsync(PackageId packageId, string from, string to)
+    {
+        if (await _versions.DefaultVersionAsync(packageId, CancellationToken.None).ConfigureAwait(false) != from)
+        {
+            return false;
+        }
+
+        var made = await _versions.MakeDefaultAsync(packageId, to, CancellationToken.None).ConfigureAwait(false);
+
+        if (!made.IsSuccess)
+        {
+            _log.LogWarning("{Package} {Version} could not be made the default: {Codes}",
+                packageId.Value, to, string.Join(", ", made.Problems.Select(problem => problem.Code)));
+        }
+
+        return made.IsSuccess;
     }
 
     /// <summary>The Environments with this version that Projects use, and those Projects.</summary>

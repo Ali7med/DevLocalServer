@@ -471,6 +471,30 @@ internal class Scenario : IAsyncDisposable
             $"{(status.IsRegistered ? "registered" : "not registered")} {Describe(result.Result.Problems)}"));
     }
 
+    /// <summary>What a command answers in the terminal of a Project.</summary>
+    protected async Task<string> TypeAsync(ProjectId project, string command, CancellationToken cancellationToken)
+    {
+        var tools = (await _services.GetRequiredService<IProjectTools>().ForAsync(project, cancellationToken)).Value!;
+        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"))
+        {
+            Arguments = $"/D /C {command}",
+            WorkingDirectory = tools.Location,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            RedirectStandardInput = true,
+        };
+
+        start.Environment["PATH"] = string.Join(
+            Path.PathSeparator, tools.Tools.Select(tool => tool.Directory).Append(Environment.GetEnvironmentVariable("PATH")));
+
+        using var process = Process.Start(start)!;
+        process.StandardInput.Close();
+        var error = process.StandardError.ReadToEndAsync(cancellationToken);
+        var output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
+        await process.WaitForExitAsync(cancellationToken);
+        return (output + await error).Trim();
+    }
+
     protected async Task RemoveAsync(ServiceSubject subject)
     {
         var installation = subject.Installation;

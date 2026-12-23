@@ -4,6 +4,7 @@
   "type": "Runtime",
   "descriptionCode": "PackageDescription_Php",
   "revision": "10",
+  "versionFiles": [".php-version"],
 
   "versions": [
     {

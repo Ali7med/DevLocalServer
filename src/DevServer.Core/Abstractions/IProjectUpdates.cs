@@ -38,6 +38,9 @@ public sealed record ProjectsMoved
     /// <summary>The names of those that are still on the old one.</summary>
     public IReadOnlyList<string> Staying { get; init; } = [];
 
+    /// <summary>Whether a terminal finds the new version now, as it did the old one (CR-77).</summary>
+    public bool IsDefault { get; init; }
+
     /// <summary>Why they could not be moved. Empty when they stay because it is another release line.</summary>
     public IReadOnlyList<Problem> Problems { get; init; } = [];
 }

@@ -122,6 +122,9 @@ public sealed class ProjectImporterTests
 
     private sealed class Inspector : IProjectInspector
     {
+        public Task<string?> ReadWordAsync(string location, IReadOnlyList<string> files, CancellationToken cancellationToken = default) =>
+            Task.FromResult<string?>(null);
+
         public Task<OperationResult<ProjectLocation>> InspectAsync(string location, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task<ProjectTypeMarks?> RecogniseAsync(string fullPath, IReadOnlyList<ProjectTypeMarks> types, CancellationToken cancellationToken = default) =>

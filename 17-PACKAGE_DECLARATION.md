@@ -626,6 +626,12 @@ has to use `{database}`. `list` writes one name on each line, `save` writes the 
 `"ended": true` on a version says that its makers no longer mend it. It can be installed, and the list says that it
 is for old projects only.
 
+## 3.14 Versions a project asks for (CR-77)
+
+- `"versionFiles": [".nvmrc", ".node-version"]` names the files in which a project says which version it wants. The first
+  that is there is read, and only its first line.
+- `"onPath": true` makes the first version installed the one a terminal finds.
+
 ---
 
 # 4. The Proof

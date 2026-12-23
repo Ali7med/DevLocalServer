@@ -29,6 +29,15 @@ namespace DevServer.Core.Abstractions;
 public interface IProjectInspector
 {
     /// <summary>
+    /// The first line of the first of these files that the Project has, or null (CR-77). Short files
+    /// that hold one word, such as the version it wants.
+    /// </summary>
+    Task<string?> ReadWordAsync(
+        string location,
+        IReadOnlyList<string> files,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Resolves a location and reports what is there.
     /// </summary>
     /// <remarks>

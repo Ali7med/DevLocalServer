@@ -2,9 +2,10 @@
   "id": "node",
   "name": "Node.js",
   "type": "Runtime",
-  "placement": "Shared",
   "descriptionCode": "PackageDescription_Node",
-  "revision": "1",
+  "revision": "2",
+  "onPath": true,
+  "versionFiles": [".nvmrc", ".node-version"],
 
   "versions": [
     {
@@ -27,6 +28,7 @@
     ],
     "pattern": "\"version\":\"v(?<version>\\d+\\.\\d+\\.\\d+)\"[^{}]*\"lts\":\"",
     "line": 1,
+    "staysInLine": true,
     "source": "https://nodejs.org/dist/v{version}/node-v{version}-win-x64.zip",
     "alternatives": [
       "https://nodejs.org/download/release/v{version}/node-v{version}-win-x64.zip"

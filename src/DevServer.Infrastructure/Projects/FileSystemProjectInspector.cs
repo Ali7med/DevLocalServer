@@ -59,6 +59,28 @@ internal sealed class FileSystemProjectInspector : IProjectInspector
     /// operating system will not resolve at all is a failure here, because that is the one
     /// case where there is no answer to give.
     /// </remarks>
+    /// <inheritdoc />
+    public Task<string?> ReadWordAsync(string location, IReadOnlyList<string> files, CancellationToken cancellationToken = default) =>
+        Task.Run(
+            () =>
+            {
+                try
+                {
+                    foreach (var file in files.Select(name => Path.Combine(location, name)).Where(File.Exists))
+                    {
+                        return File.ReadLines(file).FirstOrDefault()?.Trim();
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    // It is then as if the project said nothing.
+                    _log.LogWarning(ex, "What {Location} asks for could not be read", location);
+                }
+
+                return null;
+            },
+            cancellationToken);
+
     private OperationResult<ProjectLocation> Inspect(string location)
     {
         try

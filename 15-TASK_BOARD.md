@@ -423,6 +423,7 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-74** | **AI tools can look after the Projects** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-74 |
 | **CR-75** | **Projects first, updates within a line, and a list that can be scanned** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-75 |
 | **CR-76** | **PHP 7.4, 8.0 and 8.1 for old projects** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-76 |
+| **CR-77** | **A Node.js version per Project** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-77 |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-64 |
 | **CR-62** | **PHP's extensions and Xdebug are switches** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-62 |
 | **CR-63** | **One page for the logs** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-63 |

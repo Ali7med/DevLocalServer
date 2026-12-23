@@ -2955,4 +2955,10 @@ cloudflare.com/website-terms</value>
   <data name="Packages_Version_Ended" xml:space="preserve">
     <value>{0} توقّفت إصلاحاته الأمنية: للمشاريع القديمة فقط.</value>
   </data>
+  <data name="Packages_Outcome_Default_Moved" xml:space="preserve">
+    <value>وصار هو الذي تجده الطرفية أيضاً.</value>
+  </data>
+  <data name="Projects_Runtime_None" xml:space="preserve">
+    <value>غير محدّد</value>
+  </data>
 </root>

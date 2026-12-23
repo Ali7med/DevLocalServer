@@ -63,6 +63,9 @@ public sealed record PackageSummary
     /// How many leading numbers name a release line, or null when its declaration does not say (CR-75).
     /// </summary>
     public int? ReleaseLine { get; init; }
+
+    /// <summary>The files in which a project says which version it wants, the first that is there (CR-77).</summary>
+    public IReadOnlyList<string> VersionFiles { get; init; } = [];
 }
 
 /// <summary>What the catalog knows about one declared version.</summary>
