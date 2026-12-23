@@ -393,7 +393,7 @@ public static class DeclarationValidator
         }
 
         string?[] addresses =
-            [.. feed.Lists, feed.Source, .. feed.Alternatives, feed.ChecksumLocation, feed.SignatureLocation];
+            [.. feed.Lists, feed.Source, .. feed.Alternatives, .. feed.Parts.SelectMany(part => new[] { part.Source, part.Reference }), feed.ChecksumLocation, feed.SignatureLocation];
 
         foreach (var address in addresses.OfType<string>())
         {
@@ -418,6 +418,12 @@ public static class DeclarationValidator
             Refuse("checksum");
         }
 
+        // Each part has a digest of its own, read the same way as that of the whole.
+        if (feed.Parts.Count > 0 && (feed.ChecksumPattern is null || feed.Parts.Any(part => !IsPartName(part.Name))))
+        {
+            Refuse("parts");
+        }
+
         if (feed.SignatureLocation is not null &&
             (string.IsNullOrWhiteSpace(feed.SignatureKey) || string.IsNullOrWhiteSpace(feed.SignatureFingerprint)))
         {
@@ -429,6 +435,10 @@ public static class DeclarationValidator
             Refuse("verification");
         }
     }
+
+    /// <summary>It becomes part of a reference and of a folder in the cache.</summary>
+    private static bool IsPartName(string name) =>
+        name.Length > 0 && name.All(letter => char.IsAsciiLetterLower(letter) || char.IsAsciiDigit(letter) || letter == '-');
 
     private static bool NamesADigest(string pattern) => UpdateFeedReader.HashParts.Any(part => Names(pattern, part));
 
@@ -458,7 +468,12 @@ public static class DeclarationValidator
 
         ValidateAlternatives(version, component, problems);
 
-        if (string.IsNullOrWhiteSpace(version.Reference))
+        if (version.Parts.Any(part => !IsPartName(part.Name) || string.IsNullOrWhiteSpace(part.Source)))
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationSourceMissing, component, version.Version));
+        }
+
+        if (string.IsNullOrWhiteSpace(version.Reference) || version.Parts.Any(part => string.IsNullOrWhiteSpace(part.Reference)))
         {
             // No reference means no integrity check, and an artifact that is retrieved
             // but never verified is the remote-code-execution path C45 exists to close.

@@ -61,6 +61,14 @@ public sealed class LogFilesTests : IDisposable
     }
 
     [Fact]
+    public async Task Colours_of_a_terminal_are_left_out()
+    {
+        Write(_path, "\u001b[33m[watcher] started\u001b[39m\r\n\u001b[1;31merror\u001b[0m [1] in\u001b[K line 3\n");
+
+        Assert.Equal(["[watcher] started", "error [1] in line 3"], (await Files().ReadAsync(_path))!.Lines);
+    }
+
+    [Fact]
     public async Task A_web_server_has_its_errors_its_requests_and_its_service()
     {
         var nginx = Installed("nginx");

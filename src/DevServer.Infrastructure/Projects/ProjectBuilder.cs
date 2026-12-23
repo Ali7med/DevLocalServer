@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
@@ -152,13 +153,91 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
 
         return work.Download is { } archive
             ? DownloadAsync(tools.Location, archive, work, activity, cancellationToken)
-            : RunAsync(tools, work.Run ?? string.Empty, work.Arguments, activity, cancellationToken);
+            : RunAndTakeAsync(tools, work, activity, cancellationToken);
+    }
+
+    private async Task<OperationResult> RunAndTakeAsync(
+        ProjectToolset tools,
+        ProjectWork work,
+        IProgress<string>? activity,
+        CancellationToken cancellationToken)
+    {
+        var name = ProgramName(Path.GetFileName(Path.TrimEndingDirectorySeparator(tools.Location)));
+        var arguments = work.Arguments
+            .Select(argument => argument.Replace(ProjectWork.FolderPlaceholder, name, StringComparison.Ordinal))
+            .ToArray();
+
+        var result = await RunAsync(tools, work.Run ?? string.Empty, arguments, work.Patience ?? SilenceLimit, activity, cancellationToken)
+            .ConfigureAwait(false);
+
+        return result.IsSuccess && work.Makes is { } makes
+            ? await TakeOutAsync(tools.Location, makes.Replace(ProjectWork.FolderPlaceholder, name, StringComparison.Ordinal), cancellationToken).ConfigureAwait(false)
+            : result;
+    }
+
+    /// <summary>
+    /// The folder's name as the name of a program: what makes one refuses every other letter, and
+    /// refuses it after it has begun.
+    /// </summary>
+    internal static string ProgramName(string folder)
+    {
+        var name = string.Concat(folder.Select(letter => char.IsAsciiLetterOrDigit(letter) || letter is '_' or '-' ? letter : '-'))
+            .Trim('-', '_');
+
+        return name.Length == 0 ? "site" : char.IsAsciiLetter(name[0]) ? name : $"site-{name}";
+    }
+
+    /// <summary>Moves what a program put into a folder of its own up into the Project's.</summary>
+    private async Task<OperationResult> TakeOutAsync(string location, string made, CancellationToken cancellationToken)
+    {
+        // Under another name first: it may hold something that is called as it is itself.
+        var from = Path.Combine(location, made);
+        var aside = Path.Combine(location, $".devserver-{Guid.NewGuid():N}");
+
+        try
+        {
+            await PatientlyAsync(() => Directory.Move(from, aside), cancellationToken).ConfigureAwait(false);
+
+            foreach (var entry in new DirectoryInfo(aside).EnumerateFileSystemInfos().ToArray())
+            {
+                var target = Path.Combine(location, entry.Name);
+                await PatientlyAsync(() => Directory.Move(entry.FullName, target), cancellationToken).ConfigureAwait(false);
+            }
+
+            Directory.Delete(aside);
+            return OperationResult.Success();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogError(ex, "The files in {Folder} could not be moved up", from);
+            return OperationResult.Failure(Problem.Error(ProblemCodes.ProjectFolderNotCreated, detail: ex.Message));
+        }
+    }
+
+    /// <summary>A virus scanner still holds what was just written, for a moment.</summary>
+    private static async Task PatientlyAsync(Action work, CancellationToken cancellationToken)
+    {
+        const int Tries = 20;
+
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                work();
+                return;
+            }
+            catch (Exception ex) when (attempt < Tries && ex is IOException or UnauthorizedAccessException && ex is not DirectoryNotFoundException)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken).ConfigureAwait(false);
+            }
+        }
     }
 
     private async Task<OperationResult> RunAsync(
         ProjectToolset tools,
         string program,
         IReadOnlyList<string> arguments,
+        TimeSpan patience,
         IProgress<string>? activity,
         CancellationToken cancellationToken)
     {
@@ -197,7 +276,7 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
         start.Environment["NO_COLOR"] = "1";
 
         using var silent = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        silent.CancelAfter(SilenceLimit);
+        silent.CancelAfter(patience);
 
         var said = new Queue<string>();
         using var process = new Process { StartInfo = start };
@@ -222,7 +301,7 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
 
                 if (!silent.IsCancellationRequested)
                 {
-                    silent.CancelAfter(SilenceLimit);
+                    silent.CancelAfter(patience);
                 }
             }
 
@@ -271,11 +350,35 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
 
         lock (said)
         {
-            end = string.Join(Environment.NewLine, said);
+            end = string.Join(Environment.NewLine, said.Select(Reason));
         }
 
         _log.LogError("{Program} ended with {Code}: {End}", program, process.ExitCode, end);
         return OperationResult.Failure(Problem.Error(ProblemCodes.ProjectWorkFailed, program, end));
+    }
+
+    /// <summary>What went wrong, from a program that reports to other programs in JSON.</summary>
+    private static string Reason(string line)
+    {
+        if (!line.StartsWith('{'))
+        {
+            return line;
+        }
+
+        try
+        {
+            using var report = JsonDocument.Parse(line);
+
+            return report.RootElement.TryGetProperty("error", out var error) && error.GetString() is { Length: > 0 } reason
+                ? report.RootElement.TryGetProperty("tail", out var tail) && tail.GetString() is { Length: > 0 } last
+                    ? $"{reason}{Environment.NewLine}{last.ReplaceLineEndings()}"
+                    : reason
+                : line;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            return line;
+        }
     }
 
     private async Task<OperationResult> DownloadAsync(

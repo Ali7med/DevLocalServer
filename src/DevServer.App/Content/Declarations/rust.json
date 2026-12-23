@@ -1,0 +1,92 @@
+{
+  "id": "rust",
+  "name": "Rust",
+  "type": "Runtime",
+  "descriptionCode": "PackageDescription_Rust",
+  "revision": "1",
+
+  "versions": [
+    {
+      "version": "1.100.1",
+      "source": "https://static.rust-lang.org/dist/2026-11-27/rustc-1.100.1-x86_64-pc-windows-gnu.tar.gz",
+      "reference": "rust/1.100.1",
+      "parts": [
+        {
+          "name": "cargo",
+          "source": "https://static.rust-lang.org/dist/2026-11-27/cargo-1.100.1-x86_64-pc-windows-gnu.tar.gz",
+          "reference": "rust/1.100.1/cargo"
+        },
+        {
+          "name": "rust-std",
+          "source": "https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-x86_64-pc-windows-gnu.tar.gz",
+          "reference": "rust/1.100.1/rust-std"
+        },
+        {
+          "name": "rust-mingw",
+          "source": "https://static.rust-lang.org/dist/2026-11-27/rust-mingw-1.100.1-x86_64-pc-windows-gnu.tar.gz",
+          "reference": "rust/1.100.1/rust-mingw"
+        }
+      ]
+    }
+  ],
+
+  "updates": {
+    "lists": [
+      "https://static.rust-lang.org/dist/channel-rust-stable.toml"
+    ],
+    "pattern": "/dist/(?<date>\\d{4}-\\d{2}-\\d{2})/rust-(?<version>\\d+\\.\\d+\\.\\d+)-x86_64-pc-windows-gnu\\.tar\\.gz",
+    "line": 1,
+    "source": "https://static.rust-lang.org/dist/{date}/rustc-{version}-x86_64-pc-windows-gnu.tar.gz",
+    "checksum": {
+      "location": "https://static.rust-lang.org/dist/{date}/rustc-{version}-x86_64-pc-windows-gnu.tar.gz.sha256",
+      "pattern": "^(?<sha256>[0-9a-f]{64})\\b"
+    },
+    "parts": [
+      {
+        "name": "cargo",
+        "source": "https://static.rust-lang.org/dist/{date}/cargo-{version}-x86_64-pc-windows-gnu.tar.gz",
+        "reference": "https://static.rust-lang.org/dist/{date}/cargo-{version}-x86_64-pc-windows-gnu.tar.gz.sha256"
+      },
+      {
+        "name": "rust-std",
+        "source": "https://static.rust-lang.org/dist/{date}/rust-std-{version}-x86_64-pc-windows-gnu.tar.gz",
+        "reference": "https://static.rust-lang.org/dist/{date}/rust-std-{version}-x86_64-pc-windows-gnu.tar.gz.sha256"
+      },
+      {
+        "name": "rust-mingw",
+        "source": "https://static.rust-lang.org/dist/{date}/rust-mingw-{version}-x86_64-pc-windows-gnu.tar.gz",
+        "reference": "https://static.rust-lang.org/dist/{date}/rust-mingw-{version}-x86_64-pc-windows-gnu.tar.gz.sha256"
+      }
+    ]
+  },
+
+  "dependsOn": [
+    { "id": "w64devkit", "minimum": "2.0" }
+  ],
+
+  "discovery": {
+    "wellKnown": [
+      { "folder": "UserProfile", "relative": ".cargo/bin/cargo.exe" }
+    ],
+    "path": ["cargo.exe"],
+    "versionProbe": {
+      "executable": "bin/rustc.exe",
+      "argument": "--version",
+      "pattern": "rustc (\\d+\\.\\d+\\.\\d+)"
+    }
+  },
+
+  "operations": {
+    "install": [
+      { "kind": "extractArchive", "strip": 2, "skip": ["share", "manifest.in"] }
+    ],
+
+    "update": [
+      { "kind": "extractArchive", "strip": 2, "skip": ["share", "manifest.in"] }
+    ],
+
+    "repair": [
+      { "kind": "extractArchive", "strip": 2, "skip": ["share", "manifest.in"] }
+    ]
+  }
+}

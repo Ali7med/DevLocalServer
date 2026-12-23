@@ -343,19 +343,8 @@ public sealed class ProjectImporter : IProjectImporter
     }
 
     /// <summary>The name its settings file gives where this application would write one.</summary>
-    private async Task<string?> DatabaseOfAsync(string folder, ProjectSettingsFile settings, CancellationToken cancellationToken)
-    {
-        var names = settings.With
-            .SelectMany(part => part.Values)
-            .Where(value => value.Value == DeclaredDatabaseServer.DatabasePlaceholder)
-            .Select(value => value.Key)
-            .Distinct()
-            .ToList();
-
-        var read = await _builder.ReadSettingsAsync(folder, settings, names, cancellationToken).ConfigureAwait(false);
-
-        return read.Values.FirstOrDefault(value => value.Length > 0);
-    }
+    private async Task<string?> DatabaseOfAsync(string folder, ProjectSettingsFile settings, CancellationToken cancellationToken) =>
+        (await ProjectSettingsValues.DatabasesAsync(_builder, folder, settings, cancellationToken).ConfigureAwait(false)).FirstOrDefault();
 
     /// <summary>The first of these that is installed, and of its versions one that already runs.</summary>
     private async Task<DatabaseServer?> ServerAsync(List<PackageId> into, CancellationToken cancellationToken)

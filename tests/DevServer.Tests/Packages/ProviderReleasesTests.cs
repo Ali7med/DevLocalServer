@@ -88,6 +88,76 @@ public sealed class ProviderReleasesTests
 
     private static string NodeSums(string version) => $"https://nodejs.org/dist/v{version}/SHASUMS256.txt";
 
+    private const string InParts =
+        """
+        {
+          "id": "parts", "name": "Parts", "type": "Runtime", "descriptionCode": "x", "revision": "1",
+          "versions": [ {
+            "version": "1.0.0", "source": "https://example.org/1.0.0/main.tar.gz", "reference": "parts/1.0.0",
+            "parts": [ { "name": "second", "source": "https://example.org/1.0.0/second.tar.gz", "reference": "parts/1.0.0/second" } ] } ],
+          "updates": {
+            "lists": ["https://example.org/list"], "pattern": "v(?<version>\\d+\\.\\d+\\.\\d+)", "line": 1,
+            "source": "https://example.org/{version}/main.tar.gz",
+            "checksum": { "location": "https://example.org/{version}/main.tar.gz.sha256", "pattern": "^(?<sha256>[0-9a-f]{64})" },
+            "parts": [ { "name": "second", "source": "https://example.org/{version}/second.tar.gz", "reference": "https://example.org/{version}/second.tar.gz.sha256" } ]
+          },
+          "discovery": {},
+          "operations": { "install": [ { "kind": "extractArchive", "strip": 2, "skip": ["share/doc"] }, { "kind": "ensureDirectory", "path": "{root}/logs" } ] }
+        }
+        """;
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]    // one part without a digest: the version is not offered
+    public async Task A_version_made_of_parts_needs_a_digest_for_each(bool complete)
+    {
+        var provider = new PackageCatalogProvider();
+        provider.Set(PackageCatalog.Load([KeyValuePair.Create("parts.json", InParts)]));
+        var documents = new Documents { ["https://example.org/list"] = "v1.2.0", ["https://example.org/1.2.0/main.tar.gz.sha256"] = $"{A}  main.tar.gz" };
+
+        if (complete)
+        {
+            documents["https://example.org/1.2.0/second.tar.gz.sha256"] = $"{B}  second.tar.gz";
+        }
+
+        var releases = Over(provider, documents);
+        await releases.CheckAsync();
+
+        Assert.Equal(complete ? ["1.0.0", "1.2.0"] : ["1.0.0"], Versions(provider, "parts"));
+        Assert.Equal(complete ? A : null, releases.Integrity("parts/1.2.0")?.Hash);
+        Assert.Equal(complete ? B : null, releases.Integrity("parts/1.2.0/second")?.Hash);
+        Assert.Equal(complete ? "https://example.org/1.2.0/second.tar.gz" : null,
+            provider.Current.Find(Id("parts")).Value!.Versions.FirstOrDefault(version => version.Version == "1.2.0")?.Parts.Single().Source);
+    }
+
+    [Fact]
+    public void Each_part_is_fetched_and_unpacked_over_the_first_before_the_rest_of_the_work()
+    {
+        var provider = new PackageCatalogProvider();
+        provider.Set(PackageCatalog.Load([KeyValuePair.Create("parts.json", InParts)]));
+        Assert.Empty(provider.Current.Problems);
+
+        var plan = new DeclaredOperationPlanner(provider, new DeclaredValueSource(provider)).PlanInstall(new InstallPlanRequest
+        {
+            PackageId = Id("parts"), Version = "1.0.0", PackagesRoot = "packages",
+        }).Value!.Plan;
+
+        Assert.Equal(("second", "https://example.org/1.0.0/second.tar.gz"), (Assert.Single(plan.Additions).Name, plan.Additions[0].Artifact.Location));
+
+        var steps = new DeclaredStepPlanResolver(provider, TestAppPaths.At(@"C:\DevServer")).Resolve(plan, new StepResolutionRequest
+        {
+            VersionedRoot = @"C:\parts",
+            ArtifactPath = @"C:\cache\main.tar.gz",
+            AdditionPaths = new Dictionary<string, string> { ["parts/1.0.0/second"] = @"C:\cache\second.tar.gz" },
+        }).Value!;
+
+        Assert.Equal(["extractArchive", "extractArchive", "ensureDirectory"], steps.Select(step => step.Kind));
+        Assert.Equal([@"C:\cache\main.tar.gz", @"C:\cache\second.tar.gz"], steps.Take(2).Select(step => step.Parameters["archive"]));
+        Assert.Equal(["2", "2"], steps.Take(2).Select(step => step.Parameters["strip"]));
+        Assert.Equal(["share/doc", "share/doc"], steps.Take(2).Select(step => step.Parameters["skip"]));
+        Assert.Equal(plan.Steps.Select(step => step.Label), steps.Select(step => step.Label));
+    }
+
     [Fact]
     public async Task The_newest_version_of_each_supported_line_is_added_with_its_providers_digest()
     {

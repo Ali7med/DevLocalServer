@@ -3114,4 +3114,16 @@ Cloudflare's program is downloaded first, about 55 MB.</value>
   <data name="Projects_Processes_Failed" xml:space="preserve">
     <value>That could not be done.</value>
   </data>
+  <data name="PackageDescription_Rust" xml:space="preserve">
+    <value>The Rust compiler and Cargo, its package manager. New Laravel for Rust projects are built with it.</value>
+  </data>
+  <data name="PackageDescription_W64Devkit" xml:space="preserve">
+    <value>A small C compiler. Rust needs it for the parts of a project that are written in C.</value>
+  </data>
+  <data name="PackageDescription_LaravelCli" xml:space="preserve">
+    <value>The laravel command. It makes Laravel for Rust projects and runs them.</value>
+  </data>
+  <data name="NewProject_TakesLong" xml:space="preserve">
+    <value>This kind takes 5 to 10 minutes and about 2 GB: its libraries are downloaded and compiled on this computer.</value>
+  </data>
 </root>

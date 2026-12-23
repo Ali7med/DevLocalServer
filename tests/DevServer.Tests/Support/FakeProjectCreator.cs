@@ -11,8 +11,10 @@ internal sealed class FakeProjectCreator : IProjectCreator
     /// <summary>What to answer instead of a Project that was made.</summary>
     public OperationResult<NewProject>? Result { get; set; }
 
+    public List<ProjectTypeMarks> Kinds { get; } = [Kind("acme", "Acme"), Kind("other", "Other")];
+
     public Task<IReadOnlyList<ProjectTypeMarks>> KindsAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<ProjectTypeMarks>>([Kind("acme", "Acme"), Kind("other", "Other")]);
+        Task.FromResult<IReadOnlyList<ProjectTypeMarks>>(Kinds);
 
     public Task<OperationResult<NewProject>> CreateAsync(
         NewProjectRequest request, IProgress<NewProjectProgress>? progress = null, CancellationToken cancellationToken = default)

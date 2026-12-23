@@ -45,6 +45,9 @@ public sealed record PackageDeclaration
     /// <summary>The files in which a project says which version it wants, the first that is there (CR-77).</summary>
     public IReadOnlyList<string> VersionFiles { get; init; } = [];
 
+    /// <summary>Whether only the Projects that use it find its programs.</summary>
+    public bool OnlyWhereUsed { get; init; }
+
     /// <summary>
     /// A stable code describing the package, translated at the presentation boundary.
     /// </summary>
@@ -190,7 +193,17 @@ public sealed record DeclaredVersion
     /// that the file matches what that same file said it should be (C45).
     /// </remarks>
     public required string Reference { get; init; }
+
+    /// <summary>
+    /// Further archives it is made of, unpacked over the first the same way (CR-80). For a vendor that
+    /// publishes the parts, and a whole with a great deal nobody needs.
+    /// </summary>
+    public IReadOnlyList<DeclaredPart> Parts { get; init; } = [];
 }
+
+/// <param name="Name">What it is called in its reference.</param>
+/// <param name="Reference">Its own entry in the integrity index.</param>
+public sealed record DeclaredPart(string Name, string Source, string Reference);
 
 /// <summary>
 /// A Package that must be present, with an optional inclusive version range.

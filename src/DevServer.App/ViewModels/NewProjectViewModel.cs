@@ -95,7 +95,7 @@ public sealed partial class NewProjectViewModel : ObservableObject
         {
             foreach (var type in await _creator.KindsAsync().ConfigureAwait(true))
             {
-                Kinds.Add(new ProjectKindItem(type.Type, type.Name));
+                Kinds.Add(new ProjectKindItem(type.Type, type.Name, type.Create?.Fetch.Any(work => work.Patience is not null) == true));
             }
 
             Choose(Kinds.FirstOrDefault());
@@ -256,11 +256,14 @@ public sealed partial class NewProjectViewModel : ObservableObject
 }
 
 /// <summary>A kind of Project to choose.</summary>
-public sealed partial class ProjectKindItem(ProjectType type, string name) : ObservableObject
+public sealed partial class ProjectKindItem(ProjectType type, string name, bool takesLong = false) : ObservableObject
 {
     public ProjectType Type { get; } = type;
 
     public string Name { get; } = name;
+
+    /// <summary>Whether making one is said to take minutes before it is begun.</summary>
+    public bool TakesLong { get; } = takesLong;
 
     [ObservableProperty]
     private bool isChosen;

@@ -85,7 +85,7 @@ public sealed class ProjectCreatorTests
     {
         var result = await Creator().CreateAsync(Request());
 
-        Assert.Equal(["claim", "maker", "settings", "runtime"], _builder.Operations);
+        Assert.Equal(["claim", "maker", "settings", "with", "runtime"], _builder.Operations);
         Assert.Equal(["store"], _services.Started);
         Assert.Equal("my_shop", result.Value!.Database);
         Assert.Equal(@"D:\sites\My Shop", result.Value.Project!.Location);
@@ -97,6 +97,19 @@ public sealed class ProjectCreatorTests
         // Nothing is known about it, so the file keeps what it has.
         Assert.False(_builder.Written.ContainsKey("ADDRESS"));
         Assert.False(_builder.Written.ContainsKey("OTHER"));
+        Assert.False(_builder.Written.ContainsKey("FILE"));
+    }
+
+    [Fact]
+    public async Task Without_a_database_server_it_is_set_up_for_a_file()
+    {
+        _databases.Add(Mail, "9", running: false);
+
+        await Creator().CreateAsync(Request());
+
+        Assert.Equal(["claim", "maker", "settings", "without", "runtime"], _builder.Operations);
+        Assert.Equal("shop.sqlite", _builder.Written["FILE"]);
+        Assert.False(_builder.Written.ContainsKey("DATABASE"));
     }
 
     [Fact]
@@ -118,10 +131,11 @@ public sealed class ProjectCreatorTests
 
         _builder.Settings["HOST"] = "127.0.0.1";
         await settings.MovePortAsync(Store, 3000, 3005);
-        Assert.Equal(new Dictionary<string, string> { ["PORT"] = "3005" }, _builder.Written);
+        var moved = new Dictionary<string, string> { ["DATABASE"] = "127.0.0.1:3005/my_shop/admin", ["PORT"] = "3005" };
+        Assert.Equal(moved, _builder.Written);
 
         await settings.MovePortAsync(Store, 3306, 3005);
-        Assert.Equal(new Dictionary<string, string> { ["PORT"] = "3005" }, _builder.Written);
+        Assert.Equal(moved, _builder.Written);
     }
 
     [Fact]
@@ -196,6 +210,7 @@ public sealed class ProjectCreatorTests
                         Format = ProjectSettingsFormat.Env,
                         Values = new Dictionary<string, string> { ["NAME"] = "{name}", ["ADDRESS"] = "{address}" },
                         Secrets = ["KEY"],
+                        Without = new Dictionary<string, string> { ["FILE"] = "shop.sqlite" },
                         With =
                         [
                             new PackageSettings([Store], new Dictionary<string, string> { ["DATABASE"] = "127.0.0.1:{port}/{database}/{user}", ["HOST"] = "127.0.0.1", ["PORT"] = "{port}" }),
@@ -207,7 +222,13 @@ public sealed class ProjectCreatorTests
                     {
                         Needs = [[Maker]],
                         Fetch = [new ProjectWork { Run = "maker" }],
-                        Finish = [new ProjectWork { Run = "runtime" }],
+                        Finish =
+                        [
+                            new ProjectWork { Run = "with", With = [Store] },
+                            new ProjectWork { Run = "without", With = [] },
+                            new ProjectWork { Run = "other", With = [Mail] },
+                            new ProjectWork { Run = "runtime" },
+                        ],
                     },
                 },
             ]));

@@ -260,34 +260,6 @@ internal sealed class AppsScenario(RunPaths paths, ProcessGroup processes, Repor
         return System.Text.Encoding.UTF8.GetString(buffer, 0, got.Count);
     }
 
-    private async Task<(int Status, string Body)> GetAsync(Uri address, CancellationToken cancellationToken)
-    {
-        try
-        {
-            using var answer = await _http.GetAsync(address, cancellationToken);
-            return ((int)answer.StatusCode, await answer.Content.ReadAsStringAsync(cancellationToken));
-        }
-        catch (HttpRequestException ex)
-        {
-            return (0, ex.Message);
-        }
-    }
-
-    private static async Task<bool> WaitAsync(Func<Task<bool>> condition, int seconds)
-    {
-        for (var clock = Stopwatch.StartNew(); clock.Elapsed < TimeSpan.FromSeconds(seconds);)
-        {
-            if (await condition())
-            {
-                return true;
-            }
-
-            await Task.Delay(200);
-        }
-
-        return false;
-    }
-
     private async Task<ProjectId> AddAsync(string name, CancellationToken cancellationToken, params (string File, string Text)[] files)
     {
         var folder = Path.Combine(_paths.DataDirectory, "sites", name);

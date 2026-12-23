@@ -1,7 +1,7 @@
 namespace DevServer.EndToEnd;
 
 /// <summary>What the command line asked for.</summary>
-internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases, string? Import, bool Fixes, bool Blueprint, bool Data, bool Dumps, bool Share, bool Mcp, bool Update, string? Php, bool Apps)
+internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases, string? Import, bool Fixes, bool Blueprint, bool Data, bool Dumps, bool Share, bool Mcp, bool Update, string? Php, bool Apps, string? Rust)
 {
     public const string Usage =
         """
@@ -17,6 +17,8 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
                          servers, instead of the usual run.
           --new <db>     Make a new Laravel and a new WordPress project instead, with their
                          databases in mysql, mariadb or postgresql.
+          --rust <db>    Make a new Laravel for Rust project instead, with its database in mysql,
+                         mariadb or postgresql, or in a file with "none". Takes many minutes.
           --databases    Back up and restore a database of each server instead.
           --blueprint    Describe a project in a file, and set up a copy of it from nothing instead.
           --data         Let a site use the Redis-compatible server and MongoDB instead.
@@ -49,6 +51,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
         var update = false;
         string? php = null;
         var apps = false;
+        string? rust = null;
         error = string.Empty;
 
         for (var index = 0; index < args.Length; index++)
@@ -63,7 +66,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
                     sites = true;
                     break;
 
-                case "--root" or "--cache" or "--new" or "--import" or "--php" when index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal):
+                case "--root" or "--cache" or "--new" or "--import" or "--php" or "--rust" when index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal):
                     error = $"{args[index]} needs a value.";
                     return null;
 
@@ -111,6 +114,10 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
                     php = args[++index];
                     break;
 
+                case "--rust":
+                    rust = args[++index];
+                    break;
+
                 case "--new":
                     newProjects = args[++index];
                     break;
@@ -138,7 +145,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
             return null;
         }
 
-        return new RunOptions(root, cache, keep, sites, newProjects, databases, import, fixes, blueprint, data, dumps, share, mcp, update, php, apps);
+        return new RunOptions(root, cache, keep, sites, newProjects, databases, import, fixes, blueprint, data, dumps, share, mcp, update, php, apps, rust);
     }
 
     private static bool IsInside(string path, string folder)

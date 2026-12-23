@@ -44,6 +44,12 @@ public sealed record UpdateFeed
 
     public IReadOnlyList<string> Alternatives { get; init; } = [];
 
+    /// <summary>
+    /// Where the further archives of a version are (CR-80). The reference of each is the address of its
+    /// digest, read as <see cref="ChecksumPattern"/> says.
+    /// </summary>
+    public IReadOnlyList<DeclaredPart> Parts { get; init; } = [];
+
     /// <summary>The document that holds the digest, when the list itself does not.</summary>
     public string? ChecksumLocation { get; init; }
 

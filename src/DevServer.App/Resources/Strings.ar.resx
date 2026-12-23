@@ -3036,4 +3036,16 @@ cloudflare.com/website-terms</value>
   <data name="Projects_Processes_Failed" xml:space="preserve">
     <value>تعذّر تنفيذ ذلك.</value>
   </data>
+  <data name="PackageDescription_Rust" xml:space="preserve">
+    <value>مترجم Rust ومعه مدير الحزم Cargo. تُبنى به مشاريع Laravel for Rust.</value>
+  </data>
+  <data name="PackageDescription_W64Devkit" xml:space="preserve">
+    <value>مترجم C صغير. يحتاجه Rust للأجزاء المكتوبة بلغة C في المشروع.</value>
+  </data>
+  <data name="PackageDescription_LaravelCli" xml:space="preserve">
+    <value>الأمر laravel. ينشئ مشاريع Laravel for Rust ويشغّلها.</value>
+  </data>
+  <data name="NewProject_TakesLong" xml:space="preserve">
+    <value>يحتاج هذا النوع من 5 إلى 10 دقائق ونحو 2 غيغابايت، لأن مكتباته تُنزَّل وتُترجَم على هذا الجهاز.</value>
+  </data>
 </root>

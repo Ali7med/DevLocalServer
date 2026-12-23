@@ -4554,6 +4554,33 @@ Built 2026-12-23. A Node.js Project was recognised and had no address.
 
 **Known:** nginx and Apache are declared to need PHP, so who only uses Node.js installs PHP too.
 
+## CR-80 — Laravel for Rust
+
+Built 2026-12-23. Laravel for Rust came out on 1 December. A new one needs Rust, a C compiler, Laravel's own tool and
+Node.js, and on Windows that is usually an evening.
+
+- **Three Packages more**: Rust, a C compiler (w64devkit) and the Laravel CLI. None needs Visual Studio, an
+  administrator or a change to the computer. Each is updated from its provider like every other.
+- **Rust is fetched in four parts** instead of its one archive of 560 MB, two thirds of which is documentation and
+  tools nobody asked for. A version may now consist of parts, each checked against the digest its provider publishes for it. A version
+  with one part unchecked is not offered. Archives may also be `.tar.gz`, under the same rules as `.zip`.
+- **The C compiler is found only by the Projects that use it**, and last. It comes with small copies of `find`, `sort`
+  and others, which would answer in everybody's terminal instead of Windows' own.
+- **Laravel's tool makes the Project**, because its starting files change every week. It insists on making the folder
+  itself and refuses names in other alphabets, so it gets a plain name inside the Project's folder, and what it made
+  is moved up.
+- **The database is the Environment's**, and without a server it is a file, so nothing else has to be installed. Laravel is
+  told of MySQL and SQLite in `Cargo.toml`, which only it needs.
+- **It runs with `laravel dev`** at an address of its own (CR-79): the server, a worker for its queue and Vite. A change to
+  the code is compiled and served by itself.
+- **It says beforehand that it takes minutes.** About 440 libraries are compiled on the user's computer.
+- A server, a port and a database may stand in one address (`DATABASE_URL`). A database server that moves to another port is
+  now followed there too, and an imported Project's database is found there.
+
+**Known:** Cargo keeps what it downloads in `.cargo` in the user's folder, as everywhere, and uninstalling Rust leaves it.
+Mail does not go to Mailpit: this version of Laravel cannot send to a mail server yet. Behind HTTPS it writes its own full
+links with `http://` until the project trusts the web server (`trust_proxies`), which is the project's code.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -5109,6 +5136,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-77** | **A Node.js version per Project.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-78** | **Commands that run with a Project.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-79** | **Node.js and other programs have an address.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-80** | **Laravel for Rust.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

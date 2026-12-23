@@ -495,6 +495,34 @@ internal class Scenario : IAsyncDisposable
         return (output + await error).Trim();
     }
 
+    protected async Task<(int Status, string Body)> GetAsync(Uri address, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var answer = await _http.GetAsync(address, cancellationToken);
+            return ((int)answer.StatusCode, await answer.Content.ReadAsStringAsync(cancellationToken));
+        }
+        catch (HttpRequestException ex)
+        {
+            return (0, ex.Message);
+        }
+    }
+
+    protected static async Task<bool> WaitAsync(Func<Task<bool>> condition, int seconds)
+    {
+        for (var clock = Stopwatch.StartNew(); clock.Elapsed < TimeSpan.FromSeconds(seconds);)
+        {
+            if (await condition())
+            {
+                return true;
+            }
+
+            await Task.Delay(200);
+        }
+
+        return false;
+    }
+
     protected async Task RemoveAsync(ServiceSubject subject)
     {
         var installation = subject.Installation;

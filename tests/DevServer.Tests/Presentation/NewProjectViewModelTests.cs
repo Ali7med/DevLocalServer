@@ -36,6 +36,19 @@ public sealed class NewProjectViewModelTests
     }
 
     [Fact]
+    public async Task A_kind_that_is_compiled_first_says_that_it_takes_long()
+    {
+        _creator.Kinds.Add(_creator.Kinds[0] with
+        {
+            Name = "Compiled", Create = new ProjectRecipe { Fetch = [new ProjectWork { Run = "x", Patience = TimeSpan.FromHours(1) }] },
+        });
+        var form = Form();
+        await form.OpenCommand.ExecuteAsync(null);
+
+        Assert.Equal([false, false, true], form.Kinds.Select(kind => kind.TakesLong));
+    }
+
+    [Fact]
     public async Task A_project_that_was_made_is_handed_on_and_its_place_remembered()
     {
         var form = Form();

@@ -1,0 +1,77 @@
+{
+  "id": "w64devkit",
+  "name": "C compiler (w64devkit)",
+  "type": "DevelopmentTool",
+  "descriptionCode": "PackageDescription_W64Devkit",
+  "revision": "1",
+  "onlyWhereUsed": true,
+
+  "versions": [
+    {
+      "version": "2.12.1",
+      "source": "https://github.com/skeeto/w64devkit/releases/download/v2.12.1/w64devkit-x64-2.12.1.7z.exe",
+      "reference": "w64devkit/2.12.1"
+    }
+  ],
+
+  "updates": {
+    "lists": [
+      "https://api.github.com/repos/skeeto/w64devkit/releases?per_page=5"
+    ],
+    "pattern": "\"name\":\\s*\"w64devkit-x64-(?<version>\\d+\\.\\d+\\.\\d+)\\.7z\\.exe\".{0,3000}?\"digest\":\\s*\"sha256:(?<sha256>[0-9a-f]{64})\"",
+    "line": 1,
+    "source": "https://github.com/skeeto/w64devkit/releases/download/v{version}/w64devkit-x64-{version}.7z.exe"
+  },
+
+  "discovery": {
+    "versionProbe": {
+      "executable": "w64devkit/bin/gcc.exe",
+      "argument": "--version",
+      "pattern": "\\(GCC\\) (\\d+\\.\\d+\\.\\d+)"
+    }
+  },
+
+  "operations": {
+    "install": [
+      {
+        "kind": "runInstaller",
+        "arguments": ["-y"],
+        "targetArgument": "-o{root}"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "w64devkit.libgcc_eh.a.template",
+        "target": "{root}/w64devkit/lib/libgcc_eh.a",
+        "values": {}
+      }
+    ],
+
+    "update": [
+      {
+        "kind": "runInstaller",
+        "arguments": ["-y"],
+        "targetArgument": "-o{root}"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "w64devkit.libgcc_eh.a.template",
+        "target": "{root}/w64devkit/lib/libgcc_eh.a",
+        "values": {}
+      }
+    ],
+
+    "repair": [
+      {
+        "kind": "runInstaller",
+        "arguments": ["-y"],
+        "targetArgument": "-o{root}"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "w64devkit.libgcc_eh.a.template",
+        "target": "{root}/w64devkit/lib/libgcc_eh.a",
+        "values": {}
+      }
+    ]
+  }
+}

@@ -390,6 +390,54 @@
       "status": "published",
       "hash": "6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264",
       "publishedBy": "https://api.github.com/repos/cloudflare/cloudflared/releases/tags/2026.12.2"
+    },
+    {
+      "reference": "rust/1.100.1",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "3e84b041b5b76875d43338a2cb995cf3e1fdf6f304b924b4ee7511cec29df7fd",
+      "sizeInBytes": 163302098,
+      "publishedBy": "https://static.rust-lang.org/dist/2026-11-27/rustc-1.100.1-x86_64-pc-windows-gnu.tar.gz.sha256"
+    },
+    {
+      "reference": "rust/1.100.1/cargo",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "1c7b751ed40c744358beccc09cd037663ccc25a351c03ed1ab4c19defd4fecf6",
+      "sizeInBytes": 18115045,
+      "publishedBy": "https://static.rust-lang.org/dist/2026-11-27/cargo-1.100.1-x86_64-pc-windows-gnu.tar.gz.sha256"
+    },
+    {
+      "reference": "rust/1.100.1/rust-std",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "49923c3f324b2aec63e5bfc0da27f7c8481b07ea08814eb06ace468e5ad55915",
+      "sizeInBytes": 44776478,
+      "publishedBy": "https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-x86_64-pc-windows-gnu.tar.gz.sha256"
+    },
+    {
+      "reference": "rust/1.100.1/rust-mingw",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "3bceb0ec7f1082542dab7e746446f3c7d9e441f9a252894dd335bb20faac5421",
+      "sizeInBytes": 9594897,
+      "publishedBy": "https://static.rust-lang.org/dist/2026-11-27/rust-mingw-1.100.1-x86_64-pc-windows-gnu.tar.gz.sha256"
+    },
+    {
+      "reference": "w64devkit/2.12.1",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "4b83a2d99084cd47a63d7845cfcf6cb21423a2b941ef59f7b17d152d82e3333a",
+      "sizeInBytes": 69548888,
+      "publishedBy": "https://api.github.com/repos/skeeto/w64devkit/releases/tags/v2.12.1"
+    },
+    {
+      "reference": "laravel-cli/0.5.5",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "36c0f9080e85780baac1eafa9236b942c7b9691e458d212af054eea7f1b81097",
+      "sizeInBytes": 1437707,
+      "publishedBy": "https://api.github.com/repos/laravel/cli-releases/releases/tags/v0.5.5"
     }
   ]
 }

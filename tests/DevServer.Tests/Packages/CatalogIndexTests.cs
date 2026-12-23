@@ -102,7 +102,7 @@ public sealed class CatalogIndexTests
         // The property set is asserted, not merely the values: a sentence added to the
         // summary later would pass every other test in this file.
         Assert.Equal(
-            new[] { "DescriptionCode", "Name", "PackageId", "ReleaseLine", "Revision", "Type", "UpdateLine", "VersionFiles", "Versions" },
+            new[] { "DescriptionCode", "Name", "OnlyWhereUsed", "PackageId", "ReleaseLine", "Revision", "Type", "UpdateLine", "VersionFiles", "Versions" },
             PropertyNamesOf<PackageSummary>());
 
         Assert.Equal(

@@ -755,4 +755,9 @@ public static class Strings
     public static string Projects_Processes_Remove => Get(nameof(Projects_Processes_Remove));
     public static string Projects_Processes_Log => Get(nameof(Projects_Processes_Log));
     public static string Projects_Processes_Failed => Get(nameof(Projects_Processes_Failed));
+
+    public static string PackageDescription_Rust => Get(nameof(PackageDescription_Rust));
+    public static string PackageDescription_W64Devkit => Get(nameof(PackageDescription_W64Devkit));
+    public static string PackageDescription_LaravelCli => Get(nameof(PackageDescription_LaravelCli));
+    public static string NewProject_TakesLong => Get(nameof(NewProject_TakesLong));
 }

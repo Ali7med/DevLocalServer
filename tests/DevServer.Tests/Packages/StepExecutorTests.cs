@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Formats.Tar;
 using System.IO.Compression;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
@@ -114,6 +115,81 @@ public sealed class StepExecutorTests : IDisposable
         var result = await Executor().ExecuteAsync(ExtractStep(archive, root, strip: 0));
 
         Assert.Equal(ProblemCodes.StepArchiveEntryEscapesRoot, Only(result).Code);
+    }
+
+    [Fact]
+    public async Task A_tar_packed_with_gzip_is_unpacked_like_a_zip()
+    {
+        // Longer than the hundred letters a plain tar entry has room for.
+        var deep = $"part/lib/{new string('d', 90)}/{new string('f', 90)}.txt";
+        var archive = CreateTar("payload.tar.gz", ("wrap/part/bin/tool.txt", TarEntryType.RegularFile, "tool"),
+            ("wrap/part/docs/", TarEntryType.Directory, ""), ("wrap/part/docs/much.txt", TarEntryType.RegularFile, "docs"),
+            ("wrap/" + deep, TarEntryType.RegularFile, "deep"));
+        var root = Path.Combine(_scratch, "root");
+        Directory.CreateDirectory(Path.Combine(root, "bin"));
+        await File.WriteAllTextAsync(Path.Combine(root, "bin", "tool.txt"), "an older and longer one");
+
+        var step = ExtractStep(archive, root, strip: 2);
+        var result = await Executor().ExecuteAsync(
+            step with { Parameters = new Dictionary<string, string>(step.Parameters) { ["skip"] = "docs" } });
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("tool", await File.ReadAllTextAsync(Path.Combine(root, "bin", "tool.txt")));
+        Assert.Equal("deep", await File.ReadAllTextAsync(Path.Combine(root, deep["part/".Length..].Replace('/', '\\'))));
+        Assert.False(Directory.Exists(Path.Combine(root, "docs")));
+    }
+
+    [Theory]
+    [InlineData("../escaped.txt", TarEntryType.RegularFile)]
+    [InlineData("C:/escaped.txt", TarEntryType.RegularFile)]
+    [InlineData("bin/link", TarEntryType.SymbolicLink)]
+    [InlineData("bin/hard", TarEntryType.HardLink)]
+    public async Task What_a_zip_may_not_hold_a_tar_may_not_either(string name, TarEntryType type)
+    {
+        var archive = CreateTar("hostile.tar.gz", (name, type, "payload"));
+
+        var result = await Executor().ExecuteAsync(ExtractStep(archive, Path.Combine(_scratch, "root"), strip: 0));
+
+        Assert.Equal(ProblemCodes.StepArchiveEntryEscapesRoot, Only(result).Code);
+        Assert.False(File.Exists(Path.Combine(_scratch, "escaped.txt")));
+    }
+
+    [Fact]
+    public async Task A_tar_that_is_cut_off_is_reported()
+    {
+        var archive = CreateTar("cut.tar.gz", ("tool.txt", TarEntryType.RegularFile, string.Concat(Enumerable.Range(0, 5000))));
+        var bytes = await File.ReadAllBytesAsync(archive);
+        await File.WriteAllBytesAsync(archive, bytes[..(bytes.Length / 2)]);
+
+        var result = await Executor().ExecuteAsync(ExtractStep(archive, Path.Combine(_scratch, "root"), strip: 0));
+
+        Assert.Equal(ProblemCodes.StepArchiveUnreadable, Only(result).Code);
+    }
+
+    private string CreateTar(string name, params (string Entry, TarEntryType Type, string Content)[] entries)
+    {
+        var path = Path.Combine(_scratch, name);
+
+        using var packed = new GZipStream(File.Create(path), CompressionLevel.Fastest);
+        using var tar = new TarWriter(packed, TarEntryFormat.Pax);
+
+        foreach (var (entryName, type, content) in entries)
+        {
+            var entry = new PaxTarEntry(type, entryName);
+
+            if (type is TarEntryType.RegularFile)
+            {
+                entry.DataStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(content));
+            }
+            else if (type is TarEntryType.SymbolicLink or TarEntryType.HardLink)
+            {
+                entry.LinkName = "../../elsewhere";
+            }
+
+            tar.WriteEntry(entry);
+        }
+
+        return path;
     }
 
     [Fact]

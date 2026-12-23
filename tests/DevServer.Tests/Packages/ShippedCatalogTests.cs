@@ -68,7 +68,10 @@ public sealed class ShippedCatalogTests
 
         var ids = catalog.Declarations.Select(d => d.Id.Value).ToArray();
 
-        Assert.Equal(19, catalog.Count);
+        Assert.Equal(22, catalog.Count);
+        Assert.Contains("rust", ids);
+        Assert.Contains("w64devkit", ids);
+        Assert.Contains("laravel-cli", ids);
         Assert.Contains("xdebug", ids);
         Assert.Contains("php", ids);
         Assert.Contains("mariadb", ids);
@@ -405,13 +408,16 @@ public sealed class ShippedCatalogTests
         // Keyed on the step kind rather than on the package identifier, so it stays a
         // statement about shapes — Rule 3 — rather than a list of three tools that has to
         // be edited every time the catalog grows.
+        //
+        // An archive that unpacks itself is a program too, and is told where by 7-Zip's own
+        // `-o`. It registers nothing with Windows, so deleting its files is the whole of it.
         var catalog = PackageCatalog.Load(ShippedDocuments());
 
         foreach (var declaration in catalog.Declarations)
         {
             var installsItself = declaration.Operations[OperationName.Install]
                 .OfType<RunInstallerStep>()
-                .Any();
+                .Any(step => step.TargetArgument != "-o{root}");
 
             Assert.Equal(
                 installsItself,

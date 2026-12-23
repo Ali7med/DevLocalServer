@@ -162,6 +162,11 @@ internal sealed class FileSystemProjectInspector : IProjectInspector
     {
         try
         {
+            if (Path.GetExtension(manifest).Equals(".toml", StringComparison.OrdinalIgnoreCase))
+            {
+                return NamesInToml(File.ReadLines(manifest), name);
+            }
+
             using var stream = File.OpenRead(manifest);
             using var document = JsonDocument.Parse(
                 stream, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
@@ -184,5 +189,34 @@ internal sealed class FileSystemProjectInspector : IProjectInspector
             _log.LogInformation(ex, "{Manifest} could not be read to recognise its project", manifest);
             return false;
         }
+    }
+
+    /// <summary>
+    /// Whether a TOML manifest depends on a package: <c>name = …</c> among its dependencies, or a
+    /// table of its own for it. Nothing else of the format is needed to know that.
+    /// </summary>
+    internal static bool NamesInToml(IEnumerable<string> lines, string name)
+    {
+        var isInList = false;
+
+        foreach (var line in lines.Select(line => line.Trim()))
+        {
+            if (line.StartsWith('['))
+            {
+                var table = line.Split('#')[0].Trim().Trim('[', ']').Trim();
+                isInList = table == "dependencies";
+
+                if (table == $"dependencies.{name}" || table == $"dependencies.\"{name}\"")
+                {
+                    return true;
+                }
+            }
+            else if (isInList && line.Split(['=', '.'], 2)[0].Trim().Trim('"') == name)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

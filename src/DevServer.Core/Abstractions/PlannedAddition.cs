@@ -24,4 +24,7 @@ public sealed record PlannedAddition
     public string? Entry { get; init; }
 
     public required DeclaredArtifact Artifact { get; init; }
+
+    /// <summary>Whether it is an archive that is unpacked over the Package's own (CR-80), and not one file.</summary>
+    public bool IsPart { get; init; }
 }

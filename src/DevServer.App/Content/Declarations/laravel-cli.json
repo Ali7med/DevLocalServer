@@ -1,0 +1,45 @@
+{
+  "id": "laravel-cli",
+  "name": "Laravel CLI",
+  "type": "CommandLineTool",
+  "descriptionCode": "PackageDescription_LaravelCli",
+  "revision": "1",
+  "onlyWhereUsed": true,
+
+  "versions": [
+    {
+      "version": "0.5.5",
+      "source": "https://github.com/laravel/cli-releases/releases/download/v0.5.5/laravel-cli-x86_64-pc-windows-msvc.zip",
+      "reference": "laravel-cli/0.5.5"
+    }
+  ],
+
+  "updates": {
+    "lists": [
+      "https://api.github.com/repos/laravel/cli-releases/releases?per_page=5"
+    ],
+    "pattern": "\"name\":\\s*\"laravel-cli-x86_64-pc-windows-msvc\\.zip\".{0,3000}?\"digest\":\\s*\"sha256:(?<sha256>[0-9a-f]{64})\".{0,3000}?/releases/download/v(?<version>\\d+\\.\\d+\\.\\d+)/laravel-cli-x86_64-pc-windows-msvc\\.zip",
+    "line": 1,
+    "source": "https://github.com/laravel/cli-releases/releases/download/v{version}/laravel-cli-x86_64-pc-windows-msvc.zip"
+  },
+
+  "discovery": {
+    "wellKnown": [
+      { "folder": "UserProfile", "relative": ".laravel/bin/laravel.exe" }
+    ]
+  },
+
+  "operations": {
+    "install": [
+      { "kind": "extractArchive", "strip": 0 }
+    ],
+
+    "update": [
+      { "kind": "extractArchive", "strip": 0 }
+    ],
+
+    "repair": [
+      { "kind": "extractArchive", "strip": 0 }
+    ]
+  }
+}

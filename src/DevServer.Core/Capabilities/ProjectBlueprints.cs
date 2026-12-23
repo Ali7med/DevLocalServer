@@ -291,7 +291,7 @@ public sealed class ProjectBlueprints : IProjectBlueprints
         }
 
         var finished = await WorkAsync(
-            [.. (restore?.Finish ?? []).Where(work => work.When switch
+            [.. (restore?.Finish ?? []).Where(work => work.IsFor(own?.Package)).Where(work => work.When switch
             {
                 WorkTime.NewSettings => !hasSettings,
                 WorkTime.NewDatabase => isNew,
@@ -464,12 +464,9 @@ public sealed class ProjectBlueprints : IProjectBlueprints
             return null;
         }
 
-        var names = file.With.SelectMany(part => part.Values)
-            .Where(value => value.Value == DeclaredDatabaseServer.DatabasePlaceholder).Select(value => value.Key).Distinct().ToList();
-        var said = await _builder.ReadSettingsAsync(project.Location, file, names, cancellationToken).ConfigureAwait(false);
-
         // Some kinds write a path here for a database that is a file.
-        return said.Values.FirstOrDefault(DatabaseName.IsUsable);
+        return (await ProjectSettingsValues.DatabasesAsync(_builder, project.Location, file, cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault(DatabaseName.IsUsable);
     }
 
     private async Task<bool> SaysAnythingAsync(string folder, ProjectSettingsFile file, CancellationToken cancellationToken) =>

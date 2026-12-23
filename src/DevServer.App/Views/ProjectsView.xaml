@@ -586,6 +586,20 @@
                                    Style="{StaticResource CaptionText}"
                                    Margin="{StaticResource Space.TightGap}"
                                    TextWrapping="Wrap"/>
+                        <TextBlock Text="{x:Static res:Strings.NewProject_TakesLong}"
+                                   Margin="{StaticResource Space.TightGap}"
+                                   TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Kind.TakesLong}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
 
                     <TextBlock Text="{Binding Failure}"

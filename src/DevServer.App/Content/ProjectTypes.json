@@ -123,6 +123,76 @@
       "uses": [["mariadb", "mysql", "postgresql"], ["mailpit"]]
     },
     {
+      "id": "laravel-rust",
+      "name": "Laravel for Rust",
+      "all": ["Cargo.toml"],
+      "requires": { "file": "Cargo.toml", "package": "laravel-rust" },
+      "app": true,
+      "needs": [["rust"], ["w64devkit"], ["laravel-cli"], ["node"], ["nginx", "apache"]],
+      "uses": [["postgresql", "mysql", "mariadb"], ["garnet"]],
+      "processes": [
+        { "id": "app", "on": true, "command": "laravel dev" },
+        { "id": "schedule", "command": "laravel schedule:work" }
+      ],
+      "environment": { "SERVER_HOST": "127.0.0.1", "SERVER_PORT": "{port}" },
+      "settings": {
+        "file": ".env",
+        "from": ".env.example",
+        "format": "env",
+        "values": { "APP_NAME": "{name}", "APP_URL": "{address}" },
+        "moved": { "APP_URL": "{address}" },
+        "without": {
+          "DB_CONNECTION": "sqlite",
+          "DATABASE_URL": "sqlite://storage/app/database.sqlite?mode=rwc"
+        },
+        "with": [
+          {
+            "packages": ["postgresql"],
+            "values": { "DB_CONNECTION": "postgres", "DATABASE_URL": "postgres://{user}@127.0.0.1:{port}/{database}" }
+          },
+          {
+            "packages": ["mysql"],
+            "values": { "DB_CONNECTION": "mysql", "DATABASE_URL": "mysql://{user}@127.0.0.1:{port}/{database}" }
+          },
+          {
+            "packages": ["mariadb"],
+            "values": { "DB_CONNECTION": "mariadb", "DATABASE_URL": "mariadb://{user}@127.0.0.1:{port}/{database}" }
+          },
+          {
+            "packages": ["garnet"],
+            "values": { "REDIS_URL": "redis://127.0.0.1:{port}" }
+          }
+        ]
+      },
+      "create": {
+        "fetch": [
+          { "run": "laravel", "arguments": ["new", "{folder}", "--rust"], "makes": "{folder}", "minutes": 90 }
+        ],
+        "finish": [
+          {
+            "run": "cargo",
+            "arguments": ["add", "laravel-rust", "--features", "database-mysql"],
+            "with": ["mysql", "mariadb"]
+          },
+          {
+            "run": "cargo",
+            "arguments": ["add", "laravel-rust", "--features", "database-sqlite"],
+            "with": []
+          },
+          { "run": "laravel", "arguments": ["migrate", "--force"], "minutes": 90 }
+        ],
+        "restore": {
+          "files": [
+            { "run": "npm", "arguments": ["install", "--no-fund", "--no-audit"] }
+          ],
+          "finish": [
+            { "run": "laravel", "arguments": ["key:generate"], "when": "newSettings", "minutes": 90 },
+            { "run": "laravel", "arguments": ["migrate", "--force"], "when": "newDatabase", "minutes": 90 }
+          ]
+        }
+      }
+    },
+    {
       "id": "node",
       "name": "Node.js",
       "all": ["package.json"],

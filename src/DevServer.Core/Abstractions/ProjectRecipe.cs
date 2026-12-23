@@ -42,7 +42,8 @@ public sealed record ProjectWork
 
     /// <summary>
     /// Fixed text. Nothing the user typed is ever passed: a program that is a script would read
-    /// some characters of it as commands.
+    /// some characters of it as commands. Only <see cref="FolderPlaceholder"/> is filled in, with
+    /// the letters and digits of the Project's folder.
     /// </summary>
     public IReadOnlyList<string> Arguments { get; init; } = [];
 
@@ -55,6 +56,27 @@ public sealed record ProjectWork
 
     /// <summary>How many leading folders of the archive to leave out.</summary>
     public int Strip { get; init; }
+
+    /// <summary>
+    /// The folder the program insists on making itself. What is in it becomes the Project's.
+    /// </summary>
+    public string? Makes { get; init; }
+
+    /// <summary>
+    /// Done only for a Project whose database one of these keeps; empty for one that has none.
+    /// Null is always.
+    /// </summary>
+    public IReadOnlyList<PackageId>? With { get; init; }
+
+    /// <summary>How long it may say nothing before it counts as stuck. Null is the usual time.</summary>
+    public TimeSpan? Patience { get; init; }
+
+    /// <summary>Whether this piece belongs to a Project with this database, or with none.</summary>
+    public bool IsFor(PackageId? database) =>
+        With is null || (database is { } package ? With.Contains(package) : With.Count == 0);
+
+    /// <summary>Stands for the Project's folder in <see cref="Arguments"/> and <see cref="Makes"/>.</summary>
+    public const string FolderPlaceholder = "{folder}";
 }
 
 /// <summary>The file in which a kind of Project keeps its address and its database.</summary>
@@ -83,6 +105,10 @@ public sealed record ProjectSettingsFile
 
     /// <summary>Written only when the Project uses one of the named Packages.</summary>
     public IReadOnlyList<PackageSettings> With { get; init; } = [];
+
+    /// <summary>Written into a new Project that has no database server (CR-80).</summary>
+    public IReadOnlyDictionary<string, string> Without { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
 }
 
 public sealed record PackageSettings(

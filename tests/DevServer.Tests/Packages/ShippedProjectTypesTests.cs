@@ -28,6 +28,8 @@ public sealed class ShippedProjectTypesTests : IDisposable
     [InlineData("php", "artisan", "composer.json=broken")]        // unreadable proves nothing
     [InlineData("php", "index.php", "wp-load.php")]               // half of WordPress
     [InlineData("node", "package.json", "index.html")]            // a front end's own page
+    [InlineData("laravel-rust", "Cargo.toml=rust", "package.json")]
+    [InlineData("node", "Cargo.toml=other", "package.json")]
     [InlineData("app", "manage.py", "requirements.txt")]
     [InlineData("app", "go.mod")]
     [InlineData("static", "index.html")]
@@ -43,6 +45,8 @@ public sealed class ShippedProjectTypesTests : IDisposable
             File.WriteAllText(path, parts.ElementAtOrDefault(1) switch
             {
                 "laravel" => LaravelManifest,
+                "rust" => "[package]\nname = \"shop\"\n\n[dependencies]\nlaravel-rust = { version = \"0.5\" }\n",
+                "other" => "[package]\nname = \"laravel-rust\"\n\n[dependencies]\naxum = \"0.8\"\n",
                 "broken" => "{ not json",
                 _ => "{}",
             });
@@ -50,6 +54,19 @@ public sealed class ShippedProjectTypesTests : IDisposable
 
         Assert.Equal(expected, (await _inspector.RecogniseAsync(_directory.Path, Shipped()))?.Type.Value);
     }
+
+    [Theory]
+    [InlineData("[dependencies]\nlaravel-rust = \"0.5\"", true)]
+    [InlineData("[dependencies] # what it uses\r\n  \"laravel-rust\"={ path = \"../rust\" }", true)]
+    [InlineData("[dependencies]\nlaravel-rust.workspace = true", true)]
+    [InlineData("[dependencies.laravel-rust]\nversion = \"0.5\"", true)]
+    [InlineData("[dependencies]\nlaravel-rust-core = \"0.5\"", false)]
+    [InlineData("[dependencies]\n# laravel-rust = \"0.5\"", false)]
+    [InlineData("[dev-dependencies]\nlaravel-rust = \"0.5\"", false)]
+    [InlineData("[features]\nlaravel-rust = []\n[dependencies]\naxum = \"0.8\"", false)]
+    [InlineData("", false)]
+    public void A_dependency_is_found_in_toml(string manifest, bool expected) =>
+        Assert.Equal(expected, FileSystemProjectInspector.NamesInToml(manifest.Split('\n'), "laravel-rust"));
 
     [Theory]
     [InlineData("""{ "scripts": { "dev": "vite" }, "devDependencies": { "vite": "^7" } }""", "npm run dev -- --port {port} --strictPort --host 127.0.0.1")]
@@ -98,6 +115,11 @@ public sealed class ShippedProjectTypesTests : IDisposable
     [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "create": { "fetch": [{ "download": "http://example.test/a.zip" }] } } ] }""")]
     [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "create": { "fetch": [{ "run": "../evil" }] } } ] }""")]
     [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "create": { "fetch": [{ "run": "a", "download": "https://example.test/a.zip" }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "create": { "fetch": [{ "run": "a", "with": [] }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "create": { "fetch": [{ "run": "a", "makes": "../b" }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "create": { "fetch": [{ "run": "a", "makes": "b/c" }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "create": { "fetch": [{ "run": "a", "minutes": 999 }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "create": { "fetch": [{ "run": "a" }], "finish": [{ "run": "a", "with": ["Not An Id"] }] } } ] }""")]
     [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "settings": { "file": "../a", "format": "env" } } ] }""")]
     [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "settings": { "file": "a", "format": "xml" } } ] }""")]
     public void A_wrong_list_is_refused_as_a_whole(string content) =>

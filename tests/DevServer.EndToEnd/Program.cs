@@ -55,6 +55,7 @@ try
     await using Scenario run = options switch
     {
         { NewProjects: { } database } => new NewProjectScenario(paths, processes, report, database),
+        { Rust: { } database } => new RustScenario(paths, processes, report, database),
         { Blueprint: true } => new BlueprintScenario(paths, processes, report),
         { Data: true } => new DataServersScenario(paths, processes, report),
         { Dumps: true } => new DumpsScenario(paths, processes, report),

@@ -53,7 +53,8 @@ public sealed class ProjectTools : IProjectTools
 
             // A web server is started, not typed, and its folder holds copies of common tools that
             // would hide the user's own. A database the Project does not use is somebody else's.
-            if (package.Type == PackageType.WebServer || (package.Type == PackageType.DatabaseServer && supplied is null))
+            if (package.Type == PackageType.WebServer ||
+                (supplied is null && (package.Type == PackageType.DatabaseServer || package.OnlyWhereUsed)))
             {
                 continue;
             }
@@ -61,8 +62,8 @@ public sealed class ProjectTools : IProjectTools
             if (await InstalledAsync(package.PackageId, supplied?.Version, cancellationToken).ConfigureAwait(false) is { } record &&
                 _commands.DirectoryOf(record) is { } directory)
             {
-                // The Environment first. A database brings the most programs, so it comes last.
-                var order = package.Type == PackageType.DatabaseServer ? 2 : supplied is null ? 1 : 0;
+                // The Environment first. What brings programs with everyday names comes last.
+                var order = package.OnlyWhereUsed ? 3 : package.Type == PackageType.DatabaseServer ? 2 : supplied is null ? 1 : 0;
                 tools.Add((order, new ProjectTool(package.Name, record.Version, directory)));
             }
         }

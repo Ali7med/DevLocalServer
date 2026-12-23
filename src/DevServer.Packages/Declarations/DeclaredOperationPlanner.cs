@@ -246,7 +246,11 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
             return OperationResult<RepairRequest>.Failure([.. confirmed.Problems]);
         }
 
-        var additions = AdditionsOf(declaration, record.Version, request.ModulesToFetch);
+        IReadOnlyList<PlannedAddition> additions =
+        [
+            .. request.SettingsOnly ? [] : ModuleAdditions.PartsOf(declaration, record.Version),
+            .. AdditionsOf(declaration, record.Version, request.ModulesToFetch),
+        ];
 
         var plan = new StepPlan
         {
@@ -429,9 +433,13 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
         }
 
         // A fresh folder has none of them, so every one that is on is fetched.
-        var additions = declaration.Modules is { } modules
-            ? AdditionsOf(declaration, version, ModuleList.Parse(values.Configuration.GetValueOrDefault(modules.Value)))
-            : [];
+        IReadOnlyList<PlannedAddition> additions =
+        [
+            .. ModuleAdditions.PartsOf(declaration, version),
+            .. declaration.Modules is { } modules
+                ? AdditionsOf(declaration, version, ModuleList.Parse(values.Configuration.GetValueOrDefault(modules.Value)))
+                : [],
+        ];
 
         var plan = new StepPlan
         {

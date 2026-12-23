@@ -637,6 +637,19 @@ is for old projects only.
 `"appTemplate"` and `"secureAppTemplate"` in `sites` write the site of a project that a program of its own answers for.
 They know `{appHost}` and `{appPort}` beside the rest. Without them the project is not served, and that is said.
 
+## 3.16 Versions in parts, and programs for some projects only (CR-80)
+
+- `parts` on a version lists further archives that are unpacked over the first with the same step: a `name`, a `source` and a
+  `reference` into the trust list. In `updates` the same list says where each part of a new version is, and `reference` is
+  the address of its digest, read with `checksum.pattern`. A version whose parts cannot all be checked is not offered.
+- `extractArchive` reads `.zip` and `.tar.gz`. Links and devices in either are refused.
+- `"onlyWhereUsed": true` keeps a package's programs out of the terminals of projects that do not use it.
+
+In `ProjectTypes.json`, a step of `create` may also say `makes`, the folder the program makes itself, whose content becomes the
+project's; `with`, the database packages it is for, or `[]` for a project without a server; and `minutes`, how long it may
+be silent. `{folder}` in `arguments` and `makes` is the project's folder as a plain name. `settings.without` is written when
+there is no database server. `requires` also reads the dependencies in a `.toml` file.
+
 ---
 
 # 4. The Proof

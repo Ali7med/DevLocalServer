@@ -107,6 +107,7 @@ public sealed class PackageCatalog
                         Source = release.Source,
                         Alternatives = release.Alternatives,
                         Reference = release.Reference,
+                        Parts = [.. release.Parts.Select(part => new DeclaredPart(part.Name, part.Source, release.ReferenceOf(part)))],
                     },
                 ],
             };

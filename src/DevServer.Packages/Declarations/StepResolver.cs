@@ -217,7 +217,9 @@ public static class StepResolver
         StepResolutionContext context,
         List<Problem> problems)
     {
-        if (context.ArtifactPath is null)
+        var artifact = step.Addition is { } addition ? context.AdditionPaths.GetValueOrDefault(addition) : context.ArtifactPath;
+
+        if (artifact is null)
         {
             // The artifact is retrieved by the operation, not named by the declaration.
             // Reaching here without one means the workflow ordered retrieval after the
@@ -232,7 +234,7 @@ public static class StepResolver
             Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 [Parameters.Root] = context.VersionedRoot,
-                [Parameters.Archive] = context.ArtifactPath,
+                [Parameters.Archive] = artifact,
                 [Parameters.Strip] = step.Strip.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 [Parameters.Skip] = string.Join('|', step.Skip),
             },

@@ -10,6 +10,9 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
 {
     private const string Origin = "ProjectTypes.json";
 
+    /// <summary>Two hours. Longer than any step takes, and still an end.</summary>
+    private const int LongestMinutes = 120;
+
     private static readonly IReadOnlyDictionary<string, string> NoValues =
         new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -126,6 +129,7 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
             Values = entry.Values ?? NoValues,
             Moved = entry.Moved ?? NoValues,
             Secrets = entry.Secrets ?? [],
+            Without = entry.Without ?? NoValues,
             With = with,
         };
 
@@ -164,6 +168,9 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
 
         if (!TryReadPackages(entry.Needs, out var needs) ||
             !TryReadWork(entry.Fetch, out var fetch) || fetch.Count == 0 ||
+
+            // Its database is made after its files, so nothing before that can depend on one.
+            fetch.Any(work => work.With is not null) ||
             !TryReadWork(entry.Finish, out var finish) ||
             !TryReadWork(entry.Restore?.Files, out var files) ||
             !TryReadWork(entry.Restore?.Finish, out var last))
@@ -207,6 +214,9 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
         if (entry is null || (entry.Run is null) == (entry.Download is null) || entry.Strip < 0 ||
             entry.Run?.All(char.IsAsciiLetterOrDigit) == false || entry.Run?.Length == 0 ||
             !TryReadTime(entry.When, out var when) ||
+            !TryReadPackages(entry.With is { Count: > 0 } named ? [named] : [], out var with) ||
+            entry.Minutes is < 0 or > LongestMinutes ||
+            (entry.Makes is { } makes && (entry.Run is null || makes.IndexOfAny(['/', '\\']) >= 0 || !IsInsideTheProject(makes))) ||
             !IsSecure(entry.Download, out var download) || !IsSecure(entry.Checksum, out var checksum))
         {
             return false;
@@ -220,6 +230,9 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
             Checksum = checksum,
             Strip = entry.Strip,
             When = when,
+            Makes = entry.Makes,
+            With = entry.With is null ? null : with.SelectMany(group => group).ToArray(),
+            Patience = entry.Minutes > 0 ? TimeSpan.FromMinutes(entry.Minutes) : null,
         };
 
         return true;
@@ -303,6 +316,7 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
         IReadOnlyDictionary<string, string>? Values,
         IReadOnlyDictionary<string, string>? Moved,
         IReadOnlyList<string>? Secrets,
+        IReadOnlyDictionary<string, string>? Without,
         IReadOnlyList<PackageSettingsEntry>? With);
 
     private sealed record PackageSettingsEntry(IReadOnlyList<string>? Packages, IReadOnlyDictionary<string, string>? Values);
@@ -315,5 +329,14 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
 
     private sealed record RestoreEntry(IReadOnlyList<WorkEntry>? Files, IReadOnlyList<WorkEntry>? Finish);
 
-    private sealed record WorkEntry(string? Run, IReadOnlyList<string>? Arguments, string? Download, string? Checksum, int Strip, string? When);
+    private sealed record WorkEntry(
+        string? Run,
+        IReadOnlyList<string>? Arguments,
+        string? Download,
+        string? Checksum,
+        int Strip,
+        string? When,
+        string? Makes,
+        IReadOnlyList<string>? With,
+        int Minutes);
 }

@@ -62,6 +62,27 @@ internal static partial class ProjectSettingsValues
         }
     }
 
+    /// <summary>The databases a Project's settings name, where this application would write one.</summary>
+    public static async Task<IReadOnlyList<string>> DatabasesAsync(
+        IProjectBuilder builder,
+        string folder,
+        ProjectSettingsFile file,
+        CancellationToken cancellationToken)
+    {
+        var places = file.With
+            .SelectMany(part => part.Values)
+            .Where(value => value.Value.Contains(DeclaredDatabaseServer.DatabasePlaceholder, StringComparison.Ordinal))
+            .Distinct()
+            .ToList();
+        var said = await builder
+            .ReadSettingsAsync(folder, file, [.. places.Select(place => place.Key).Distinct()], cancellationToken)
+            .ConfigureAwait(false);
+
+        return [.. places
+            .Select(place => said.GetValueOrDefault(place.Key) is { } value ? SettingsTemplate.DatabaseIn(place.Value, value) : null)
+            .OfType<string>()];
+    }
+
     [GeneratedRegex(@"\{(\w+)\}")]
     private static partial Regex Placeholder();
 }

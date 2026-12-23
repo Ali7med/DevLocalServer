@@ -104,6 +104,19 @@ internal static class ModuleAdditions
         }
     }
 
+    /// <summary>The further archives one version of a Package is made of (CR-80).</summary>
+    public static IEnumerable<PlannedAddition> PartsOf(PackageDeclaration owner, string version) =>
+        (owner.Versions.FirstOrDefault(candidate => candidate.Version == version)?.Parts ?? []).Select(part => new PlannedAddition
+        {
+            Name = part.Name,
+            PackageId = owner.Id,
+            Version = version,
+            ShownVersion = version,
+            Target = string.Empty,
+            IsPart = true,
+            Artifact = new Core.Modules.PackageManager.DeclaredArtifact { Location = part.Source, IntegrityReference = part.Reference },
+        });
+
     /// <summary>The steps with one more for each addition: after the archive, before the settings.</summary>
     public static IReadOnlyList<DeclaredStep> Insert(
         IReadOnlyList<DeclaredStep> steps, IReadOnlyList<PlannedAddition> additions)
@@ -126,12 +139,14 @@ internal static class ModuleAdditions
         return
         [
             .. steps.Take(after),
-            .. additions.Select(addition => new PlaceArtifactStep
-            {
-                Target = addition.Target,
-                Entry = addition.Entry,
-                Addition = addition.Artifact.IntegrityReference,
-            }),
+            .. additions.Select<PlannedAddition, DeclaredStep>(addition => addition.IsPart
+                ? (steps.OfType<ExtractArchiveStep>().FirstOrDefault() ?? new ExtractArchiveStep()) with { Addition = addition.Artifact.IntegrityReference }
+                : new PlaceArtifactStep
+                {
+                    Target = addition.Target,
+                    Entry = addition.Entry,
+                    Addition = addition.Artifact.IntegrityReference,
+                }),
             .. steps.Skip(after),
         ];
     }

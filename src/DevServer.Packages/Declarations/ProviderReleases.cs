@@ -82,6 +82,14 @@ public sealed class ProviderReleases : IProviderReleases
 
     public ProviderIntegrity? Integrity(string reference)
     {
+        foreach (var whole in _known.Values)
+        {
+            if (whole.Parts.FirstOrDefault(part => whole.ReferenceOf(part) == reference) is { } part)
+            {
+                return new ProviderIntegrity(part.Hash, null, null, null);
+            }
+        }
+
         if (!_known.TryGetValue(reference, out var release) ||
             _catalog.Shipped.Find(release.PackageId).Value?.Updates is not { } feed)
         {
@@ -274,6 +282,23 @@ public sealed class ProviderReleases : IProviderReleases
             return null;
         }
 
+        var parts = new List<ProviderPart>();
+
+        foreach (var part in feed.Parts)
+        {
+            var document = await _documents
+                .ReadAsync(UpdateFeedReader.Expand(part.Reference, candidate.Parts), cancellationToken)
+                .ConfigureAwait(false);
+
+            // One that cannot be verified makes the whole version unusable.
+            if (document.Value is not { } text || UpdateFeedReader.Checksum(feed, candidate, text) is not { } digest)
+            {
+                return null;
+            }
+
+            parts.Add(new ProviderPart(part.Name, UpdateFeedReader.Expand(part.Source, candidate.Parts), digest));
+        }
+
         return new ProviderRelease
         {
             PackageId = packageId,
@@ -282,6 +307,7 @@ public sealed class ProviderReleases : IProviderReleases
             Alternatives = [.. feed.Alternatives.Select(address => UpdateFeedReader.Expand(address, candidate.Parts))],
             Hash = hash,
             Signature = signature,
+            Parts = parts,
         };
     }
 
@@ -314,7 +340,9 @@ public sealed class ProviderReleases : IProviderReleases
         return verifiable
             && SameServer(release.Source, feed.Source)
             && release.Alternatives.Count == feed.Alternatives.Count
-            && release.Alternatives.Zip(feed.Alternatives).All(pair => SameServer(pair.First, pair.Second));
+            && release.Alternatives.Zip(feed.Alternatives).All(pair => SameServer(pair.First, pair.Second))
+            && release.Parts.Count == feed.Parts.Count
+            && release.Parts.Zip(feed.Parts).All(pair => pair.First.Name == pair.Second.Name && SameServer(pair.First.Source, pair.Second.Source));
     }
 
     private static bool SameServer(string address, string template) =>

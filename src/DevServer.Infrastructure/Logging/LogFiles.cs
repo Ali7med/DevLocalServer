@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using Microsoft.Extensions.Logging;
@@ -7,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace DevServer.Infrastructure.Logging;
 
 /// <summary>Finds and reads logs that other programs are writing at the same time (CR-63).</summary>
-internal sealed class LogFiles : ILogFiles
+internal sealed partial class LogFiles : ILogFiles
 {
     /// <summary>A log can be gigabytes. What just happened is at the end of it.</summary>
     internal const int MostBytes = 1024 * 1024;
@@ -106,7 +107,7 @@ internal sealed class LogFiles : ILogFiles
             var partial = start > first || lines.Count > MostLines;
 
             return new LogTail(
-                [.. lines.TakeLast(MostLines).Select(line => line.TrimEnd('\r'))],
+                [.. lines.TakeLast(MostLines).Select(line => Colours().Replace(line.TrimEnd('\r'), string.Empty))],
                 partial,
                 new LogStamp(length, File.GetLastWriteTimeUtc(path)),
                 end,
@@ -143,4 +144,8 @@ internal sealed class LogFiles : ILogFiles
             return null;
         }
     }
+
+    /// <summary>What a terminal takes for a colour and a page shows as signs. Some programs write it into files too.</summary>
+    [GeneratedRegex(@"\x1B\[[0-9;?]*[A-Za-z]")]
+    private static partial Regex Colours();
 }

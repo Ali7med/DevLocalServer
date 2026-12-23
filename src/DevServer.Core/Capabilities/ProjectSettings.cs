@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
@@ -18,6 +17,8 @@ public sealed class ProjectSettings : IProjectSettings
 
     /// <summary>No quote, backslash, dollar sign or hash, which one of the formats could misread.</summary>
     private const string SecretLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@%^&*()-_[]{}<>~+=,.;:/?|";
+
+    private static readonly IReadOnlyDictionary<string, string> NoValues = new Dictionary<string, string>(StringComparer.Ordinal);
 
     private readonly IProjectOperations _projects;
     private readonly IEnvironmentOperations _environments;
@@ -101,6 +102,11 @@ public sealed class ProjectSettings : IProjectSettings
 
         var written = new Dictionary<string, string>(ProjectSettingsValues.Of(file, use == ProjectSettingsUse.Moved ? file.Moved : file.Values, values, packages), StringComparer.Ordinal);
 
+        foreach (var (name, value) in use == ProjectSettingsUse.New && !values.ContainsKey("database") ? file.Without : NoValues)
+        {
+            written[name] = value;
+        }
+
         foreach (var secret in use == ProjectSettingsUse.New ? file.Secrets : [])
         {
             written[secret] = RandomNumberGenerator.GetString(SecretLetters, SecretLength);
@@ -128,8 +134,6 @@ public sealed class ProjectSettings : IProjectSettings
         int to,
         CancellationToken cancellationToken = default)
     {
-        const string PortPlaceholder = "{port}";
-
         var types = (await _types.ReadAsync(cancellationToken).ConfigureAwait(false)).Value ?? [];
         var problems = new List<Problem>();
 
@@ -149,10 +153,15 @@ public sealed class ProjectSettings : IProjectSettings
                     .Where(value => !value.Value.Contains('{', StringComparison.Ordinal) && value.Value.StartsWith("127.", StringComparison.Ordinal))
                     .All(value => said.GetValueOrDefault(value.Key) is { } host && (host == value.Value || host == "localhost"));
 
-                var moved = part.Values
-                    .Where(value => isHere && value.Value.Contains(PortPlaceholder, StringComparison.Ordinal) &&
-                        said.GetValueOrDefault(value.Key) == value.Value.Replace(PortPlaceholder, Text(from), StringComparison.Ordinal))
-                    .ToDictionary(value => value.Key, value => value.Value.Replace(PortPlaceholder, Text(to), StringComparison.Ordinal), StringComparer.Ordinal);
+                var moved = new Dictionary<string, string>(StringComparer.Ordinal);
+
+                foreach (var (name, template) in isHere ? part.Values : NoValues)
+                {
+                    if (said.GetValueOrDefault(name) is { } value && SettingsTemplate.WithPort(template, value, from, to) is { } other)
+                    {
+                        moved[name] = other;
+                    }
+                }
 
                 if (moved.Count > 0)
                 {
@@ -163,7 +172,5 @@ public sealed class ProjectSettings : IProjectSettings
         }
 
         return problems.Count == 0 ? OperationResult.Success() : OperationResult.SuccessWithProblems([.. problems]);
-
-        static string Text(int port) => port.ToString(CultureInfo.InvariantCulture);
     }
 }

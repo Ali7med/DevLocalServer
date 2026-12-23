@@ -19,6 +19,7 @@ public sealed class ProjectToolsTests
         [Id("server")] = [FakeVersionManager.Record(Id("server"), "1.0")],
         [Id("database")] = [FakeVersionManager.Record(Id("database"), "11")],
         [Id("manager")] = [FakeVersionManager.Record(Id("manager"), "2.9")],
+        [Id("compiler")] = [FakeVersionManager.Record(Id("compiler"), "2.1")],
     };
 
     [Fact]
@@ -27,6 +28,14 @@ public sealed class ProjectToolsTests
         var project = await ProjectAsync(("server", "1.0"), ("database", "11"), ("runtime", "8.3"));
 
         Assert.Equal(["runtime 8.3", "manager 2.9", "database 11"], await ToolsAsync(project));
+    }
+
+    [Fact]
+    public async Task What_brings_everyday_names_is_there_only_for_who_uses_it_and_last()
+    {
+        var project = await ProjectAsync(("compiler", "2.1"), ("database", "11"));
+
+        Assert.Equal(["manager 2.9", "runtime 8.5", "database 11", "compiler 2.1"], await ToolsAsync(project));
     }
 
     [Fact]
@@ -43,6 +52,9 @@ public sealed class ProjectToolsTests
     [InlineData("git", "cmd")]
     [InlineData("mariadb", "bin")]
     [InlineData("postgresql", "bin")]
+    [InlineData("rust", "bin")]
+    [InlineData("w64devkit", "w64devkit/bin")]
+    [InlineData("laravel-cli", "")]
     public void The_shipped_declarations_say_where_the_program_is(string package, string folder)
     {
         var provider = new PackageCatalogProvider();
@@ -53,7 +65,7 @@ public sealed class ProjectToolsTests
         var record = FakeVersionManager.Record(Id(package), "1");
 
         Assert.Equal(
-            Path.TrimEndingDirectorySeparator(Path.Combine(record.InstallRoot, folder)),
+            Path.TrimEndingDirectorySeparator(Path.Combine(record.InstallRoot, folder.Replace('/', '\\'))),
             Path.TrimEndingDirectorySeparator(new DeclaredCommandSource(provider).DirectoryOf(record)!));
     }
 
@@ -81,6 +93,7 @@ public sealed class ProjectToolsTests
             {
                 Packages =
                 [
+                    FakePackageIndexSource.Summary("compiler") with { OnlyWhereUsed = true },
                     FakePackageIndexSource.Summary("database", PackageType.DatabaseServer),
                     FakePackageIndexSource.Summary("manager"),
                     FakePackageIndexSource.Summary("server", PackageType.WebServer),

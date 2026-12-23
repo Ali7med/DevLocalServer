@@ -1,7 +1,7 @@
 # DevServer
 
 A Windows desktop application that installs and runs a local web development environment:
-PHP, nginx, Apache, MariaDB, MySQL, PostgreSQL, MongoDB, Garnet (for what uses Redis), phpMyAdmin, Adminer, Mailpit, Node.js, Composer and Git, several versions side by side, without
+PHP, nginx, Apache, MariaDB, MySQL, PostgreSQL, MongoDB, Garnet (for what uses Redis), phpMyAdmin, Adminer, Mailpit, Node.js, Rust, Composer and Git, several versions side by side, without
 administrator rights for the servers.
 
 In **English and Arabic**, with full right-to-left layout.
@@ -17,7 +17,7 @@ In **English and Arabic**, with full right-to-left layout.
 
 | | |
 |---|---|
-| Install, update, repair and remove | PHP 7.4 to 8.6, nginx, Apache, MariaDB, MySQL, PostgreSQL, MongoDB, Garnet, phpMyAdmin, Adminer, Mailpit, Node.js and Composer. Every download is checked against a digest shipped with the application, and MySQL also against Oracle's signature |
+| Install, update, repair and remove | PHP 7.4 to 8.6, nginx, Apache, MariaDB, MySQL, PostgreSQL, MongoDB, Garnet, phpMyAdmin, Adminer, Mailpit, Node.js, Rust with a C compiler, the Laravel CLI and Composer. Every download is checked against a digest shipped with the application, and MySQL also against Oracle's signature |
 | Run | PHP, the web servers and the databases run under **your own Windows account**. They keep running when the window closes, and end when you stop them or sign out |
 | Your settings | Anything below the dividing line in `php.ini` or `my.ini` survives a repair and an update |
 | Services | Start and stop each one from Home or the Services page. A start that fails says why, on the service itself |
@@ -34,10 +34,10 @@ In **English and Arabic**, with full right-to-left layout.
 | Set up PHP | A switch for every extension, and one for Xdebug, which is downloaded when you turn it on |
 | Read logs | Errors, requests and starts of every server on one page, with search. New lines appear by themselves |
 | New versions | Read from each provider (nodejs.org, php.net, nginx.org and so on), checked against the checksum or signature it publishes |
-| New projects | Laravel or WordPress in one step: its files, a database of its own, its settings and its address |
+| New projects | Laravel, WordPress or Laravel for Rust in one step: its files, a database of its own, its settings and its address |
 | Move from XAMPP or Laragon | Copies the sites and databases you choose, points Laravel and WordPress at their new database, and changes nothing in the old tool |
 | Share an environment | `devserver.json` in the project says what it runs on. On another computer one press installs it, makes the database and prepares the project |
-| Projects | Choose a folder: Laravel, WordPress, PHP, Node.js, Django, Go and static sites are recognised, and given an environment made of what you have installed. It opens at `http://name.localhost`, or `https://` once you turn that on in Settings, and at `name.test` too if you want. Projects can run at the same time on different PHP and Node.js versions, and each opens a terminal with its own |
+| Projects | Choose a folder: Laravel, Laravel for Rust, WordPress, PHP, Node.js, Django, Go and static sites are recognised, and given an environment made of what you have installed. It opens at `http://name.localhost`, or `https://` once you turn that on in Settings, and at `name.test` too if you want. Projects can run at the same time on different PHP and Node.js versions, and each opens a terminal with its own |
 | Runs with a project | A queue worker, the scheduler, Vite or any command of your own starts and stops with its project, is started again after a crash, and has its log here |
 | Node.js and other programs | Vite, Express and other Node.js projects, and programs in other languages, answer at an address of their own through nginx or Apache, with HTTPS and live reload. A program you start yourself, as in Docker, only needs its port |
 

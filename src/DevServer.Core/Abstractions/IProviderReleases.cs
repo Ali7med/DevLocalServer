@@ -61,7 +61,18 @@ public sealed record ProviderRelease
     public string? Signature { get; init; }
 
     /// <summary>The name this version is verified under, in the form the shipped index uses.</summary>
+    /// <summary>Further archives it is made of, each with its own digest (CR-80).</summary>
+    public IReadOnlyList<ProviderPart> Parts { get; init; } = [];
+
     public string Reference => $"{PackageId.Value}/{Version}";
+
+    /// <summary>What a part is called in the integrity index.</summary>
+    public string ReferenceOf(ProviderPart part)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+
+        return $"{Reference}/{part.Name}";
+    }
 }
 
 /// <summary>How to verify a file its provider published.</summary>
@@ -69,6 +80,8 @@ public sealed record ProviderRelease
 /// <param name="Signature">The detached signature, or null.</param>
 /// <param name="Key">The file name of the public key shipped with this application.</param>
 /// <param name="Fingerprint">The fingerprint that key must have.</param>
+public sealed record ProviderPart(string Name, string Source, string Hash);
+
 public sealed record ProviderIntegrity(string? Hash, string? Signature, string? Key, string? Fingerprint);
 
 /// <summary>Reads a small text document from a provider, over HTTPS only.</summary>

@@ -27,7 +27,7 @@ internal sealed class NewProjectScenario(RunPaths paths, ProcessGroup processes,
         await LoadAsync(cancellationToken);
 
         var kinds = await Creator.KindsAsync(cancellationToken);
-        Require(_report.Check("two kinds can be made", kinds.Count == 2, string.Join(", ", kinds.Select(kind => kind.Name))));
+        Require(_report.Check("three kinds can be made", kinds.Count == 3, string.Join(", ", kinds.Select(kind => kind.Name))));
 
         var early = await CreateAsync("Too early", kinds[0].Type, cancellationToken);
         _report.Check(

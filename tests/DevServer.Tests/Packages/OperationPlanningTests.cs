@@ -116,6 +116,12 @@ public sealed class OperationPlanningTests
 
     // ---- the thing that was impossible ----
 
+    /// <summary>Where the retrieval would have put each further file of the plan.</summary>
+    private static Dictionary<string, string> AdditionsOf(StepPlan plan, string folder) =>
+        plan.Additions.ToDictionary(
+            addition => addition.Artifact.IntegrityReference,
+            addition => Path.Combine(folder, $"{addition.Name}.bin"));
+
     [Theory]
     [MemberData(nameof(EveryShippedVersion))]
     public void A_shipped_declaration_plans_into_a_request_whose_steps_resolve(string package, string version)
@@ -157,6 +163,7 @@ public sealed class OperationPlanningTests
             {
                 VersionedRoot = root,
                 ArtifactPath = Path.Combine(temporary.Path, "artifact.bin"),
+                AdditionPaths = AdditionsOf(request.Plan!, temporary.Path),
             });
 
         Assert.True(
@@ -240,6 +247,7 @@ public sealed class OperationPlanningTests
             {
                 VersionedRoot = root,
                 ArtifactPath = Path.Combine(temporary.Path, "artifact.bin"),
+                AdditionPaths = AdditionsOf(planned.Value!.Plan, temporary.Path),
             });
 
         Assert.True(
@@ -325,6 +333,7 @@ public sealed class OperationPlanningTests
             {
                 VersionedRoot = root,
                 ArtifactPath = Path.Combine(temporary.Path, "artifact.bin"),
+                AdditionPaths = AdditionsOf(planned.Value!.Plan, temporary.Path),
             });
 
         Assert.True(resolved.IsSuccess);
@@ -492,6 +501,7 @@ public sealed class OperationPlanningTests
             {
                 VersionedRoot = Path.Combine(temporary.Path, "packages"),
                 ArtifactPath = Path.Combine(temporary.Path, "artifact.bin"),
+                AdditionPaths = AdditionsOf(request.Plan!, temporary.Path),
             });
 
         Assert.False(stale.IsSuccess);
@@ -781,6 +791,7 @@ public sealed class OperationPlanningTests
             {
                 VersionedRoot = record.InstallRoot,
                 ArtifactPath = Path.Combine(temporary.Path, "artifact.bin"),
+                AdditionPaths = AdditionsOf(request.Plan!, temporary.Path),
             });
 
         Assert.True(

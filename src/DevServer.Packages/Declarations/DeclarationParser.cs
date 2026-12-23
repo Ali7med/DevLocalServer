@@ -117,6 +117,7 @@ public static class DeclarationParser
             Placement = placement,
             OnPath = root.TryGetProperty("onPath", out var onPath) && onPath.ValueKind == JsonValueKind.True,
             VersionFiles = ReadStrings(root, "versionFiles"),
+            OnlyWhereUsed = root.TryGetProperty("onlyWhereUsed", out var onlyWhereUsed) && onlyWhereUsed.ValueKind == JsonValueKind.True,
             DescriptionCode = GetString(root, "descriptionCode"),
             Revision = GetString(root, "revision") ?? string.Empty,
             Versions = ReadVersions(root),
@@ -193,9 +194,16 @@ public static class DeclarationParser
             Source = GetString(element, "source") ?? string.Empty,
             Alternatives = ReadAlternatives(element),
             Reference = GetString(element, "reference") ?? string.Empty,
+            Parts = ReadParts(element, "parts"),
             Ended = element.TryGetProperty("ended", out var ended) && ended.ValueKind == JsonValueKind.True,
         })];
     }
+
+    /// <summary>Reads the parts of a version, or of the versions a provider publishes. An empty field is refused later.</summary>
+    private static IReadOnlyList<DeclaredPart> ReadParts(JsonElement element, string name) =>
+        [.. ReadArray(element, name, part => new DeclaredPart(
+            GetString(part, "name") ?? string.Empty, GetString(part, "source") ?? string.Empty, GetString(part, "reference") ?? string.Empty))
+            .OfType<DeclaredPart>()];
 
     /// <summary>Reads the optional alternative addresses of one version.</summary>
     /// <remarks>
@@ -349,6 +357,7 @@ public static class DeclarationParser
             StaysInLine = updates.TryGetProperty("staysInLine", out var stays) && stays.ValueKind == JsonValueKind.True,
             Source = GetString(updates, "source") ?? string.Empty,
             Alternatives = ReadStrings(updates, "alternatives"),
+            Parts = ReadParts(updates, "parts"),
             ChecksumLocation = checksum.ValueKind == JsonValueKind.Object ? GetString(checksum, "location") ?? string.Empty : null,
             ChecksumPattern = checksum.ValueKind == JsonValueKind.Object ? GetString(checksum, "pattern") ?? string.Empty : null,
             SignatureLocation = signature.ValueKind == JsonValueKind.Object ? GetString(signature, "location") ?? string.Empty : null,

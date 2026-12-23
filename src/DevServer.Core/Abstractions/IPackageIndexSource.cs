@@ -66,6 +66,12 @@ public sealed record PackageSummary
 
     /// <summary>The files in which a project says which version it wants, the first that is there (CR-77).</summary>
     public IReadOnlyList<string> VersionFiles { get; init; } = [];
+
+    /// <summary>
+    /// Whether its programs belong only to the Projects that use it, because they come with others
+    /// that carry the names of everyday ones (CR-80).
+    /// </summary>
+    public bool OnlyWhereUsed { get; init; }
 }
 
 /// <summary>What the catalog knows about one declared version.</summary>

@@ -58,6 +58,60 @@ public sealed class ProjectBuilderTests
         Assert.True(Directory.Exists(empty));
     }
 
+    [Theory]
+    [InlineData("my-shop", "my-shop")]
+    [InlineData("shop_2.0", "shop_2-0")]
+    [InlineData("2nd shop", "site-2nd-shop")]
+    [InlineData("متجر", "site")]
+    [InlineData("متجر-new", "new")]
+    public void A_folder_becomes_a_name_that_a_program_may_have(string folder, string name) =>
+        Assert.Equal(name, ProjectBuilder.ProgramName(folder));
+
+    [Fact]
+    public async Task What_a_program_puts_into_a_folder_of_its_own_becomes_the_projects()
+    {
+        using var directory = new TemporaryDirectory();
+        var tools = Directory.CreateDirectory(Path.Combine(directory.Path, "tools")).FullName;
+        File.WriteAllText(
+            Path.Combine(tools, "maker.bat"),
+            "@mkdir %1\\%1\\deep\r\n@echo x> %1\\one.txt\r\n@echo x> %1\\.hidden\r\n@echo x> %1\\%1\\deep\\two.txt\r\n");
+        var folder = Directory.CreateDirectory(Path.Combine(directory.Path, "2nd shop")).FullName;
+        var toolset = new ProjectToolset { Location = folder, Tools = [new ProjectTool("Maker", "1", tools)] };
+
+        var done = await Builder().WorkAsync(toolset, new ProjectWork { Run = "maker", Arguments = ["{folder}"], Makes = "{folder}" });
+
+        // A folder in it that is called as it is itself is kept.
+        Assert.True(done.IsSuccess);
+        Assert.Equal(
+            [".hidden", "one.txt", @"site-2nd-shop\deep\two.txt"],
+            Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(folder, file)).Order(StringComparer.Ordinal));
+        Assert.Single(Directory.GetDirectories(folder));
+
+        var nothing = await Builder().WorkAsync(toolset, new ProjectWork { Run = "maker", Arguments = ["other"], Makes = "absent" });
+        Assert.Equal(ProblemCodes.ProjectFolderNotCreated, Assert.Single(nothing.Problems).Code);
+    }
+
+    [Fact]
+    public async Task A_program_that_answers_in_json_is_understood_and_a_silent_one_ends()
+    {
+        using var directory = new TemporaryDirectory();
+        File.WriteAllText(
+            Path.Combine(directory.Path, "maker.bat"),
+            """
+            @if "%1"=="wait" ping -n 30 127.0.0.1 > nul
+            @echo {"success":false,"error":"it did not compile","tail":"line one\nline two"}
+            @exit /b 1
+            """);
+        var toolset = new ProjectToolset { Location = directory.Path, Tools = [new ProjectTool("Maker", "1", directory.Path)] };
+
+        var failed = await Builder().WorkAsync(toolset, new ProjectWork { Run = "maker" });
+        var silent = await Builder().WorkAsync(
+            toolset, new ProjectWork { Run = "maker", Arguments = ["wait"], Patience = TimeSpan.FromMilliseconds(300) });
+
+        Assert.Equal(["it did not compile", "line one", "line two"], Assert.Single(failed.Problems).Detail!.Split(Environment.NewLine));
+        Assert.Equal("no answer", Assert.Single(silent.Problems).Detail);
+    }
+
     [Fact]
     public async Task A_program_runs_in_the_folder_with_the_projects_tools_first()
     {

@@ -1,3 +1,4 @@
+using System.Formats.Tar;
 using System.IO.Compression;
 using DevServer.Core.Results;
 using Microsoft.Extensions.Logging;
@@ -83,10 +84,9 @@ internal static class ArchiveExtractor
         {
             Directory.CreateDirectory(destinationRoot);
 
-            using var archive = ZipFile.OpenRead(archivePath);
             var written = 0;
 
-            foreach (var entry in archive.Entries)
+            foreach (var entry in EntriesOf(archivePath))
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
@@ -103,7 +103,7 @@ internal static class ArchiveExtractor
             log.LogInformation("Extracted {Count} entries into {Root} for step {Step}", written, destinationRoot, label);
             return null;
         }
-        catch (InvalidDataException ex)
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
         {
             // Not an archive, or a truncated one. The artifact passed integrity
             // verification before this step ran (§12.5), so reaching here means the file
@@ -125,6 +125,48 @@ internal static class ArchiveExtractor
         }
     }
 
+    /// <summary>One entry of an archive of either kind, written by <paramref name="WriteTo"/> while it is the current one.</summary>
+    private sealed record Entry(string FullName, bool IsDirectory, bool IsLink, Action<string> WriteTo);
+
+    /// <summary>A zip, or a tar packed with gzip (CR-80), told apart by what the file begins with.</summary>
+    private static IEnumerable<Entry> EntriesOf(string archivePath)
+    {
+        using var file = File.OpenRead(archivePath);
+
+        if (file.ReadByte() == 0x1F && file.ReadByte() == 0x8B)
+        {
+            file.Position = 0;
+            using var unpacked = new GZipStream(file, CompressionMode.Decompress);
+            using var tar = new TarReader(unpacked);
+
+            while (tar.GetNextEntry() is { } entry)
+            {
+                // Which paths follow is said for every file at once, and is no file itself.
+                if (entry.EntryType is TarEntryType.GlobalExtendedAttributes)
+                {
+                    continue;
+                }
+
+                // Only what is plainly a file or a folder. Links, devices and the rest are refused alike.
+                var isFile = entry.EntryType is TarEntryType.RegularFile or TarEntryType.V7RegularFile or TarEntryType.ContiguousFile;
+
+                yield return new Entry(
+                    entry.Name, entry.EntryType is TarEntryType.Directory, !isFile && entry.EntryType is not TarEntryType.Directory,
+                    destination => entry.ExtractToFile(destination, overwrite: true));
+            }
+
+            yield break;
+        }
+
+        file.Position = 0;
+        using var zip = new ZipArchive(file, ZipArchiveMode.Read);
+
+        foreach (var entry in zip.Entries)
+        {
+            yield return new Entry(entry.FullName, IsDirectory(entry), IsLink(entry), destination => entry.ExtractToFile(destination, overwrite: true));
+        }
+    }
+
     /// <summary>
     /// Writes one entry, or refuses it.
     /// </summary>
@@ -136,7 +178,7 @@ internal static class ArchiveExtractor
     /// <param name="log">Where refusals are recorded.</param>
     /// <returns>Null when written or deliberately skipped; a problem when refused.</returns>
     private static Problem? ExtractEntry(
-        ZipArchiveEntry entry,
+        Entry entry,
         string destinationRoot,
         string terminatedRoot,
         int strip,
@@ -144,7 +186,7 @@ internal static class ArchiveExtractor
         string label,
         ILogger log)
     {
-        if (IsLink(entry))
+        if (entry.IsLink)
         {
             // Refused rather than followed. A link entry is the one escape that needs no
             // suspicious characters in its name: extracting it plants a door in the root,
@@ -180,7 +222,7 @@ internal static class ArchiveExtractor
             return Refuse(entry.FullName, "the resolved path is outside the root", label, log);
         }
 
-        if (IsDirectory(entry))
+        if (entry.IsDirectory)
         {
             Directory.CreateDirectory(destination);
             return null;
@@ -203,7 +245,7 @@ internal static class ArchiveExtractor
         // Overwriting is correct here and only here: update and repair re-extract over an
         // existing installation on purpose (`17` §4.1), and a step that refused to
         // overwrite would make repair a no-op that reports success.
-        entry.ExtractToFile(destination, overwrite: true);
+        entry.WriteTo(destination);
         return null;
     }
 

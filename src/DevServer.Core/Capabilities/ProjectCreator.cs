@@ -181,7 +181,8 @@ public sealed class ProjectCreator : IProjectCreator
             }
         }
 
-        var finished = await WorkAsync(toolset, recipe.Finish, NewProjectStage.Finishing, progress, cancellationToken).ConfigureAwait(false);
+        var last = recipe.Finish.Where(work => work.IsFor(made.Server?.PackageId)).ToArray();
+        var finished = await WorkAsync(toolset, last, NewProjectStage.Finishing, progress, cancellationToken).ConfigureAwait(false);
 
         return finished.IsSuccess
             ? OperationResult<NewProject>.Success(new NewProject { Project = project, Database = made.Database })

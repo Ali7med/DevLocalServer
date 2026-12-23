@@ -51,6 +51,12 @@ public sealed record ExtractArchiveStep : DeclaredStep
     /// packs a second program beside the one this Package is.
     /// </summary>
     public IReadOnlyList<string> Skip { get; init; } = [];
+
+    /// <summary>
+    /// Which part of the version this unpacks instead of the Package's own artifact. Never declared: the
+    /// planner adds the step for each part (CR-80).
+    /// </summary>
+    internal string? Addition { get; init; }
 }
 
 /// <summary>
