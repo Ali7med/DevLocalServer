@@ -78,6 +78,9 @@ public sealed class IsolatedExecutableTests
         "DevServer.App",
         "DevServer.Core",
         "DevServer.Infrastructure",
+
+        // What AI tools start (CR-74): a second place that puts everything together, referenced by the tests.
+        "DevServer.Mcp",
         "DevServer.Packages",
     ];
 

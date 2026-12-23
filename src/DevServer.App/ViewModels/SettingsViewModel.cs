@@ -1,7 +1,11 @@
+using System.IO;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
+using DevServer.App.Services;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Configuration;
 using DevServer.Core.Results;
@@ -27,6 +31,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IApplicationSettingsService _settings;
     private readonly ILocalHttps _https;
     private readonly ISiteNames _names;
+    private readonly IDialogService _dialogs;
 
     /// <summary>Whether browsers here trust local sites over HTTPS (CR-55).</summary>
     [ObservableProperty]
@@ -54,19 +59,50 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool isBusy;
 
-    public SettingsViewModel(IApplicationSettingsService settings, ILocalHttps https, ISiteNames names)
+    public SettingsViewModel(IApplicationSettingsService settings, ILocalHttps https, ISiteNames names, IDialogService dialogs, IAppPaths paths)
     {
         _settings = settings;
         _https = https;
         isHttpsOn = https.IsOn;
         _names = names;
         areNamesOn = names.IsOn;
+        _dialogs = dialogs;
+
+        // Beside the declarations, wherever the application was installed.
+        var program = Path.Combine(Path.GetDirectoryName(paths.InstallationContentDirectory)!, "Mcp", "DevServer.Mcp.exe");
+        AiCommand = $"claude mcp add --scope user devserver -- \"{program}\"";
+        AiSettings =
+            $$"""
+            {
+              "mcpServers": {
+                "devserver": { "command": {{JsonSerializer.Serialize(program, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping })}} }
+              }
+            }
+            """;
 
         Title = Strings.Settings_Title;
         Description = Strings.Settings_Description;
 
         language = settings.Current.Language;
         theme = settings.Current.Theme;
+    }
+
+    /// <summary>One command that tells Claude Code about the program for AI tools, for every project of this user (CR-74).</summary>
+    public string AiCommand { get; }
+
+    /// <summary>The same in the form the other tools keep in a file.</summary>
+    public string AiSettings { get; }
+
+    [ObservableProperty]
+    private string aiMessage = string.Empty;
+
+    [RelayCommand]
+    private void CopyForAi(string? text)
+    {
+        if (text is { Length: > 0 })
+        {
+            AiMessage = _dialogs.Copy(text) ? Strings.Settings_Ai_Copied : Strings.Dumps_CopyFailed;
+        }
     }
 
     public string HttpsState => IsHttpsOn ? Strings.Settings_Https_On : Strings.Settings_Https_Off;

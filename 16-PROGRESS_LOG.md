@@ -4558,3 +4558,17 @@ name it no longer has does not count as running. It is now asked before the name
 
 **Not proven:** Cloudflare's own servers. A small program stood in for them, because a real run opens this
 computer to the internet and accepts Cloudflare's terms, and both are the user's to decide.
+
+---
+
+# 2026-12-23 — AI tools can look after the Projects
+
+**Decision:** CR-74 · **Suite:** 2302/2302, 0 warnings
+
+**Proven with the real program** (`--mcp`, 25 checks): started and spoken to as an AI tool does, it lists a Project
+with an Arabic name, starts it, names its PHP, opens a page with its dumps and its new errors, reads a log, lists
+databases and stops everything again. A path that leads elsewhere is refused. Published as the installer does it,
+it runs without .NET on the computer. The usual run (42) and `--sites` (76) were repeated, because the folders of
+the runs moved.
+
+**Not proven:** the program inside a real AI tool. No Claude Code or Cursor was connected to it.

@@ -80,6 +80,11 @@
     <ProjectReference Include="..\DevServer.ServiceHost\DevServer.ServiceHost.csproj"
                       ReferenceOutputAssembly="false"
                       Private="false" />
+
+    <!-- What AI tools start (CR-74). Not referenced and copied whole, for the same reasons. -->
+    <ProjectReference Include="..\DevServer.Mcp\DevServer.Mcp.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false" />
   </ItemGroup>
 
   <!--
@@ -152,6 +157,30 @@
          "host image missing" a user reports later. -->
     <Error Condition="!Exists('$(_ServiceHostPublishDir)DevServer.ServiceHost.exe')"
            Text="The service host was not published to '$(_ServiceHostPublishDir)'. The PublishServiceHost target should have produced DevServer.ServiceHost.exe there; publish must not ship without it, because DevServer.Elevation resolves the host from ServiceHost\ beside the application." />
+  </Target>
+
+  <!--
+    The program AI tools start (CR-74), in a folder of its own: it carries newer hosting assemblies than
+    this application, and two versions of one file cannot lie beside each other. Copied after a build and
+    published after a publish, for the reasons given for the service host above.
+  -->
+  <Target Name="CopyMcp" AfterTargets="Build">
+    <ItemGroup>
+      <McpOutput Include="$(MSBuildThisFileDirectory)..\DevServer.Mcp\bin\$(Configuration)\$(TargetFramework)\**\*" />
+    </ItemGroup>
+
+    <Error Condition="'@(McpOutput)' == ''" Text="The output of DevServer.Mcp was not found. The ProjectReference above exists to build it first." />
+
+    <Copy SourceFiles="@(McpOutput)" DestinationFolder="$(OutDir)Mcp\%(RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="PublishMcp" AfterTargets="Publish">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)..\DevServer.Mcp\DevServer.Mcp.csproj"
+             Targets="Publish"
+             RemoveProperties="PublishProfile"
+             Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained);PublishReadyToRun=$(PublishReadyToRun);PublishSingleFile=false;PublishTrimmed=false;PublishDir=$(PublishDir)Mcp\" />
+
+    <Error Condition="!Exists('$(PublishDir)Mcp\DevServer.Mcp.exe')" Text="DevServer.Mcp.exe was not published to '$(PublishDir)Mcp\', where the Settings page says it is." />
   </Target>
 
   <ItemGroup>

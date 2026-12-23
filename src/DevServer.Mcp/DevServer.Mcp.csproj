@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    DevServer.Mcp — what an AI tool starts to look after this computer's sites (CR-74).
+
+    ARCHITECTURAL CONSTRAINT: a second composition root, beside DevServer.App and never referencing it.
+    It speaks the Model Context Protocol over its standard input and output, so nothing else may ever be
+    written there. It offers no operation that installs, removes or deletes, and its approval service
+    refuses, so that none can be reached by a mistake either.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <RootNamespace>DevServer.Mcp</RootNamespace>
+    <AssemblyName>DevServer.Mcp</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DevServer.Core\DevServer.Core.csproj" />
+    <ProjectReference Include="..\DevServer.Packages\DevServer.Packages.csproj" />
+    <ProjectReference Include="..\DevServer.Infrastructure\DevServer.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The protocol, from the people who write its specification. -->
+    <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
+
+    <!-- The application's own words for what went wrong, in English: a program reads them. -->
+    <EmbeddedResource Include="..\DevServer.App\Resources\Strings.resx" Link="Strings.resx" LogicalName="DevServer.Mcp.Strings.resources" WithCulture="false" />
+  </ItemGroup>
+
+</Project>

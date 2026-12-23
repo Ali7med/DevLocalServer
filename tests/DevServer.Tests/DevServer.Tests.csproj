@@ -32,13 +32,16 @@
       still do not.
     -->
     <ProjectReference Include="..\..\src\DevServer.App\DevServer.App.csproj" />
+
+    <!-- What AI tools start. Its rules about what may be asked are checked without starting it. -->
+    <ProjectReference Include="..\..\src\DevServer.Mcp\DevServer.Mcp.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.0" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
   </ItemGroup>
 
 </Project>

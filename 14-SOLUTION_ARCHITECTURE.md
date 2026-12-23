@@ -4425,6 +4425,33 @@ told, and sends its visitors to a name they cannot open.
 **The program gets an empty settings file.** Without one it reads the settings of a tunnel the user may have,
 and would open that instead.
 
+## CR-74 — AI tools can look after the Projects
+
+Built 2026-12-23, from the list of what competitors have. `19` had left it out of the first version, and the
+owner put it into the plan.
+
+**A program of its own, `DevServer.Mcp.exe`, speaks the Model Context Protocol** over its standard input and
+output. The AI tool starts it, so nothing listens on a port and nothing runs while nobody uses it. It works
+while the window is closed, because it uses the same data and the same capabilities.
+
+**It looks, starts, stops and opens a page.** Nothing it offers installs, removes or deletes, and its approval
+service refuses, so that such an operation could not be reached by a mistake either. A path is the caller's
+choice and the server never is: only the Project's own site is opened.
+
+**Opening a page is what it is for.** The answer holds the page, what it passed to `dump()`, and what was
+written to the error logs meanwhile, which is what a developer would look at after a change. When the Dumps
+page is catching at that moment, it goes on afterwards.
+
+**It says which PHP to use.** A Project's commands need the version it runs on, and the one on `PATH` may be
+another.
+
+**The user's AI tools are not changed.** Settings shows the one command for Claude Code and the lines for the
+others, to be copied.
+
+**The protocol's own library is used** (`ModelContextProtocol`, Apache-2.0). It needs newer hosting assemblies
+than the application, so the program has a folder of its own, as the service host has. Published it is about
+100 MB, most of it the runtime. It finds the declarations and the service host one folder above it.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -4974,6 +5001,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-71** | **MongoDB, and Garnet for what uses Redis.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-72** | **What pages show with dump() is read in DevServer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-73** | **A Project's site can be opened to others for a while.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-74** | **AI tools can look after the Projects.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

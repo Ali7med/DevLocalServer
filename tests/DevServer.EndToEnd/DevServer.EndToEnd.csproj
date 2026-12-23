@@ -21,6 +21,9 @@
     <ProjectReference Include="..\..\src\DevServer.ServiceHost\DevServer.ServiceHost.csproj"
                       ReferenceOutputAssembly="false"
                       Private="false" />
+    <ProjectReference Include="..\..\src\DevServer.Mcp\DevServer.Mcp.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false" />
   </ItemGroup>
 
   <ItemGroup>
@@ -31,8 +34,18 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+
+    <!-- To talk to the program AI tools start, as they do. -->
+    <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
   </ItemGroup>
+
+  <Target Name="CopyMcp" AfterTargets="Build">
+    <ItemGroup>
+      <McpOutput Include="$(MSBuildThisFileDirectory)..\..\src\DevServer.Mcp\bin\$(Configuration)\$(TargetFramework)\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(McpOutput)" DestinationFolder="$(OutDir)Mcp\%(RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
 
   <Target Name="CopyServiceHost" AfterTargets="Build">
     <ItemGroup>

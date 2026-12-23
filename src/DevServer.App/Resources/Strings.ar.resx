@@ -1608,7 +1608,7 @@
     <value>خادم البريد لمواقعك</value>
   </data>
   <data name="Packages_Place_Mail_Hint" xml:space="preserve">
-    <value>يرسل WordPress ودالة mail في PHP إلى هنا تلقائياً. أما Laravel فضع هذا في ملف ⁦.env⁩:
+    <value>يرسل WordPress ودالة mail في PHP إلى هنا تلقائياً. أما Laravel فضع هذا في ملف ⁦‎.env‎⁩:
 ⁦MAIL_MAILER=smtp⁩
 ⁦MAIL_HOST=127.0.0.1⁩
 ⁦MAIL_PORT={0}⁩</value>
@@ -2885,5 +2885,23 @@ cloudflare.com/website-terms</value>
   </data>
   <data name="Projects_Share_Ended" xml:space="preserve">
     <value>انقطع الاتصال مع Cloudflare، فلم يعد {0} مشاركاً.</value>
+  </data>
+  <data name="Settings_Ai_Heading" xml:space="preserve">
+    <value>أدوات الذكاء الاصطناعي</value>
+  </data>
+  <data name="Settings_Ai_Description" xml:space="preserve">
+    <value>يستطيع Claude Code وCursor وغيرهما رؤية مشاريعك وتشغيلها وإيقافها، وفتح صفحة وقراءة أخطائها وقيمها. ولا يستطيعون تثبيت شيء أو حذفه. يعمل هذا ببرنامج يشغّلونه بأنفسهم (MCP).</value>
+  </data>
+  <data name="Settings_Ai_Claude" xml:space="preserve">
+    <value>في Claude Code: نفّذ هذا مرة واحدة في الطرفية</value>
+  </data>
+  <data name="Settings_Ai_Other" xml:space="preserve">
+    <value>في الأدوات الأخرى: ضع هذا في إعدادات MCP</value>
+  </data>
+  <data name="Settings_Ai_Copy" xml:space="preserve">
+    <value>نسخ</value>
+  </data>
+  <data name="Settings_Ai_Copied" xml:space="preserve">
+    <value>تم النسخ.</value>
   </data>
 </root>

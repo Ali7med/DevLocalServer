@@ -2964,4 +2964,22 @@ Cloudflare's program is downloaded first, about 55 MB.</value>
   <data name="Projects_Share_Ended" xml:space="preserve">
     <value>The connection to Cloudflare ended, so {0} is not shared any more.</value>
   </data>
+  <data name="Settings_Ai_Heading" xml:space="preserve">
+    <value>AI tools</value>
+  </data>
+  <data name="Settings_Ai_Description" xml:space="preserve">
+    <value>Claude Code, Cursor and others can look at your projects, start and stop them, open a page and read its errors and dumps. They cannot install or delete anything. This is a program they start themselves (MCP).</value>
+  </data>
+  <data name="Settings_Ai_Claude" xml:space="preserve">
+    <value>Claude Code: run this once in a terminal</value>
+  </data>
+  <data name="Settings_Ai_Other" xml:space="preserve">
+    <value>Other tools: put this in their MCP settings</value>
+  </data>
+  <data name="Settings_Ai_Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Settings_Ai_Copied" xml:space="preserve">
+    <value>Copied.</value>
+  </data>
 </root>

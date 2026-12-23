@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Paths;
 
 namespace DevServer.Infrastructure.Discovery;
 
@@ -20,7 +21,7 @@ internal static class ElevatedHelper
         string component,
         CancellationToken cancellationToken)
     {
-        var helper = Path.Combine(AppContext.BaseDirectory, Name);
+        var helper = Path.Combine(InstallationFolder.Path, Name);
 
         if (!File.Exists(helper))
         {

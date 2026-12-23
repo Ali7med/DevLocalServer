@@ -29,15 +29,18 @@ public sealed class AppPaths : IAppPaths
     private const string ApplicationFolderName = "DevServer";
 
     public AppPaths()
+        : this(Of(Environment.SpecialFolder.ApplicationData), Of(Environment.SpecialFolder.LocalApplicationData))
     {
-        var roaming = Environment.GetFolderPath(
-            Environment.SpecialFolder.ApplicationData,
-            Environment.SpecialFolderOption.DoNotVerify);
+    }
 
-        var local = Environment.GetFolderPath(
-            Environment.SpecialFolder.LocalApplicationData,
-            Environment.SpecialFolderOption.DoNotVerify);
+    /// <summary>The same folders under another one, so that a check never touches the user's own.</summary>
+    public static AppPaths Under(string folder) => new(Path.Combine(folder, "Roaming"), Path.Combine(folder, "Local"));
 
+    private static string Of(Environment.SpecialFolder folder) =>
+        Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
+
+    private AppPaths(string roaming, string local)
+    {
         ConfigurationDirectory = Path.Combine(roaming, ApplicationFolderName);
         DataDirectory = Path.Combine(local, ApplicationFolderName);
         LogDirectory = Path.Combine(DataDirectory, "logs");
@@ -62,7 +65,7 @@ public sealed class AppPaths : IAppPaths
         ApplicationSettingsFile = Path.Combine(ConfigurationDirectory, "settings.json");
         OperationalStoreFile = Path.Combine(DataDirectory, "devserver.db");
 
-        InstallationContentDirectory = Path.Combine(AppContext.BaseDirectory, "content");
+        InstallationContentDirectory = Path.Combine(InstallationFolder.Path, "content");
     }
 
     public string ConfigurationDirectory { get; }

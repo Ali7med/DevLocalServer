@@ -698,4 +698,11 @@ public static class Strings
     public static string Projects_Share_Copy => Get(nameof(Projects_Share_Copy));
     public static string Projects_Share_Stop => Get(nameof(Projects_Share_Stop));
     public static string Projects_Share_Ended => Get(nameof(Projects_Share_Ended));
+
+    public static string Settings_Ai_Heading => Get(nameof(Settings_Ai_Heading));
+    public static string Settings_Ai_Description => Get(nameof(Settings_Ai_Description));
+    public static string Settings_Ai_Claude => Get(nameof(Settings_Ai_Claude));
+    public static string Settings_Ai_Other => Get(nameof(Settings_Ai_Other));
+    public static string Settings_Ai_Copy => Get(nameof(Settings_Ai_Copy));
+    public static string Settings_Ai_Copied => Get(nameof(Settings_Ai_Copied));
 }

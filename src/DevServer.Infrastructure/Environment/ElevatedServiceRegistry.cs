@@ -5,6 +5,7 @@ using System.Security.Principal;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Paths;
 
 // The namespace the other adapters in this folder already use. `Environment` would shadow
 // System.Environment inside every file that opened it, which is why nothing here is named
@@ -90,7 +91,7 @@ public sealed class ElevatedServiceRegistry : IServiceRegistry
     {
         ArgumentNullException.ThrowIfNull(registration);
 
-        if (!File.Exists(Path.Combine(AppContext.BaseDirectory, ServiceHostName)))
+        if (!File.Exists(Path.Combine(InstallationFolder.Path, ServiceHostName)))
         {
             return OperationResult.Failure(Problem.Error(
                 ProblemCodes.ServiceHostMissing, component: ServiceHostName));
@@ -221,7 +222,7 @@ public sealed class ElevatedServiceRegistry : IServiceRegistry
         string failureCode,
         CancellationToken cancellationToken)
     {
-        var helper = Path.Combine(AppContext.BaseDirectory, HelperName);
+        var helper = Path.Combine(InstallationFolder.Path, HelperName);
 
         if (!File.Exists(helper))
         {

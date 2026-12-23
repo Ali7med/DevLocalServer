@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Paths;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.Infrastructure.Updates;
@@ -306,7 +307,7 @@ public sealed record ApplicationUpdateSource
             LatestRelease = new Uri(latestRelease),
             CurrentVersion = new Version(version.Major, version.Minor, Math.Max(version.Build, 0)),
             PublicKey = File.Exists(key) ? File.ReadAllText(key) : null,
-            IsInstalled = File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe")),
+            IsInstalled = File.Exists(Path.Combine(InstallationFolder.Path, "unins000.exe")),
         };
     }
 

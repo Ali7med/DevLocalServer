@@ -7,6 +7,7 @@ using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.Logging;
+using DevServer.Infrastructure.Paths;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.Infrastructure.Discovery;
@@ -57,7 +58,7 @@ public sealed class UserServiceRegistry : IServiceRegistry
         _log = log;
         _directory = Path.Combine(paths.DataDirectory, "services");
         _paths = paths;
-        _host = serviceHost ?? Path.Combine(AppContext.BaseDirectory, ElevatedServiceRegistry.ServiceHostName);
+        _host = serviceHost ?? Path.Combine(InstallationFolder.Path, ElevatedServiceRegistry.ServiceHostName);
     }
 
     /// <inheritdoc />

@@ -6,23 +6,23 @@ namespace DevServer.EndToEnd;
 /// <summary>The application's own layout, moved under one folder.</summary>
 internal sealed class RunPaths(string root, string? cache) : IAppPaths
 {
-    public string ConfigurationDirectory => Path.Combine(root, "config");
+    public string ConfigurationDirectory => Path.Combine(root, "Roaming", "DevServer");
 
-    public string DataDirectory => root;
+    public string DataDirectory => Path.Combine(root, "Local", "DevServer");
 
-    public string LogDirectory => Path.Combine(root, "logs");
+    public string LogDirectory => Path.Combine(DataDirectory, "logs");
 
-    public string DefaultDownloadDirectory => cache ?? Path.Combine(root, "cache");
+    public string DefaultDownloadDirectory => cache ?? Path.Combine(DataDirectory, "cache");
 
-    public string PackagesDirectory => Path.Combine(root, "packages");
+    public string PackagesDirectory => Path.Combine(DataDirectory, "packages");
 
-    public string PackageDataDirectory => Path.Combine(root, "data");
+    public string PackageDataDirectory => Path.Combine(DataDirectory, "data");
 
-    public string SharedProgramsDirectory => Path.Combine(root, "programs");
+    public string SharedProgramsDirectory => Path.Combine(root, "Local", "Programs", "DevServer");
 
     public string ApplicationSettingsFile => Path.Combine(ConfigurationDirectory, "settings.json");
 
-    public string OperationalStoreFile => Path.Combine(root, "devserver.db");
+    public string OperationalStoreFile => Path.Combine(DataDirectory, "devserver.db");
 
     public string InstallationContentDirectory => Path.Combine(AppContext.BaseDirectory, "Content");
 

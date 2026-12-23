@@ -25,6 +25,7 @@ dotnet run --project tests/DevServer.EndToEnd -- --cache D:\devserver-cache
 | `--data` | The run for the other data servers instead: a page keeps things in Garnet and MongoDB, which are stopped, killed and started again. MongoDB is a download of about 1 GB. |
 | `--dumps` | The run for the Dumps page instead: pages call `dump()` and `dd()` with and without the library, one is too large, and strangers talk to the port. Needs the internet. About a minute. |
 | `--share` | The run for sharing instead: a site is opened to others through nginx and Apache, closed, and lost. A small program stands in for Cloudflare, so nothing goes on the internet. Under a minute. |
+| `--mcp` | The run for AI tools instead: the program they start is started and asked for everything it offers. Under a minute. |
 | `--fixes` | The run for the button beside a failure instead: a taken port, a missing file, a stopped PHP and nothing installed at all. About a minute. |
 | `--keep` | Keep the root folder: logs, database files, settings. The packages are still removed. |
 

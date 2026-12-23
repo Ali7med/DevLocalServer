@@ -104,6 +104,8 @@ $required = @(
     'ServiceHost\DevServer.ServiceHost.exe',
     'ServiceHost\DevServer.ServiceHost.runtimeconfig.json',
     'ServiceHost\DevServer.ServiceHost.deps.json',
+    'Mcp\DevServer.Mcp.exe',
+    'Mcp\coreclr.dll',
     'Content'
 )
 $missing = @()
@@ -135,7 +137,8 @@ Write-Ok 'Layout verified: DevServer.exe, DevServer.Elevation.exe, ServiceHost\ 
 #  $toSign = @(
 #      'DevServer.exe',
 #      'DevServer.Elevation.exe',
-#      'ServiceHost\DevServer.ServiceHost.exe'
+#      'ServiceHost\DevServer.ServiceHost.exe',
+#      'Mcp\DevServer.Mcp.exe'
 #  )
 #  foreach ($rel in $toSign) {
 #      & $signtool sign /sha1 $thumbprint /fd sha256 /tr $tsaUrl /td sha256 `

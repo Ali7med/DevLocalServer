@@ -57,6 +57,7 @@ try
         { Data: true } => new DataServersScenario(paths, processes, report),
         { Dumps: true } => new DumpsScenario(paths, processes, report),
         { Share: true } => new ShareScenario(paths, processes, report),
+        { Mcp: true } => new McpScenario(paths, processes, report, folder.Path),
         { Fixes: true } => new FixesScenario(paths, processes, report),
         { Import: { } original } => new ImportScenario(paths, processes, report, original),
         { Databases: true } => new DatabasesScenario(paths, processes, report),
