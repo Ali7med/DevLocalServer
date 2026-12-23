@@ -96,6 +96,27 @@
                 </StackPanel>
             </Border>
 
+            <!-- Addresses under .test (CR-70) -->
+            <Border Style="{StaticResource SectionCard}">
+                <StackPanel>
+                    <TextBlock Text="{x:Static res:Strings.Settings_Names_Heading}"
+                               Style="{StaticResource CardHeading}"/>
+                    <TextBlock Text="{x:Static res:Strings.Settings_Names_Description}"
+                               Style="{StaticResource BodyText}"
+                               TextWrapping="Wrap"
+                               Margin="{StaticResource Space.StackGap}"/>
+                    <TextBlock Text="{Binding NamesState}"
+                               Style="{StaticResource FieldValue}"
+                               Margin="{StaticResource Space.StackGap}"/>
+                    <StackPanel Style="{StaticResource ActionRow}">
+                        <Button Content="{Binding NamesAction}"
+                                Command="{Binding ToggleNamesCommand}"
+                                Style="{StaticResource SecondaryButton}"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding NamesMessage}" Style="{StaticResource StatusLine}"/>
+                </StackPanel>
+            </Border>
+
         </StackPanel>
     </ScrollViewer>
 </UserControl>

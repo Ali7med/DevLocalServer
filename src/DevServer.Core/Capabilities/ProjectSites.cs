@@ -28,6 +28,8 @@ public sealed class ProjectSites : IProjectSites
     private readonly ISiteReader _reader;
     private readonly IDeclaredToolSource _tools;
     private readonly IWebToolSites _toolSites;
+    private readonly IApplicationSettingsService _settings;
+    private readonly IHostNames _names;
 
     public ProjectSites(
         IProjectStore projects,
@@ -40,7 +42,9 @@ public sealed class ProjectSites : IProjectSites
         ISitePublisher publisher,
         ISiteReader reader,
         IDeclaredToolSource tools,
-        IWebToolSites toolSites)
+        IWebToolSites toolSites,
+        IApplicationSettingsService settings,
+        IHostNames names)
     {
         _projects = projects;
         _projectConfiguration = projectConfiguration;
@@ -53,6 +57,8 @@ public sealed class ProjectSites : IProjectSites
         _reader = reader;
         _tools = tools;
         _toolSites = toolSites;
+        _settings = settings;
+        _names = names;
     }
 
     public async Task<OperationResult<bool>> PrepareAsync(
@@ -114,6 +120,12 @@ public sealed class ProjectSites : IProjectSites
         var environments = await EnvironmentsAsync(cancellationToken).ConfigureAwait(false);
         var addresses = new Dictionary<ProjectId, Uri>();
 
+        // Only what Windows can find. A name it was not told about leads nowhere.
+        IReadOnlyList<string> unknown = _settings.Current.ShortSiteNames ? _names.Missing([.. hosts.Values.Select(SiteHost.Short)]) : [];
+
+        string HostOf(ProjectId project) =>
+            _settings.Current.ShortSiteNames && !unknown.Contains(SiteHost.Short(hosts[project])) ? SiteHost.Short(hosts[project]) : hosts[project];
+
         foreach (var project in projects)
         {
             if (await EnvironmentOfAsync(project.Id, environments, cancellationToken).ConfigureAwait(false) is not { } environment)
@@ -127,8 +139,8 @@ public sealed class ProjectSites : IProjectSites
                     _declared.Sites(found.Record, found.Values) is { } declared)
                 {
                     addresses[project.Id] = declared.SecurePort is { } secure && _publisher.ServesSecurely(declared)
-                        ? new UriBuilder(Uri.UriSchemeHttps, hosts[project.Id], secure).Uri
-                        : new UriBuilder(Uri.UriSchemeHttp, hosts[project.Id], declared.Port).Uri;
+                        ? new UriBuilder(Uri.UriSchemeHttps, HostOf(project.Id), secure).Uri
+                        : new UriBuilder(Uri.UriSchemeHttp, HostOf(project.Id), declared.Port).Uri;
                     break;
                 }
             }
@@ -184,6 +196,9 @@ public sealed class ProjectSites : IProjectSites
         {
             ProjectName = project.Name,
             Host = host,
+
+            // Beside the other and not in its place: that one works without Windows knowing it.
+            Aliases = _settings.Current.ShortSiteNames ? [SiteHost.Short(host)] : [],
             Location = project.Location,
             PublicFolder = settings.Value?.Values.GetValueOrDefault(PublicFolderKey),
             RuntimeAddress = address,

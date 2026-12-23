@@ -49,7 +49,9 @@ public sealed class ProjectsViewModelTests
         FakeProjectEnvironmentSetup? setup = null,
         FakeTerminalService? terminal = null,
         FakeProjectCreator? creator = null,
-        FakeFixes? fixes = null) =>
+        FakeFixes? fixes = null,
+        FakeProjectBlueprints? blueprints = null,
+        FakeSiteNames? names = null) =>
         new(
             projects,
             environments ?? new FakeEnvironmentOperations(),
@@ -62,7 +64,7 @@ public sealed class ProjectsViewModelTests
                 creator ?? new FakeProjectCreator(), new FakeApplicationSettingsService(), new FakeDialogService(), fixes ?? new FakeFixes(), NullLogger<NewProjectViewModel>.Instance),
             new ImportViewModel(
                 new FakeProjectImporter(), new FakeApplicationSettingsService(), new FakeDialogService(), fixes ?? new FakeFixes(), NullLogger<ImportViewModel>.Instance),
-            fixes ?? new FakeFixes(), NullLogger<ProjectsViewModel>.Instance);
+            fixes ?? new FakeFixes(), blueprints ?? new FakeProjectBlueprints(), names ?? new FakeSiteNames(), NullLogger<ProjectsViewModel>.Instance);
 
     [Fact]
     public async Task A_project_that_will_not_start_offers_what_would_fix_it()
@@ -86,6 +88,83 @@ public sealed class ProjectsViewModelTests
         // Looking again says nothing about a failure that was read before.
         await screen.LoadCommand.ExecuteAsync(null);
         Assert.Null(screen.Projects[0].Fix);
+    }
+
+    [Fact]
+    public async Task A_folder_that_says_what_it_runs_on_is_set_up_from_that_and_started()
+    {
+        var projects = new FakeProjectOperations();
+        var setup = new FakeProjectEnvironmentSetup();
+        var blueprints = new FakeProjectBlueprints { Blueprint = new ProjectBlueprint { Packages = [new WantedPackage(Package("runtime"), "1.2.3")] } };
+        var screen = Screen(projects, setup: setup, blueprints: blueprints, dialogs: new FakeDialogService { ConfirmResult = true });
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.NewProjectName = "shop";
+        screen.NewProjectLocation = @"D:\work\shop";
+        screen.NewProjectType = "sample-type";
+
+        await screen.RegisterCommand.ExecuteAsync(null);
+
+        var row = Assert.Single(screen.Projects);
+        Assert.Empty(setup.Asked);
+        Assert.True(row.CanBuild);
+        Assert.Contains("runtime 1.2.3", row.Notice);
+
+        blueprints.Result = OperationResult<BlueprintOutcome>.Success(new BlueprintOutcome
+        {
+            EnvironmentName = "Runtime 1.2.4", Replaced = [new ReplacedVersion("Runtime", "1.2.3", "1.2.4")],
+        });
+        await projects.AssignEnvironmentAsync(row.Id, EnvironmentId.New());
+        await screen.BuildCommand.ExecuteAsync(row);
+
+        Assert.Equal(1, blueprints.Built);
+        Assert.True(row.IsRunning);
+        Assert.False(row.CanBuild);
+        Assert.False(row.IsBuilding);
+        Assert.Contains("1.2.4", row.Notice);
+    }
+
+    [Fact]
+    public async Task Setting_up_from_a_file_is_asked_about_and_a_failure_is_said()
+    {
+        var project = SampleProject();
+        var projects = new FakeProjectOperations();
+        projects.With(project);
+        var blueprints = new FakeProjectBlueprints { Blueprint = new ProjectBlueprint { Packages = [] } };
+
+        var refusing = Screen(projects, blueprints: blueprints, dialogs: new FakeDialogService { ConfirmResult = false });
+        await refusing.LoadCommand.ExecuteAsync(null);
+        await refusing.BuildCommand.ExecuteAsync(refusing.Projects[0]);
+        Assert.Equal(0, blueprints.Built);
+
+        blueprints.Result = OperationResult<BlueprintOutcome>.Failure(Problem.Error(ProblemCodes.BlueprintTooNew));
+        var screen = Screen(projects, blueprints: blueprints, dialogs: new FakeDialogService { ConfirmResult = true });
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.BuildCommand.ExecuteAsync(screen.Projects[0]);
+        Assert.Equal(Strings.Get("Problem_BlueprintTooNew"), screen.Projects[0].Failure);
+        Assert.False(screen.Projects[0].IsRunning);
+
+        await screen.SaveBlueprintCommand.ExecuteAsync(screen.Projects[0]);
+        Assert.Equal(Strings.Projects_Blueprint_Saved, screen.Projects[0].Notice);
+        Assert.False(screen.Projects[0].CanBuild);
+    }
+
+    [Fact]
+    public async Task A_project_starts_without_its_short_address_when_windows_was_not_allowed_to_add_it()
+    {
+        var project = SampleProject();
+        var projects = new FakeProjectOperations();
+        projects.With(project);
+        await projects.AssignEnvironmentAsync(project.Id, EnvironmentId.New());
+        var names = new FakeSiteNames { IsOn = true, Answer = OperationResult.Failure(Problem.Warning(ProblemCodes.ElevationDeclined)) };
+        var screen = Screen(projects, names: names);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        await screen.StartCommand.ExecuteAsync(screen.Projects[0]);
+
+        Assert.Equal(1, names.Ensured);
+        Assert.True(screen.Projects[0].IsRunning);
+        Assert.Contains("shop", screen.Projects[0].Notice);
+        Assert.Empty(screen.Projects[0].Failure);
     }
 
     [Fact]

@@ -461,7 +461,7 @@ internal class Scenario : IAsyncDisposable
             $"{(status.IsRegistered ? "registered" : "not registered")} {Describe(result.Result.Problems)}"));
     }
 
-    private async Task RemoveAsync(ServiceSubject subject)
+    protected async Task RemoveAsync(ServiceSubject subject)
     {
         var installation = subject.Installation;
         var package = installation.PackageId.Value;

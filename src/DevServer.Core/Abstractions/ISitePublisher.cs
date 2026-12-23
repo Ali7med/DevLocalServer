@@ -34,6 +34,9 @@ public sealed record ProjectSite
 
     public required string Host { get; init; }
 
+    /// <summary>Other names it answers to.</summary>
+    public IReadOnlyList<string> Aliases { get; init; } = [];
+
     public required string Location { get; init; }
 
     /// <summary>The folder the user chose to publish, inside <see cref="Location"/>.</summary>

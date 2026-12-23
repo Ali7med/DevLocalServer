@@ -56,7 +56,16 @@
         "finish": [
           { "run": "php", "arguments": ["artisan", "key:generate", "--no-interaction"] },
           { "run": "php", "arguments": ["artisan", "migrate", "--force", "--no-interaction"] }
-        ]
+        ],
+        "restore": {
+          "files": [
+            { "run": "composer", "arguments": ["install", "--no-interaction", "--prefer-dist", "--no-progress"] }
+          ],
+          "finish": [
+            { "run": "php", "arguments": ["artisan", "key:generate", "--no-interaction"], "when": "newSettings" },
+            { "run": "php", "arguments": ["artisan", "migrate", "--force", "--no-interaction"], "when": "newDatabase" }
+          ]
+        }
       }
     },
     {

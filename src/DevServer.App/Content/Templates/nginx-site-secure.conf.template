@@ -1,6 +1,6 @@
 server {
     listen       127.0.0.1:{securePort} ssl;
-    server_name  {host};
+    server_name  {hosts};
 
     ssl_certificate      "{certificate}";
     ssl_certificate_key  "{certificateKey}";

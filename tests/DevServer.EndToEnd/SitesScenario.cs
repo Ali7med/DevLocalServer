@@ -155,6 +155,7 @@ internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Repo
         await CheckAsync("Shop now runs on the older PHP", addresses[shopId], "shop", olderVersion, cancellationToken);
         await CheckAsync("the Arabic project is unaffected", addresses[arabicId], "arabic", olderVersion, cancellationToken);
 
+        await CheckShortNamesAsync(shopId, blogId, addresses, cancellationToken);
         await CheckHttpsAsync(shopId, blogId, olderVersion, cancellationToken);
 
         // Workers share one OPcache, and Windows may place it where a worker cannot. Once is not proof.
@@ -175,6 +176,33 @@ internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Repo
             var stopped = await _control.StopAsync(subject, cancellationToken);
             _report.Check($"stop: {subject.Installation.PackageId.Value} {subject.Installation.Version}", !stopped.IsRunning, $"{stopped.State} {Describe(stopped.Problems)}");
         }
+    }
+
+    /// <summary>
+    /// Both web servers answer to name.test as well (CR-70). Windows is not told, because that needs
+    /// a person to agree, so the name is given with the request.
+    /// </summary>
+    private async Task CheckShortNamesAsync(
+        ProjectId shop,
+        ProjectId blog,
+        IReadOnlyDictionary<ProjectId, Uri> addresses,
+        CancellationToken cancellationToken)
+    {
+        var settings = _services.GetRequiredService<IApplicationSettingsService>();
+        await settings.UpdateAsync(current => current with { ShortSiteNames = true }, cancellationToken);
+
+        foreach (var (id, name, project) in new[] { (shop, "shop.test", "shop"), (blog, "my-blog.test", "blog") })
+        {
+            var started = await Projects.StartAsync(id, cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Get, new UriBuilder(addresses[id]) { Host = "127.0.0.1" }.Uri);
+            request.Headers.Host = name;
+            using var answer = await _http.SendAsync(request, cancellationToken);
+            var body = await answer.Content.ReadAsStringAsync(cancellationToken);
+            _report.Check($"{project} answers to {name} too", started.IsSuccess && body.Contains($"\"project\":\"{project}\"", StringComparison.Ordinal), $"{(int)answer.StatusCode} {Describe(started.Problems)}");
+        }
+
+        _report.Check("an address Windows does not know is not offered",
+            (await Sites.AddressesAsync(cancellationToken)).Values.All(address => address.Host.EndsWith(".localhost", StringComparison.Ordinal)));
     }
 
     /// <summary>Stopping one Project leaves what the others need, and the last one leaves nothing (CR-48).</summary>

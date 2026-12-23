@@ -179,6 +179,13 @@ public partial class App : Application
                 .AddInfrastructure()
                 .BuildServiceProvider();
 
+            // The names Windows was told go with it (CR-70). Without somebody to ask they stay, and lead
+            // to this computer only.
+            if (mayAsk && services.GetRequiredService<IHostNames>() is { } names && names.HasAny())
+            {
+                await names.SetAsync([]).ConfigureAwait(true);
+            }
+
             return (await services.GetRequiredService<ILocalHttps>().TurnOffAsync(mayAsk).ConfigureAwait(true)).IsSuccess;
         }
         catch (Exception ex)

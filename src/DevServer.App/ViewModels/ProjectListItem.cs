@@ -61,6 +61,13 @@ public sealed partial class ProjectListItem : ObservableObject
     [ObservableProperty]
     private string notice = string.Empty;
 
+    /// <summary>Its folder has a file that describes another environment than the one it has (CR-69).</summary>
+    [ObservableProperty]
+    private bool canBuild;
+
+    [ObservableProperty]
+    private bool isBuilding;
+
     [ObservableProperty]
     private string assignedEnvironmentName = string.Empty;
 

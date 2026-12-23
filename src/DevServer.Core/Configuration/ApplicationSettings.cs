@@ -66,6 +66,9 @@ public sealed record ApplicationSettings
     /// <summary>Where the last new Project was made, or null to suggest the usual place (CR-65).</summary>
     public string? ProjectsFolder { get; init; }
 
+    /// <summary>Whether Projects also answer at <c>name.test</c>, which Windows was told about (CR-70).</summary>
+    public bool ShortSiteNames { get; init; }
+
     /// <summary>How often databases are backed up by themselves (CR-66).</summary>
     public BackupSchedule BackupSchedule { get; init; } = BackupSchedule.Daily;
 
@@ -103,6 +106,7 @@ public sealed record ApplicationSettings
         Theme == other.Theme &&
         DownloadLocation == other.DownloadLocation &&
         ProjectsFolder == other.ProjectsFolder &&
+        ShortSiteNames == other.ShortSiteNames &&
         BackupSchedule == other.BackupSchedule &&
         BackupsKept == other.BackupsKept &&
         BackupFolder == other.BackupFolder &&
@@ -117,6 +121,7 @@ public sealed record ApplicationSettings
         hash.Add(Theme);
         hash.Add(DownloadLocation);
         hash.Add(ProjectsFolder);
+        hash.Add(ShortSiteNames);
         hash.Add(BackupSchedule);
         hash.Add(BackupsKept);
         hash.Add(BackupFolder);

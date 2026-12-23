@@ -98,7 +98,7 @@ internal sealed class Fixes(IProblemFixes fixes, ILogger<Fixes> log) : IFixes
         _ => new FixItem(fix, Strings.Fix_ChooseEnvironment, Strings.Fix_ChooseEnvironment_Doing),
     };
 
-    private static string Describe(InstallProgress progress) => progress.Download is { TotalBytes: > 0 and var total } download
+    internal static string Describe(InstallProgress progress) => progress.Download is { TotalBytes: > 0 and var total } download
         ? Strings.Format(nameof(Strings.Fix_Install_Percent), progress.Name, download.BytesReceived * 100 / total)
         : Strings.Format(nameof(Strings.Fix_Install_Doing), progress.Name);
 }

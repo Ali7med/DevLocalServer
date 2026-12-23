@@ -13,6 +13,25 @@ public sealed record ProjectRecipe
 
     /// <summary>What runs once the settings are written.</summary>
     public IReadOnlyList<ProjectWork> Finish { get; init; } = [];
+
+    /// <summary>What a copy from a repository needs before it runs, or null when nothing (CR-69).</summary>
+    public ProjectRestore? Restore { get; init; }
+}
+
+/// <param name="Files">What brings the files a repository leaves out.</param>
+/// <param name="Finish">What runs once the settings are written.</param>
+public sealed record ProjectRestore(IReadOnlyList<ProjectWork> Files, IReadOnlyList<ProjectWork> Finish);
+
+/// <summary>When a piece of work of a <see cref="ProjectRestore"/> is done.</summary>
+public enum WorkTime
+{
+    Always = 0,
+
+    /// <summary>Only when the settings file was made just now.</summary>
+    NewSettings = 1,
+
+    /// <summary>Only when the database was made just now.</summary>
+    NewDatabase = 2,
 }
 
 /// <summary>One piece of work: a program that runs in the folder, or an archive unpacked into it.</summary>
@@ -31,6 +50,8 @@ public sealed record ProjectWork
 
     /// <summary>Where the provider publishes the SHA-1 of the archive, in hexadecimal.</summary>
     public Uri? Checksum { get; init; }
+
+    public WorkTime When { get; init; }
 
     /// <summary>How many leading folders of the archive to leave out.</summary>
     public int Strip { get; init; }

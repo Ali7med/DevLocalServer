@@ -64,7 +64,7 @@ internal sealed class SitePublisher : ISitePublisher, ISiteReader
 
             var certified = usable.Count == 0
                 ? OperationResult<bool?>.Success(null)
-                : await CertifyAsync(declared, [.. usable.Select(entry => entry.Site.Host)], running, cancellationToken)
+                : await CertifyAsync(declared, [.. usable.SelectMany(entry => entry.Site.Aliases.Prepend(entry.Site.Host))], running, cancellationToken)
                     .ConfigureAwait(false);
 
             problems.AddRange(certified.Problems);
@@ -278,6 +278,7 @@ internal sealed class SitePublisher : ISitePublisher, ISiteReader
             ["certificate"] = Forward(CertificateOf(declared)),
             ["certificateKey"] = Forward(KeyOf(declared)),
             ["host"] = site.Host,
+            ["hosts"] = string.Join(' ', site.Aliases.Prepend(site.Host)),
             ["path"] = site.Path ?? string.Empty,
             ["documentRoot"] = Forward(folder),
             ["runtimeAddress"] = site.RuntimeAddress,

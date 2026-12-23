@@ -1,7 +1,7 @@
 # {host}
 server {
     listen       127.0.0.1:{port};
-    server_name  {host};
+    server_name  {hosts};
 
     root   "{documentRoot}";
     index  index.php index.html;

@@ -114,6 +114,7 @@ public static class InfrastructureServiceRegistration
         // CR-65. What making a new Project does on disk.
         services.TryAddSingleton<IDatabaseCommands, Databases.DatabaseCommands>();
         services.TryAddSingleton<IProjectBuilder, ProjectBuilder>();
+        services.TryAddSingleton<IProjectBlueprintFile, ProjectBlueprintFile>();
         services.TryAddSingleton<IOtherToolReader, OtherToolReader>();
         services.TryAddSingleton<IDatabaseBackupFiles, Databases.DatabaseBackupFiles>();
 
@@ -150,6 +151,7 @@ public static class InfrastructureServiceRegistration
         // CR-13 revision 2. Writes the machine block by launching the elevated helper, so
         // every call may raise a consent prompt and may be declined.
         services.TryAddSingleton<IMachinePathRegistry, ElevatedMachinePathRegistry>();
+        services.TryAddSingleton<IHostNames, WindowsHostNames>();
 
         // CR-49. Services are the user's own programs: no member of this elevates or prompts.
         services.TryAddSingleton<IServiceRegistry, UserServiceRegistry>();

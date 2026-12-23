@@ -415,6 +415,8 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-66** | **Databases are backed up on a schedule and restored** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-66 |
 | **CR-67** | **Sites and databases are brought over from XAMPP and Laragon** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-67 |
 | **CR-68** | **What would fix a failure is a button beside it** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-68 |
+| **CR-69** | **One file describes what a Project runs on** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-69 |
+| **CR-70** | **Projects also answer at .test** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-70 |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-64 |
 | **CR-62** | **PHP's extensions and Xdebug are switches** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-62 |
 | **CR-63** | **One page for the logs** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-63 |

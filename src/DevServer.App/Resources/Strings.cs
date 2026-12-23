@@ -637,4 +637,23 @@ public static class Strings
     public static string Fix_ChooseEnvironment => Get(nameof(Fix_ChooseEnvironment));
     public static string Fix_ChooseEnvironment_Doing => Get(nameof(Fix_ChooseEnvironment_Doing));
     public static string Fix_Failed => Get(nameof(Fix_Failed));
+
+    public static string Projects_Blueprint_Save => Get(nameof(Projects_Blueprint_Save));
+    public static string Projects_Blueprint_Saved => Get(nameof(Projects_Blueprint_Saved));
+    public static string Projects_Blueprint_SaveFailed => Get(nameof(Projects_Blueprint_SaveFailed));
+    public static string Projects_Blueprint_Build => Get(nameof(Projects_Blueprint_Build));
+    public static string Projects_Blueprint_Found => Get(nameof(Projects_Blueprint_Found));
+    public static string Projects_Blueprint_Confirm_Title => Get(nameof(Projects_Blueprint_Confirm_Title));
+    public static string Projects_Blueprint_Confirm_Message => Get(nameof(Projects_Blueprint_Confirm_Message));
+    public static string Projects_Blueprint_Failed => Get(nameof(Projects_Blueprint_Failed));
+    public static string Projects_Blueprint_Done => Get(nameof(Projects_Blueprint_Done));
+    public static string Projects_Blueprint_Replaced => Get(nameof(Projects_Blueprint_Replaced));
+
+    public static string Settings_Names_Heading => Get(nameof(Settings_Names_Heading));
+    public static string Settings_Names_Description => Get(nameof(Settings_Names_Description));
+    public static string Settings_Names_TurnOn => Get(nameof(Settings_Names_TurnOn));
+    public static string Settings_Names_TurnOff => Get(nameof(Settings_Names_TurnOff));
+    public static string Settings_Names_TurnedOn => Get(nameof(Settings_Names_TurnedOn));
+    public static string Settings_Names_TurnedOff => Get(nameof(Settings_Names_TurnedOff));
+    public static string Projects_ShortNameMissing => Get(nameof(Projects_ShortNameMissing));
 }

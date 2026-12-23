@@ -1,6 +1,7 @@
 # {host}
 <VirtualHost 127.0.0.1:{port}>
     ServerName {host}
+    ServerAlias {hosts}
     DocumentRoot "{documentRoot}"
 
     <Directory "{documentRoot}">

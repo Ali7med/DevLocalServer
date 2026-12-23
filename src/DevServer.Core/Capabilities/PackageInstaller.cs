@@ -88,9 +88,7 @@ public sealed class PackageInstaller : IPackageInstaller
     {
         var installed = await _versions.InstalledAsync(wanted.PackageId, cancellationToken).ConfigureAwait(false);
 
-        if (installed.Any(record => wanted.Version is { } exact
-            ? record.Version == exact
-            : PackageVersion.Satisfies(record.Version, minimum, maximum)))
+        if (installed.Any(record => IsWanted(record.Version) || IsNearlyWanted(record.Version)))
         {
             return OperationResult.Success();
         }
@@ -121,9 +119,11 @@ public sealed class PackageInstaller : IPackageInstaller
 
         // Listed newest first.
         var listing = await _repositories.VersionsAsync(wanted.PackageId, cancellationToken).ConfigureAwait(false);
-        var version = listing.Versions.FirstOrDefault(entry =>
-            entry.Availability is VersionAvailability.Obtainable or VersionAvailability.Cached &&
-            (wanted.Version is { } exact ? entry.Version == exact : PackageVersion.Satisfies(entry.Version, minimum, maximum)))?.Version;
+        var offered = listing.Versions
+            .Where(entry => entry.Availability is VersionAvailability.Obtainable or VersionAvailability.Cached)
+            .Select(entry => entry.Version)
+            .ToList();
+        var version = offered.FirstOrDefault(IsWanted) ?? offered.FirstOrDefault(IsNearlyWanted);
 
         if (version is null)
         {
@@ -168,6 +168,13 @@ public sealed class PackageInstaller : IPackageInstaller
         }
 
         return result.Result;
+
+        bool IsWanted(string candidate) => wanted.Version is { } exact
+            ? candidate == exact
+            : PackageVersion.Satisfies(candidate, minimum, maximum);
+
+        bool IsNearlyWanted(string candidate) =>
+            wanted is { OrSameLine: true, Version: { } exact } && ProjectBlueprints.IsSameLine(candidate, exact);
     }
 
     private async Task<OperationResult<Suggested>> SuggestAsync(

@@ -32,7 +32,8 @@ In **English and Arabic**, with full right-to-left layout.
 | New versions | Read from each provider (nodejs.org, php.net, nginx.org and so on), checked against the checksum or signature it publishes |
 | New projects | Laravel or WordPress in one step: its files, a database of its own, its settings and its address |
 | Move from XAMPP or Laragon | Copies the sites and databases you choose, points Laravel and WordPress at their new database, and changes nothing in the old tool |
-| Projects | Choose a folder: Laravel, WordPress, PHP, Node.js and static sites are recognised, and given an environment made of what you have installed. It opens at `http://name.localhost`, or `https://` once you turn that on in Settings. Projects can run at the same time on different PHP versions, and each opens a terminal with its own |
+| Share an environment | `devserver.json` in the project says what it runs on. On another computer one press installs it, makes the database and prepares the project |
+| Projects | Choose a folder: Laravel, WordPress, PHP, Node.js and static sites are recognised, and given an environment made of what you have installed. It opens at `http://name.localhost`, or `https://` once you turn that on in Settings, and at `name.test` too if you want. Projects can run at the same time on different PHP versions, and each opens a terminal with its own |
 
 **Not yet:** Redis. **Git** can be installed but has not been proven the way the others
 have. Apache's supplier keeps only its newest build, so that entry needs updating with each

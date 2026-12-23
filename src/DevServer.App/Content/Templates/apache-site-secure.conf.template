@@ -1,5 +1,6 @@
 <VirtualHost 127.0.0.1:{securePort}>
     ServerName {host}
+    ServerAlias {hosts}
     DocumentRoot "{documentRoot}"
 
     SSLEngine on

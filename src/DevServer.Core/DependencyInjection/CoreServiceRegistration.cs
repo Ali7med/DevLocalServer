@@ -152,6 +152,12 @@ public static class CoreServiceRegistration
         services.TryAddSingleton<IDatabases, Databases>();
         services.TryAddSingleton<IProjectSettings, ProjectSettings>();
 
+        // CR-70. The Projects' names under .test.
+        services.TryAddSingleton<ISiteNames, SiteNames>();
+
+        // CR-69. A Project's environment in one file, and built from it.
+        services.TryAddSingleton<IProjectBlueprints, ProjectBlueprints>();
+
         // CR-68. The one thing to do about a problem, and what it needs for that.
         services.TryAddSingleton<IFreePorts, FreePorts>();
         services.TryAddSingleton<IPackageInstaller, PackageInstaller>();

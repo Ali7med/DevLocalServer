@@ -53,70 +53,10 @@ public sealed class ElevatedMachinePathRegistry : IMachinePathRegistry
     public Task<OperationResult> RemoveAsync(string directory, CancellationToken cancellationToken = default) =>
         RunAsync("machine-path-remove", directory, cancellationToken);
 
-    private static async Task<OperationResult> RunAsync(
-        string verb,
-        string directory,
-        CancellationToken cancellationToken)
+    private static Task<OperationResult> RunAsync(string verb, string directory, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
 
-        var helper = Path.Combine(AppContext.BaseDirectory, HelperName);
-
-        if (!File.Exists(helper))
-        {
-            return OperationResult.Failure(Problem.Error(
-                ProblemCodes.ElevationHelperMissing,
-                component: helper));
-        }
-
-        var start = new ProcessStartInfo
-        {
-            FileName = helper,
-
-            // UseShellExecute is required for the runas verb: the elevation prompt is the
-            // shell's, and a process started without it inherits this one's token and would
-            // silently do nothing privileged.
-            UseShellExecute = true,
-            Verb = "runas",
-            CreateNoWindow = true,
-        };
-
-        start.ArgumentList.Add(verb);
-        start.ArgumentList.Add(directory);
-
-        try
-        {
-            using var process = Process.Start(start);
-
-            if (process is null)
-            {
-                return OperationResult.Failure(Problem.Error(ProblemCodes.ElevationHelperMissing, component: helper));
-            }
-
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-
-            return process.ExitCode switch
-            {
-                Ok => OperationResult.Success(),
-
-                NotWritable => OperationResult.Failure(Problem.Error(
-                    ProblemCodes.MachinePathNotWritable, component: directory)),
-
-                // Anything else is the helper refusing an instruction it does not recognise,
-                // which is a defect in this class rather than something the user did.
-                _ => OperationResult.Failure(Problem.Error(
-                    ProblemCodes.MachinePathNotWritable,
-                    component: directory,
-                    detail: $"The helper exited with {process.ExitCode}.")),
-            };
-        }
-        catch (Win32Exception ex) when (ex.NativeErrorCode == ElevationCancelled)
-        {
-            // Declining the prompt is an ordinary answer, not a failure of the application.
-            // Reported as its own condition so the caller can say what is still true — the
-            // package is installed — instead of reporting that something went wrong.
-            return OperationResult.Failure(Problem.Warning(
-                ProblemCodes.ElevationDeclined, component: directory));
-        }
+        return ElevatedHelper.RunAsync(verb, [directory], ProblemCodes.MachinePathNotWritable, directory, cancellationToken);
     }
 }

@@ -4,6 +4,7 @@ using DevServer.App.Presentation;
 using DevServer.App.Resources;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Configuration;
+using DevServer.Core.Results;
 
 namespace DevServer.App.ViewModels;
 
@@ -25,6 +26,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly IApplicationSettingsService _settings;
     private readonly ILocalHttps _https;
+    private readonly ISiteNames _names;
 
     /// <summary>Whether browsers here trust local sites over HTTPS (CR-55).</summary>
     [ObservableProperty]
@@ -52,11 +54,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool isBusy;
 
-    public SettingsViewModel(IApplicationSettingsService settings, ILocalHttps https)
+    public SettingsViewModel(IApplicationSettingsService settings, ILocalHttps https, ISiteNames names)
     {
         _settings = settings;
         _https = https;
         isHttpsOn = https.IsOn;
+        _names = names;
+        areNamesOn = names.IsOn;
 
         Title = Strings.Settings_Title;
         Description = Strings.Settings_Description;
@@ -92,6 +96,45 @@ public sealed partial class SettingsViewModel : ObservableObject
                 : !result.IsSuccess ? OperationText.Describe(result, Strings.Settings_SaveFailed)
                 : turningOn ? Strings.Settings_Https_TurnedOn
                 : Strings.Settings_Https_TurnedOff;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NamesState))]
+    [NotifyPropertyChangedFor(nameof(NamesAction))]
+    private bool areNamesOn;
+
+    [ObservableProperty]
+    private string namesMessage = string.Empty;
+
+    public string NamesState => AreNamesOn ? Strings.Settings_Https_On : Strings.Settings_Https_Off;
+
+    public string NamesAction => AreNamesOn ? Strings.Settings_Names_TurnOff : Strings.Settings_Names_TurnOn;
+
+    /// <summary>Gives the Projects their <c>.test</c> addresses, or takes them back (CR-70).</summary>
+    [RelayCommand]
+    private async Task ToggleNamesAsync()
+    {
+        IsBusy = true;
+        NamesMessage = Strings.Settings_Https_Waiting;
+
+        try
+        {
+            var turningOn = !AreNamesOn;
+            var result = turningOn
+                ? await _names.TurnOnAsync().ConfigureAwait(true)
+                : await _names.TurnOffAsync().ConfigureAwait(true);
+
+            AreNamesOn = _names.IsOn;
+
+            NamesMessage = result.Problems.Any(problem => problem.Code == ProblemCodes.ElevationDeclined) ? Strings.Settings_Https_Refused
+                : !result.IsSuccess ? OperationText.Describe(result, Strings.Settings_SaveFailed)
+                : turningOn ? Strings.Settings_Names_TurnedOn
+                : Strings.Settings_Names_TurnedOff;
         }
         finally
         {

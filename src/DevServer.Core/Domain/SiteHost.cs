@@ -7,6 +7,9 @@ public static class SiteHost
 {
     private const string Suffix = ".localhost";
 
+    /// <summary>Reserved for testing: nobody on the internet can own a name under it (CR-70).</summary>
+    private const string ShortSuffix = ".test";
+
     /// <summary>The longest label a host name may have.</summary>
     private const int MaximumLabel = 63;
 
@@ -50,6 +53,14 @@ public static class SiteHost
         }
 
         return hosts;
+    }
+
+    /// <summary>The shorter name of the same site.</summary>
+    public static string Short(string host)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+
+        return host[..^Suffix.Length] + ShortSuffix;
     }
 
     private static string? Label(string name)

@@ -51,6 +51,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
     private readonly ITerminalService _terminal;
     private readonly IDialogService _dialogs;
     private readonly IFixes _fixes;
+    private readonly IProjectBlueprints _blueprints;
+    private readonly ISiteNames _names;
     private readonly ILogger<ProjectsViewModel> _log;
 
     public ProjectsViewModel(
@@ -64,6 +66,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
         NewProjectViewModel newProject,
         ImportViewModel import,
         IFixes fixes,
+        IProjectBlueprints blueprints,
+        ISiteNames names,
         ILogger<ProjectsViewModel> log)
     {
         _projects = projects;
@@ -74,6 +78,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
         _terminal = terminal;
         _dialogs = dialogs;
         _fixes = fixes;
+        _blueprints = blueprints;
+        _names = names;
         _log = log;
 
         New = newProject;
@@ -109,6 +115,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SaveProjectConfigurationCommand))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     [NotifyCanExecuteChangedFor(nameof(FixCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BuildCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveBlueprintCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
@@ -125,6 +133,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SaveProjectConfigurationCommand))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     [NotifyCanExecuteChangedFor(nameof(FixCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BuildCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveBlueprintCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
@@ -203,6 +213,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SaveProjectConfigurationCommand))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     [NotifyCanExecuteChangedFor(nameof(FixCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BuildCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveBlueprintCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
@@ -340,6 +352,10 @@ public sealed partial class ProjectsViewModel : ObservableObject
                 item.ApplyAssignedEnvironment(
                     assigned.Value,
                     assigned.Value is { } environmentId ? environmentNames.GetValueOrDefault(environmentId) : null);
+
+                var described = await _blueprints.ReadAsync(project.Location, cancellationToken).ConfigureAwait(true);
+                item.CanBuild = described is not null &&
+                    !await _blueprints.IsMetAsync(project.Id, described, cancellationToken).ConfigureAwait(true);
 
                 rows.Add(item);
             }
@@ -808,6 +824,18 @@ public sealed partial class ProjectsViewModel : ObservableObject
             IsAdding = false;
 
             var project = result.Value!;
+
+            // One that says what it runs on is not given something else first.
+            if (await _blueprints.ReadAsync(project.Location, cancellationToken).ConfigureAwait(true) is { Packages.Count: > 0 } described)
+            {
+                await LoadAsync(cancellationToken).ConfigureAwait(true);
+
+                Selected = Projects.FirstOrDefault(p => p.Id == project.Id);
+                _subject = project.Id;
+                NoticeMessage = Strings.Format(nameof(Strings.Projects_Blueprint_Found), Listing(described));
+                return;
+            }
+
             var setUp = await _setup.SetUpAsync(project.Id, cancellationToken).ConfigureAwait(true);
 
             await LoadAsync(cancellationToken).ConfigureAwait(true);
@@ -961,12 +989,22 @@ public sealed partial class ProjectsViewModel : ObservableObject
             }
         }
 
+        // Before it starts, so that its address is right from the first moment. Without the permission
+        // it starts all the same, at the address that needs none.
+        var named = await _names.EnsureAsync(cancellationToken).ConfigureAwait(true);
+
         await ControlAsync(
             item,
             Strings.Services_Starting,
             (id, token) => _projects.StartAsync(id, token),
             Strings.Projects_StartFailed,
             cancellationToken).ConfigureAwait(true);
+
+        if (!named.IsSuccess && StatusMessage.Length == 0 && (item ?? Selected) is { } started)
+        {
+            _subject = started.Id;
+            NoticeMessage = Strings.Format(nameof(Strings.Projects_ShortNameMissing), started.Name);
+        }
     }
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanActOn))]
@@ -986,6 +1024,113 @@ public sealed partial class ProjectsViewModel : ObservableObject
             (id, token) => _projects.RestartAsync(id, token),
             Strings.Projects_RestartFailed,
             cancellationToken);
+
+    private static string Listing(ProjectBlueprint blueprint) =>
+        string.Join(", ", blueprint.Packages.Select(package => $"{package.PackageId.Value} {package.Version}"));
+
+    /// <summary>Writes what the Project runs on into its folder (CR-69).</summary>
+    [RelayCommand(CanExecute = nameof(CanActOn))]
+    private async Task SaveBlueprintAsync(ProjectListItem? item)
+    {
+        if ((item ?? Selected) is not { } project)
+        {
+            return;
+        }
+
+        About(project.Id);
+        var written = await _blueprints.WriteAsync(project.Id).ConfigureAwait(true);
+
+        if (written.IsSuccess)
+        {
+            project.CanBuild = false;
+            NoticeMessage = Strings.Projects_Blueprint_Saved;
+        }
+        else
+        {
+            StatusMessage = OperationText.Describe(written, Strings.Projects_Blueprint_SaveFailed);
+        }
+    }
+
+    private bool CanBuildFrom(ProjectListItem? item) => IsIdle && item is { CanBuild: true };
+
+    /// <summary>Makes the environment its file describes, and starts it (CR-69).</summary>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanBuildFrom))]
+    private async Task BuildAsync(ProjectListItem? project, CancellationToken cancellationToken)
+    {
+        if (project is null ||
+            await _blueprints.ReadAsync(project.Location, cancellationToken).ConfigureAwait(true) is not { } described ||
+            !_dialogs.Confirm(
+                Strings.Format(nameof(Strings.Projects_Blueprint_Confirm_Title), project.Name),
+                Strings.Format(nameof(Strings.Projects_Blueprint_Confirm_Message), Listing(described))))
+        {
+            return;
+        }
+
+        OperationResult<BlueprintOutcome>? result = null;
+        IsBusy = true;
+        About(project.Id);
+        project.IsBuilding = true;
+
+        try
+        {
+            using var showing = project.Showing(Strings.NewProject_Stage_Preparing);
+            result = await _blueprints
+                .BuildAsync(project.Id, new Progress<BlueprintProgress>(progress => ShowBuilding(project, progress)), cancellationToken)
+                .ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            // What is installed stays, and pressing again goes on from there.
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "{Project} could not be set up from its file", project.Id.Value);
+        }
+        finally
+        {
+            project.IsBuilding = false;
+            IsBusy = false;
+        }
+
+        if (result is { IsCancelled: true } || cancellationToken.IsCancellationRequested)
+        {
+            await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+            return;
+        }
+
+        if (result?.Value is not { } outcome)
+        {
+            await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+            _subject = project.Id;
+            StatusMessage = result is null ? Strings.Projects_Blueprint_Failed : OperationText.Describe(result, Strings.Projects_Blueprint_Failed);
+            return;
+        }
+
+        await StartAsync(project, cancellationToken).ConfigureAwait(true);
+
+        if (StatusMessage.Length == 0)
+        {
+            _subject = project.Id;
+            NoticeMessage = string.Join(' ', outcome.Replaced
+                .Select(entry => Strings.Format(nameof(Strings.Projects_Blueprint_Replaced), entry.Name, entry.Wanted, entry.Used))
+                .Prepend(Strings.Format(nameof(Strings.Projects_Blueprint_Done), project.Name, outcome.EnvironmentName)));
+        }
+    }
+
+    private static void ShowBuilding(ProjectListItem project, BlueprintProgress progress)
+    {
+        // Reports arrive through a queue, and the last ones after the work is over.
+        if (project.IsBuilding)
+        {
+            project.Status = progress switch
+            {
+                { Install: { } install } => Fixes.Describe(install),
+                { Stage: BlueprintStage.Files } => Strings.NewProject_Stage_Files,
+                { Stage: BlueprintStage.Database } => Strings.NewProject_Stage_Database,
+                _ => Strings.NewProject_Stage_Finishing,
+            };
+        }
+    }
 
     private bool CanFix(object? target) => IsIdle && target switch
     {

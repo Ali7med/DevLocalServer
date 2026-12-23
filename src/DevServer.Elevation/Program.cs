@@ -110,6 +110,9 @@ internal static class Program
                 "service-register" => Register(args),
                 "service-deregister" => Deregister(args),
 
+                // CR-70: only names under .test, and only to this computer. See HostNames.
+                "host-names-set" => HostNames.Set(args[1..]),
+
                 _ => UnknownVerb,
             };
         }

@@ -4309,6 +4309,45 @@ this computer.
 ports, PHP's real address, and the folder `www` for a web server. Every Package is still approved by the
 user. Who wants other settings installs from Packages.
 
+## CR-69 — One file describes what a Project runs on
+
+Built 2026-12-23, on the owner's instruction (`22`, 3.2).
+
+**`devserver.json` is in the Project's folder and kept with its code.** It says the kind, the Packages with
+their versions, the PHP extensions that are on, the name of the database and the folder that is served. It
+is written on request, and it is meant to be read and changed by people.
+
+**Another computer is set up from it with one press**: what is missing is installed, the extensions are
+switched on, the database and the settings file are made, and the kind's own preparation runs (`restore`
+in `ProjectTypes.json`; for Laravel the libraries, a key and the tables). Pressed again it changes nothing
+that is right: a database that is there is not touched, and a key that is there is kept.
+
+**The exact version is used where it can be had.** Where it cannot, the newest of the same line (8.5.x) is,
+and the user is told which. An update within the line does not make the file out of date.
+
+**It holds no secret and no preference**: no password, no path of this computer, and not whether a debugger
+is on. An extension is only ever switched on, because another Project may need it.
+
+**The file comes from a repository, so nothing in it is trusted.** It names Packages and versions, never an
+address or a path, and one wrong entry refuses the whole file. Because the preparation runs the Project's
+own code, the user is asked first and told so.
+
+## CR-70 — Projects also answer at .test
+
+Built 2026-12-23, on the owner's instruction (`22`, 1.2 and CR-50, which put `.localhost` first).
+
+**It is a second address and off by default.** Browsers need nothing for `.localhost`; `.test` is for tools
+that do not know it. Both web servers answer to both names, so an address that was saved keeps working.
+
+**Windows is told through its hosts file**, which only an administrator may change. So Windows asks when
+it is turned on, and once for each new Project, before it starts. Who says no gets the other address, and
+the Project starts all the same. An address Windows does not know is never offered. A name server of our
+own would ask only once, but it would have to run always and own a port that other programs use.
+
+**The helper that may change that file accepts names under `.test` and nothing else**, and sends them only
+to this computer: whoever can write there could send a bank's address elsewhere. It keeps every other
+line as it was. Turning it off and uninstalling take the names out again.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -4853,6 +4892,8 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-66** | **Databases are backed up on a schedule and restored.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-67** | **Sites and databases are brought over from XAMPP and Laragon.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-68** | **What would fix a failure is a button beside it.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-69** | **One file describes what a Project runs on.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-70** | **Projects also answer at .test.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

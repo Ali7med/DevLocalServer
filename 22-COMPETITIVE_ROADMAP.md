@@ -83,7 +83,7 @@ under 5 minutes, three runs out of three.
 | # | Work | Size |
 |---|---|---|
 | 1.1 | One site per project: its own folder and address — **done 2026-12-23** (CR-53) | L |
-| 1.2 | Friendly addresses (decision D2) — **`.localhost` done 2026-12-23**. Still open: `.test` | M |
+| 1.2 | Friendly addresses (decision D2) — **`.localhost` done 2026-12-23**, `.test` **done 2026-12-23** (CR-70) | M |
 | 1.3 | A PHP version per project (owner decisions 2 and 6) — **done 2026-12-23**, chosen on the project itself (CR-60) | M |
 | 1.4 | Several PHP workers per version — **done 2026-12-23**, four | M |
 | 1.5 | Recognise Laravel, WordPress and plain PHP folders automatically — **done 2026-12-23** (CR-26), with Node.js and static websites | M |
@@ -117,7 +117,7 @@ HTTPS for a full working week with no manual file edits.
 | # | Work | Size |
 |---|---|---|
 | 3.1 | "Fix this" next to every failure, not on a separate screen — **done 2026-12-23** (CR-68), for six ways to break it | M |
-| 3.2 | One file describes a project's environment; a new machine rebuilds it exactly | L |
+| 3.2 | One file describes a project's environment; a new machine rebuilds it exactly — **done 2026-12-23** (CR-69) | L |
 | 3.3 | Xdebug on and off with one switch — **done 2026-12-23**, with every PHP extension (CR-62). One page for all logs — **done 2026-12-23** (CR-63) | S |
 | 3.4 | Development profiles (CR-21) | M |
 | 3.5 | PHP profiler on Windows | L |
@@ -182,7 +182,7 @@ deferred under CR-33. Apache left that list on 2026-12-22 (CR-41).
 ruled out virtual hosts and HTTPS, and `01` and `09` did not list them.
 
 **Numbering:** `21` reserved CR-43 to CR-53, but CR-43 to CR-48 have since been used for other
-questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; sites took CR-53; provider versions took CR-54; HTTPS took CR-55 and the database pages took CR-56; automatic environments took CR-57; the terminal took CR-58; the package details took CR-59; the version per project took CR-60; service rows took CR-61; the PHP extensions took CR-62; the logs took CR-63; Mailpit took CR-64; new projects took CR-65; database backups took CR-66; importing took CR-67; fixes beside failures took CR-68; new requests start at **CR-71**.
+questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; sites took CR-53; provider versions took CR-54; HTTPS took CR-55 and the database pages took CR-56; automatic environments took CR-57; the terminal took CR-58; the package details took CR-59; the version per project took CR-60; service rows took CR-61; the PHP extensions took CR-62; the logs took CR-63; Mailpit took CR-64; new projects took CR-65; database backups took CR-66; importing took CR-67; fixes beside failures took CR-68; the environment file took CR-69; `.test` took CR-70; new requests start at **CR-71**.
 
 ---
 

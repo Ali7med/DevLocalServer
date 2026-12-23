@@ -18,10 +18,12 @@ public sealed class ProjectSitesTests
     private readonly ProjectSettings _settings = new();
     private readonly Publisher _publisher = new();
     private readonly FakeWebTools _tools = new();
+    private readonly FakeApplicationSettingsService _application = new();
+    private readonly FakeHostNames _names = new();
 
     private ProjectSites Sites() => new(
         _projects, _settings, _environments, _installed, _configuration,
-        new WebServerDeclares(), new PortValueIsTheEndpoint(), _publisher, _publisher, _tools, _tools);
+        new WebServerDeclares(), new PortValueIsTheEndpoint(), _publisher, _publisher, _tools, _tools, _application, _names);
 
     [Fact]
     public async Task Projects_on_one_web_server_each_get_the_runtime_of_their_environment()
@@ -39,6 +41,44 @@ public sealed class ProjectSitesTests
         Assert.Equal(
             [("blog.localhost", "127.0.0.1:9002"), ("shop.localhost", "127.0.0.1:9001")],
             _publisher.Sites.Select(site => (site.Host, site.RuntimeAddress)));
+    }
+
+    [Fact]
+    public async Task A_project_has_its_short_address_only_when_windows_knows_it_and_keeps_the_other()
+    {
+        await InstallAsync("web", "1.0", "80");
+        _environments.With("same", "Same", ("web", "1.0"));
+        await AddAsync("shop", "same");
+        await AddAsync("blog", "same");
+        var names = new SiteNames(_application, _projects, _tools, _names);
+
+        Assert.True((await names.EnsureAsync()).IsSuccess);
+        Assert.Equal(0, _names.Asked);
+
+        _names.Refusal = Problem.Warning(ProblemCodes.ElevationDeclined);
+        Assert.False((await names.TurnOnAsync()).IsSuccess);
+        Assert.False(names.IsOn);
+
+        _names.Refusal = null;
+        Assert.True((await names.TurnOnAsync()).IsSuccess);
+        await AddAsync("later", "same");
+
+        Assert.Equal(["blog.test", "later.localhost", "shop.test"], (await Sites().AddressesAsync()).Values.Select(address => address.Host).Order());
+
+        await Sites().PrepareAsync(await SubjectAsync("web"), running: false);
+        var site = _publisher.Sites.Single(entry => entry.ProjectName == "shop");
+        Assert.Equal(("shop.localhost", "shop.test"), (site.Host, Assert.Single(site.Aliases)));
+
+        // The new one needs Windows again, and once it has all of them nobody is asked.
+        var asked = _names.Asked;
+        await names.EnsureAsync();
+        await names.EnsureAsync();
+        Assert.Equal(asked + 1, _names.Asked);
+        Assert.Contains("later.test", _names.Known);
+
+        await names.TurnOffAsync();
+        Assert.Empty(_names.Known);
+        Assert.All((await Sites().AddressesAsync()).Values, address => Assert.EndsWith(".localhost", address.Host));
     }
 
     [Fact]

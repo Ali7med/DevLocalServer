@@ -139,12 +139,20 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
 
         if (!TryReadPackages(entry.Needs, out var needs) ||
             !TryReadWork(entry.Fetch, out var fetch) || fetch.Count == 0 ||
-            !TryReadWork(entry.Finish, out var finish))
+            !TryReadWork(entry.Finish, out var finish) ||
+            !TryReadWork(entry.Restore?.Files, out var files) ||
+            !TryReadWork(entry.Restore?.Finish, out var last))
         {
             return false;
         }
 
-        recipe = new ProjectRecipe { Needs = needs, Fetch = fetch, Finish = finish };
+        recipe = new ProjectRecipe
+        {
+            Needs = needs,
+            Fetch = fetch,
+            Finish = finish,
+            Restore = entry.Restore is null ? null : new ProjectRestore(files, last),
+        };
         return true;
     }
 
@@ -173,6 +181,7 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
 
         if (entry is null || (entry.Run is null) == (entry.Download is null) || entry.Strip < 0 ||
             entry.Run?.All(char.IsAsciiLetterOrDigit) == false || entry.Run?.Length == 0 ||
+            !TryReadTime(entry.When, out var when) ||
             !IsSecure(entry.Download, out var download) || !IsSecure(entry.Checksum, out var checksum))
         {
             return false;
@@ -185,9 +194,16 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
             Download = download,
             Checksum = checksum,
             Strip = entry.Strip,
+            When = when,
         };
 
         return true;
+    }
+
+    private static bool TryReadTime(string? text, out WorkTime when)
+    {
+        when = WorkTime.Always;
+        return text is null || Enum.TryParse(text, ignoreCase: true, out when);
     }
 
     private static bool IsSecure(string? address, out Uri? uri)
@@ -264,7 +280,10 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
     private sealed record CreateEntry(
         IReadOnlyList<IReadOnlyList<string>>? Needs,
         IReadOnlyList<WorkEntry>? Fetch,
-        IReadOnlyList<WorkEntry>? Finish);
+        IReadOnlyList<WorkEntry>? Finish,
+        RestoreEntry? Restore);
 
-    private sealed record WorkEntry(string? Run, IReadOnlyList<string>? Arguments, string? Download, string? Checksum, int Strip);
+    private sealed record RestoreEntry(IReadOnlyList<WorkEntry>? Files, IReadOnlyList<WorkEntry>? Finish);
+
+    private sealed record WorkEntry(string? Run, IReadOnlyList<string>? Arguments, string? Download, string? Checksum, int Strip, string? When);
 }

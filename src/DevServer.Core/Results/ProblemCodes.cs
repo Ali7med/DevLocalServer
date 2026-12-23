@@ -1940,6 +1940,20 @@ public static class ProblemCodes
     /// <summary>No version of the Package that would do can be had here. The component names it.</summary>
     public const string VersionNotObtainable = "package.version_not_obtainable";
 
+    /// <summary>The Project has no file that describes its environment.</summary>
+    public const string BlueprintMissing = "blueprint.missing";
+
+    /// <summary>The file that describes the environment says something that cannot be used.</summary>
+    public const string BlueprintUnreadable = "blueprint.unreadable";
+
+    /// <summary>The file was written by a later version of this application.</summary>
+    public const string BlueprintTooNew = "blueprint.too_new";
+
+    public const string BlueprintNotWritten = "blueprint.not_written";
+
+    /// <summary>The Windows hosts file could not be changed, although the user agreed.</summary>
+    public const string HostNamesNotWritable = "host_names.not_writable";
+
     /// <summary>A declaration names a log outside the installation and its data.</summary>
     public const string DeclarationLogInvalid = "declaration.log_invalid";
 

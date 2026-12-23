@@ -21,7 +21,14 @@ public interface IPackageInstaller
 }
 
 /// <param name="Version">Null for the newest that can be had.</param>
-public sealed record WantedPackage(PackageId PackageId, string? Version = null);
+public sealed record WantedPackage(PackageId PackageId, string? Version = null)
+{
+    /// <summary>
+    /// Take another version of the same release line when this one is not offered any more, or is not
+    /// installed and that one is.
+    /// </summary>
+    public bool OrSameLine { get; init; }
+}
 
 /// <param name="Name">The product and the version being installed.</param>
 /// <param name="Download">Null while nothing is downloaded.</param>

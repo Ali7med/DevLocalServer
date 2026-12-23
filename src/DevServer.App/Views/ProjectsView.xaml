@@ -87,6 +87,12 @@
                             CommandParameter="{Binding}"
                             Style="{StaticResource StopServiceButton}"
                             Margin="{StaticResource Space.WrapItemGap}"/>
+                    <Button Content="{x:Static res:Strings.Projects_Blueprint_Save}"
+                            pres:Glyph.Data="{StaticResource Icon.Save}"
+                            Command="{Binding DataContext.SaveBlueprintCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Style="{StaticResource SecondaryButton}"
+                            Margin="{StaticResource Space.WrapItemGap}"/>
                 </WrapPanel>
 
                 <TextBlock Text="{Binding Location, Mode=OneTime}"
@@ -368,6 +374,40 @@
                                Foreground="{DynamicResource SuccessBrush}"
                                Margin="{StaticResource Space.TightGap}"
                                AutomationProperties.LiveSetting="Polite"/>
+
+                    <!-- Its folder says what it runs on, and it does not run on that yet (CR-69). -->
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="{x:Static res:Strings.Projects_Blueprint_Build}"
+                                pres:Glyph.Data="{StaticResource Icon.Download}"
+                                Command="{Binding DataContext.BuildCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Margin="{StaticResource Space.StackGap}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding CanBuild}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="{x:Static res:Strings.Common_Cancel}"
+                                Command="{Binding DataContext.BuildCancelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                Margin="8,8,0,0">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SubtleButton}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsBuilding}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
 
                     <ContentControl Content="{Binding}" Focusable="False">
                         <ContentControl.Style>

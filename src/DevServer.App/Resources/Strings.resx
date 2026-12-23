@@ -2758,4 +2758,70 @@
   <data name="Fix_Failed" xml:space="preserve">
     <value>That did not fix it. The reason is in the DevServer log.</value>
   </data>
+  <data name="Problem_BlueprintMissing" xml:space="preserve">
+    <value>This project has no devserver.json file.</value>
+  </data>
+  <data name="Problem_BlueprintUnreadable" xml:space="preserve">
+    <value>The project's devserver.json says something DevServer cannot use. The reason is in the DevServer log.</value>
+  </data>
+  <data name="Problem_BlueprintTooNew" xml:space="preserve">
+    <value>The project's devserver.json was written by a newer DevServer. Update DevServer first.</value>
+  </data>
+  <data name="Problem_BlueprintNotWritten" xml:space="preserve">
+    <value>devserver.json could not be written in the project's folder.</value>
+  </data>
+  <data name="Projects_Blueprint_Save" xml:space="preserve">
+    <value>Save its environment to a file</value>
+  </data>
+  <data name="Projects_Blueprint_Saved" xml:space="preserve">
+    <value>devserver.json is in the project's folder. Keep it with the code, and any computer with DevServer can be set up from it.</value>
+  </data>
+  <data name="Projects_Blueprint_SaveFailed" xml:space="preserve">
+    <value>The file could not be written.</value>
+  </data>
+  <data name="Projects_Blueprint_Build" xml:space="preserve">
+    <value>Set up from its file</value>
+  </data>
+  <data name="Projects_Blueprint_Found" xml:space="preserve">
+    <value>This project says what it runs on: {0}.</value>
+  </data>
+  <data name="Projects_Blueprint_Confirm_Title" xml:space="preserve">
+    <value>Set up {0} from its file?</value>
+  </data>
+  <data name="Projects_Blueprint_Confirm_Message" xml:space="preserve">
+    <value>DevServer installs what is missing of {0}, makes the database, and runs the project's own setup commands. Only do this for a project you trust.</value>
+  </data>
+  <data name="Projects_Blueprint_Failed" xml:space="preserve">
+    <value>The project could not be set up from its file.</value>
+  </data>
+  <data name="Projects_Blueprint_Done" xml:space="preserve">
+    <value>{0} is set up on {1}.</value>
+  </data>
+  <data name="Projects_Blueprint_Replaced" xml:space="preserve">
+    <value>{0} {1} is not offered any more, so {2} is used.</value>
+  </data>
+  <data name="Problem_HostNamesNotWritable" xml:space="preserve">
+    <value>Windows did not let DevServer add the address. A security program may protect the hosts file.</value>
+  </data>
+  <data name="Settings_Names_Heading" xml:space="preserve">
+    <value>Addresses that end in .test</value>
+  </data>
+  <data name="Settings_Names_Description" xml:space="preserve">
+    <value>Opens your projects at shop.test as well as shop.localhost, for tools that do not know .localhost. Windows keeps such names in a file of its own, so it asks for permission now and once for each new project.</value>
+  </data>
+  <data name="Settings_Names_TurnOn" xml:space="preserve">
+    <value>Turn on .test addresses</value>
+  </data>
+  <data name="Settings_Names_TurnOff" xml:space="preserve">
+    <value>Turn off .test addresses</value>
+  </data>
+  <data name="Settings_Names_TurnedOn" xml:space="preserve">
+    <value>Turned on. Start your project again to use its new address.</value>
+  </data>
+  <data name="Settings_Names_TurnedOff" xml:space="preserve">
+    <value>Turned off. Your projects open at .localhost as before.</value>
+  </data>
+  <data name="Projects_ShortNameMissing" xml:space="preserve">
+    <value>Windows was not allowed to add {0}'s .test address, so it opens at .localhost.</value>
+  </data>
 </root>

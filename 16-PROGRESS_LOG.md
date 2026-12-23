@@ -4493,3 +4493,20 @@ nginx. The project answered after each. It is part of the end-to-end run (`--fix
 
 **Not proven:** the buttons in the application's own window. The gate of phase 3 asks for ten known ways to
 break an environment; this covers six.
+
+---
+
+# 2026-12-23 — a project's environment in one file, and addresses under .test
+
+**Decision:** CR-69, CR-70 · **Suite:** 2181/2181, 0 warnings · **Roadmap:** `22`, 3.2 and 1.2
+
+**`devserver.json` proven with real programs:** a Laravel project on PHP, nginx and MariaDB was described,
+everything was removed, and a copy as a repository holds it was set up from the file alone in under four
+minutes. It answered under its own name. A PHP version that is no longer offered was replaced by one of
+its line, and doing it again changed nothing. It is part of the end-to-end run (`--blueprint`).
+
+**`.test` proven with real servers:** nginx and Apache answer to both names, and an address Windows does
+not know is not offered (`--sites`, 76 checks).
+
+**Not proven:** the change of the Windows hosts file itself. It needs a person to agree, so only the rules
+of the helper that makes it were tested. The screens in the application's own window were not tried.

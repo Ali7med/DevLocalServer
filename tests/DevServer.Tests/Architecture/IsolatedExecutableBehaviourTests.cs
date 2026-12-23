@@ -283,6 +283,62 @@ public sealed class IsolatedExecutableBehaviourTests
     private const string ServiceHost = "DevServer.ServiceHost";
     private const string Elevation = "DevServer.Elevation";
 
+    // ---- CR-70: the elevated helper writes names under .test into the hosts file, and nothing else ----
+
+    private static T Hosts<T>(string method, params object[] arguments) =>
+        (T)Assembly(Elevation).GetType("DevServer.Elevation.HostNames", throwOnError: true)!
+            .GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, arguments)!;
+
+    [Theory]
+    [InlineData("shop.test", true)]
+    [InlineData("my-shop-2.test", true)]
+    [InlineData("www.google.com", false)]
+    [InlineData("google.com.test", false)]
+    [InlineData("shop.localhost", false)]
+    [InlineData(".test", false)]
+    [InlineData("-a.test", false)]
+    [InlineData("a b.test", false)]
+    [InlineData("a\n127.0.0.1 bank.example.test", false)]
+    [InlineData("Shop.test", false)]
+    public void The_helper_accepts_only_names_that_belong_to_nobody(string name, bool allowed)
+    {
+        Assert.Equal(allowed, Hosts<bool>("IsAllowed", name));
+
+        if (!allowed)
+        {
+            // Refused before the file is read, so this changes nothing on the computer that runs it.
+            Assert.Equal(3, Hosts<int>("Set", (object)new[] { "fine.test", name }));
+        }
+    }
+
+    [Fact]
+    public void The_helper_replaces_its_own_lines_and_keeps_everybody_elses()
+    {
+        const string Others = "# Copyright\r\n\t127.0.0.1 localhost\r\n10.0.0.5  printer # caf\u00e9\r\n";
+
+        var once = Hosts<string>("Merge", Others, new[] { "shop.test", "blog.test" });
+        Assert.StartsWith(Others, once);
+        Assert.Contains("127.0.0.1 blog.test\r\n127.0.0.1 shop.test\r\n", once);
+
+        Assert.Equal(once, Hosts<string>("Merge", once, new[] { "blog.test", "shop.test" }));
+
+        var changed = Hosts<string>("Merge", once + "10.0.0.6 later\r\n", new[] { "new.test" });
+        Assert.DoesNotContain("shop.test", changed);
+        Assert.Contains("127.0.0.1 new.test", changed);
+        Assert.Contains("10.0.0.6 later", changed);
+
+        Assert.Equal(Others, Hosts<string>("Merge", once, Array.Empty<string>()));
+    }
+
+    [Fact]
+    public void A_block_whose_end_somebody_removed_takes_nothing_with_it()
+    {
+        var once = Hosts<string>("Merge", "127.0.0.1 localhost\r\n", new[] { "shop.test" });
+        var broken = once.Replace("# DevServer: end\r\n", "10.0.0.5 printer\r\n", StringComparison.Ordinal);
+
+        Assert.Contains("10.0.0.5 printer", Hosts<string>("Merge", broken, new[] { "blog.test" }));
+    }
+
     /// <summary>
     /// Loads one isolated executable's assembly from its build output, without a compile-time
     /// reference to it.
@@ -302,7 +358,9 @@ public sealed class IsolatedExecutableBehaviourTests
 
         Assert.True(Directory.Exists(output), $"{project} has no {configuration} output at {output}.");
 
-        var candidates = Directory.GetFiles(output, $"{project}.dll", SearchOption.AllDirectories);
+        // The newest: after a move to another framework the old build stays on disk beside it.
+        var candidates = Directory.GetFiles(output, $"{project}.dll", SearchOption.AllDirectories)
+            .OrderByDescending(File.GetLastWriteTimeUtc).ToArray();
 
         Assert.True(candidates.Length > 0, $"No {project}.dll under {output}.");
 
