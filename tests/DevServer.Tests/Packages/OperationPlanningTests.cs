@@ -637,6 +637,19 @@ public sealed class OperationPlanningTests
     // ---- operations against an installation that already exists ----
 
     [Theory]
+    [InlineData("mysql")]
+    [InlineData("mariadb")]
+    [InlineData("postgresql")]
+    public void A_database_is_created_only_where_there_is_none(string package)
+    {
+        // A removal keeps the data, and creating a database over it is refused by its own program.
+        var step = Assert.Single(
+            Shipped().Catalog.Find(Id(package)).Value!.Operations["install"].OfType<InvokeStep>());
+
+        Assert.StartsWith("{dataDir}/", step.Unless, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("nginx")]
     [InlineData("apache")]
     [InlineData("php")]

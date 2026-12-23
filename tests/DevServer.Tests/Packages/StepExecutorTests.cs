@@ -4,6 +4,7 @@ using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.Packages;
 using Microsoft.Extensions.Logging.Abstractions;
+using DevServer.Tests.Support;
 using Xunit;
 
 namespace DevServer.Tests.Packages;
@@ -412,6 +413,38 @@ public sealed class StepExecutorTests : IDisposable
             ["/c", "exit", "0"]));
 
         Assert.True(result.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData("a folder", true)]
+    [InlineData("a file", true)]
+    [InlineData("neither", false)]
+    public async Task A_step_whose_work_is_already_there_is_not_run(string found, bool skipped)
+    {
+        using var temporary = new TemporaryDirectory();
+        var marker = temporary.File("data");
+
+        if (found == "a folder")
+        {
+            Directory.CreateDirectory(marker);
+        }
+        else if (found == "a file")
+        {
+            await File.WriteAllTextAsync(marker, "the user's");
+        }
+
+        // Fails when it runs, so success means that it did not.
+        var result = await Executor().ExecuteAsync(Step(
+            "invoke",
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["root"] = Environment.SystemDirectory,
+                ["executable"] = "cmd.exe",
+                ["unless"] = marker,
+            },
+            ["/c", "exit", "3"]));
+
+        Assert.Equal(skipped, result.IsSuccess);
     }
 
     [Fact]

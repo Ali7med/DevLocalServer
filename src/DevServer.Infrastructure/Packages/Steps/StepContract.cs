@@ -130,6 +130,9 @@ internal static class StepParameters
     /// <summary>The executable to run, or to record as a service's process.</summary>
     internal const string Executable = "executable";
 
+    /// <summary>What says the work is done already. Absent for a step that always runs.</summary>
+    internal const string Unless = "unless";
+
     /// <summary>What the Services applet shows. Absent when the declaration states none.</summary>
     internal const string ServiceDisplayName = "service.displayName";
 

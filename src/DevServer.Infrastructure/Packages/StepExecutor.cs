@@ -476,6 +476,14 @@ internal sealed class StepExecutor : IStepExecutor
                 Problem.Error(ProblemCodes.StepExecutableMissing, step.Label, resolved));
         }
 
+        // Only looked at, never written to: it is usually in the user's data, outside the root.
+        if (TryParameter(step, StepParameters.Unless, out var unless) && Path.Exists(unless))
+        {
+            _log.LogInformation("Step {Step} was not needed: {Path} is already there", step.Label, unless);
+
+            return OperationResult.Success();
+        }
+
         // Started inside its own root: a tool that writes a relative file — a log, a lock,
         // a generated certificate — writes it where removal will find it, instead of into
         // whatever directory this application happened to be launched from.

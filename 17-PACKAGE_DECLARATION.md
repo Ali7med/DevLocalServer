@@ -275,7 +275,7 @@ no `shell`.
 | `runInstaller` | Executes the retrieved artifact, after verification, with declared silent-install arguments | `arguments`, `targetArgument`, `timeout` |
 | `ensureDirectory` | Creates a directory inside a boundary the workflow supplies | `path` |
 | `renderTemplate` | Writes a text file from a declared template, substituting resolved values | `template`, `target`, `values` |
-| `invoke` | Runs an executable **this package provides**, with declared arguments | `executable`, `arguments`, `timeout` |
+| `invoke` | Runs an executable **this package provides**, with declared arguments, `unless` that file or folder exists | `executable`, `arguments`, `timeout`, `unless` |
 | `defineService` | Declares a controllable service: how to start it, how Windows should treat it, and how to know it is ready | `executable`, `arguments`, `environment`, `readiness`, `displayName`, `startType`, `account` |
 
 Seven kinds. Section 4 shows them covering four deliberately dissimilar tools.

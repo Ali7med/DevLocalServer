@@ -4334,3 +4334,20 @@ user's own in the settings file still counted.
 
 **Found on the way:** a line added at the end of MySQL's or MariaDB's settings file fell into the
 section for clients, where the server ignores it and MariaDB's own client refuses to start.
+
+---
+
+# 2026-12-23 — databases that are already there
+
+**Suite:** 1879/1879, 0 warnings
+
+**A removed database could not be installed again.** A removal keeps the data, and the installation
+always created a new database, which all three programs refuse to do over an old one. `invoke` now has
+`unless`: the step is not run when the database is already there. Checked with MySQL 8.4.13, MariaDB
+11.4.14 and PostgreSQL 19.0: installed, filled, removed and installed again, with no data file changed
+by the installation and the old rows still there.
+
+**Two faults of the database pages**, found while the combined version was tried. They were sent to the
+newest PHP even when it had never been started: one that is running now comes first, then the default.
+After an update both MySQL versions have one port, and phpMyAdmin showed the wrong one: a port is
+listed once, under the version that is running.

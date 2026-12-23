@@ -362,6 +362,12 @@ public static class DeclarationValidator
                 RequireContainedExecutable(invoke.Executable, component, problems);
                 RequireKnownPlaceholders(invoke.Arguments, component, problems);
                 RequirePositiveTimeout(invoke.Timeout, component, problems);
+
+                if (invoke.Unless is { } unless)
+                {
+                    RequireKnownPlaceholders([unless], component, problems);
+                }
+
                 break;
 
             case DefineServiceStep service:

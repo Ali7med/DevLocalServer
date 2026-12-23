@@ -68,6 +68,7 @@ public static class StepResolver
         public const string Target = "target";
         public const string ValuePrefix = "values.";
         public const string Executable = "executable";
+        public const string Unless = "unless";
         public const string ServiceDisplayName = "service.displayName";
         public const string ServiceStartType = "service.startType";
         public const string ServiceAccount = "service.account";
@@ -431,19 +432,31 @@ public static class StepResolver
             return null;
         }
 
+        var parameters = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [Parameters.Root] = context.VersionedRoot,
+
+            // Combined here rather than by the executor: the declaration guarantees a
+            // relative path and the validator enforces it, so this is the last point
+            // at which both halves are known to be trustworthy together.
+            [Parameters.Executable] = System.IO.Path.Combine(context.VersionedRoot, step.Executable),
+        };
+
+        if (step.Unless is { } declared)
+        {
+            if (!TrySubstitute(declared, context, out var unless, problems))
+            {
+                return null;
+            }
+
+            parameters[Parameters.Unless] = unless;
+        }
+
         return new ResolvedStep
         {
             Kind = Kinds.Invoke,
             Label = Label(index, Kinds.Invoke),
-            Parameters = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                [Parameters.Root] = context.VersionedRoot,
-
-                // Combined here rather than by the executor: the declaration guarantees a
-                // relative path and the validator enforces it, so this is the last point
-                // at which both halves are known to be trustworthy together.
-                [Parameters.Executable] = System.IO.Path.Combine(context.VersionedRoot, step.Executable),
-            },
+            Parameters = parameters,
             Arguments = arguments,
             Timeout = step.Timeout,
         };

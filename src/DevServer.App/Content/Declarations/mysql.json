@@ -4,7 +4,7 @@
   "type": "DatabaseServer",
   "placement": "Managed",
   "descriptionCode": "PackageDescription_MySql",
-  "revision": "3",
+  "revision": "4",
 
   "versions": [
     {
@@ -62,7 +62,8 @@
         "kind": "invoke",
         "executable": "bin/mysqld.exe",
         "arguments": ["--defaults-file={root}/my.ini", "--initialize-insecure"],
-        "timeout": "00:05:00"
+        "timeout": "00:05:00",
+        "unless": "{dataDir}/mysql.ibd"
       },
       {
         "kind": "defineService",

@@ -410,6 +410,7 @@ public static class DeclarationParser
                     Executable = GetString(element, "executable") ?? string.Empty,
                     Arguments = ReadStrings(element, "arguments"),
                     Timeout = GetTimeSpan(element, "timeout") ?? TimeSpan.FromMinutes(5),
+                    Unless = GetString(element, "unless"),
                 };
 
             case "defineService":

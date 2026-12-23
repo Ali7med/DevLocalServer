@@ -4,7 +4,7 @@
   "type": "DatabaseServer",
   "placement": "Managed",
   "descriptionCode": "PackageDescription_PostgreSql",
-  "revision": "1",
+  "revision": "2",
   "versions": [
     {
       "version": "19.0",
@@ -98,7 +98,8 @@
           "--icu-locale=und",
           "--no-instructions"
         ],
-        "timeout": "00:05:00"
+        "timeout": "00:05:00",
+        "unless": "{dataDir}/{line}/PG_VERSION"
       },
       {
         "kind": "defineService",

@@ -168,6 +168,12 @@ public sealed record InvokeStep : DeclaredStep
 
     /// <summary>How long the step may take before it is reported and stopped.</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// A file or folder that says the work is done already, so that the step does nothing, or null.
+    /// For creating a database: a removal keeps the data, and the next installation has to use it.
+    /// </summary>
+    public string? Unless { get; init; }
 }
 
 /// <summary>Declares a controllable process: how to start it, and how to know it is ready.</summary>

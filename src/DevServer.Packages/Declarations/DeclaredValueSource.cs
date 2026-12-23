@@ -250,6 +250,7 @@ public sealed class DeclaredValueSource : IDeclaredValueSource
     {
         EnsureDirectoryStep directory => [directory.Path],
         RenderTemplateStep template => template.Values.Values.Append(template.Target),
+        InvokeStep { Unless: { } unless } invoke => [.. invoke.Arguments, invoke.Executable, unless],
         InvokeStep invoke => invoke.Arguments.Append(invoke.Executable),
         DefineServiceStep service => service.Arguments
             .Append(service.Executable)

@@ -3,7 +3,7 @@
   "name": "MariaDB",
   "type": "DatabaseServer",
   "descriptionCode": "PackageDescription_MariaDb",
-  "revision": "2",
+  "revision": "3",
 
   "versions": [
     {
@@ -63,7 +63,8 @@
         "kind": "invoke",
         "executable": "bin/mariadb-install-db.exe",
         "arguments": ["--datadir={dataDir}", "--port={port}"],
-        "timeout": "00:05:00"
+        "timeout": "00:05:00",
+        "unless": "{dataDir}/mysql"
       },
       {
         "kind": "defineService",
