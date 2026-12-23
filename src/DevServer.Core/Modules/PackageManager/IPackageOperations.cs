@@ -185,6 +185,9 @@ public sealed record PackageOperationRequest
     /// <summary>The declared operation to run: install, update, repair or remove.</summary>
     public required string Operation { get; init; }
 
+    /// <summary>What the user is asked to approve, when it is not the whole operation.</summary>
+    public string? ApprovedAs { get; init; }
+
     /// <summary>The version the operation concerns, when it concerns one.</summary>
     public string? Version { get; init; }
 

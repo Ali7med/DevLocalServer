@@ -136,6 +136,10 @@ internal sealed class FakePackageOperationPlanner : IPackageOperationPlanner
             });
     }
 
+    public IReadOnlyList<string> WritesSettings { get; init; } = [];
+
+    public IReadOnlyList<string> SettingsFiles(InstallationRecord record) => WritesSettings;
+
     public OperationResult<RepairRequest> PlanRepair(RepairPlanRequest request)
     {
         _repairs.Add(request);

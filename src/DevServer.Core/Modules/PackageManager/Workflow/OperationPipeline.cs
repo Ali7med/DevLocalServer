@@ -658,7 +658,7 @@ internal sealed class OperationPipeline
         return await _approval.RequestAsync(
             new ApprovalRequest
             {
-                OperationCode = "Package" + Capitalize(request.Operation),
+                OperationCode = "Package" + Capitalize(request.ApprovedAs ?? request.Operation),
                 Component = request.PackageId.Value,
                 Effects = effects,
             },

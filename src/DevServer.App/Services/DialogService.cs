@@ -89,6 +89,38 @@ internal sealed class DialogService : IDialogService
         }
     }
 
+    public bool FolderExists(string path) => Directory.Exists(path);
+
+    public bool OpenTextFile(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        // Notepad by name: a file such as .conf has no program of its own on most computers, and
+        // .php could be run by the one it has.
+        var editor = new ProcessStartInfo("notepad.exe") { UseShellExecute = false };
+        editor.ArgumentList.Add(Path.GetFullPath(path));
+        Process.Start(editor)?.Dispose();
+
+        return true;
+    }
+
+    public bool Copy(string text)
+    {
+        try
+        {
+            Clipboard.SetText(text);
+
+            return true;
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            return false;
+        }
+    }
+
     public bool OpenFolder(string path)
     {
         // Only a folder: the shell would run a file.

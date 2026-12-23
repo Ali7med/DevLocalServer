@@ -32,12 +32,35 @@ internal sealed class FakeDialogService : IDialogService
 
     public List<string> OpenedFolders { get; } = [];
 
-    public bool FolderExists { get; init; } = true;
+    public bool OpensFolders { get; init; } = true;
+
+    public List<string> OpenedFiles { get; } = [];
+
+    public List<string> Copied { get; } = [];
+
+    /// <summary>Every folder exists unless the test names it here.</summary>
+    public HashSet<string> MissingFolders { get; } = [];
+
+    public bool FolderExists(string path) => !MissingFolders.Contains(path);
+
+    bool IDialogService.OpenTextFile(string path)
+    {
+        OpenedFiles.Add(path);
+
+        return true;
+    }
+
+    bool IDialogService.Copy(string text)
+    {
+        Copied.Add(text);
+
+        return true;
+    }
 
     public bool OpenFolder(string path)
     {
         OpenedFolders.Add(path);
 
-        return FolderExists;
+        return OpensFolders;
     }
 }

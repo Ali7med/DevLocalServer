@@ -144,6 +144,10 @@ public static class StepResolver
     public static bool NeedsArtifact(StepKind kind) =>
         kind is StepKind.ExtractArchive or StepKind.RunInstaller or StepKind.PlaceArtifact;
 
+    /// <summary>The steps that carry a changed setting: the files rendered from it, and the service.</summary>
+    public static IReadOnlyList<DeclaredStep> SettingsOf(IReadOnlyList<DeclaredStep> steps) =>
+        [.. steps.Where(step => step.Kind is StepKind.EnsureDirectory or StepKind.RenderTemplate or StepKind.DefineService)];
+
     /// <summary>
     /// Resolves every step of one operation, or reports why it could not.
     /// </summary>

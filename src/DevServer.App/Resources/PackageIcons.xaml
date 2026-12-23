@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:pres="clr-namespace:DevServer.App.Presentation">
 
     <!--
         The mark drawn beside each Package in the catalog.
@@ -181,6 +182,51 @@
             <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="nginx">
                 <Setter Property="Data" Value="{StaticResource PackageIcon.Nginx}"/>
                 <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!--
+        The status chip's two coloured states.
+
+        A style of its own rather than triggers written at each use, because the chip
+        appears in the list and again in the detail and the two must be the same object
+        to the eye. Neutral is the default and stays neutral: "not installed" is an
+        ordinary state of a Package (`03`), not a fault, and colouring it would make a
+        fresh catalog look like a screen full of errors.
+    -->
+    <Style x:Key="PackageChip" TargetType="Border" BasedOn="{StaticResource StatusChip}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding InstallState, Mode=OneWay}"
+                         Value="{x:Static pres:PackageInstallState.Installed}">
+                <Setter Property="Background" Value="{DynamicResource SuccessMutedBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding InstallState, Mode=OneWay}"
+                         Value="{x:Static pres:PackageInstallState.Elsewhere}">
+                <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding InstallState, Mode=OneWay}"
+                         Value="{x:Static pres:PackageInstallState.UpdateAvailable}">
+                <Setter Property="Background" Value="{DynamicResource WarningMutedBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="PackageChipText" TargetType="TextBlock" BasedOn="{StaticResource StatusChipText}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding InstallState, Mode=OneWay}"
+                         Value="{x:Static pres:PackageInstallState.Installed}">
+                <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding InstallState, Mode=OneWay}"
+                         Value="{x:Static pres:PackageInstallState.Elsewhere}">
+                <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding InstallState, Mode=OneWay}"
+                         Value="{x:Static pres:PackageInstallState.UpdateAvailable}">
+                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
             </DataTrigger>
         </Style.Triggers>
     </Style>

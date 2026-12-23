@@ -4123,6 +4123,29 @@ are installed side by side, and moving the data is the user's own export and imp
 
 **The vendor's archive holds pgAdmin**, 850 MB beside a 170 MB server. It is not extracted.
 
+## CR-59 — The details of a Package, and settings that take effect
+
+Built 2026-12-23, on the owner's instruction.
+
+**Saving a setting used to change nothing.** The screen wrote this application's own copy, and the
+server went on with its old port until somebody pressed Repair. Saving now runs the declared repair
+without the steps that carry the program (`SettingsOnly`): the settings files are written, the service
+is registered again, and it is restarted if it was running. It is still asked for, and protected by a
+restore point. Nothing is downloaded, so it also works for a version nobody offers any more.
+
+**One place for each fact.** The two editors of the same values became one. A key that no declaration
+names had no effect, so a new one can no longer be added. What needs more than the declared settings
+is in the settings file, which is offered only when it has a part DevServer never overwrites (its
+own line marks it). That part of MySQL's and MariaDB's file now starts in the server's own section.
+
+**What is known about a value is checked beside it**: a port's range, a folder that exists, the form of
+an address. A port somebody else has is a warning, because two web servers may share one and take
+turns. A runtime is chosen from what is installed, on the port it really has. A folder that is gone
+never stops a removal.
+
+**The order is that of use**: what it is and its main action, what is happening, addresses and folders,
+settings, versions, then the terminal, repair and removal.
+
 ## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
 
 > **Reopened by the owner 2026-12-22: Apache installs, from Apache Lounge.** The digest is the
@@ -4604,6 +4627,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-57** | **A Project is given its Environment from what is installed.** **ANSWERED by the owner 2026-12-23 and built** | No — answered | — |
 | **CR-58** | **A terminal with the Project's own tools.** **BUILT 2026-12-23** on the owner's instruction | No | — |
 | **CR-60** | **The runtime version is chosen on the Project.** **BUILT 2026-12-23** | No | — |
+| **CR-59** | **The details of a Package, and settings that take effect.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-27** | **Whether the Local Cache Repository's directory is relocatable by the user.** CR-6 defines the Local Cache Repository as "the application's own download directory" — singular, and the application's — while the Repository Definitions format carries a per-repository `directory` that a user edits by hand, and `06` puts repository storage implementation out of scope. The two cannot both be taken at face value. If the directory is configurable then "the cache" is not one place: several `LocalCache` definitions may each name a different one, and nothing in the approved documents says which of them a *download* is written into — which the single `IArtifactCache` registration and §12.6's "one type decides the layout" both assume has an answer. If it is not configurable, the field exists only to state where artifacts are kept, and any other value is a configuration error. **Version 1 takes the second reading and reports the first**: a `LocalCache` definition naming any other folder is refused with `repository_definitions.cache_directory_unsupported`, because the previous behaviour — accepting the value and never reading it — was a setting the application honoured silently in the negative (§17.4 rule 1, Rule 12). What is needed is the product decision: may a user relocate the cache, and if so, which of several named directories receives a download. Not blocking: the reporting behaviour is complete and the default configuration is unaffected. | No | new |
 
 ---

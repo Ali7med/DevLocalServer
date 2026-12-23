@@ -112,6 +112,9 @@ public sealed record StepPlan
     /// </remarks>
     public required string Operation { get; init; }
 
+    /// <summary>Only the steps that write settings, out of those the operation declares (CR-59).</summary>
+    public bool SettingsOnly { get; init; }
+
     /// <summary>The revision of the declaration this plan was projected from.</summary>
     public required string DeclarationRevision { get; init; }
 

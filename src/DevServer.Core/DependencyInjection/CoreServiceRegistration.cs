@@ -148,6 +148,9 @@ public static class CoreServiceRegistration
         services.TryAddSingleton<IWebToolSites, WebToolSites>();
         services.TryAddSingleton<IWebTools, WebTools>();
 
+        // CR-59. Where an installed runtime answers, for the Package that hands it work.
+        services.TryAddSingleton<IRuntimeAddresses, RuntimeAddresses>();
+
         return services;
     }
 }

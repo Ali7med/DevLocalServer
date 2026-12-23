@@ -104,6 +104,7 @@ public static class InfrastructureServiceRegistration
         // installation record; these are the values a developer opens and edits, and `10`
         // forbids human-editable configuration in SQLite.
         services.TryAddSingleton<IPackageConfigurationStore, JsonPackageConfigurationStore>();
+        services.TryAddSingleton<IUserSettingsFiles, UserSettingsFiles>();
 
         // CR-53. Writes the Projects' sites into a web server's settings.
         services.TryAddSingleton<ISitePublisher, SitePublisher>();

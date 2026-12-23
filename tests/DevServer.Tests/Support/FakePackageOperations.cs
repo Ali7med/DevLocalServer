@@ -127,6 +127,9 @@ internal sealed class FakePackageOperations : IPackageOperations
     public IReadOnlyDictionary<PackageId, OperationResult<DependencyReport>> OwnDependencies
         { get; init; } = new Dictionary<PackageId, OperationResult<DependencyReport>>();
 
+    /// <summary>What else a repair does, such as stopping the service it is about.</summary>
+    public Action? OnRepair { get; set; }
+
     /// <summary>When set, the repair reports this problem instead of succeeding.</summary>
     public Problem? Fails { get; init; }
 
@@ -140,6 +143,7 @@ internal sealed class FakePackageOperations : IPackageOperations
         ArgumentNullException.ThrowIfNull(request);
 
         _repairs.Add(request);
+        OnRepair?.Invoke();
 
         var record = request.InstallationRecord;
 

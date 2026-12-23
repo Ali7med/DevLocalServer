@@ -117,6 +117,9 @@ public interface IPackageOperationPlanner
     /// </remarks>
     OperationResult<RepairRequest> PlanRepair(RepairPlanRequest request);
 
+    /// <summary>The settings files this installation's declaration writes. Empty when it writes none.</summary>
+    IReadOnlyList<string> SettingsFiles(InstallationRecord record);
+
     /// <summary>Composes the request that removes one installed version.</summary>
     /// <remarks>
     /// A Package that declares no removal is planned with no steps, and that is the normal
@@ -279,6 +282,12 @@ public sealed record RepairPlanRequest
 
     /// <summary>The rendered configuration to capture before the repair alters it.</summary>
     public IReadOnlyList<string> ConfigurationFiles { get; init; } = [];
+
+    /// <summary>
+    /// Only what depends on <see cref="SuppliedValues"/>: the settings files and the service. The
+    /// program itself is left alone, so nothing is retrieved (CR-59).
+    /// </summary>
+    public bool SettingsOnly { get; init; }
 }
 
 /// <summary>What a caller must decide before a removal can be planned.</summary>

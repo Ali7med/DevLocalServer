@@ -50,6 +50,11 @@ public sealed partial class PackageListItem : ObservableObject
 
     public bool HasProgress => Progress is not null;
 
+    public PackageType Type { get; }
+
+    /// <summary>Whether <see cref="StateText"/> says something the chip does not.</summary>
+    public bool HasStateNote { get; }
+
     /// <summary>Builds one row from the four answers that describe a Package.</summary>
     /// <param name="found">The catalog listing entry: identity, name, kind, description.</param>
     /// <param name="status">What is installed and which version resolves.</param>
@@ -70,7 +75,11 @@ public sealed partial class PackageListItem : ObservableObject
         IconKey = found.PackageId.Value;
         Name = found.Name;
         Description = PackageText.Description(found.DescriptionCode);
+        Type = found.Type;
         TypeText = PackageText.Type(found.Type);
+
+        // Said only when it is news: the chip already says installed or not.
+        HasStateNote = status.State is not (PackageState.Available or PackageState.Installed or PackageState.Ready);
 
         stateText = PackageText.State(status.State);
         InstalledVersions = status.InstalledVersions;

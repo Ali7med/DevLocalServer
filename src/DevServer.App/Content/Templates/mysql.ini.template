@@ -30,6 +30,9 @@ max_connections = 50
 port = {port}
 default-character-set = utf8mb4
 
+# What follows belongs to the server, unless it starts another section.
+[mysqld]
+
 # ==== YOUR SETTINGS: DevServer keeps everything below this line ====
-# Start with the section a setting belongs to, for example [mysqld] and then max_connections = 200.
+# One setting of the server per line, for example max_connections = 200.
 # Restart the database after a change. If it will not start, remove what you last added here.

@@ -9,6 +9,7 @@ using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.PackageManager;
 using DevServer.Core.Modules.RepositoryManager;
+using DevServer.Core.Modules.ServiceManager;
 using DevServer.Core.Modules.VersionManager;
 using DevServer.Core.Results;
 using Microsoft.Extensions.Logging;
@@ -130,6 +131,9 @@ public sealed partial class PackagesViewModel : ObservableObject
     private readonly INavigationService _navigation;
     private readonly IWebTools _tools;
     private readonly IDialogService _dialogs;
+    private readonly IServiceOperations _services;
+    private readonly IRuntimeAddresses _runtimes;
+    private readonly IUserSettingsFiles _settingsFiles;
     private readonly ILogger<PackagesViewModel> _log;
 
     /// <summary>
@@ -157,7 +161,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(DiscoverCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
     [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
-    [NotifyCanExecuteChangedFor(nameof(SavePackageConfigurationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveSettingsCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenPageCommand))]
     private bool isLoading;
 
@@ -180,7 +184,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
     [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelOperationCommand))]
-    [NotifyCanExecuteChangedFor(nameof(SavePackageConfigurationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveSettingsCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenPageCommand))]
     private bool isBusy;
 
@@ -240,6 +244,9 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasSelection))]
     [NotifyPropertyChangedFor(nameof(ShowInstall))]
     [NotifyPropertyChangedFor(nameof(ShowUpdate))]
+    [NotifyPropertyChangedFor(nameof(UpdateButtonText))]
+    [NotifyPropertyChangedFor(nameof(HasSeveralInstalled))]
+    [NotifyPropertyChangedFor(nameof(OffersDiscovery))]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand))]
     [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
     [NotifyCanExecuteChangedFor(nameof(DiscoverCommand))]
@@ -273,25 +280,16 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasInstalledSelection))]
     [NotifyPropertyChangedFor(nameof(SelectedIsDefault))]
     [NotifyPropertyChangedFor(nameof(ShowInstalledActions))]
+    [NotifyPropertyChangedFor(nameof(ShowTerminal))]
+    [NotifyPropertyChangedFor(nameof(HasChanges))]
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
     [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
     [NotifyCanExecuteChangedFor(nameof(MakeDefaultCommand))]
-    [NotifyCanExecuteChangedFor(nameof(SavePackageConfigurationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveSettingsCommand))]
     private string? selectedInstalledVersion;
 
-    /// <summary>The selected installed version's own configuration values (T-306; CR-5).</summary>
-    public ObservableCollection<ConfigurationValueItem> PackageConfigurationValues { get; } = [];
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AddPackageConfigurationValueCommand))]
-    private string newPackageConfigKey = string.Empty;
-
-    [ObservableProperty]
-    private string newPackageConfigValue = string.Empty;
-
     /// <summary>
-    /// The record last read, kept only for its <c>DeclarationRevision</c> — the one field
-    /// a write needs that the edited values do not carry.
+    /// What the installation was last read as using: the other half of deciding what changed.
     /// </summary>
     private PackageConfiguration? _loadedPackageConfiguration;
 
@@ -301,6 +299,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// What the last configuration read or write reported, if anything went wrong.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPackageConfigurationMessage))]
     private string packageConfigurationMessage = string.Empty;
 
     /// <summary>
@@ -406,6 +405,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// <summary>"Open" and its name, for a Package that is a page and is installed. Empty for any other.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPage))]
+    [NotifyPropertyChangedFor(nameof(ShowTerminal))]
     [NotifyCanExecuteChangedFor(nameof(OpenPageCommand))]
     private string openPageText = string.Empty;
 
@@ -417,13 +417,6 @@ public sealed partial class PackagesViewModel : ObservableObject
     private string pageAddress = string.Empty;
 
     public bool HasPageAddress => PageAddress.Length > 0;
-
-    /// <summary>The folder the selected web server publishes. Empty for any other Package.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasRootFolder))]
-    private string rootFolder = string.Empty;
-
-    public bool HasRootFolder => RootFolder.Length > 0;
 
     /// <summary>
     /// What the last operation came to. Null when none has run, or when one was stopped.
@@ -466,6 +459,9 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// </param>
     /// <param name="tools">Which Packages are pages, and what opens them.</param>
     /// <param name="dialogs">Opens a page in the browser, and a folder in File Explorer.</param>
+    /// <param name="services">Restarts a server its new settings have to reach.</param>
+    /// <param name="runtimes">Where the installed runtimes answer, to choose one instead of typing it.</param>
+    /// <param name="settingsFiles">Which settings files the user may write in.</param>
     /// <param name="log">
     /// Where a defect goes. The user is told that something could not be done; what actually
     /// happened is written here, which is the split `11` requires and the reason nothing on
@@ -487,6 +483,9 @@ public sealed partial class PackagesViewModel : ObservableObject
         INavigationService navigation,
         IWebTools tools,
         IDialogService dialogs,
+        IServiceOperations services,
+        IRuntimeAddresses runtimes,
+        IUserSettingsFiles settingsFiles,
         ILogger<PackagesViewModel> log)
     {
         _userPath = userPath;
@@ -494,6 +493,9 @@ public sealed partial class PackagesViewModel : ObservableObject
         _navigation = navigation;
         _tools = tools;
         _dialogs = dialogs;
+        _services = services;
+        _runtimes = runtimes;
+        _settingsFiles = settingsFiles;
         _repositories = repositories;
         _packages = packages;
         _planner = planner;
@@ -1215,6 +1217,8 @@ public sealed partial class PackagesViewModel : ObservableObject
     private void CancelOperation()
     {
         OpenPageCancelCommand.Execute(null);
+        OpenPlaceCancelCommand.Execute(null);
+        SaveSettingsCancelCommand.Execute(null);
         DiscoverCancelCommand.Execute(null);
         InstallCancelCommand.Execute(null);
         UpdateCancelCommand.Execute(null);
@@ -1232,7 +1236,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// above the one that is disabled.
     /// </remarks>
     private bool CanInstall =>
-        IsIdle && SelectedPackage is not null && SelectedVersion is not null && AreValuesSupplied;
+        IsIdle && SelectedPackage is not null && SelectedVersion is not null && AreValuesSupplied && AreValuesUsable;
 
     /// <summary>
     /// Whether an update can be attempted: something of this Package is installed, and
@@ -1420,6 +1424,7 @@ public sealed partial class PackagesViewModel : ObservableObject
             if (ReferenceEquals(row, SelectedPackage))
             {
                 PageAddress = address?.ToString() ?? string.Empty;
+                ShowPlaces();
             }
         }
         catch (Exception ex)
@@ -1428,13 +1433,6 @@ public sealed partial class PackagesViewModel : ObservableObject
             _log.LogWarning(ex, "The address of {PackageId} could not be read", row.PackageId.Value);
         }
     }
-
-    /// <summary>Shows the web server's root folder in File Explorer.</summary>
-    [RelayCommand]
-    private void OpenRootFolder() =>
-        StatusMessage = _dialogs.OpenFolder(RootFolder)
-            ? string.Empty
-            : Strings.Format(nameof(Strings.Common_FolderMissing), RootFolder);
 
     /// <summary>
     /// Finds the record of one installed version, or reports that it is not installed.
@@ -1786,6 +1784,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     partial void OnSelectedPackageChanged(PackageListItem? value)
     {
         SelectedVersion = value?.Versions.FirstOrDefault();
+        ShowVersions = value is { HasInstalledVersions: false };
 
         // Cleared first, because a version that reads the same as the last one raises no
         // change — and what belongs to it has to be read again for this Package, and after
@@ -1899,6 +1898,8 @@ public sealed partial class PackagesViewModel : ObservableObject
                     {
                         Name = value.Name,
                         Label = PackageText.Value(value.Name),
+                        Hint = PackageText.ValueHint(value.Name),
+                        Kind = PackageText.ValueKind(value.Name),
 
                         // Has a suggestion behind it whether the declaration offered one or the
                         // dependency did — either way the field can be emptied and refilled
@@ -1912,6 +1913,7 @@ public sealed partial class PackagesViewModel : ObservableObject
                         Suggestion = suggestion,
                     };
 
+                    Check(field);
                     field.PropertyChanged += OnRequiredValueChanged;
                     RequiredValues.Add(field);
                 }
@@ -1920,6 +1922,11 @@ public sealed partial class PackagesViewModel : ObservableObject
 
         OnPropertyChanged(nameof(HasRequiredValues));
         RaiseValuesChanged();
+
+        if (packageId is { } chosen)
+        {
+            ShowingChoices = ShowChoicesAsync(chosen, [.. RequiredValues]);
+        }
     }
 
     /// <summary>
@@ -1936,7 +1943,18 @@ public sealed partial class PackagesViewModel : ObservableObject
 
     private void OnRequiredValueChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(PackageValue.IsSupplied), StringComparison.Ordinal))
+        if (sender is not PackageValue field)
+        {
+            return;
+        }
+
+        if (string.Equals(e.PropertyName, nameof(PackageValue.Text), StringComparison.Ordinal))
+        {
+            Check(field);
+            CheckingPort = WarnAboutPortAsync(field);
+        }
+
+        if (e.PropertyName is nameof(PackageValue.IsChanged) or nameof(PackageValue.Problem))
         {
             RaiseValuesChanged();
         }
@@ -1945,6 +1963,10 @@ public sealed partial class PackagesViewModel : ObservableObject
     private void RaiseValuesChanged()
     {
         OnPropertyChanged(nameof(AreValuesSupplied));
+        OnPropertyChanged(nameof(HasChanges));
+
+        SaveSettingsCommand.NotifyCanExecuteChanged();
+        UndoSettingsCommand.NotifyCanExecuteChanged();
 
         InstallCommand.NotifyCanExecuteChanged();
         UpdateCommand.NotifyCanExecuteChanged();
@@ -1970,10 +1992,10 @@ public sealed partial class PackagesViewModel : ObservableObject
         }
 
         var suggested = field.Text == field.Suggestion;
-        var installed = await PortsOfInstalledPackagesAsync(cancellationToken).ConfigureAwait(true);
+        var installed = await PortOwnersAsync(except: null, cancellationToken).ConfigureAwait(true);
 
         while (port < 65535 &&
-            (installed.Contains(port) || (suggested && await _ports.IsInUseAsync(port, cancellationToken).ConfigureAwait(true))))
+            (installed.ContainsKey(port) || (suggested && await _ports.IsInUseAsync(port, cancellationToken).ConfigureAwait(true))))
         {
             // Below 1024 every number belongs to some other service, so 81 is not the next best to 80.
             port = port < 1024 ? 8080 : port + 1;
@@ -1982,14 +2004,20 @@ public sealed partial class PackagesViewModel : ObservableObject
         field.Text = port.ToString(CultureInfo.InvariantCulture);
     }
 
-    private async Task<HashSet<int>> PortsOfInstalledPackagesAsync(CancellationToken cancellationToken)
+    /// <summary>The port of every installed version, and whose it is.</summary>
+    private async Task<Dictionary<int, string>> PortOwnersAsync(InstallationRecord? except, CancellationToken cancellationToken)
     {
-        var ports = new HashSet<int>();
+        var ports = new Dictionary<int, string>();
 
         foreach (var row in Packages.Where(row => row.HasInstalledVersions).ToArray())
         {
             foreach (var record in await _versions.InstalledAsync(row.PackageId, cancellationToken).ConfigureAwait(true))
             {
+                if (record.PackageId == except?.PackageId && record.Version == except.Version)
+                {
+                    continue;
+                }
+
                 var read = await _configuration
                     .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
                     .ConfigureAwait(true);
@@ -1997,7 +2025,7 @@ public sealed partial class PackagesViewModel : ObservableObject
                 if (int.TryParse(
                     read.Value?.Values.GetValueOrDefault(PortName), NumberStyles.Integer, CultureInfo.InvariantCulture, out var port))
                 {
-                    ports.Add(port);
+                    ports.TryAdd(port, $"{row.Name} {record.Version}");
                 }
             }
         }
@@ -2064,12 +2092,10 @@ public sealed partial class PackagesViewModel : ObservableObject
     partial void OnSelectedInstalledVersionChanged(string? value)
     {
         InstallPath = string.Empty;
-        RootFolder = string.Empty;
+        _record = null;
+        Places.Clear();
         ShadowNotice = string.Empty;
 
-        PackageConfigurationValues.Clear();
-        NewPackageConfigKey = string.Empty;
-        NewPackageConfigValue = string.Empty;
         PackageConfigurationMessage = string.Empty;
         _loadedPackageConfiguration = null;
 
@@ -2087,7 +2113,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         // read-only convenience and no operation depends on it having arrived.
         _ = ReportInstallPathAsync(package.PackageId, value);
         _ = RefreshDefaultVersionAsync(package.PackageId);
-        _ = LoadPackageConfigurationAsync(package.PackageId, value);
+        ShowingDetails = LoadPackageConfigurationAsync(package.PackageId, value);
     }
 
     /// <summary>Reads the selected installed version's configuration (T-306; CR-5).</summary>
@@ -2101,6 +2127,8 @@ public sealed partial class PackagesViewModel : ObservableObject
         {
             return;
         }
+
+        _record = record;
 
         var read = await _configuration
             .ReadAsync(packageId, version, record.InstallRoot, CancellationToken.None)
@@ -2120,21 +2148,14 @@ public sealed partial class PackagesViewModel : ObservableObject
                 ? ProblemText.Describe(read.Problems[0])
                 : Strings.Packages_Configuration_ReadFailed;
 
+            ShowPlaces();
+
             return;
         }
 
         _loadedPackageConfiguration = configuration;
-        RootFolder = configuration.Values.GetValueOrDefault(RootFolderName) ?? string.Empty;
         ShowInstalledValues(configuration);
-
-        foreach (var (key, value2) in configuration.Values.OrderBy(kv => kv.Key, StringComparer.Ordinal))
-        {
-            PackageConfigurationValues.Add(new ConfigurationValueItem(key, value2));
-        }
-
-        // The collection carries no change notification a command can subscribe to, so its
-        // own command is told explicitly here and after every Add/Remove below.
-        AddPackageConfigurationValueCommand.NotifyCanExecuteChanged();
+        ShowPlaces();
     }
 
     /// <summary>Fills the fields with what the installed version is using.</summary>
@@ -2148,83 +2169,9 @@ public sealed partial class PackagesViewModel : ObservableObject
         {
             if (configuration.Values.TryGetValue(field.Name, out var value) && !string.IsNullOrWhiteSpace(value))
             {
+                field.Applied = value;
                 field.Text = value;
             }
-        }
-    }
-
-    private bool CanAddPackageConfigurationValue =>
-        !string.IsNullOrWhiteSpace(NewPackageConfigKey)
-        && PackageConfigurationValues.All(v => v.Key != NewPackageConfigKey);
-
-    [RelayCommand(CanExecute = nameof(CanAddPackageConfigurationValue))]
-    private void AddPackageConfigurationValue()
-    {
-        PackageConfigurationValues.Add(new ConfigurationValueItem(NewPackageConfigKey, NewPackageConfigValue));
-        NewPackageConfigKey = string.Empty;
-        NewPackageConfigValue = string.Empty;
-        AddPackageConfigurationValueCommand.NotifyCanExecuteChanged();
-    }
-
-    [RelayCommand]
-    private void RemovePackageConfigurationValue(ConfigurationValueItem? item)
-    {
-        if (item is not null)
-        {
-            PackageConfigurationValues.Remove(item);
-            AddPackageConfigurationValueCommand.NotifyCanExecuteChanged();
-        }
-    }
-
-    /// <summary>Writes the selected installed version's configuration back (T-306; CR-5).</summary>
-    /// <remarks>
-    /// Outside the Rule 6 pipeline, like <see cref="MakeDefaultAsync"/>: this changes one
-    /// file already inside the versioned root and neither installs nor retrieves anything,
-    /// so a restore point buys nothing a rewrite of the same file does not already give it.
-    /// The <c>DeclarationRevision</c> travels from the read that started this edit, never
-    /// invented here — a write that changed it would tell a later reader the declaration had
-    /// moved on when only the values had.
-    /// </remarks>
-    private bool CanSavePackageConfiguration => IsIdle && HasInstalledSelection;
-
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanSavePackageConfiguration))]
-    private async Task SavePackageConfigurationAsync(CancellationToken cancellationToken)
-    {
-        if (SelectedPackage is not { } package
-            || SelectedInstalledVersion is not { } version
-            || _loadedPackageConfiguration is not { } current)
-        {
-            return;
-        }
-
-        var found = await FindInstallationAsync(package.PackageId, version, cancellationToken)
-            .ConfigureAwait(true);
-
-        if (found.Value is not { } record)
-        {
-            PackageConfigurationMessage = Strings.Packages_Configuration_SaveFailed;
-            return;
-        }
-
-        var updated = current with
-        {
-            Values = PackageConfigurationValues.ToDictionary(v => v.Key, v => v.Value, StringComparer.Ordinal),
-        };
-
-        var written = await _configuration.WriteAsync(updated, record.InstallRoot, cancellationToken)
-            .ConfigureAwait(true);
-
-        if (written.IsSuccess)
-        {
-            _loadedPackageConfiguration = updated;
-            ShowInstalledValues(updated);
-            PackageConfigurationMessage = string.Empty;
-        }
-        else
-        {
-            PackageConfigurationMessage = written.Problems.Count > 0
-                ? ProblemText.Describe(written.Problems[0])
-                : Strings.Packages_Configuration_SaveFailed;
         }
     }
 

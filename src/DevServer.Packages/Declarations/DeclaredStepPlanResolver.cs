@@ -104,7 +104,7 @@ public sealed class DeclaredStepPlanResolver : IStepPlanResolver
         };
 
         return StepResolver.Resolve(
-            steps,
+            plan.SettingsOnly ? StepResolver.SettingsOf(steps) : steps,
             new StepResolutionContext
             {
                 VersionedRoot = request.VersionedRoot,

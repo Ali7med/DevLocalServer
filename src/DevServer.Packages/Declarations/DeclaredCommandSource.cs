@@ -28,6 +28,12 @@ public sealed class DeclaredCommandSource : IDeclaredCommandSource
             return null;
         }
 
+        // A page is opened in a browser: there is nothing in its folder to type (CR-56).
+        if (declaration.Tool is not null)
+        {
+            return null;
+        }
+
         var folder = Path.GetDirectoryName(declaration.Discovery.VersionProbe?.Executable);
 
         return string.IsNullOrEmpty(folder) ? record.InstallRoot : Path.Combine(record.InstallRoot, folder);

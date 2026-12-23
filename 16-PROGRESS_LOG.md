@@ -4320,3 +4320,17 @@ on PHP 8.6.1.
 
 **An old test that failed once** (`HealthChanged_is_raised_with_the_new_snapshot_when_the_signal_changes`)
 looked for the event a moment before it was raised. The test waits for it now.
+
+---
+
+# 2026-12-23 — the details of a package
+
+**Decision:** CR-59 · **Suite:** 1865/1865, 0 warnings
+
+**Checked on running servers:** nginx 1.31.11 and Apache 2.4.72 were given another port, another root
+folder and another PHP, and MySQL 8.4.13, MariaDB 11.4.14 and PostgreSQL 19.0 another port. Each
+answered on the new port in one to three and a half seconds, the old port was silent, and a line of the
+user's own in the settings file still counted.
+
+**Found on the way:** a line added at the end of MySQL's or MariaDB's settings file fell into the
+section for clients, where the server ignores it and MariaDB's own client refuses to start.

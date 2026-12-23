@@ -3,7 +3,7 @@
   "name": "MariaDB",
   "type": "DatabaseServer",
   "descriptionCode": "PackageDescription_MariaDb",
-  "revision": "1",
+  "revision": "2",
 
   "versions": [
     {

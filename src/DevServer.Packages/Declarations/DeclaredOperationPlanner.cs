@@ -190,6 +190,11 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
                 ProblemCodes.PlanOperationNotDeclared, record.PackageId.Value, OperationName.Repair);
         }
 
+        if (request.SettingsOnly)
+        {
+            declared = [.. StepResolver.SettingsOf(declared)];
+        }
+
         // CR-28. This used to resolve here, with no artifact, and therefore refused every
         // declaration whose repair acts on one — which is all three of the shipped ones —
         // before approval and before a restore point, for a reason no user could act on.
@@ -243,6 +248,7 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
         {
             PackageId = declaration.Id,
             Operation = OperationName.Repair,
+            SettingsOnly = request.SettingsOnly,
             DeclarationRevision = declaration.Revision,
             Steps = Project(declared),
 
@@ -266,6 +272,16 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
             // the declaration's defaults with the caller's answers on top.
             ConfigurationValues = supplied.Configuration,
         });
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> SettingsFiles(InstallationRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+
+        return Find(record.PackageId).Value is { } declaration
+            ? ConfigurationFilesOf(declaration, record, EmptyValues, [])
+            : [];
     }
 
     /// <inheritdoc />

@@ -205,6 +205,21 @@ public sealed class WebToolsTests
     }
 
     [Fact]
+    public async Task The_runtimes_a_package_accepts_are_offered_on_the_ports_they_really_have()
+    {
+        await InstallAsync("runtime", "8.4", "9001");
+        await InstallAsync("runtime", "8.5.9", "9107");
+        await InstallAsync("runtime", "9.0", "9003");
+
+        var offered = await new RuntimeAddresses(
+            _dependencies, Versions(), _configuration, new PortIsTheEndpoint(), new FakePackageIndexSource()).ForAsync(Id("page"));
+
+        Assert.Equal(
+            [new RuntimeAddress("runtime 8.5.9", "127.0.0.1:9107"), new RuntimeAddress("runtime 8.4", "127.0.0.1:9001")],
+            offered);
+    }
+
+    [Fact]
     public async Task Only_an_installed_page_is_offered_and_only_for_a_database_it_knows()
     {
         Assert.Empty(await Tools().ForAsync(Id("store")));

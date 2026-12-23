@@ -410,6 +410,7 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-57** | **A Project is given its Environment** | Wave 5a | ✅ **Answered by the owner 2026-12-23 and built.** See `14` CR-57 |
 | **CR-58** | **A terminal with the Project's own tools** | Wave 5a | ✅ **Built 2026-12-23.** See `14` CR-58 |
 | **CR-60** | **The runtime version is chosen on the Project** | Wave 5a | ✅ **Built 2026-12-23.** See `14` CR-60 |
+| **CR-59** | **The details of a Package, and settings that take effect** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-59 |
 | CR-10 | Invalid declaration policy at startup | Wave 2 | ⬜ Not blocking |
 | CR-19 | Data-access approach | Wave 2 | ⬜ Not blocking |
 | **CR-27** | **Is the Local Cache Repository's folder relocatable by the user?** | Wave 2 | ⬜ **Not blocking — raised 2026-08-01 while fixing the cache directory.** CR-6 defines the cache as "the application's own download directory", singular; the definitions file carries a per-repository `directory` a user edits. Version 1 takes CR-6 at its word and **reports** the other reading: a `LocalCache` naming any other folder is refused rather than accepted and ignored. The open question is whether relocation is permitted, and which of several named directories a download goes into. Default configuration unaffected |

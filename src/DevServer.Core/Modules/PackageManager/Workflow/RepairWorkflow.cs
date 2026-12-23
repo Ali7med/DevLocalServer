@@ -51,6 +51,9 @@ internal sealed class RepairWorkflow
     /// </summary>
     private const string OperationName = "repair";
 
+    /// <summary>What applying settings is called when the user is asked.</summary>
+    private const string SettingsName = "configure";
+
     private readonly OperationPipeline _pipeline;
 
     /// <summary>
@@ -118,6 +121,7 @@ internal sealed class RepairWorkflow
             {
                 PackageId = record.PackageId,
                 Operation = OperationName,
+                ApprovedAs = request.Plan is { SettingsOnly: true } ? SettingsName : null,
 
                 // The installed version, never a version chosen now. What is being repaired
                 // is what is on this machine (`14` §10.4).

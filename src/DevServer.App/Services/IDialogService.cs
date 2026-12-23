@@ -47,4 +47,12 @@ public interface IDialogService
 
     /// <summary>Shows a folder in File Explorer. False when there is no such folder.</summary>
     bool OpenFolder(string path);
+
+    bool FolderExists(string path);
+
+    /// <summary>Opens a settings file in a text editor. False when there is no such file.</summary>
+    bool OpenTextFile(string path);
+
+    /// <summary>Puts text on the clipboard. False when another program is holding it.</summary>
+    bool Copy(string text);
 }

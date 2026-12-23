@@ -1,5 +1,6 @@
 using System.Globalization;
 using DevServer.App.Resources;
+using DevServer.App.ViewModels;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.PackageManager;
@@ -136,7 +137,21 @@ internal static class PackageText
     /// which is what it is.
     /// </para>
     /// </remarks>
-    public static string Value(string name)
+    public static string Value(string name) => ValueText(name, string.Empty) ?? name;
+
+    /// <summary>What the value is for, in a sentence. Empty for one nobody has described.</summary>
+    public static string ValueHint(string name) => ValueText(name, "_Hint") ?? string.Empty;
+
+    /// <summary>What can be checked about it, and which buttons belong beside it.</summary>
+    public static PackageValueKind ValueKind(string name) => name switch
+    {
+        "port" => PackageValueKind.Port,
+        "documentRoot" => PackageValueKind.Folder,
+        "runtimeAddress" => PackageValueKind.Address,
+        _ => PackageValueKind.Text,
+    };
+
+    private static string? ValueText(string name, string suffix)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -145,10 +160,10 @@ internal static class PackageText
 
         // PascalCase, matching the convention ProblemText already uses to turn a stable
         // code into a resource key — one rule for every code-to-key mapping in this layer.
-        var key = "Packages_Value_" + char.ToUpper(name[0], CultureInfo.InvariantCulture) + name[1..];
+        var key = "Packages_Value_" + char.ToUpper(name[0], CultureInfo.InvariantCulture) + name[1..] + suffix;
         var text = Strings.Get(key);
 
-        return string.Equals(text, key, StringComparison.Ordinal) ? name : text;
+        return string.Equals(text, key, StringComparison.Ordinal) ? null : text;
     }
 
     /// <summary>

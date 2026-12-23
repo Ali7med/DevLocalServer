@@ -636,6 +636,42 @@ public sealed class OperationPlanningTests
 
     // ---- operations against an installation that already exists ----
 
+    [Theory]
+    [InlineData("nginx")]
+    [InlineData("apache")]
+    [InlineData("php")]
+    [InlineData("mysql")]
+    [InlineData("mariadb")]
+    [InlineData("postgresql")]
+    public void Applying_settings_writes_them_and_needs_nothing_downloaded(string package)
+    {
+        using var temporary = new TemporaryDirectory();
+        var (planner, resolver, catalog) = Shipped();
+
+        // A version no longer offered by anyone can still be given another port.
+        var record = Record(Id(package), "0.0.1", temporary);
+
+        var request = planner.PlanRepair(new RepairPlanRequest
+        {
+            InstallationRecord = record,
+            SuppliedValues = Supplied,
+            SettingsOnly = true,
+        }).Value;
+
+        Assert.NotNull(request);
+        Assert.Null(request.Artifact);
+
+        var resolved = resolver.Resolve(
+            request.Plan!, new StepResolutionRequest { VersionedRoot = record.InstallRoot, ArtifactPath = null });
+
+        Assert.True(resolved.IsSuccess);
+        Assert.Equal(request.Plan!.Steps.Select(step => step.Label), resolved.Value!.Select(step => step.Label));
+        Assert.Contains(resolved.Value!, step => step.Kind == "renderTemplate");
+        Assert.Contains(resolved.Value!, step => step.Kind == "defineService");
+        Assert.DoesNotContain(resolved.Value!, step => step.Kind is "extractArchive" or "runInstaller" or "placeArtifact" or "invoke");
+        Assert.NotEmpty(planner.SettingsFiles(record));
+    }
+
     [Fact]
     public void A_repair_that_needs_an_artifact_plans_a_retrieval_of_the_installed_version()
     {

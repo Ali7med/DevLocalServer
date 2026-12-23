@@ -2,6 +2,7 @@ using DevServer.App.Presentation;
 using DevServer.App.Resources;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Modules.PackageManager;
+using DevServer.Core.Modules.ServiceManager;
 using DevServer.Core.Results;
 
 namespace DevServer.App.ViewModels;
@@ -306,6 +307,28 @@ public sealed class PackageOperationOutcome
             PackageOperationGrade.Incomplete,
             Strings.Format("Packages_Outcome_Repaired_Unverified", report.Version),
             [Strings.Format("Packages_Outcome_StillMissing", Join(report.StillMissing))]);
+    }
+
+    /// <summary>What applying settings came to (CR-59).</summary>
+    /// <param name="restarted">The server after its restart, or null when it was not running.</param>
+    /// <param name="stillUsing">Installations that still use the address this one had.</param>
+    public static PackageOperationOutcome Configured(ServiceReport? restarted, IReadOnlyList<string> stillUsing)
+    {
+        ArgumentNullException.ThrowIfNull(stillUsing);
+
+        IReadOnlyList<string> notes = stillUsing.Count > 0
+            ? [Strings.Format("Packages_Outcome_Settings_StillUsing", Join(stillUsing))]
+            : [];
+
+        return restarted switch
+        {
+            null => new(PackageOperationGrade.Completed, Strings.Packages_Outcome_Settings_Saved, notes),
+            { IsRunning: true } => new(PackageOperationGrade.Completed, Strings.Packages_Outcome_Settings_Restarted, notes),
+            _ => new(
+                PackageOperationGrade.Incomplete,
+                Strings.Packages_Outcome_Settings_NotRestarted,
+                [.. Describe(restarted.Problems), .. notes]),
+        };
     }
 
     /// <summary>

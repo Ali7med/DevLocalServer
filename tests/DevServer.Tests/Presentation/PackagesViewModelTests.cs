@@ -4,6 +4,7 @@ using DevServer.App.ViewModels;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.PackageManager;
+using DevServer.Core.Modules.ServiceManager;
 using DevServer.Core.Modules.RepositoryManager;
 using DevServer.Core.Results;
 using DevServer.Tests.Support;
@@ -76,7 +77,9 @@ public sealed class PackagesViewModelTests
         FakeProviderReleases? releases = null,
         FakePortProbe? ports = null,
         FakeWebTools? tools = null,
-        FakeDialogService? dialogs = null) =>
+        FakeDialogService? dialogs = null,
+        FakeServiceOperations? services = null,
+        IReadOnlyList<RuntimeAddress>? runtimes = null) =>
         new(
             repositories ?? new FakeRepositoryOperations(),
             packages ?? new FakePackageOperations(),
@@ -93,6 +96,9 @@ public sealed class PackagesViewModelTests
             navigation ?? new FakeNavigationService(),
             tools ?? new FakeWebTools(),
             dialogs ?? new FakeDialogService(),
+            services ?? new FakeServiceOperations(),
+            new Runtimes(runtimes ?? []),
+            new EveryFileIsTheUsers(),
             NullLogger<PackagesViewModel>.Instance);
 
     /// <summary>
@@ -2013,37 +2019,6 @@ public sealed class PackagesViewModelTests
         Assert.False(screen.OpenPageCommand.CanExecute(null));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_web_server_shows_its_root_folder_and_opens_it(bool exists)
-    {
-        var (repositories, packages, versions) = Installed();
-        var dialogs = new FakeDialogService { FolderExists = exists };
-        var record = versions.Installed[Id("php")][0];
-        var configuration = new FakePackageConfigurationStore();
-
-        configuration.With(
-            new PackageConfiguration
-            {
-                PackageId = record.PackageId,
-                Version = record.Version,
-                DeclarationRevision = "1",
-                Values = new Dictionary<string, string> { ["documentRoot"] = @"D:\sites" },
-            },
-            record.InstallRoot);
-
-        var screen = Screen(repositories, packages, versions: versions, configuration: configuration, dialogs: dialogs);
-        await screen.LoadCommand.ExecuteAsync(null);
-
-        Assert.Equal(@"D:\sites", screen.RootFolder);
-
-        screen.OpenRootFolderCommand.Execute(null);
-
-        Assert.Equal([@"D:\sites"], dialogs.OpenedFolders);
-        Assert.Equal(exists, screen.StatusMessage.Length == 0);
-    }
-
     /// <summary>Package operations that remove successfully, over a given installed set.</summary>
     private static FakePackageOperations Removing(FakePackageOperations packages) => new()
     {
@@ -2480,9 +2455,7 @@ public sealed class PackagesViewModelTests
         // which is what carries the configuration load along with it.
         screen.SelectedPackage = Assert.Single(screen.Packages);
 
-        var entry = Assert.Single(screen.PackageConfigurationValues);
-        Assert.Equal("port", entry.Key);
-        Assert.Equal("9000", entry.Value);
+        Assert.Contains(screen.Places, place => place.Value == "127.0.0.1:9000");
     }
 
     [Theory]
@@ -2514,7 +2487,6 @@ public sealed class PackagesViewModelTests
         await screen.LoadCommand.ExecuteAsync(null);
 
         Assert.Equal("9191", Assert.Single(screen.RequiredValues).Text);
-        Assert.Equal("9191", Assert.Single(screen.PackageConfigurationValues).Value);
     }
 
     private static FakePackageConfigurationStore InstalledOnPort(
@@ -2541,76 +2513,191 @@ public sealed class PackagesViewModelTests
 
         screen.SelectedPackage = Assert.Single(screen.Packages);
 
-        Assert.Empty(screen.PackageConfigurationValues);
         Assert.NotEqual(string.Empty, screen.PackageConfigurationMessage);
+
+        // Where it is installed is still known, and still useful.
+        Assert.Equal("packages/php/8.3.14", Assert.Single(screen.Places).Value);
+    }
+
+    // ==========================================================================
+    // Changing a setting (CR-59)
+    // ==========================================================================
+
+    /// <summary>An installed Package on a port, with a field for it, whose service can be started.</summary>
+    private static (PackagesViewModel Screen, FakePackageOperationPlanner Planner, FakePackageOperations Packages,
+        FakeServiceOperations Services, FakeDialogService Dialogs) OnPort(
+        string port,
+        bool running = false,
+        FakePortProbe? ports = null,
+        FakePackageConfigurationStore? store = null,
+        Problem? startRefusal = null)
+    {
+        var (repositories, packages, versions) = Installed();
+        var planner = new FakePackageOperationPlanner { Requires = Suggesting("port", "8080"), WritesSettings = ["packages/php/8.3.14/php.ini"] };
+        var dialogs = new FakeDialogService();
+        var services = new FakeServiceOperations { Startable = true, StartRefusal = startRefusal }.Declaring(
+            versions.Installed[Id("php")][0], running ? ServiceRunState.Running : ServiceRunState.Stopped);
+
+        return (
+            Screen(repositories, packages, planner, versions, InstalledOnPort(port, store), ports: ports, dialogs: dialogs, services: services),
+            planner, packages, services, dialogs);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_saved_setting_is_applied_without_the_program_and_restarts_what_was_running(bool running)
+    {
+        var (screen, planner, packages, services, _) = OnPort("9090", running);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        Assert.False(screen.HasChanges);
+        Assert.False(screen.SaveSettingsCommand.CanExecute(null));
+
+        Assert.Single(screen.RequiredValues).Text = "9191";
+
+        Assert.True(screen.HasChanges);
+        await screen.SaveSettingsCommand.ExecuteAsync(null);
+
+        var plan = Assert.Single(planner.Repairs);
+        Assert.True(plan.SettingsOnly);
+        Assert.Equal("9191", plan.SuppliedValues["port"]);
+        Assert.Single(packages.Repairs);
+        Assert.Equal(running ? ["9191"] : [], services.Starts.Select(start => start.Subject.ConfigurationValues["port"]));
+        Assert.True(screen.Outcome!.IsCompleted);
     }
 
     [Fact]
-    public async Task Adding_and_saving_a_configuration_value_writes_it_back()
+    public async Task A_server_that_does_not_start_with_the_new_setting_is_not_reported_as_done()
     {
-        var (repositories, packages, versions) = Installed();
-
-        var configuration = new FakePackageConfigurationStore().With(
-            new PackageConfiguration
-            {
-                PackageId = Id("php"),
-                Version = "8.3.14",
-                Values = new Dictionary<string, string>(StringComparer.Ordinal),
-                DeclarationRevision = "1",
-            },
-            "packages/php/8.3.14");
-
-        var screen = Screen(repositories, packages, versions: versions, configuration: configuration);
-
+        var (screen, _, packages, services, _) = OnPort("9090", running: true, startRefusal: Problem.Error(ProblemCodes.ServicePortInUse));
+        packages.OnRepair = () => _ = services.StopAsync(new ServiceSubject
+        {
+            Installation = FakeVersionManager.Record(Id("php"), "8.3.14"),
+            ConfigurationValues = new Dictionary<string, string>(),
+        });
         await screen.LoadCommand.ExecuteAsync(null);
 
-        screen.SelectedPackage = Assert.Single(screen.Packages);
+        Assert.Single(screen.RequiredValues).Text = "9191";
+        await screen.SaveSettingsCommand.ExecuteAsync(null);
 
-        screen.NewPackageConfigKey = "port";
-        screen.NewPackageConfigValue = "9000";
-        screen.AddPackageConfigurationValueCommand.Execute(null);
-
-        Assert.Single(screen.PackageConfigurationValues);
-
-        await screen.SavePackageConfigurationCommand.ExecuteAsync(null);
-
-        var written = Assert.Single(configuration.Writes);
-        Assert.Equal("9000", written.Values["port"]);
-
-        // The revision the file was read with travels through the write untouched.
-        Assert.Equal("1", written.DeclarationRevision);
+        Assert.True(screen.Outcome!.IsIncomplete);
+        Assert.NotEmpty(screen.Outcome.Details);
     }
 
     [Fact]
-    public async Task Removing_a_staged_value_before_saving_drops_it()
+    public async Task Undo_goes_back_to_what_is_in_use_and_not_to_the_suggestion()
     {
-        var (repositories, packages, versions) = Installed();
-
-        var configuration = new FakePackageConfigurationStore().With(
-            new PackageConfiguration
-            {
-                PackageId = Id("php"),
-                Version = "8.3.14",
-                Values = new Dictionary<string, string>(StringComparer.Ordinal) { ["port"] = "9000" },
-                DeclarationRevision = "1",
-            },
-            "packages/php/8.3.14");
-
-        var screen = Screen(repositories, packages, versions: versions, configuration: configuration);
-
+        var (screen, _, _, _, _) = OnPort("9090");
         await screen.LoadCommand.ExecuteAsync(null);
 
-        screen.SelectedPackage = Assert.Single(screen.Packages);
+        Assert.False(screen.UndoSettingsCommand.CanExecute(null));
+        Assert.Single(screen.RequiredValues).Text = "1";
+        screen.UndoSettingsCommand.Execute(null);
 
-        var entry = Assert.Single(screen.PackageConfigurationValues);
-        screen.RemovePackageConfigurationValueCommand.Execute(entry);
+        Assert.Equal("9090", Assert.Single(screen.RequiredValues).Text);
+        Assert.False(screen.HasChanges);
+    }
 
-        Assert.Empty(screen.PackageConfigurationValues);
+    [Theory]
+    [InlineData("port", "0", false)]
+    [InlineData("port", "65536", false)]
+    [InlineData("port", "80a", false)]
+    [InlineData("port", "65535", true)]
+    [InlineData("documentRoot", @"D:\gone", false)]
+    [InlineData("documentRoot", @"D:\here", true)]
+    [InlineData("runtimeAddress", "9000", false)]
+    [InlineData("runtimeAddress", "127.0.0.1:", false)]
+    [InlineData("runtimeAddress", "127.0.0.1:9000", true)]
+    [InlineData("runtimeAddress", "[::1]:9000", true)]
+    [InlineData("somethingNew", "anything", true)]
+    public async Task A_value_that_cannot_work_is_said_beside_its_field_and_not_saved(string name, string text, bool usable)
+    {
+        var (repositories, packages, versions) = Installed();
+        var screen = Screen(
+            repositories, packages, new FakePackageOperationPlanner { Requires = Suggesting(name, null) }, versions,
+            InstalledOnPort("9090"), dialogs: new FakeDialogService { MissingFolders = { @"D:\gone" } });
+        await screen.LoadCommand.ExecuteAsync(null);
 
-        await screen.SavePackageConfigurationCommand.ExecuteAsync(null);
+        var field = Assert.Single(screen.RequiredValues);
+        field.Text = text;
 
-        var written = Assert.Single(configuration.Writes);
-        Assert.Empty(written.Values);
+        Assert.Equal(usable, !field.HasProblem);
+        Assert.Equal(usable, screen.SaveSettingsCommand.CanExecute(null));
+
+        // Never in the way of removing it: a folder deleted by hand would make that impossible.
+        Assert.True(screen.RemoveCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task A_port_somebody_has_is_warned_about_and_can_still_be_chosen()
+    {
+        var (screen, _, _, _, _) = OnPort("9090", ports: new FakePortProbe { InUse = [9191, 9090], Listener = "somebody" });
+        await screen.LoadCommand.ExecuteAsync(null);
+        var field = Assert.Single(screen.RequiredValues);
+
+        // Its own port is in use by itself.
+        Assert.False(field.HasWarning);
+
+        field.Text = "9191";
+        await screen.CheckingPort;
+
+        Assert.Contains("somebody", field.Warning, StringComparison.Ordinal);
+        Assert.True(screen.SaveSettingsCommand.CanExecute(null));
+
+        field.Text = "9192";
+        await screen.CheckingPort;
+
+        Assert.False(field.HasWarning);
+    }
+
+    [Fact]
+    public async Task An_installed_runtime_is_offered_and_choosing_it_fills_the_field()
+    {
+        var (repositories, packages, versions) = Installed();
+        var screen = Screen(
+            repositories, packages, new FakePackageOperationPlanner { Requires = Suggesting("runtimeAddress", null) }, versions,
+            InstalledOnPort("9090"), runtimes: [new RuntimeAddress("PHP 8.5.9", "127.0.0.1:9005")]);
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.ShowingChoices;
+
+        var field = Assert.Single(screen.RequiredValues);
+        screen.UseChoiceCommand.Execute(Assert.Single(field.Choices));
+
+        Assert.Equal("127.0.0.1:9005", field.Text);
+    }
+
+    [Fact]
+    public async Task Each_place_can_be_copied_and_opened_as_what_it_is()
+    {
+        var (screen, _, _, _, dialogs) = OnPort("9090");
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal(
+            [PackagePlaceKind.Text, PackagePlaceKind.File, PackagePlaceKind.Folder],
+            screen.Places.Select(place => place.Kind));
+
+        foreach (var place in screen.Places)
+        {
+            await screen.OpenPlaceCommand.ExecuteAsync(place);
+            screen.CopyCommand.Execute(place);
+        }
+
+        Assert.Equal(["packages/php/8.3.14/php.ini"], dialogs.OpenedFiles);
+        Assert.Equal(["packages/php/8.3.14"], dialogs.OpenedFolders);
+        Assert.Equal(screen.Places.Select(place => place.Value), dialogs.Copied);
+        Assert.All(screen.Places, place => Assert.True(place.IsCopied));
+    }
+
+    private sealed class Runtimes(IReadOnlyList<RuntimeAddress> found) : IRuntimeAddresses
+    {
+        public Task<IReadOnlyList<RuntimeAddress>> ForAsync(PackageId package, CancellationToken cancellationToken = default) =>
+            Task.FromResult(found);
+    }
+
+    private sealed class EveryFileIsTheUsers : IUserSettingsFiles
+    {
+        public IReadOnlyList<string> Among(IReadOnlyList<string> files) => files;
     }
 
     /// <summary>

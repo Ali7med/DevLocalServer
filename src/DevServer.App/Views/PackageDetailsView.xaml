@@ -1,0 +1,523 @@
+<UserControl x:Class="DevServer.App.Views.PackageDetailsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pres="clr-namespace:DevServer.App.Presentation"
+             xmlns:vm="clr-namespace:DevServer.App.ViewModels"
+             xmlns:res="clr-namespace:DevServer.App.Resources">
+
+    <!--
+        Everything about the chosen Package (CR-59), in the order it is asked for:
+
+          what it is, and the one thing most people came to do;
+          what is happening, or just happened;
+          where it is: addresses, folders, the settings file;
+          its settings;
+          its versions;
+          then what is needed rarely: the terminal, repair and removal.
+
+        Each fact is said once. Values are left-to-right in both languages (PathText, ValueInput).
+    -->
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Shown"/>
+
+        <Style x:Key="Section" TargetType="StackPanel">
+            <Setter Property="Margin" Value="{StaticResource Space.GroupGap}"/>
+        </Style>
+
+        <!-- A fact with what can be done with it beside it. -->
+        <DataTemplate x:Key="PlaceRow" DataType="{x:Type vm:PackagePlace}">
+            <Grid Margin="{StaticResource Space.ItemGap}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Label, Mode=OneTime}" Style="{StaticResource CaptionText}"/>
+                    <TextBlock Text="{Binding Value, Mode=OneTime}"
+                               Style="{StaticResource PathText}"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               TextWrapping="Wrap"
+                               Margin="{StaticResource Space.TightGap}"/>
+                    <TextBlock Text="{Binding Hint, Mode=OneTime}"
+                               Style="{StaticResource CaptionText}"
+                               TextWrapping="Wrap"
+                               Margin="{StaticResource Space.TightGap}"
+                               Visibility="{Binding HasHint, Mode=OneTime, Converter={StaticResource Shown}}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="{StaticResource Space.InlineGap}">
+                    <Button Style="{StaticResource IconButton}"
+                            Command="{Binding DataContext.OpenPlaceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            pres:Glyph.Data="{StaticResource Icon.Open}"
+                            ToolTip="{x:Static res:Strings.Common_Open}"
+                            AutomationProperties.Name="{x:Static res:Strings.Common_Open}"
+                            Visibility="{Binding CanOpen, Mode=OneTime, Converter={StaticResource Shown}}"/>
+                    <Button Command="{Binding DataContext.CopyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            ToolTip="{x:Static res:Strings.Common_Copy}"
+                            AutomationProperties.Name="{x:Static res:Strings.Common_Copy}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                <Setter Property="pres:Glyph.Data" Value="{StaticResource Icon.Copy}"/>
+                                <Style.Triggers>
+                                    <!-- A tick for a moment: copying shows nothing by itself. -->
+                                    <DataTrigger Binding="{Binding IsCopied}" Value="True">
+                                        <Setter Property="pres:Glyph.Data" Value="{StaticResource Icon.Check}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- A setting: what it is, the value, what it is for, and what is wrong with it. -->
+        <DataTemplate x:Key="SettingRow" DataType="{x:Type vm:PackageValue}">
+            <StackPanel Margin="{StaticResource Space.BlockGap}">
+                <TextBlock Text="{Binding Label, Mode=OneTime}"
+                           Style="{StaticResource BodyText}"
+                           Margin="{StaticResource Space.RowGapTight}"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <!-- On every keystroke: what is typed here enables the buttons below. -->
+                    <TextBox Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource ValueInput}"
+                             MinWidth="0"
+                             HorizontalAlignment="Stretch"
+                             ToolTip="{Binding Text}"
+                             AutomationProperties.Name="{Binding Label, Mode=OneTime}"
+                             AutomationProperties.HelpText="{Binding Hint, Mode=OneTime}"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="{StaticResource Space.InlineGap}">
+                        <Button Style="{StaticResource IconButton}"
+                            Command="{Binding DataContext.BrowseValueCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            pres:Glyph.Data="{StaticResource Icon.Folder}"
+                            ToolTip="{x:Static res:Strings.Packages_Browse_Folder}"
+                            AutomationProperties.Name="{x:Static res:Strings.Packages_Browse_Folder}"
+                            Visibility="{Binding IsFolder, Mode=OneTime, Converter={StaticResource Shown}}"/>
+                        <Button Style="{StaticResource IconButton}"
+                            Command="{Binding DataContext.OpenValueCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            pres:Glyph.Data="{StaticResource Icon.Open}"
+                            ToolTip="{x:Static res:Strings.Common_OpenFolder}"
+                            AutomationProperties.Name="{x:Static res:Strings.Common_OpenFolder}"
+                            Visibility="{Binding IsFolder, Mode=OneTime, Converter={StaticResource Shown}}"/>
+                        <Button Command="{Binding DataContext.CopyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            ToolTip="{x:Static res:Strings.Common_Copy}"
+                            AutomationProperties.Name="{x:Static res:Strings.Common_Copy}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                <Setter Property="pres:Glyph.Data" Value="{StaticResource Icon.Copy}"/>
+                                <Style.Triggers>
+                                    <!-- A tick for a moment: copying shows nothing by itself. -->
+                                    <DataTrigger Binding="{Binding IsCopied}" Value="True">
+                                        <Setter Property="pres:Glyph.Data" Value="{StaticResource Icon.Check}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    </StackPanel>
+                </Grid>
+                <TextBlock Text="{Binding Problem}"
+                           Style="{StaticResource CaptionText}"
+                           Foreground="{DynamicResource DangerBrush}"
+                           TextWrapping="Wrap"
+                           Margin="{StaticResource Space.TightGap}"
+                           AutomationProperties.LiveSetting="Polite"
+                           Visibility="{Binding HasProblem, Converter={StaticResource Shown}}"/>
+                <TextBlock Text="{Binding Warning}"
+                           Style="{StaticResource CaptionText}"
+                           Foreground="{DynamicResource WarningBrush}"
+                           TextWrapping="Wrap"
+                           Margin="{StaticResource Space.TightGap}"
+                           AutomationProperties.LiveSetting="Polite"
+                           Visibility="{Binding HasWarning, Converter={StaticResource Shown}}"/>
+                <TextBlock Text="{Binding Hint, Mode=OneTime}"
+                           Style="{StaticResource CaptionText}"
+                           TextWrapping="Wrap"
+                           Margin="{StaticResource Space.TightGap}"
+                           Visibility="{Binding HasHint, Mode=OneTime, Converter={StaticResource Shown}}"/>
+                <ItemsControl ItemsSource="{Binding Choices}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:PackageValueChoice}">
+                            <Button Content="{Binding Text, Mode=OneTime}"
+                                    Style="{StaticResource LinkButton}"
+                                    HorizontalAlignment="Left"
+                                    Command="{Binding DataContext.UseChoiceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- One version, in the list an installation is pointed at. -->
+        <DataTemplate x:Key="DeclaredVersionRow" DataType="{x:Type vm:PackageVersionItem}">
+            <StackPanel>
+                <TextBlock Text="{Binding Version, Mode=OneTime}"
+                           Style="{StaticResource PathText}"
+                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+                <TextBlock Text="{Binding AvailabilityText, Mode=OneTime}" Margin="{StaticResource Space.TightGap}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                            <!-- Warning, not danger: a version that cannot be had is a reported condition, not a failure. -->
+                            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsObtainable, Mode=OneTime}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer x:Name="Scroller"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled"
+                  Focusable="False"
+                  pres:PanelScrolling.OwnsWheel="True">
+        <Border Style="{StaticResource Card}" VerticalAlignment="Top">
+            <Grid>
+                <TextBlock Text="{x:Static res:Strings.Packages_NoSelection}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasSelection}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <StackPanel Visibility="{Binding HasSelection, Converter={StaticResource Shown}}">
+
+                    <!-- What it is. -->
+                    <DockPanel DataContext="{Binding SelectedPackage}">
+                        <Border DockPanel.Dock="Right"
+                                Style="{StaticResource PackageChip}"
+                                VerticalAlignment="Top"
+                                Margin="{StaticResource Space.ColumnGap}">
+                            <TextBlock Text="{Binding InstallStateText, Mode=OneWay}" Style="{StaticResource PackageChipText}"/>
+                        </Border>
+                        <TextBlock Text="{Binding Name, Mode=OneWay}" Style="{StaticResource TitleText}" TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <StackPanel Orientation="Horizontal"
+                                Margin="{StaticResource Space.TightGap}"
+                                DataContext="{Binding SelectedPackage}">
+                        <TextBlock Text="{Binding TypeText, Mode=OneWay}" Style="{StaticResource CaptionText}"/>
+                        <TextBlock Text="{Binding ShownVersion, Mode=OneWay}"
+                                   Style="{StaticResource PathText}"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   VerticalAlignment="Bottom"
+                                   Margin="{StaticResource Space.InlineGapWide}"/>
+                        <TextBlock Text="{Binding StateText, Mode=OneWay}"
+                                   Style="{StaticResource CaptionText}"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   Margin="{StaticResource Space.InlineGapWide}"
+                                   Visibility="{Binding HasStateNote, Mode=OneWay, Converter={StaticResource Shown}}"/>
+                    </StackPanel>
+                    <StackPanel DataContext="{Binding SelectedPackage}">
+                        <TextBlock Text="{Binding Description, Mode=OneWay}"
+                                   Style="{StaticResource SecondaryText}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource Space.ItemGap}"
+                                   Visibility="{Binding HasDescription, Mode=OneWay, Converter={StaticResource Shown}}"/>
+                        <!-- A copy the user installed themselves: where it is, and that it is left alone. -->
+                        <TextBlock Text="{Binding ElsewhereNote, Mode=OneWay}"
+                                   Style="{StaticResource BodyText}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource Space.ItemGap}"
+                                   Visibility="{Binding HasElsewhereNote, Mode=OneWay, Converter={StaticResource Shown}}"/>
+                        <!-- Why there is no update, never only that there is none: "cannot be verified" is not "up to date". -->
+                        <TextBlock Text="{Binding UpdateText, Mode=OneWay}"
+                                   Style="{StaticResource CaptionText}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource Space.ItemGap}"
+                                   Visibility="{Binding HasInstalledVersions, Mode=OneWay, Converter={StaticResource Shown}}"/>
+                    </StackPanel>
+
+                    <!-- What most people came to do. -->
+                    <WrapPanel>
+                        <Button Content="{Binding OpenPageText}"
+                                pres:Glyph.Data="{StaticResource Icon.Open}"
+                                Command="{Binding OpenPageCommand}"
+                                Style="{StaticResource PrimaryButton}"
+                                Margin="0,12,8,0"
+                                Visibility="{Binding HasPage, Converter={StaticResource Shown}}"/>
+                        <Button Command="{Binding UpdateCommand}"
+                                pres:Glyph.Data="{StaticResource Icon.ArrowUp}"
+                                Content="{Binding UpdateButtonText}"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="0,12,8,0"
+                                Visibility="{Binding ShowUpdate, Converter={StaticResource Shown}}"/>
+                    </WrapPanel>
+
+                    <!--
+                        What is happening. Here and not under the button that started it: that button
+                        may be anywhere in this panel, and this is where the panel returns to.
+                    -->
+                    <StackPanel Margin="{StaticResource Space.BlockGap}" Visibility="{Binding IsWorkingHere, Converter={StaticResource Shown}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Content="{x:Static res:Strings.Packages_CancelOperation}"
+                                    pres:Glyph.Data="{StaticResource Icon.Close}"
+                                    Command="{Binding CancelOperationCommand}"/>
+                            <TextBlock Text="{Binding OperationProgress.Text}"
+                                       Style="{StaticResource BodyText}"
+                                       VerticalAlignment="Center"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                        </DockPanel>
+                        <ProgressBar Margin="{StaticResource Space.ItemGap}"
+                                     Value="{Binding OperationProgress.Percent, Mode=OneWay}"
+                                     AutomationProperties.Name="{Binding OperationProgress.Text}">
+                            <ProgressBar.Style>
+                                <Style TargetType="ProgressBar" BasedOn="{StaticResource OperationProgress}">
+                                    <!-- No report yet: it is being approved, or planned. -->
+                                    <Setter Property="IsIndeterminate" Value="True"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasProgress}" Value="True">
+                                            <Setter Property="IsIndeterminate" Value="{Binding OperationProgress.IsIndeterminate, Mode=OneWay}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ProgressBar.Style>
+                        </ProgressBar>
+                    </StackPanel>
+
+                    <!-- Why the buttons wait, when the work is on another Package. -->
+                    <TextBlock Text="{Binding ElsewhereText}"
+                               Style="{StaticResource SecondaryText}"
+                               TextWrapping="Wrap"
+                               Margin="{StaticResource Space.BlockGap}"
+                               AutomationProperties.LiveSetting="Polite"
+                               Visibility="{Binding HasElsewhere, Converter={StaticResource Shown}}"/>
+
+                    <!--
+                        What it came to. Done, done with something outstanding, and not done, drawn
+                        apart. Not done is neutral rather than red: it is usually a refusal that
+                        protected the user.
+                    -->
+                    <Border Style="{StaticResource Card}"
+                            Background="{DynamicResource SurfaceAltBrush}"
+                            Margin="{StaticResource Space.BlockGap}"
+                            Visibility="{Binding HasOutcome, Converter={StaticResource Shown}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Outcome.Headline}"
+                                       TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Assertive">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Outcome.IsCompleted}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Outcome.IsIncomplete}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ItemsControl ItemsSource="{Binding Outcome.Details}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Mode=OneTime}"
+                                                   Style="{StaticResource SecondaryText}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="{StaticResource Space.StackGap}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Where it is. -->
+                    <StackPanel Style="{StaticResource Section}" Visibility="{Binding HasPlaces, Converter={StaticResource Shown}}">
+                        <TextBlock Text="{x:Static res:Strings.Packages_Places_Heading}" Style="{StaticResource SubtitleText}"/>
+                        <ItemsControl ItemsSource="{Binding Places}" ItemTemplate="{StaticResource PlaceRow}"/>
+                    </StackPanel>
+
+                    <!-- Its settings: the same fields before an installation, and to change one after it. -->
+                    <StackPanel Style="{StaticResource Section}" Visibility="{Binding HasRequiredValues, Converter={StaticResource Shown}}">
+                        <TextBlock Text="{x:Static res:Strings.Packages_Settings_Heading}" Style="{StaticResource SubtitleText}"/>
+                        <TextBlock Text="{Binding PackageConfigurationMessage}"
+                                   Style="{StaticResource CaptionText}"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource Space.TightGap}"
+                                   Visibility="{Binding HasPackageConfigurationMessage, Converter={StaticResource Shown}}"/>
+                        <ItemsControl ItemsSource="{Binding RequiredValues}" ItemTemplate="{StaticResource SettingRow}"/>
+
+                        <!-- Why the buttons are disabled, in words. -->
+                        <TextBlock Text="{x:Static res:Strings.Packages_Values_Incomplete}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                    <Setter Property="TextWrapping" Value="Wrap"/>
+                                    <Setter Property="Margin" Value="{StaticResource Space.ItemGap}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding AreValuesSupplied}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <StackPanel Visibility="{Binding HasInstalledSelection, Converter={StaticResource Shown}}">
+                            <WrapPanel Margin="{StaticResource Space.TightGap}">
+                                <Button Content="{x:Static res:Strings.Packages_Settings_Save}"
+                                        pres:Glyph.Data="{StaticResource Icon.Save}"
+                                        Command="{Binding SaveSettingsCommand}"
+                                        Style="{StaticResource PrimaryButton}"
+                                        Margin="0,12,8,0"/>
+                                <Button Content="{x:Static res:Strings.Packages_Settings_Undo}"
+                                        Command="{Binding UndoSettingsCommand}"
+                                        Style="{StaticResource SubtleButton}"
+                                        Margin="0,12,8,0"/>
+                            </WrapPanel>
+                            <TextBlock Text="{x:Static res:Strings.Packages_Settings_Note}"
+                                       Style="{StaticResource CaptionText}"
+                                       TextWrapping="Wrap"
+                                       Margin="{StaticResource Space.StackGap}"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Which installed version all of this is about. Only when there is a choice. -->
+                    <StackPanel Style="{StaticResource Section}" Visibility="{Binding HasSeveralInstalled, Converter={StaticResource Shown}}">
+                        <TextBlock Text="{x:Static res:Strings.Packages_Field_InstalledVersions}" Style="{StaticResource SubtitleText}"/>
+                        <ListBox ItemsSource="{Binding SelectedPackage.InstalledVersions}"
+                                 SelectedItem="{Binding SelectedInstalledVersion, Mode=TwoWay}"
+                                 Style="{StaticResource SelectionList}"
+                                 MaxHeight="{StaticResource Size.ListPeek}"
+                                 Margin="{StaticResource Space.ItemGap}"
+                                 AutomationProperties.Name="{x:Static res:Strings.Packages_Installed_Choose}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Mode=OneTime}"
+                                               Style="{StaticResource PathText}"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+
+                    <!-- Open for a first installation, closed after it. No version is left out: see `14` §12.5. -->
+                    <Expander Style="{StaticResource FluentExpander}"
+                              Header="{x:Static res:Strings.Packages_Versions_Other}"
+                              IsExpanded="{Binding ShowVersions, Mode=TwoWay}"
+                              Margin="{StaticResource Space.GroupGap}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding SelectedPackage.ObtainabilitySummary}"
+                                       Style="{StaticResource CaptionText}"
+                                       TextWrapping="Wrap"/>
+                            <ListBox ItemsSource="{Binding SelectedPackage.Versions}"
+                                     SelectedItem="{Binding SelectedVersion, Mode=TwoWay}"
+                                     ItemTemplate="{StaticResource DeclaredVersionRow}"
+                                     Style="{StaticResource SelectionList}"
+                                     MaxHeight="240"
+                                     Margin="{StaticResource Space.StackGap}"
+                                     AutomationProperties.Name="{x:Static res:Strings.Packages_Install_Choose}"/>
+                            <Button Content="{x:Static res:Strings.Packages_Install}"
+                                    pres:Glyph.Data="{StaticResource Icon.Download}"
+                                    Command="{Binding InstallCommand}"
+                                    Style="{StaticResource PrimaryButton}"
+                                    HorizontalAlignment="Left"
+                                    Margin="{StaticResource Space.ItemGap}"
+                                    Visibility="{Binding ShowInstall, Converter={StaticResource Shown}}"/>
+                        </StackPanel>
+                    </Expander>
+
+                    <Button Content="{x:Static res:Strings.Packages_Discover}"
+                            pres:Glyph.Data="{StaticResource Icon.Search}"
+                            Command="{Binding DiscoverCommand}"
+                            HorizontalAlignment="Left"
+                            Margin="{StaticResource Space.BlockGap}"
+                            Style="{StaticResource SecondaryButton}"
+                            Visibility="{Binding OffersDiscovery, Converter={StaticResource Shown}}"/>
+
+                    <!-- Which copy runs when its name is typed. -->
+                    <StackPanel Style="{StaticResource Section}" Visibility="{Binding ShowTerminal, Converter={StaticResource Shown}}">
+                        <TextBlock Text="{x:Static res:Strings.Packages_Terminal_Heading}" Style="{StaticResource SubtitleText}"/>
+                        <TextBlock Text="{x:Static res:Strings.Packages_IsDefault}"
+                                   Style="{StaticResource SecondaryText}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource Space.StackGap}"
+                                   Visibility="{Binding SelectedIsDefault, Converter={StaticResource Shown}}"/>
+                        <TextBlock Text="{Binding ShadowNotice}"
+                                   Style="{StaticResource BodyText}"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource Space.StackGap}"
+                                   Visibility="{Binding IsShadowed, Converter={StaticResource Shown}}"/>
+                        <Button Content="{x:Static res:Strings.Packages_MakeDefault}"
+                                pres:Glyph.Data="{StaticResource Icon.Check}"
+                                Command="{Binding MakeDefaultCommand}"
+                                HorizontalAlignment="Left"
+                                Margin="{StaticResource Space.ItemGap}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedIsDefault}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="{x:Static res:Strings.Packages_TakePrecedence}"
+                                pres:Glyph.Data="{StaticResource Icon.ArrowUp}"
+                                Command="{Binding TakePrecedenceCommand}"
+                                HorizontalAlignment="Left"
+                                Margin="{StaticResource Space.ItemGap}"
+                                Style="{StaticResource SecondaryButton}"
+                                Visibility="{Binding CanTakePrecedence, Converter={StaticResource Shown}}"/>
+                    </StackPanel>
+
+                    <!-- Last, and away from everything pressed every day. -->
+                    <StackPanel Style="{StaticResource Section}" Visibility="{Binding ShowInstalledActions, Converter={StaticResource Shown}}">
+                        <TextBlock Text="{x:Static res:Strings.Packages_Maintenance_Heading}" Style="{StaticResource SubtitleText}"/>
+                        <TextBlock Text="{x:Static res:Strings.Packages_Maintenance_Note}"
+                                   Style="{StaticResource CaptionText}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource Space.TightGap}"/>
+                        <WrapPanel>
+                            <Button Content="{x:Static res:Strings.Packages_Repair}"
+                                    pres:Glyph.Data="{StaticResource Icon.Wrench}"
+                                    Command="{Binding RepairCommand}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Margin="0,12,8,0"/>
+                            <Button Content="{x:Static res:Strings.Packages_Remove}"
+                                    pres:Glyph.Data="{StaticResource Icon.Delete}"
+                                    Command="{Binding RemoveCommand}"
+                                    Style="{StaticResource DangerButton}"
+                                    Margin="0,12,8,0"/>
+                        </WrapPanel>
+                        <!-- What a removal may break, when that cannot be established. -->
+                        <TextBlock Text="{Binding RemovalNotice}"
+                                   Style="{StaticResource CaptionText}"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource Space.StackGap}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </ScrollViewer>
+</UserControl>

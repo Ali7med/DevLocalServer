@@ -43,6 +43,7 @@ public sealed class ProjectToolsTests
     [InlineData("composer", "")]
     [InlineData("git", "cmd")]
     [InlineData("mariadb", "bin")]
+    [InlineData("postgresql", "bin")]
     public void The_shipped_declarations_say_where_the_program_is(string package, string folder)
     {
         var provider = new PackageCatalogProvider();
@@ -55,6 +56,19 @@ public sealed class ProjectToolsTests
         Assert.Equal(
             Path.TrimEndingDirectorySeparator(Path.Combine(record.InstallRoot, folder)),
             Path.TrimEndingDirectorySeparator(new DeclaredCommandSource(provider).DirectoryOf(record)!));
+    }
+
+    [Theory]
+    [InlineData("phpmyadmin")]
+    [InlineData("adminer")]
+    public void A_page_has_nothing_to_type(string package)
+    {
+        var provider = new PackageCatalogProvider();
+        provider.Set(PackageCatalog.Load(Directory
+            .GetFiles(Path.Combine(AppContext.BaseDirectory, "Content", "Declarations"), "*.json")
+            .ToDictionary(file => Path.GetFileName(file), File.ReadAllText)));
+
+        Assert.Null(new DeclaredCommandSource(provider).DirectoryOf(FakeVersionManager.Record(Id(package), "1")));
     }
 
     private async Task<IReadOnlyList<string>> ToolsAsync(ProjectId project)

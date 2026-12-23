@@ -1,6 +1,25 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace DevServer.App.ViewModels;
+
+/// <summary>What the presentation boundary knows about a value: how to check it, and what to offer beside it.</summary>
+public enum PackageValueKind
+{
+    Text,
+    Port,
+    Folder,
+
+    /// <summary>A host and a port.</summary>
+    Address,
+}
+
+/// <summary>A value that is known to work, offered under the field.</summary>
+public sealed record PackageValueChoice(PackageValue Field, string Name, string Value)
+{
+    /// <summary>Isolated, so that an Arabic sentence around it does not reorder the address.</summary>
+    public string Text => $"{Name}  \u2066{Value}\u2069";
+}
 
 /// <summary>
 /// One setting a Package's operations substitute, as the user fills it in.
@@ -20,13 +39,13 @@ namespace DevServer.App.ViewModels;
 /// moment the button is pressed.
 /// </para>
 /// <para>
-/// <b>Nothing here names a tool, and nothing here decides what a value means.</b>
+/// <b>Nothing here names a tool.</b>
 /// <see cref="Name"/> is the stable name the declaration substitutes under, carried
 /// through untouched; <see cref="Label"/> is what the presentation boundary chose to call
 /// it, resolved once when the row is built (`14` §17.3 rule 5).
 /// </para>
 /// </remarks>
-public sealed partial class PackageValue : ObservableObject
+public sealed partial class PackageValue : CopyableItem
 {
     /// <summary>
     /// The name the declaration substitutes under, and the key the plan request carries.
@@ -58,15 +77,13 @@ public sealed partial class PackageValue : ObservableObject
     /// What the operation will use. Starts at whatever the declaration suggested.
     /// </summary>
     /// <remarks>
-    /// A string, deliberately, and not parsed here. What a value means belongs to the
-    /// declaration that substitutes it — a screen that validated this as a port number
-    /// would be a screen that knows what a port is, which is the knowledge Rule 3 keeps out
-    /// of everything above the Package Definition layer. What the screen does check is that
-    /// there <em>is</em> a value, which is a question about the form rather than about the
-    /// tool.
+    /// A string, and not parsed here. What can be said about it is in <see cref="Problem"/>,
+    /// which the screen fills from <see cref="Kind"/> (CR-59): a port of 99999 used to be
+    /// written into the settings and found by the server refusing to start.
     /// </remarks>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSupplied))]
+    [NotifyPropertyChangedFor(nameof(IsChanged))]
     private string text = string.Empty;
 
     /// <summary>Whether this value has been decided, by the declaration or by the user.</summary>
@@ -77,4 +94,39 @@ public sealed partial class PackageValue : ObservableObject
     /// application.
     /// </remarks>
     public bool IsSupplied => !string.IsNullOrWhiteSpace(Text);
+
+    public PackageValueKind Kind { get; init; }
+
+    public bool IsFolder => Kind == PackageValueKind.Folder;
+
+    /// <summary>What it is for, in a sentence, or empty.</summary>
+    public string Hint { get; init; } = string.Empty;
+
+    public bool HasHint => Hint.Length > 0;
+
+    /// <summary>What the installation is using now. Null when nothing is installed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsChanged))]
+    private string? applied;
+
+    /// <summary>Whether the field says something else than what is in use.</summary>
+    public bool IsChanged => Text.Trim() != (Applied ?? string.Empty);
+
+    /// <summary>Why it cannot be used, or empty.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProblem))]
+    private string problem = string.Empty;
+
+    public bool HasProblem => Problem.Length > 0;
+
+    /// <summary>What the user should know before using it, or empty.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWarning))]
+    private string warning = string.Empty;
+
+    public bool HasWarning => Warning.Length > 0;
+
+    public ObservableCollection<PackageValueChoice> Choices { get; } = [];
+
+    public override string CopyText => Text.Trim();
 }
