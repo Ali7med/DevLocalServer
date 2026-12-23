@@ -1475,6 +1475,54 @@
   <data name="PackageDescription_MariaDb" xml:space="preserve">
     <value>خادم قواعد بيانات علائقية للتطوير المحلي.</value>
   </data>
+  <data name="Packages_Elsewhere_Working" xml:space="preserve">
+    <value>يجري العمل على {0}. يمكنك تغيير هذه الحزمة بعد انتهائه.</value>
+  </data>
+  <data name="Packages_Elsewhere_Finished" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Packages_Outcome_Open_Refused" xml:space="preserve">
+    <value>لم تُفتح الصفحة.</value>
+  </data>
+  <data name="Common_RootFolder" xml:space="preserve">
+    <value>المجلد الجذر</value>
+  </data>
+  <data name="Common_OpenFolder" xml:space="preserve">
+    <value>افتح المجلد</value>
+  </data>
+  <data name="Common_FolderMissing" xml:space="preserve">
+    <value>هذا المجلد لم يعد موجوداً: {0}</value>
+  </data>
+  <data name="Problem_WebToolDatabaseMissing" xml:space="preserve">
+    <value>تحتاج هذه الصفحة إلى قاعدة بيانات تستطيع إدارتها، ولا توجد واحدة مثبّتة. ثبّت واحدة من الحزم.</value>
+  </data>
+  <data name="Services_OpenTool" xml:space="preserve">
+    <value>افتح {0}</value>
+  </data>
+  <data name="Services_SuggestTool" xml:space="preserve">
+    <value>يمكنك إدارة قاعدة البيانات هذه من المتصفح: ثبّت Adminer أو phpMyAdmin من الحزم.</value>
+  </data>
+  <data name="PackageDescription_PostgreSql" xml:space="preserve">
+    <value>خادم قواعد بيانات PostgreSQL العلائقية، للتطوير المحلي.</value>
+  </data>
+  <data name="PackageDescription_PhpMyAdmin" xml:space="preserve">
+    <value>يدير قواعد بيانات MySQL وMariaDB من المتصفح. افتحه من هنا، أو من الخدمات عند قاعدة البيانات التي تريدها.</value>
+  </data>
+  <data name="PackageDescription_Adminer" xml:space="preserve">
+    <value>يدير قواعد بيانات PostgreSQL وMySQL وMariaDB من المتصفح. افتحه من هنا، أو من الخدمات عند قاعدة البيانات التي تريدها.</value>
+  </data>
+  <data name="Problem_DeclarationToolInvalid" xml:space="preserve">
+    <value>يصف تعريف إحدى الحزم طريقة فتح صفحتها بشكل غير صحيح.</value>
+  </data>
+  <data name="Problem_WebToolServerMissing" xml:space="preserve">
+    <value>تحتاج هذه الصفحة إلى خادم ويب. ثبّت nginx أو Apache من الحزم.</value>
+  </data>
+  <data name="Problem_WebToolServerOutdated" xml:space="preserve">
+    <value>ثُبّت {0} قبل أن يتمكن من عرض هذه الصفحة. اختره في الحزم واضغط إصلاح، ثم افتح الصفحة من جديد.</value>
+  </data>
+  <data name="Problem_WebToolRuntimeMissing" xml:space="preserve">
+    <value>تحتاج هذه الصفحة إلى إصدار PHP تدعمه. ثبّت واحداً من الحزم.</value>
+  </data>
   <data name="PackageDescription_MySql" xml:space="preserve">
     <value>خادم قواعد بيانات MySQL العلائقية، للتطوير المحلي.</value>
   </data>

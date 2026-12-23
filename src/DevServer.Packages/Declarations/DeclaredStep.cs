@@ -45,6 +45,12 @@ public sealed record ExtractArchiveStep : DeclaredStep
 
     /// <summary>Leading path components to drop, for archives with a wrapper directory.</summary>
     public int Strip { get; init; }
+
+    /// <summary>
+    /// Folders of the archive that are not extracted, named after stripping. For a vendor that
+    /// packs a second program beside the one this Package is.
+    /// </summary>
+    public IReadOnlyList<string> Skip { get; init; } = [];
 }
 
 /// <summary>

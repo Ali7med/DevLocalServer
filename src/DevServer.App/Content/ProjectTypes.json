@@ -6,7 +6,7 @@
       "all": ["artisan"],
       "requires": { "file": "composer.json", "package": "laravel/framework" },
       "needs": [["php"], ["nginx", "apache"]],
-      "uses": [["mariadb", "mysql"]]
+      "uses": [["mariadb", "mysql", "postgresql"]]
     },
     {
       "id": "wordpress",
@@ -19,7 +19,7 @@
       "name": "PHP",
       "any": ["index.php", "public/index.php", "composer.json"],
       "needs": [["php"], ["nginx", "apache"]],
-      "uses": [["mariadb", "mysql"]]
+      "uses": [["mariadb", "mysql", "postgresql"]]
     },
     {
       "id": "node",

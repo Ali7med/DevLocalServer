@@ -184,6 +184,30 @@ public sealed class SitePublisherTests : IDisposable
         Assert.True(publisher.ServesSecurely(_declared));
     }
 
+    [Fact]
+    public async Task Only_a_page_gets_a_folder_of_the_web_servers_own_address()
+    {
+        var declared = _declared with { FolderTemplate = "folder.template", FoldersFile = _directory.File("folders.conf") };
+        var page = Site(Folder("tool")) with { Host = "tool.localhost", Path = "tool" };
+
+        // The settings read the file, so it is there even when it holds nothing.
+        Assert.True((await _publisher.PublishAsync(declared, [Site(Folder("shop"))], running: false)).Value);
+        Assert.DoesNotContain("folder ", File.ReadAllText(declared.FoldersFile), StringComparison.Ordinal);
+
+        Assert.True((await _publisher.PublishAsync(declared, [Site(Folder("shop")), page], running: false)).Value);
+        Assert.Contains("folder /tool ", File.ReadAllText(declared.FoldersFile), StringComparison.Ordinal);
+        Assert.DoesNotContain("shop", File.ReadAllText(declared.FoldersFile), StringComparison.Ordinal);
+
+        // Changed on its own, it still asks for a restart.
+        File.WriteAllText(declared.FoldersFile, "edited");
+        Assert.True((await _publisher.PublishAsync(declared, [Site(Folder("shop")), page], running: false)).Value);
+        Assert.False((await _publisher.PublishAsync(declared, [Site(Folder("shop")), page], running: false)).Value);
+
+        Assert.False(_publisher.ServesFolders(declared));
+        File.AppendAllText(declared.IncludedBy, $"include \"{declared.FoldersFile.Replace('\\', '/')}\";");
+        Assert.True(_publisher.ServesFolders(declared));
+    }
+
     private SitePublisher Publisher(FakePortProbe? ports = null) =>
         new(new OneTemplate(), _https, ports ?? new FakePortProbe(), NullLogger<SitePublisher>.Instance);
 
@@ -208,6 +232,7 @@ public sealed class SitePublisherTests : IDisposable
             Task.FromResult<string?>(name switch
             {
                 "secure.template" => "secure {host} {securePort} {certificate} {certificateKey}\n",
+                "folder.template" => "folder /{path} {documentRoot} {runtimeAddress}\n",
                 "once.template" => "once {securePort}\n",
                 _ => "{host}|{port}|{documentRoot}|{runtimeAddress}\n",
             });

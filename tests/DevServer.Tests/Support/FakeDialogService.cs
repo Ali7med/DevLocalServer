@@ -29,4 +29,15 @@ internal sealed class FakeDialogService : IDialogService
     public List<Uri> OpenedPages { get; } = [];
 
     public void OpenPage(Uri page) => OpenedPages.Add(page);
+
+    public List<string> OpenedFolders { get; } = [];
+
+    public bool FolderExists { get; init; } = true;
+
+    public bool OpenFolder(string path)
+    {
+        OpenedFolders.Add(path);
+
+        return FolderExists;
+    }
 }

@@ -122,5 +122,8 @@ TraceEnable Off
 # every other name, so the folder above keeps doing that.
 <VirtualHost 127.0.0.1:{port}>
     ServerName localhost
+
+    # Pages with a folder here, such as a database manager. Written each time this server starts.
+    IncludeOptional "{root}/conf/folders.conf"
 </VirtualHost>
 IncludeOptional "{root}/conf/sites.conf"

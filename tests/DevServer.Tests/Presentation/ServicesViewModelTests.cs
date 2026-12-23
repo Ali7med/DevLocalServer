@@ -44,12 +44,16 @@ public sealed class ServicesViewModelTests
     private static ServicesViewModel Screen(
         FakePackageIndexSource catalog,
         FakeVersionManager versions,
-        FakeServiceOperations services) =>
+        FakeServiceOperations services,
+        FakeWebTools? tools = null,
+        FakeDialogService? dialogs = null) =>
         new(
             services,
             versions,
             catalog,
             new FakePackageConfigurationStore(),
+            tools ?? new FakeWebTools(),
+            dialogs ?? new FakeDialogService(),
             NullLogger<ServicesViewModel>.Instance);
 
     [Fact]
@@ -128,5 +132,75 @@ public sealed class ServicesViewModelTests
 
         // A second batch read, which is the whole list asked again — not a single subject.
         Assert.Equal(2, services.StatusReads);
+    }
+
+    private static ServicesViewModel OneDatabase(FakeWebTools tools, FakeDialogService? dialogs = null)
+    {
+        var record = FakeVersionManager.Record(Id("store"), "1.0");
+
+        return Screen(
+            new FakePackageIndexSource { Packages = [Summary("store", "Store")] },
+            new FakeVersionManager
+            {
+                Installed = new Dictionary<PackageId, IReadOnlyList<InstallationRecord>> { [Id("store")] = [record] },
+            },
+            new FakeServiceOperations().Declaring(record, ServiceRunState.Stopped),
+            tools,
+            dialogs);
+    }
+
+    [Fact]
+    public async Task A_database_offers_the_pages_that_manage_it_and_opens_on_that_database()
+    {
+        var tools = new FakeWebTools();
+        tools.Installed[Id("store")] = [new WebTool(Id("page"), "Page")];
+        var dialogs = new FakeDialogService();
+        var screen = OneDatabase(tools, dialogs);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.ShowingTools;
+        var button = Assert.Single(screen.Tools);
+        await screen.OpenToolCommand.ExecuteAsync(button);
+
+        Assert.Contains("Page", button.Text, StringComparison.Ordinal);
+        Assert.False(screen.SuggestsTool);
+
+        var opened = Assert.Single(tools.Opened);
+        Assert.Equal(Id("page"), opened.Tool);
+        Assert.Equal(Id("store"), opened.Database!.Installation.PackageId);
+        Assert.Equal([new Uri("http://page.localhost/")], dialogs.OpenedPages);
+    }
+
+    [Fact]
+    public async Task A_page_that_could_not_be_opened_says_why_and_opens_nothing()
+    {
+        var tools = new FakeWebTools
+        {
+            Opening = OperationResult<Uri>.Failure(Problem.Error(ProblemCodes.WebToolServerMissing, "Page")),
+        };
+        tools.Installed[Id("store")] = [new WebTool(Id("page"), "Page")];
+        var dialogs = new FakeDialogService();
+        var screen = OneDatabase(tools, dialogs);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.ShowingTools;
+        await screen.OpenToolCommand.ExecuteAsync(screen.Tools[0]);
+
+        Assert.NotEmpty(screen.StatusMessage);
+        Assert.Empty(dialogs.OpenedPages);
+    }
+
+    [Fact]
+    public async Task A_database_with_no_page_installed_says_that_there_is_one_to_install()
+    {
+        var tools = new FakeWebTools();
+        tools.Manageable.Add(Id("store"));
+        var screen = OneDatabase(tools);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.ShowingTools;
+
+        Assert.Empty(screen.Tools);
+        Assert.True(screen.SuggestsTool);
     }
 }

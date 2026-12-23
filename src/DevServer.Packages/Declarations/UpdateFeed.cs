@@ -28,6 +28,12 @@ public sealed record UpdateFeed
     /// </summary>
     public required int Line { get; init; }
 
+    /// <summary>
+    /// Whether an update stays in the release line it started from. For a Package whose data the
+    /// next line cannot read: it is installed beside the old one instead of over it.
+    /// </summary>
+    public bool StaysInLine { get; init; }
+
     public required string Source { get; init; }
 
     public IReadOnlyList<string> Alternatives { get; init; } = [];
@@ -118,7 +124,7 @@ internal static partial class UpdateFeedReader
 
     /// <summary>The release line a version belongs to: its leading numbers, such as "8.5".</summary>
     public static string LineOf(UpdateFeed feed, string version) =>
-        string.Join('.', version.Split('.').Take(feed.Line));
+        PackageVersion.LineOf(version, feed.Line);
 
     private static string? Digest(string? candidate) =>
         candidate is not null && DigestText().IsMatch(candidate) ? candidate.ToLowerInvariant() : null;

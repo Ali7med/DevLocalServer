@@ -13,6 +13,9 @@ internal sealed class SitePublisher : ISitePublisher
 {
     private const string FirstPage = "index.*";
 
+    private const string Heading =
+        "# Written by DevServer each time this web server starts. Changes made here are lost.\n";
+
     private readonly IDeclarationSource _templates;
     private readonly ILocalHttps _https;
     private readonly IPortProbe _ports;
@@ -78,7 +81,7 @@ internal sealed class SitePublisher : ISitePublisher
                 }
             }
 
-            var content = new StringBuilder("# Written by DevServer each time this web server starts. Changes made here are lost.\n");
+            var content = new StringBuilder(Heading);
 
             foreach (var (name, once) in templates)
             {
@@ -111,6 +114,15 @@ internal sealed class SitePublisher : ISitePublisher
                 return OperationResult<bool>.Failure(Problem.Error(ProblemCodes.SitesNotWritten, declared.File, refused.Detail));
             }
 
+            var folders = await WriteFoldersAsync(declared, usable, cancellationToken).ConfigureAwait(false);
+
+            if (!folders.IsSuccess)
+            {
+                return folders;
+            }
+
+            changed |= folders.Value;
+
             return problems.Count > 0
                 ? OperationResult<bool>.SuccessWithProblems(changed, [.. problems])
                 : OperationResult<bool>.Success(changed);
@@ -120,6 +132,68 @@ internal sealed class SitePublisher : ISitePublisher
             _log.LogError(ex, "The sites in {File} could not be written", declared.File);
             return OperationResult<bool>.Failure(Problem.Error(ProblemCodes.SitesNotWritten, declared.File, ex.GetType().Name));
         }
+    }
+
+    /// <inheritdoc />
+    public bool ServesFolders(DeclaredSites declared)
+    {
+        ArgumentNullException.ThrowIfNull(declared);
+
+        try
+        {
+            return declared.FoldersFile is { } file && File.Exists(declared.IncludedBy) &&
+                Mentions(File.ReadAllText(declared.IncludedBy), file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// The pages that also have a folder under the web server's own address. Written even when there
+    /// are none, because the settings that read the file expect it.
+    /// </summary>
+    private async Task<OperationResult<bool>> WriteFoldersAsync(
+        DeclaredSites declared,
+        IReadOnlyList<(ProjectSite Site, string Folder)> usable,
+        CancellationToken cancellationToken)
+    {
+        if (declared is not { FolderTemplate: { } name, FoldersFile: { } file })
+        {
+            return OperationResult<bool>.Success(false);
+        }
+
+        if (await _templates.ReadTemplateAsync(name, cancellationToken).ConfigureAwait(false) is not { } template)
+        {
+            return OperationResult<bool>.Failure(Problem.Error(ProblemCodes.SitesNotWritten, name));
+        }
+
+        var content = new StringBuilder(Heading);
+
+        foreach (var (site, folder) in usable.Where(entry => entry.Site.Path is not null))
+        {
+            if (!TemplateRenderer.TryRender(template, Values(declared, site, folder), out var rendered, out var unresolved))
+            {
+                return OperationResult<bool>.Failure(Problem.Error(
+                    ProblemCodes.SitesNotWritten, name, string.Join(", ", unresolved)));
+            }
+
+            content.Append('\n').Append(rendered);
+        }
+
+        var text = content.ToString();
+
+        if (File.Exists(file) && await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false) == text)
+        {
+            return OperationResult<bool>.Success(false);
+        }
+
+        return await TemplateRenderer
+            .WriteAtomicallyAsync(file, text, name, _log, cancellationToken)
+            .ConfigureAwait(false) is { } refused
+                ? OperationResult<bool>.Failure(Problem.Error(ProblemCodes.SitesNotWritten, file, refused.Detail))
+                : OperationResult<bool>.Success(true);
     }
 
     /// <inheritdoc />
@@ -180,6 +254,7 @@ internal sealed class SitePublisher : ISitePublisher
             ["certificate"] = Forward(CertificateOf(declared)),
             ["certificateKey"] = Forward(KeyOf(declared)),
             ["host"] = site.Host,
+            ["path"] = site.Path ?? string.Empty,
             ["documentRoot"] = Forward(folder),
             ["runtimeAddress"] = site.RuntimeAddress,
         };

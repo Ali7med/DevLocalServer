@@ -1,0 +1,6 @@
+; PHP settings for phpMyAdmin alone, written by DevServer.
+;
+; DevServer's PHP shows every message, which is right for your own projects. phpMyAdmin is not one
+; of them, and a notice about its code printed before the page stops it from signing in.
+display_errors = Off
+error_reporting = E_ALL & ~E_DEPRECATED

@@ -41,6 +41,12 @@ internal static class ProblemText
             return Strings.Get("Problem_Unknown");
         }
 
+        // Written around the name: with two web servers installed, "the web server" is not advice.
+        if (problem is { Code: ProblemCodes.WebToolServerOutdated, Component: { } component })
+        {
+            return Strings.Format(key, component);
+        }
+
         // Which port and which program: the one detail that is about the user's own computer
         // and that they need in order to do anything about it.
         return problem is { Code: ProblemCodes.ServicePortInUse or ProblemCodes.SitesSecurePortInUse, Detail: { } detail }

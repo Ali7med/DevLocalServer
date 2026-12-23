@@ -169,7 +169,10 @@ internal sealed class StepExecutor : IStepExecutor
             return invalid;
         }
 
-        var problem = ArchiveExtractor.Extract(archive, root, strip, step.Label, _log, cancellationToken);
+        var skip = step.Parameters.GetValueOrDefault(StepParameters.Skip, string.Empty)
+            .Split('|', StringSplitOptions.RemoveEmptyEntries);
+
+        var problem = ArchiveExtractor.Extract(archive, root, strip, step.Label, _log, cancellationToken, skip);
 
         return problem is null
             ? OperationResult.Success()

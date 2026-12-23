@@ -75,6 +75,7 @@ public sealed class DeclaredServiceSource : IDeclaredServiceSource
         {
             [DeclaredStepPlanResolver.RootPlaceholder] = record.InstallRoot,
             [DeclaredValueSource.VersionPlaceholder] = record.Version,
+            [DeclaredValueSource.LinePlaceholder] = DeclaredValueSource.LineOf(declaration, record.Version),
         };
 
         if (record.DataDirectory is { } dataDirectory)

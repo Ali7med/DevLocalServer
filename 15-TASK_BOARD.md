@@ -406,6 +406,7 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-53** | **One site per Project** | Wave 5a | ✅ **Built 2026-12-23**, carrying out CR-50 and CR-51. See `14` CR-53 |
 | **CR-54** | **New versions from each provider** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-54 |
 | **CR-55** | **Ports 80 and 443, and local HTTPS** | Wave 5a | ✅ **Built 2026-12-23**, carrying out CR-51. See `14` CR-55 |
+| **CR-56** | **PostgreSQL, phpMyAdmin and Adminer** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-56 |
 | **CR-57** | **A Project is given its Environment** | Wave 5a | ✅ **Answered by the owner 2026-12-23 and built.** See `14` CR-57 |
 | **CR-58** | **A terminal with the Project's own tools** | Wave 5a | ✅ **Built 2026-12-23.** See `14` CR-58 |
 | **CR-60** | **The runtime version is chosen on the Project** | Wave 5a | ✅ **Built 2026-12-23.** See `14` CR-60 |

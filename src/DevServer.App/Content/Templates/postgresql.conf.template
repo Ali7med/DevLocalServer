@@ -1,0 +1,25 @@
+# PostgreSQL configuration written by DevServer.
+#
+# Repair rewrites this file and leaves the data directory untouched: the developer's databases are
+# the one thing here that cannot be downloaded again.
+
+# Loopback only. The first user, postgres, has no password, so nothing outside this computer may
+# reach it.
+listen_addresses = '127.0.0.1'
+port = {port}
+
+# Sized for a development machine, not a server.
+max_connections = 50
+shared_buffers = 128MB
+dynamic_shared_memory_type = windows
+
+# To the service's own log, like every other service here.
+log_destination = 'stderr'
+logging_collector = off
+
+datestyle = 'iso'
+default_text_search_config = 'pg_catalog.simple'
+
+# ==== YOUR SETTINGS: DevServer keeps everything below this line ====
+# One setting per line, for example max_connections = 200. The last one written wins.
+# Restart the database after a change. If it will not start, remove what you last added here.

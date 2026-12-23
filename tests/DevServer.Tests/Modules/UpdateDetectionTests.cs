@@ -55,7 +55,8 @@ public sealed class UpdateDetectionTests
         IIntegrityIndex? integrity = null,
         FakeArtifactCache? cache = null,
         IReadOnlyList<RepositoryDefinition>? repositories = null,
-        string installedId = "sample")
+        string installedId = "sample",
+        int? updateLine = null)
     {
         var store = new FakeInstalledPackageStore();
 
@@ -70,7 +71,10 @@ public sealed class UpdateDetectionTests
         var repository = new RepositoryManagerModule(
             new FakePackageIndexSource
             {
-                Packages = [FakePackageIndexSource.Summary("sample", PackageType.DatabaseServer, declared)],
+                Packages =
+                [
+                    FakePackageIndexSource.Summary("sample", PackageType.DatabaseServer, declared) with { UpdateLine = updateLine },
+                ],
             },
             new FakeRepositoryDefinitionStore { Definitions = repositories ?? Shipped() },
             cache ?? new FakeArtifactCache(),
@@ -130,6 +134,18 @@ public sealed class UpdateDetectionTests
     private static string Reference(string version) => $"sample/{version}";
 
     // ---- detect ----
+
+    [Fact]
+    public async Task An_update_stays_in_a_release_line_whose_data_the_next_one_cannot_read()
+    {
+        var staying = await Build(declared: ["19.0", "18.7", "18.6"], installed: ["18.6"], updateLine: 1)
+            .AvailableUpdateAsync(Id("sample"));
+        var newest = await Build(declared: ["19.0", "18.7"], installed: ["18.7"], updateLine: 1)
+            .AvailableUpdateAsync(Id("sample"));
+
+        Assert.Equal("18.7", staying.SelectedVersion);
+        Assert.Equal(UpdateAvailabilityReason.AlreadyNewest, newest.Reason);
+    }
 
     [Fact]
     public async Task An_update_is_available_when_a_newer_version_is_declared_and_can_be_verified()

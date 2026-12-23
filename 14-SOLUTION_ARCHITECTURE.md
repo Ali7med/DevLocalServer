@@ -4095,6 +4095,34 @@ The other Projects stay where they are.
 the web server because the site changed (CR-53). The list belongs to whatever runtime the
 Environment supplies; no code names PHP.
 
+## CR-56 — PostgreSQL, phpMyAdmin and Adminer
+
+Built 2026-12-23, on the owner's instruction.
+
+**A page is a Package that has no service.** phpMyAdmin and Adminer are files a web server publishes.
+A declaration says so with `tool` (`17` §3.8), and they join the projects' sites at
+`phpmyadmin.localhost` and `adminer.localhost`, HTTPS included. Those two names are reserved: a Project
+called Adminer gets another one.
+
+**They always know the databases.** The list they read is rewritten before every service starts, so a
+database that was added, or moved to another port, is there. Services has an Open button on each
+database; it starts what is needed and opens the page on that database.
+
+**Also at the web server's own address**, as `localhost/phpmyadmin`, where people look for it. The web
+server is told where the page is; nothing is copied or linked into the user's root folder, because that
+folder is theirs and may be a repository. A web server installed before this existed has to be repaired
+once; until then Open uses the page's own name. With HTTPS on, Open always uses it.
+
+**Signing in without a password, and why.** The databases are created with a first user who has none
+(as before) and listen on this computer only, so any program the user runs can already reach them. The
+pages sign in as that user while it has no password. Once one is set, they ask for it.
+
+**Each major version of PostgreSQL keeps its own files**, in `data/postgresql/18` and so on, because
+none can read another's. For the same reason an update never crosses to the next major version: both
+are installed side by side, and moving the data is the user's own export and import.
+
+**The vendor's archive holds pgAdmin**, 850 MB beside a 170 MB server. It is not extracted.
+
 ## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
 
 > **Reopened by the owner 2026-12-22: Apache installs, from Apache Lounge.** The digest is the
@@ -4572,6 +4600,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-53** | **One site per Project.** Carries out CR-50 and CR-51. **BUILT 2026-12-23** | No | — |
 | **CR-54** | **New versions come from each Package's own provider.** The owner's instruction. Verified against what the provider publishes at the time; MySQL by its signature. **BUILT 2026-12-23** | No | — |
 | **CR-55** | **Ports 80 and 443, and local HTTPS.** Carries out CR-51. **BUILT 2026-12-23** | No | — |
+| **CR-56** | **PostgreSQL, phpMyAdmin and Adminer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-57** | **A Project is given its Environment from what is installed.** **ANSWERED by the owner 2026-12-23 and built** | No — answered | — |
 | **CR-58** | **A terminal with the Project's own tools.** **BUILT 2026-12-23** on the owner's instruction | No | — |
 | **CR-60** | **The runtime version is chosen on the Project.** **BUILT 2026-12-23** | No | — |

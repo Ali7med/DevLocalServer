@@ -52,6 +52,12 @@ public sealed record PackageSummary
 
     /// <summary>Every declared version, newest first.</summary>
     public required IReadOnlyList<PackageVersionSummary> Versions { get; init; }
+
+    /// <summary>
+    /// How many leading numbers an update may not change, or null when it may move anywhere
+    /// newer (CR-56).
+    /// </summary>
+    public int? UpdateLine { get; init; }
 }
 
 /// <summary>What the catalog knows about one declared version.</summary>

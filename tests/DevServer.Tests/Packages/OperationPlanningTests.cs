@@ -746,6 +746,38 @@ public sealed class OperationPlanningTests
     }
 
     [Theory]
+    [InlineData("19.0", "19")]
+    [InlineData("18.7", "18")]
+    public void Each_major_version_of_the_database_keeps_its_files_apart(string version, string folder)
+    {
+        // One data directory spans the versions of a Package, so that an update keeps the data.
+        // This one's major versions cannot read each other's files.
+        using var temporary = new TemporaryDirectory();
+
+        var (planner, _, catalog) = Shipped();
+        var record = Record(Id("postgresql"), version, temporary);
+
+        var install = planner.PlanInstall(new InstallPlanRequest
+        {
+            PackageId = record.PackageId,
+            Version = version,
+            PackagesRoot = Path.Combine(temporary.Path, "packages"),
+            SuppliedValues = Supplied,
+            DataDirectory = record.DataDirectory,
+        }).Value!;
+
+        Assert.Equal(folder, install.Plan!.Values["line"]);
+
+        var provider = new PackageCatalogProvider();
+        provider.Set(catalog);
+
+        var service = new DeclaredServiceSource(provider).Service(record, Supplied)!;
+
+        Assert.Contains(service.Arguments, argument =>
+            argument.Replace('\\', '/').EndsWith($"/data/postgresql/{folder}", StringComparison.Ordinal));
+    }
+
+    [Theory]
     [MemberData(nameof(EveryShippedVersion))]
     public void An_update_goes_where_the_installation_did(string package, string version)
     {

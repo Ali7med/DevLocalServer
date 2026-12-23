@@ -318,4 +318,27 @@ public sealed class ProviderReleasesTests
 
         Assert.Contains(refused.Problems, problem => problem.Code == ProblemCodes.DeclarationUpdatesInvalid);
     }
+
+    [Fact]
+    public async Task A_database_page_and_a_database_are_updated_from_their_providers_too()
+    {
+        var releases = Over(Shipped(), new Documents
+        {
+            ["https://www.enterprisedb.com/download-postgresql-binaries"] =
+                "href=\"https://get.enterprisedb.com/postgresql/postgresql-18.99-3-windows-x64-binaries.zip.sha256\"",
+            ["https://get.enterprisedb.com/postgresql/postgresql-18.99-3-windows-x64-binaries.zip.sha256"] =
+                $"{A}  postgresql-18.99-3-windows-x64-binaries.zip",
+            ["https://www.phpmyadmin.net/home_page/version.json"] = "{ \"version\": \"5.99.0\" }",
+            ["https://files.phpmyadmin.net/phpMyAdmin/5.99.0/phpMyAdmin-5.99.0-all-languages.zip.sha256"] =
+                $"{B}  phpMyAdmin-5.99.0-all-languages.zip",
+            ["https://api.github.com/repos/vrana/adminer/releases?per_page=5"] =
+                $"{{\"name\":\"adminer-6.99.0.php\",\"digest\":\"sha256:{A}\"}}",
+        });
+
+        await releases.CheckAsync();
+
+        Assert.Equal(A, releases.Integrity("postgresql/18.99")!.Hash);
+        Assert.Equal(B, releases.Integrity("phpmyadmin/5.99.0")!.Hash);
+        Assert.Equal(A, releases.Integrity("adminer/6.99.0")!.Hash);
+    }
 }

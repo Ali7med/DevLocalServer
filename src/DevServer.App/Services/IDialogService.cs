@@ -44,4 +44,7 @@ public interface IDialogService
 
     /// <summary>Opens a web page in the user's own browser.</summary>
     void OpenPage(Uri page);
+
+    /// <summary>Shows a folder in File Explorer. False when there is no such folder.</summary>
+    bool OpenFolder(string path);
 }

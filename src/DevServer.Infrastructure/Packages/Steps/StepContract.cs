@@ -101,6 +101,9 @@ internal static class StepParameters
     /// <summary>Leading path components to drop from each archive entry.</summary>
     internal const string Strip = "strip";
 
+    /// <summary>Folders to leave in the archive, separated by a character no file name may hold.</summary>
+    internal const string Skip = "skip";
+
     /// <summary>The absolute path of the retrieved, already verified installer.</summary>
     internal const string Installer = "installer";
 

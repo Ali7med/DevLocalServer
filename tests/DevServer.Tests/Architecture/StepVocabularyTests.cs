@@ -86,6 +86,10 @@ public sealed class StepVocabularyTests
         // else — so they are supplied values, refused before approval when nobody answers
         // (CR-29b) rather than guessed at during an operation the user already consented to.
         //
+        // SEVEN ON 2026-12-23 (CR-56): `{line}`, the leading numbers of `{version}`. A database whose
+        // next major version cannot read this one's files needs a folder for each, and the format
+        // could name the whole version or nothing. It is worked out from the version, never supplied.
+        //
         // Read by reflection because the field is private, and it is private because
         // nothing outside the validator may decide what a declaration is allowed to name.
         var known = typeof(DeclarationValidator)
@@ -95,7 +99,7 @@ public sealed class StepVocabularyTests
         Assert.NotNull(known);
 
         Assert.Equal(
-            new[] { "{dataDir}", "{documentRoot}", "{port}", "{root}", "{runtimeAddress}", "{version}" },
+            new[] { "{dataDir}", "{documentRoot}", "{line}", "{port}", "{root}", "{runtimeAddress}", "{version}" },
             known!.OrderBy(name => name, StringComparer.Ordinal).ToArray());
     }
 

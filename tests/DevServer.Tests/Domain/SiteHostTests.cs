@@ -59,4 +59,15 @@ public sealed class SiteHostTests
         Assert.Equal(2, hosts.Values.Distinct().Count());
         Assert.All(hosts.Values, host => Assert.True(host.Split('.')[0].Length <= 63));
     }
+
+    [Fact]
+    public void A_reserved_name_is_never_given_to_a_project()
+    {
+        var project = Named("Adminer", day: 1);
+
+        var host = SiteHost.Assign([project], reserved: ["adminer"])[project.Id];
+
+        Assert.StartsWith("adminer-", host, StringComparison.Ordinal);
+        Assert.EndsWith(".localhost", host, StringComparison.Ordinal);
+    }
 }

@@ -79,6 +79,9 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// <summary>The value every service declares its port under.</summary>
     private const string PortName = "port";
 
+    /// <summary>The setting that names the folder a web server publishes.</summary>
+    internal const string RootFolderName = "documentRoot";
+
     private readonly IVersionManager _versions;
 
     /// <summary>The selected installed version's own configuration (T-306; CR-5).</summary>
@@ -125,6 +128,8 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// decision the shell owns, which view renders which view model, inside a list screen.
     /// </remarks>
     private readonly INavigationService _navigation;
+    private readonly IWebTools _tools;
+    private readonly IDialogService _dialogs;
     private readonly ILogger<PackagesViewModel> _log;
 
     /// <summary>
@@ -153,6 +158,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
     [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
     [NotifyCanExecuteChangedFor(nameof(SavePackageConfigurationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenPageCommand))]
     private bool isLoading;
 
     /// <summary>
@@ -175,6 +181,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelOperationCommand))]
     [NotifyCanExecuteChangedFor(nameof(SavePackageConfigurationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenPageCommand))]
     private bool isBusy;
 
     /// <summary>Whether a read has completed, whatever it found.</summary>
@@ -374,6 +381,50 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasProgress))]
     private PackageOperationProgress? operationProgress;
 
+    partial void OnOperationProgressChanged(PackageOperationProgress? value)
+    {
+        foreach (var row in _catalog)
+        {
+            row.Progress = row.PackageId == _workingOn?.PackageId ? value : null;
+        }
+    }
+
+    /// <summary>Whether the work that is running is on the Package being looked at.</summary>
+    [ObservableProperty]
+    private bool isWorkingHere;
+
+    /// <summary>
+    /// What is happening, or happened, to another Package than the one being looked at. Empty when
+    /// there is nothing to say.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasElsewhere))]
+    private string elsewhereText = string.Empty;
+
+    public bool HasElsewhere => ElsewhereText.Length > 0;
+
+    /// <summary>"Open" and its name, for a Package that is a page and is installed. Empty for any other.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPage))]
+    [NotifyCanExecuteChangedFor(nameof(OpenPageCommand))]
+    private string openPageText = string.Empty;
+
+    public bool HasPage => OpenPageText.Length > 0;
+
+    /// <summary>Where the page is. Empty while no web server is installed that can serve it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPageAddress))]
+    private string pageAddress = string.Empty;
+
+    public bool HasPageAddress => PageAddress.Length > 0;
+
+    /// <summary>The folder the selected web server publishes. Empty for any other Package.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRootFolder))]
+    private string rootFolder = string.Empty;
+
+    public bool HasRootFolder => RootFolder.Length > 0;
+
     /// <summary>
     /// What the last operation came to. Null when none has run, or when one was stopped.
     /// </summary>
@@ -413,6 +464,8 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// in — the base directory only, from which the Version Manager derives one root per
     /// version.
     /// </param>
+    /// <param name="tools">Which Packages are pages, and what opens them.</param>
+    /// <param name="dialogs">Opens a page in the browser, and a folder in File Explorer.</param>
     /// <param name="log">
     /// Where a defect goes. The user is told that something could not be done; what actually
     /// happened is written here, which is the split `11` requires and the reason nothing on
@@ -432,11 +485,15 @@ public sealed partial class PackagesViewModel : ObservableObject
         IUserPathRegistry userPath,
         IMachinePathRegistry machinePath,
         INavigationService navigation,
+        IWebTools tools,
+        IDialogService dialogs,
         ILogger<PackagesViewModel> log)
     {
         _userPath = userPath;
         _machinePath = machinePath;
         _navigation = navigation;
+        _tools = tools;
+        _dialogs = dialogs;
         _repositories = repositories;
         _packages = packages;
         _planner = planner;
@@ -450,7 +507,14 @@ public sealed partial class PackagesViewModel : ObservableObject
         _log = log;
 
         _progress = new Progress<RetrievalProgress>(
-            report => OperationProgress = new PackageOperationProgress(report));
+            report =>
+            {
+                // One that was still on its way when the work ended would leave a bar that never goes.
+                if (IsBusy)
+                {
+                    OperationProgress = new PackageOperationProgress(report);
+                }
+            });
 
         Title = Strings.Packages_Title;
         Description = Strings.Packages_Description;
@@ -759,6 +823,8 @@ public sealed partial class PackagesViewModel : ObservableObject
             return Task.CompletedTask;
         }
 
+        var (values, dataDirectory) = (RequiredValues.ToArray(), DataDirectoryFor(row.PackageId));
+
         return RunAsync(
             async token =>
             {
@@ -783,7 +849,7 @@ public sealed partial class PackagesViewModel : ObservableObject
                         [.. DependencyProblems(dependencyReport)]);
                 }
 
-                await ChooseFreePortAsync(token).ConfigureAwait(true);
+                await ChooseFreePortAsync(values, token).ConfigureAwait(true);
 
                 var planned = _planner.PlanInstall(new InstallPlanRequest
                 {
@@ -800,8 +866,8 @@ public sealed partial class PackagesViewModel : ObservableObject
                     // Package's hosted data goes to — the second only when something
                     // declared actually writes there. The command is disabled while either
                     // is outstanding, so reaching here means the plan can be composed.
-                    SuppliedValues = SuppliedValues(),
-                    DataDirectory = DataDirectoryFor(row.PackageId),
+                    SuppliedValues = SuppliedValues(values),
+                    DataDirectory = dataDirectory,
                 });
 
                 if (planned.Value is not { } request)
@@ -915,6 +981,8 @@ public sealed partial class PackagesViewModel : ObservableObject
             return Task.CompletedTask;
         }
 
+        var (values, dataDirectory) = (RequiredValues.ToArray(), DataDirectoryFor(row.PackageId));
+
         return RunAsync(
             async token =>
             {
@@ -944,8 +1012,8 @@ public sealed partial class PackagesViewModel : ObservableObject
                     // has them now. The data directory is left to the record when nothing
                     // declared writes to one, which is what keeps an update pointing at the
                     // directory the previous version created rather than at a new one.
-                    SuppliedValues = SuppliedValues(),
-                    DataDirectory = DataDirectoryFor(row.PackageId),
+                    SuppliedValues = SuppliedValues(values),
+                    DataDirectory = dataDirectory,
                 });
 
                 if (planned.Value is not { } request)
@@ -997,6 +1065,8 @@ public sealed partial class PackagesViewModel : ObservableObject
             return Task.CompletedTask;
         }
 
+        var values = RequiredValues.ToArray();
+
         return RunAsync(
             async token =>
             {
@@ -1032,7 +1102,7 @@ public sealed partial class PackagesViewModel : ObservableObject
                     // the record, not from the declaration (`17` §3.5 rule 8) — but a
                     // Package that ships its own uninstaller may, and a removal refused
                     // for a value nobody asked for would strand the installation.
-                    SuppliedValues = SuppliedValues(),
+                    SuppliedValues = SuppliedValues(values),
                 });
 
                 if (planned.Value is not { } request)
@@ -1086,6 +1156,8 @@ public sealed partial class PackagesViewModel : ObservableObject
             return Task.CompletedTask;
         }
 
+        var values = RequiredValues.ToArray();
+
         return RunAsync(
             async token =>
             {
@@ -1105,7 +1177,7 @@ public sealed partial class PackagesViewModel : ObservableObject
                     // wrote, so it substitutes the same values. The data directory is the
                     // record's, which is why none is passed here: the repair acts on the
                     // installation that exists, not on one derived again today (§10.4).
-                    SuppliedValues = SuppliedValues(),
+                    SuppliedValues = SuppliedValues(values),
                 });
 
                 if (planned.Value is not { } request)
@@ -1126,10 +1198,10 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// </summary>
     /// <remarks>
     /// <para>
-    /// One control rather than four, because only one operation can be running (see
+    /// One control rather than one each, because only one operation can be running (see
     /// <see cref="IsBusy"/>) and a user watching a progress bar should not have to work out
-    /// which of four stop buttons belongs to it. Each generated cancel command is asked in
-    /// turn; the three that are not running do nothing, because cancelling a command that
+    /// which of several stop buttons belongs to it. Each generated cancel command is asked in
+    /// turn; the ones that are not running do nothing, because cancelling a command that
     /// never started is what they are defined to ignore.
     /// </para>
     /// <para>
@@ -1142,6 +1214,8 @@ public sealed partial class PackagesViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(IsBusy))]
     private void CancelOperation()
     {
+        OpenPageCancelCommand.Execute(null);
+        DiscoverCancelCommand.Execute(null);
         InstallCancelCommand.Execute(null);
         UpdateCancelCommand.Execute(null);
         RemoveCancelCommand.Execute(null);
@@ -1224,19 +1298,17 @@ public sealed partial class PackagesViewModel : ObservableObject
         bool refreshAfter = true)
     {
         IsBusy = true;
-        Outcome = null;
         OperationProgress = null;
 
-        // Recorded before the work runs, so the refresh that follows it — which re-selects
-        // the row and would otherwise look like the user changing Package — leaves the
-        // result on screen.
-        _outcomeFor = SelectedPackage?.PackageId;
+        // The Package this is about, whatever the user looks at while it runs.
+        _workingOn = SelectedPackage;
+        Report(null);
 
         try
         {
             var result = await work(cancellationToken).ConfigureAwait(true);
 
-            Outcome = result;
+            Report(result);
 
             if (result is not null && !result.IsRefused && refreshAfter)
             {
@@ -1258,15 +1330,111 @@ public sealed partial class PackagesViewModel : ObservableObject
             // fixed sentence with no path and no exception text in it.
             _log.LogError(exception, "A package operation could not be carried out");
 
-            Outcome = PackageOperationOutcome.RefusedBecause(
-                "Packages_Outcome_Failed", Strings.Error_Unexpected_Message);
+            Report(PackageOperationOutcome.RefusedBecause(
+                "Packages_Outcome_Failed", Strings.Error_Unexpected_Message));
         }
         finally
         {
             OperationProgress = null;
             IsBusy = false;
+            ShowWork();
         }
     }
+
+    private void Report(PackageOperationOutcome? result)
+    {
+        _result = result;
+        _resultSeen = false;
+        ShowWork();
+    }
+
+    /// <summary>
+    /// Puts the work and what it came to beside the Package it is about, and one line about it
+    /// beside any other.
+    /// </summary>
+    private void ShowWork()
+    {
+        var here = SelectedPackage is { } selected && selected.PackageId == _workingOn?.PackageId;
+
+        IsWorkingHere = IsBusy && here;
+        Outcome = here ? _result : null;
+        _resultSeen |= Outcome is not null;
+
+        ElsewhereText = SelectedPackage is null || here || _workingOn is not { } other ? string.Empty
+            : IsBusy ? Strings.Format(nameof(Strings.Packages_Elsewhere_Working), other.Name)
+            : _result is { } result ? Strings.Format(nameof(Strings.Packages_Elsewhere_Finished), other.Name, result.Headline)
+            : string.Empty;
+    }
+
+    /// <summary>
+    /// Opens the selected page, starting the web server, its runtime and a database first.
+    /// </summary>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanOpenPage))]
+    private Task OpenPageAsync(CancellationToken cancellationToken)
+    {
+        if (SelectedPackage is not { } row)
+        {
+            return Task.CompletedTask;
+        }
+
+        return RunAsync(
+            async token =>
+            {
+                var opened = await _tools.OpenAsync(row.PackageId, database: null, token).ConfigureAwait(true);
+
+                if (opened.Value is { } page)
+                {
+                    _dialogs.OpenPage(page);
+                    return null;
+                }
+
+                return opened.IsCancelled
+                    ? null
+                    : PackageOperationOutcome.Refused("Packages_Outcome_Open_Refused", opened.Problems);
+            },
+            cancellationToken,
+            refreshAfter: false);
+    }
+
+    private bool CanOpenPage => IsIdle && HasPage;
+
+    /// <summary>The reading of <see cref="PageAddress"/>, while it runs.</summary>
+    internal Task ShowingPage { get; private set; } = Task.CompletedTask;
+
+    private async Task ShowPageAsync(PackageListItem? row)
+    {
+        PageAddress = string.Empty;
+        OpenPageText = row is { HasInstalledVersions: true } && _tools.IsPage(row.PackageId)
+            ? Strings.Format(nameof(Strings.Services_OpenTool), row.Name)
+            : string.Empty;
+
+        if (row is null || !HasPage)
+        {
+            return;
+        }
+
+        try
+        {
+            var address = await _tools.AddressAsync(row.PackageId).ConfigureAwait(true);
+
+            if (ReferenceEquals(row, SelectedPackage))
+            {
+                PageAddress = address?.ToString() ?? string.Empty;
+            }
+        }
+        catch (Exception ex)
+        {
+            // The button still says why when it is pressed.
+            _log.LogWarning(ex, "The address of {PackageId} could not be read", row.PackageId.Value);
+        }
+    }
+
+    /// <summary>Shows the web server's root folder in File Explorer.</summary>
+    [RelayCommand]
+    private void OpenRootFolder() =>
+        StatusMessage = _dialogs.OpenFolder(RootFolder)
+            ? string.Empty
+            : Strings.Format(nameof(Strings.Common_FolderMissing), RootFolder);
 
     /// <summary>
     /// Finds the record of one installed version, or reports that it is not installed.
@@ -1571,6 +1739,9 @@ public sealed partial class PackagesViewModel : ObservableObject
         // moment it was hidden, including from the control that hides it.
         _catalog = rows;
 
+        // The rows are new, and work may still be running on one of them.
+        OnOperationProgressChanged(OperationProgress);
+
         Packages.Clear();
 
         foreach (var row in Visible(rows))
@@ -1631,21 +1802,17 @@ public sealed partial class PackagesViewModel : ObservableObject
             PublishRequiredValues(value?.PackageId);
         }
 
-        // What the last operation came to belonged to the Package it ran against. Left in
-        // place across a selection change it becomes a report about the Package now on
-        // screen — "removed successfully" under a name nothing was removed from, which is
-        // worse than showing nothing because the user has no way to tell it is stale.
-        //
-        // Compared against the Package the outcome belongs to rather than cleared on every
-        // change, because an operation reloads the list when it finishes and the reload
-        // re-selects — so an unconditional clear would wipe each operation's own result the
-        // moment it produced one.
-        if (_outcomeFor is { } owner && value?.PackageId != owner)
+        // A result that has been read goes when the user moves on; one that arrived while they
+        // were elsewhere waits for them. The refresh after an operation passes through "nothing
+        // selected", which is not moving on.
+        if (_resultSeen && value is not null && value.PackageId != _workingOn?.PackageId)
         {
-            Outcome = null;
-            OperationProgress = null;
-            _outcomeFor = null;
+            _result = null;
+            _resultSeen = false;
         }
+
+        ShowWork();
+        ShowingPage = ShowPageAsync(value);
     }
 
     /// <summary>
@@ -1794,9 +1961,9 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// suggested one: a port the user typed is theirs to clear. The field changes too, so the
     /// choice can be seen.
     /// </remarks>
-    private async Task ChooseFreePortAsync(CancellationToken cancellationToken)
+    private async Task ChooseFreePortAsync(IReadOnlyList<PackageValue> values, CancellationToken cancellationToken)
     {
-        if (RequiredValues.FirstOrDefault(value => value.Name == PortName) is not { } field ||
+        if (values.FirstOrDefault(value => value.Name == PortName) is not { } field ||
             !int.TryParse(field.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var port))
         {
             return;
@@ -1840,17 +2007,17 @@ public sealed partial class PackagesViewModel : ObservableObject
 
     /// <summary>What the user has decided, keyed as the plan requests carry it.</summary>
     /// <remarks>
-    /// Composed at the moment an operation runs rather than held, so a field the user was
-    /// still editing when they pressed the button is the value that is used. Blank entries
+    /// From the fields as they were when the button was pressed: choosing another Package while
+    /// the operation runs replaces them with that one's. Blank entries
     /// are dropped rather than passed as empty text: an empty value is not a decision, and
     /// the planner treats a name it does not hold and a name holding nothing identically
     /// (CR-29b) — which is what keeps the two from having to be checked separately.
     /// </remarks>
-    private IReadOnlyDictionary<string, string> SuppliedValues()
+    private static IReadOnlyDictionary<string, string> SuppliedValues(IReadOnlyList<PackageValue> values)
     {
         var supplied = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        foreach (var value in RequiredValues.Where(value => value.IsSupplied))
+        foreach (var value in values.Where(value => value.IsSupplied))
         {
             supplied[value.Name] = value.Text.Trim();
         }
@@ -1878,13 +2045,13 @@ public sealed partial class PackagesViewModel : ObservableObject
     private string? DataDirectoryFor(PackageId packageId) =>
         _needsDataDirectory ? _versions.DataRoot(_paths.PackageDataDirectory, packageId) : null;
 
-    /// <summary>The Package the current <see cref="Outcome"/> describes.</summary>
-    /// <remarks>
-    /// Held beside the outcome rather than on it: the outcome is a presentation record shared
-    /// by four operations and one settings action, and only this screen needs to know which
-    /// row it belongs beside.
-    /// </remarks>
-    private PackageId? _outcomeFor;
+    /// <summary>The Package the running, or last, operation is about.</summary>
+    private PackageListItem? _workingOn;
+
+    /// <summary>What that operation came to, shown only beside its own Package.</summary>
+    private PackageOperationOutcome? _result;
+
+    private bool _resultSeen;
 
     /// <summary>
     /// Reports where the newly selected installed version lives.
@@ -1897,6 +2064,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     partial void OnSelectedInstalledVersionChanged(string? value)
     {
         InstallPath = string.Empty;
+        RootFolder = string.Empty;
         ShadowNotice = string.Empty;
 
         PackageConfigurationValues.Clear();
@@ -1956,6 +2124,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         }
 
         _loadedPackageConfiguration = configuration;
+        RootFolder = configuration.Values.GetValueOrDefault(RootFolderName) ?? string.Empty;
         ShowInstalledValues(configuration);
 
         foreach (var (key, value2) in configuration.Values.OrderBy(kv => kv.Key, StringComparer.Ordinal))
@@ -2124,8 +2293,6 @@ public sealed partial class PackagesViewModel : ObservableObject
         {
             Outcome = PackageOperationOutcome.Refused(
                 "Packages_Outcome_Precedence_Refused", registered.Problems);
-
-            _outcomeFor = package.PackageId;
         }
 
         // Re-read rather than assume. What the screen reports about which copy runs is what

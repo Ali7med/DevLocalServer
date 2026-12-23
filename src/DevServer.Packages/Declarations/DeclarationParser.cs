@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
 
@@ -116,6 +117,7 @@ public static class DeclarationParser
             Defaults = ReadDefaults(root),
             Sites = ReadSites(root),
             Updates = ReadUpdates(root),
+            Tool = ReadTool(root),
         };
 
         // An identifier that could not be read was dropped by ReadDependencies. Comparing
@@ -134,6 +136,13 @@ public static class DeclarationParser
         }
 
         var validation = DeclarationValidator.Validate(declaration);
+
+        if (declaration.Tool is { } tool &&
+            root.GetProperty("tool").TryGetProperty("connections", out var connections) &&
+            tool.Connections.Count != CountOf(connections, "to"))
+        {
+            dropped.Add(Problem.Error(ProblemCodes.DeclarationToolInvalid, id.Value.Value, "to"));
+        }
 
         return validation.IsSuccess && dropped.Count == 0
             ? OperationResult<PackageDeclaration>.Success(declaration)
@@ -219,8 +228,33 @@ public static class DeclarationParser
                 PublicFolders = ReadStrings(sites, "publicFolders"),
                 SecureTemplate = GetString(sites, "secureTemplate"),
                 SecureServerTemplate = GetString(sites, "secureServerTemplate"),
+                FolderTemplate = GetString(sites, "folderTemplate"),
+                FoldersFile = GetString(sites, "foldersFile"),
             }
             : null;
+
+    private static ToolDeclaration? ReadTool(JsonElement root)
+    {
+        if (!root.TryGetProperty("tool", out var tool) || tool.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var connections = tool.TryGetProperty("connections", out var declared) ? declared : default;
+        var readable = connections.ValueKind == JsonValueKind.Object;
+
+        return new ToolDeclaration
+        {
+            Host = GetString(tool, "host") ?? string.Empty,
+            ConnectionsFile = readable ? GetString(connections, "file") ?? string.Empty : string.Empty,
+            Connections = readable
+                ? [.. ReadArray(connections, "to", element => PackageId.TryCreate(GetString(element, "id"), out var id)
+                    ? new ToolConnection(
+                        id.Value, GetString(element, "user") ?? string.Empty, GetString(element, "open") ?? string.Empty)
+                    : null).OfType<ToolConnection>()]
+                : [],
+        };
+    }
 
     private static UpdateFeed? ReadUpdates(JsonElement root)
     {
@@ -237,6 +271,7 @@ public static class DeclarationParser
             Lists = ReadStrings(updates, "lists"),
             Pattern = GetString(updates, "pattern") ?? string.Empty,
             Line = updates.TryGetProperty("line", out var line) && line.TryGetInt32(out var numbers) ? numbers : 0,
+            StaysInLine = updates.TryGetProperty("staysInLine", out var stays) && stays.ValueKind == JsonValueKind.True,
             Source = GetString(updates, "source") ?? string.Empty,
             Alternatives = ReadStrings(updates, "alternatives"),
             ChecksumLocation = checksum.ValueKind == JsonValueKind.Object ? GetString(checksum, "location") ?? string.Empty : null,
@@ -335,7 +370,11 @@ public static class DeclarationParser
         switch (kind)
         {
             case "extractArchive":
-                return new ExtractArchiveStep { Strip = GetInt(element, "strip") ?? 0 };
+                return new ExtractArchiveStep
+                {
+                    Strip = GetInt(element, "strip") ?? 0,
+                    Skip = ReadStrings(element, "skip"),
+                };
 
             case "placeArtifact":
                 return new PlaceArtifactStep { Target = GetString(element, "target") ?? string.Empty };

@@ -74,7 +74,9 @@ public sealed class PackagesViewModelTests
         FakeNavigationService? navigation = null,
         FakeDeclaredRuntimeAddressSource? runtimeAddresses = null,
         FakeProviderReleases? releases = null,
-        FakePortProbe? ports = null) =>
+        FakePortProbe? ports = null,
+        FakeWebTools? tools = null,
+        FakeDialogService? dialogs = null) =>
         new(
             repositories ?? new FakeRepositoryOperations(),
             packages ?? new FakePackageOperations(),
@@ -89,6 +91,8 @@ public sealed class PackagesViewModelTests
             userPath ?? new FakeUserPathRegistry(),
             machinePath ?? new FakeMachinePathRegistry(),
             navigation ?? new FakeNavigationService(),
+            tools ?? new FakeWebTools(),
+            dialogs ?? new FakeDialogService(),
             NullLogger<PackagesViewModel>.Instance);
 
     /// <summary>
@@ -1845,6 +1849,199 @@ public sealed class PackagesViewModelTests
         await screen.RemoveCommand.ExecuteAsync(null);
 
         Assert.NotNull(screen.Outcome);
+    }
+
+    /// <summary>Two Packages, the first of which installs when the test says so.</summary>
+    private static (PackagesViewModel Screen, TaskCompletionSource<InstallReport> Gate, FakePackageOperations Packages) TwoPackages(
+        FakePackageOperationPlanner? planner = null)
+    {
+        var gate = new TaskCompletionSource<InstallReport>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var packages = new FakePackageOperations
+        {
+            Installing = async (_, _) => await gate.Task,
+        };
+
+        var repositories = new FakeRepositoryOperations
+        {
+            Found = [Found("first", "First"), Found("second", "Second")],
+            Versions = new Dictionary<PackageId, IReadOnlyList<AvailableVersion>>
+            {
+                [Id("first")] = [Declared("1.0")],
+                [Id("second")] = [Declared("2.0")],
+            },
+        };
+
+        return (Screen(repositories, packages, planner), gate, packages);
+    }
+
+    private static InstallReport InstalledFirst() => new()
+    {
+        PackageId = Id("first"),
+        Version = "1.0",
+        Result = OperationResult.Success(),
+    };
+
+    [Fact]
+    public async Task Progress_stays_with_its_own_package_when_another_is_chosen()
+    {
+        var (screen, gate, _) = TwoPackages();
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        var running = screen.InstallCommand.ExecuteAsync(null);
+        screen.OperationProgress = new PackageOperationProgress(new RetrievalProgress { BytesReceived = 32, TotalBytes = 100 });
+
+        Assert.True(screen.IsWorkingHere);
+        Assert.False(screen.HasElsewhere);
+
+        screen.SelectedPackage = screen.Packages[1];
+
+        Assert.False(screen.IsWorkingHere);
+        Assert.Contains("First", screen.ElsewhereText, StringComparison.Ordinal);
+        Assert.Equal(32, screen.Packages[0].Progress!.Percent);
+        Assert.Null(screen.Packages[1].Progress);
+
+        screen.SelectedPackage = screen.Packages[0];
+
+        Assert.True(screen.IsWorkingHere);
+        Assert.False(screen.HasElsewhere);
+
+        gate.SetResult(InstalledFirst());
+        await running;
+
+        Assert.False(screen.IsWorkingHere);
+        Assert.All(screen.Packages, row => Assert.Null(row.Progress));
+    }
+
+    [Fact]
+    public async Task A_result_that_arrives_while_another_package_is_chosen_waits_beside_its_own()
+    {
+        var (screen, gate, _) = TwoPackages();
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        var running = screen.InstallCommand.ExecuteAsync(null);
+        screen.SelectedPackage = screen.Packages[1];
+        gate.SetResult(InstalledFirst());
+        await running;
+
+        Assert.Equal("second", screen.SelectedPackage!.PackageId.Value);
+        Assert.Null(screen.Outcome);
+        Assert.StartsWith("First: ", screen.ElsewhereText, StringComparison.Ordinal);
+
+        screen.SelectedPackage = screen.Packages[0];
+        Assert.True(screen.Outcome!.IsCompleted);
+        Assert.False(screen.HasElsewhere);
+
+        // Read, so it does not follow the user around.
+        screen.SelectedPackage = screen.Packages[1];
+        Assert.Null(screen.Outcome);
+        Assert.False(screen.HasElsewhere);
+    }
+
+    [Fact]
+    public async Task Choosing_another_package_does_not_change_the_settings_an_installation_uses()
+    {
+        var planner = new FakePackageOperationPlanner
+        {
+            Requires = Suggesting("port", "2222"),
+        };
+
+        var (screen, gate, _) = TwoPackages(planner);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        Assert.Single(screen.RequiredValues).Text = "1111";
+
+        // Pressed, and moved on before the plan was made.
+        screen.PropertyChanged += (_, changed) =>
+        {
+            if (changed.PropertyName == nameof(screen.IsBusy) && screen.IsBusy)
+            {
+                screen.SelectedPackage = screen.Packages[1];
+            }
+        };
+
+        var running = screen.InstallCommand.ExecuteAsync(null);
+        gate.SetResult(InstalledFirst());
+        await running;
+
+        var plan = Assert.Single(planner.Installs);
+        Assert.Equal("first", plan.PackageId.Value);
+        Assert.Equal("1111", plan.SuppliedValues["port"]);
+    }
+
+    [Fact]
+    public async Task An_installed_page_can_be_opened_from_its_own_details()
+    {
+        var tools = new FakeWebTools { Pages = { Id("php") } };
+        var dialogs = new FakeDialogService();
+        var (repositories, packages, versions) = Installed();
+        var screen = Screen(repositories, packages, versions: versions, tools: tools, dialogs: dialogs);
+
+        // As a button knows it: asked only when it is told that the answer may have changed.
+        var enabled = false;
+        screen.OpenPageCommand.CanExecuteChanged += (_, _) => enabled = screen.OpenPageCommand.CanExecute(null);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.ShowingPage;
+
+        Assert.True(enabled);
+
+        Assert.True(screen.HasPage);
+        Assert.Equal("http://page.localhost/", screen.PageAddress);
+
+        await screen.OpenPageCommand.ExecuteAsync(null);
+
+        Assert.Equal([new Uri("http://page.localhost/")], dialogs.OpenedPages);
+        Assert.Null(screen.Outcome);
+
+        tools.Opening = OperationResult<Uri>.Failure(Problem.Error(ProblemCodes.WebToolServerMissing));
+        await screen.OpenPageCommand.ExecuteAsync(null);
+
+        Assert.True(screen.Outcome!.IsRefused);
+        Assert.Contains("nginx", Assert.Single(screen.Outcome.Details), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Nothing_offers_to_open_a_page_that_is_not_installed()
+    {
+        var (repositories, _, _) = Installed();
+        var screen = Screen(repositories, tools: new FakeWebTools { Pages = { Id("php") } });
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        Assert.False(screen.HasPage);
+        Assert.False(screen.OpenPageCommand.CanExecute(null));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_web_server_shows_its_root_folder_and_opens_it(bool exists)
+    {
+        var (repositories, packages, versions) = Installed();
+        var dialogs = new FakeDialogService { FolderExists = exists };
+        var record = versions.Installed[Id("php")][0];
+        var configuration = new FakePackageConfigurationStore();
+
+        configuration.With(
+            new PackageConfiguration
+            {
+                PackageId = record.PackageId,
+                Version = record.Version,
+                DeclarationRevision = "1",
+                Values = new Dictionary<string, string> { ["documentRoot"] = @"D:\sites" },
+            },
+            record.InstallRoot);
+
+        var screen = Screen(repositories, packages, versions: versions, configuration: configuration, dialogs: dialogs);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal(@"D:\sites", screen.RootFolder);
+
+        screen.OpenRootFolderCommand.Execute(null);
+
+        Assert.Equal([@"D:\sites"], dialogs.OpenedFolders);
+        Assert.Equal(exists, screen.StatusMessage.Length == 0);
     }
 
     /// <summary>Package operations that remove successfully, over a given installed set.</summary>

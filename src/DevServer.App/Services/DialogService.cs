@@ -83,10 +83,23 @@ internal sealed class DialogService : IDialogService
         // The shell would run a file: address, so only a web page reaches it. Unencrypted is for
         // this computer's own sites.
         if (page.Scheme == Uri.UriSchemeHttps ||
-            (page.Scheme == Uri.UriSchemeHttp && page.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)))
+            (page.Scheme == Uri.UriSchemeHttp && (page.Host == "localhost" || page.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))))
         {
             Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose();
         }
+    }
+
+    public bool OpenFolder(string path)
+    {
+        // Only a folder: the shell would run a file.
+        if (!Directory.Exists(path))
+        {
+            return false;
+        }
+
+        Process.Start(new ProcessStartInfo(Path.GetFullPath(path)) { UseShellExecute = true, Verb = "open" })?.Dispose();
+
+        return true;
     }
 
     private bool? Show(DialogContent content)

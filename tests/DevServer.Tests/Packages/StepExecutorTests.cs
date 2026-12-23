@@ -137,6 +137,30 @@ public sealed class StepExecutorTests : IDisposable
     }
 
     [Fact]
+    public async Task A_folder_the_declaration_leaves_out_stays_in_the_archive()
+    {
+        // A database vendor packs a second program, nine times its size, into the same archive.
+        var archive = CreateArchive(
+            "packed.zip",
+            ("pgsql/bin/server.txt", "server"),
+            ("pgsql/Admin Tool/tool.txt", "tool"),
+            ("pgsql/Admin Tool notes.txt", "kept"));
+
+        var root = Path.Combine(_scratch, "root");
+        var step = ExtractStep(archive, root, strip: 1);
+
+        var result = await Executor().ExecuteAsync(step with
+        {
+            Parameters = new Dictionary<string, string>(step.Parameters) { ["skip"] = "Admin Tool|doc" },
+        });
+
+        Assert.True(result.IsSuccess);
+        Assert.True(File.Exists(Path.Combine(root, "bin", "server.txt")));
+        Assert.False(Directory.Exists(Path.Combine(root, "Admin Tool")));
+        Assert.True(File.Exists(Path.Combine(root, "Admin Tool notes.txt")));
+    }
+
+    [Fact]
     public async Task Placing_the_artifact_copies_it_into_the_root_and_runs_nothing()
     {
         // The seventh kind, for a tool that ships as one already-runnable file. What makes

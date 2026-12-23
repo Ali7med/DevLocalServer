@@ -1872,6 +1872,21 @@ public static class ProblemCodes
     /// </summary>
     public const string DeclarationUpdatesInvalid = "declaration.updates_invalid";
 
+    /// <summary>A declaration says how its page is opened in a way that could not be followed.</summary>
+    public const string DeclarationToolInvalid = "declaration.tool_invalid";
+
+    /// <summary>No installed web server can serve this page.</summary>
+    public const string WebToolServerMissing = "web_tool.server_missing";
+
+    /// <summary>No installed runtime is one this page supports.</summary>
+    public const string WebToolRuntimeMissing = "web_tool.runtime_missing";
+
+    /// <summary>No installed database is one this page can manage.</summary>
+    public const string WebToolDatabaseMissing = "web_tool.database_missing";
+
+    /// <summary>The web server was installed before it could serve pages. The component is its name.</summary>
+    public const string WebToolServerOutdated = "web_tool.server_outdated";
+
     /// <summary>A service this application started is no longer running, and nothing stopped it.</summary>
     /// <remarks>
     /// CR-34 consequence 4. The host is watched, not trusted to be alive: a screen saying

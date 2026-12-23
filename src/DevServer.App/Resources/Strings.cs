@@ -252,6 +252,8 @@ public static class Strings
     public static string Packages_Check_Found => Get(nameof(Packages_Check_Found));
     public static string Packages_Check_Unread => Get(nameof(Packages_Check_Unread));
     public static string Packages_Check_Failed => Get(nameof(Packages_Check_Failed));
+    public static string Services_OpenTool => Get(nameof(Services_OpenTool));
+    public static string Services_SuggestTool => Get(nameof(Services_SuggestTool));
     public static string Packages_NotInstalled => Get(nameof(Packages_NotInstalled));
     public static string Packages_Elsewhere_VersionUnknown => Get(nameof(Packages_Elsewhere_VersionUnknown));
     public static string Packages_Elsewhere_State => Get(nameof(Packages_Elsewhere_State));
@@ -283,6 +285,12 @@ public static class Strings
     public static string Packages_Repair => Get(nameof(Packages_Repair));
     public static string Packages_Installed_Choose => Get(nameof(Packages_Installed_Choose));
     public static string Packages_CancelOperation => Get(nameof(Packages_CancelOperation));
+    public static string Packages_Elsewhere_Working => Get(nameof(Packages_Elsewhere_Working));
+    public static string Packages_Elsewhere_Finished => Get(nameof(Packages_Elsewhere_Finished));
+    public static string Packages_Outcome_Open_Refused => Get(nameof(Packages_Outcome_Open_Refused));
+    public static string Common_RootFolder => Get(nameof(Common_RootFolder));
+    public static string Common_OpenFolder => Get(nameof(Common_OpenFolder));
+    public static string Common_FolderMissing => Get(nameof(Common_FolderMissing));
     public static string Packages_Outcome_Heading => Get(nameof(Packages_Outcome_Heading));
     public static string Packages_Outcome_FromCache => Get(nameof(Packages_Outcome_FromCache));
 

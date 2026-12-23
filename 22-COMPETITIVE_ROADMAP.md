@@ -90,7 +90,7 @@ under 5 minutes, three runs out of three.
 | 1.6 | New versions without a new release — **done 2026-12-23**, read from each provider (CR-54) instead of a signed list of ours | L |
 | 1.7 | Ports 80 and 443, showing who holds them and offering a free one — **done 2026-12-23** (CR-55) | M |
 | 1.8 | Local HTTPS — **built 2026-12-23** (CR-55). Still open: see it in a browser, and see the uninstaller remove the trusted certificate | L |
-| 1.9 | Database screen in the browser, and Mailpit, as packages | M |
+| 1.9 | Database screen in the browser — **done 2026-12-23**, phpMyAdmin and Adminer (CR-56). Mailpit next | M |
 | 1.10 | Open a terminal with the project's PHP, Composer and Node — **done 2026-12-23** (CR-58) | S |
 
 **Gate:** one Laravel and one WordPress site, on different PHP versions, run together over
@@ -104,7 +104,7 @@ HTTPS for a full working week with no manual file edits.
 |---|---|---|
 | 2.1 | Import sites and databases from XAMPP, then Laragon. Read only: never change the original | L |
 | 2.2 | New Laravel or WordPress project in one click, with its database | M |
-| 2.3 | MySQL — **done 2026-12-22**, checked against Oracle's signature. PostgreSQL next | M |
+| 2.3 | MySQL — **done 2026-12-22**, checked against Oracle's signature. PostgreSQL — **done 2026-12-23** (CR-56) | M |
 | 2.4 | Scheduled database backup and restore | M |
 | 2.5 | Self-update — **built 2026-12-23**, one click from a GitHub release (CR-52). Still open: a Windows certificate, so that Windows stops saying "unknown publisher" (CR-8) | M |
 
@@ -182,7 +182,7 @@ deferred under CR-33. Apache left that list on 2026-12-22 (CR-41).
 ruled out virtual hosts and HTTPS, and `01` and `09` did not list them.
 
 **Numbering:** `21` reserved CR-43 to CR-53, but CR-43 to CR-48 have since been used for other
-questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; sites took CR-53; provider versions took CR-54; HTTPS took CR-55 and CR-56 is reserved; automatic environments took CR-57; the terminal took CR-58; CR-59 is reserved; the version per project took CR-60; new requests start at **CR-61**.
+questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; sites took CR-53; provider versions took CR-54; HTTPS took CR-55 and the database pages took CR-56; automatic environments took CR-57; the terminal took CR-58; CR-59 is reserved; the version per project took CR-60; new requests start at **CR-60**.
 
 ---
 

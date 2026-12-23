@@ -32,6 +32,12 @@ public sealed record DeclaredSites
 
     public string? SecureServerTemplate { get; init; }
 
+    /// <summary>Describes one page as a folder of the web server's own address, or null when it cannot.</summary>
+    public string? FolderTemplate { get; init; }
+
+    /// <summary>The file those are written to.</summary>
+    public string? FoldersFile { get; init; }
+
     /// <summary>
     /// Folders inside a Project that are published instead of the Project itself, when they
     /// are where its first page is.

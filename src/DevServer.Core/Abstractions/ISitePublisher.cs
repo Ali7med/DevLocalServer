@@ -19,6 +19,12 @@ public interface ISitePublisher
 
     /// <summary>Whether what was last written serves HTTPS.</summary>
     bool ServesSecurely(DeclaredSites declared);
+
+    /// <summary>
+    /// Whether the web server's own address has a folder for each <see cref="ProjectSite.Path"/>. One
+    /// installed before that existed does not until it is repaired.
+    /// </summary>
+    bool ServesFolders(DeclaredSites declared);
 }
 
 /// <summary>One Project as a web server needs to know it.</summary>
@@ -34,4 +40,7 @@ public sealed record ProjectSite
     public string? PublicFolder { get; init; }
 
     public required string RuntimeAddress { get; init; }
+
+    /// <summary>Its folder under the web server's own address as well, or null for none.</summary>
+    public string? Path { get; init; }
 }

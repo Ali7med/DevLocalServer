@@ -1,0 +1,185 @@
+{
+  "id": "postgresql",
+  "name": "PostgreSQL",
+  "type": "DatabaseServer",
+  "placement": "Managed",
+  "descriptionCode": "PackageDescription_PostgreSql",
+  "revision": "1",
+  "versions": [
+    {
+      "version": "19.0",
+      "source": "https://get.enterprisedb.com/postgresql/postgresql-19.0-4-windows-x64-binaries.zip",
+      "reference": "postgresql/19.0"
+    },
+    {
+      "version": "18.7",
+      "source": "https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip",
+      "reference": "postgresql/18.7"
+    },
+    {
+      "version": "17.12",
+      "source": "https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64-binaries.zip",
+      "reference": "postgresql/17.12"
+    }
+  ],
+  "updates": {
+    "lists": [
+      "https://www.enterprisedb.com/download-postgresql-binaries"
+    ],
+    "pattern": "/postgresql-(?<version>\\d+\\.\\d+)-(?<build>\\d+)-windows-x64-binaries\\.zip\\.sha256",
+    "line": 1,
+    "staysInLine": true,
+    "source": "https://get.enterprisedb.com/postgresql/postgresql-{version}-{build}-windows-x64-binaries.zip",
+    "checksum": {
+      "location": "https://get.enterprisedb.com/postgresql/postgresql-{version}-{build}-windows-x64-binaries.zip.sha256",
+      "pattern": "(?<sha256>[0-9a-f]{64})  postgresql-{version}-{build}-windows-x64-binaries\\.zip"
+    }
+  },
+  "discovery": {
+    "wellKnown": [
+      {
+        "folder": "ProgramFiles",
+        "relative": "PostgreSQL/19/bin/postgres.exe"
+      },
+      {
+        "folder": "ProgramFiles",
+        "relative": "PostgreSQL/18/bin/postgres.exe"
+      },
+      {
+        "folder": "ProgramFiles",
+        "relative": "PostgreSQL/17/bin/postgres.exe"
+      }
+    ],
+    "path": [
+      "postgres.exe"
+    ],
+    "versionProbe": {
+      "executable": "bin/postgres.exe",
+      "argument": "--version",
+      "pattern": "PostgreSQL\\) (\\d+\\.\\d+)"
+    }
+  },
+  "defaults": {
+    "port": "5432"
+  },
+  "operations": {
+    "install": [
+      {
+        "kind": "extractArchive",
+        "strip": 1,
+        "skip": [
+          "pgAdmin 4",
+          "StackBuilder",
+          "doc"
+        ]
+      },
+      {
+        "kind": "ensureDirectory",
+        "path": "{dataDir}"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "postgresql.conf.template",
+        "target": "{root}/postgresql.conf",
+        "values": {
+          "port": "{port}"
+        }
+      },
+      {
+        "kind": "invoke",
+        "executable": "bin/initdb.exe",
+        "arguments": [
+          "--pgdata={dataDir}/{line}",
+          "--username=postgres",
+          "--auth=trust",
+          "--encoding=UTF8",
+          "--locale=C",
+          "--locale-provider=icu",
+          "--icu-locale=und",
+          "--no-instructions"
+        ],
+        "timeout": "00:05:00"
+      },
+      {
+        "kind": "defineService",
+        "executable": "bin/postgres.exe",
+        "arguments": [
+          "-D",
+          "{dataDir}/{line}",
+          "--config-file={root}/postgresql.conf"
+        ],
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:00:30"
+        }
+      }
+    ],
+    "update": [
+      {
+        "kind": "extractArchive",
+        "strip": 1,
+        "skip": [
+          "pgAdmin 4",
+          "StackBuilder",
+          "doc"
+        ]
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "postgresql.conf.template",
+        "target": "{root}/postgresql.conf",
+        "values": {
+          "port": "{port}"
+        }
+      },
+      {
+        "kind": "defineService",
+        "executable": "bin/postgres.exe",
+        "arguments": [
+          "-D",
+          "{dataDir}/{line}",
+          "--config-file={root}/postgresql.conf"
+        ],
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:00:30"
+        }
+      }
+    ],
+    "repair": [
+      {
+        "kind": "extractArchive",
+        "strip": 1,
+        "skip": [
+          "pgAdmin 4",
+          "StackBuilder",
+          "doc"
+        ]
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "postgresql.conf.template",
+        "target": "{root}/postgresql.conf",
+        "values": {
+          "port": "{port}"
+        }
+      },
+      {
+        "kind": "defineService",
+        "executable": "bin/postgres.exe",
+        "arguments": [
+          "-D",
+          "{dataDir}/{line}",
+          "--config-file={root}/postgresql.conf"
+        ],
+        "readiness": {
+          "kind": "port",
+          "port": "{port}",
+          "timeout": "00:00:30"
+        }
+      }
+    ]
+  }
+}

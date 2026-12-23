@@ -140,6 +140,16 @@ public readonly record struct PackageVersion : IComparable<PackageVersion>
         return true;
     }
 
+    /// <summary>
+    /// The release line a version belongs to: its leading numbers, such as "8.5" of "8.5.9".
+    /// </summary>
+    public static string LineOf(string version, int numbers)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+
+        return string.Join('.', version.Split('.').Take(numbers));
+    }
+
     public static bool operator <(PackageVersion left, PackageVersion right) => left.CompareTo(right) < 0;
 
     public static bool operator >(PackageVersion left, PackageVersion right) => left.CompareTo(right) > 0;

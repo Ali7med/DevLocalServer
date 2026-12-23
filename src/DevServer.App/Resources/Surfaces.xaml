@@ -480,7 +480,8 @@
         Foreground and Background on it themed the colours and left the shape and the shine
         from a decade before this design language.
 
-        Rounded to the height, so track and indicator are capsules; no border, no gradient,
+        Rounded to half the height, so track and indicator are capsules (a larger radius tapers
+        them into a lens); no border, no gradient,
         no highlight.
 
         Indeterminate is a pill travelling across the track — the honest rendering of "this
@@ -492,17 +493,18 @@
         <Setter Property="Height" Value="4"/>
         <Setter Property="Minimum" Value="0"/>
         <Setter Property="Maximum" Value="100"/>
-        <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource BorderStrongBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ProgressBar">
-                    <Grid x:Name="Track"
+                    <!-- PART_Track is the other name the control looks for: without it the indicator is never sized. -->
+                    <Grid x:Name="PART_Track"
                           ClipToBounds="True"
                           SnapsToDevicePixels="True">
                         <Border Background="{TemplateBinding Background}"
-                                CornerRadius="{StaticResource Radius.Round}"/>
+                                CornerRadius="2"/>
 
                         <!--
                             PART_Indicator is the name the control looks for; it sizes this
@@ -511,7 +513,7 @@
                         <Border x:Name="PART_Indicator"
                                 HorizontalAlignment="Left"
                                 Background="{TemplateBinding Foreground}"
-                                CornerRadius="{StaticResource Radius.Round}"/>
+                                CornerRadius="2"/>
 
                         <!--
                             The travelling band, sized as a fraction of the track rather
@@ -527,7 +529,7 @@
                         -->
                         <Border x:Name="Pill"
                                 Background="{TemplateBinding Foreground}"
-                                CornerRadius="{StaticResource Radius.Round}"
+                                CornerRadius="2"
                                 RenderTransformOrigin="0,0.5"
                                 Visibility="Collapsed">
                             <Border.RenderTransform>

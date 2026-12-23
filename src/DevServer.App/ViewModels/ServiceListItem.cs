@@ -39,6 +39,11 @@ public sealed partial class ServiceListItem : ObservableObject
             .Derive(subject.Installation.PackageId, subject.Installation.Version).Value;
     }
 
+    /// <summary>The folder it publishes, for a web server. Empty for anything else.</summary>
+    public string RootFolder => Subject.ConfigurationValues.GetValueOrDefault(PackagesViewModel.RootFolderName) ?? string.Empty;
+
+    public bool HasRootFolder => RootFolder.Length > 0;
+
     /// <summary>What a command acts on: the installed version and its configuration.</summary>
     public ServiceSubject Subject { get; }
 

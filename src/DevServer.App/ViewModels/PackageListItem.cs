@@ -39,6 +39,17 @@ namespace DevServer.App.ViewModels;
 /// </remarks>
 public sealed partial class PackageListItem : ObservableObject
 {
+    /// <summary>How far the work on this Package has got. Null while there is none.</summary>
+    /// <remarks>
+    /// On the row and not only on the screen, so that it stays beside its own Package when another
+    /// one is chosen.
+    /// </remarks>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProgress))]
+    private PackageOperationProgress? progress;
+
+    public bool HasProgress => Progress is not null;
+
     /// <summary>Builds one row from the four answers that describe a Package.</summary>
     /// <param name="found">The catalog listing entry: identity, name, kind, description.</param>
     /// <param name="status">What is installed and which version resolves.</param>

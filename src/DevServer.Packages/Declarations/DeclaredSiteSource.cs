@@ -21,6 +21,12 @@ public sealed record SitesDeclaration
 
     /// <summary>What HTTPS needs once, before every site, or null when it needs nothing.</summary>
     public string? SecureServerTemplate { get; init; }
+
+    /// <summary>A page as a folder of the web server's own address, or null when there is none (CR-56).</summary>
+    public string? FolderTemplate { get; init; }
+
+    /// <summary>The file those are written to, starting at <c>{root}</c>.</summary>
+    public string? FoldersFile { get; init; }
 }
 
 /// <summary>Resolves the declared sites of one installation.</summary>
@@ -72,6 +78,8 @@ public sealed class DeclaredSiteSource : IDeclaredSiteSource
                 : null,
             SecureTemplate = sites.SecureTemplate,
             SecureServerTemplate = sites.SecureServerTemplate,
+            FolderTemplate = sites.FolderTemplate,
+            FoldersFile = sites.FoldersFile is { } folders ? InRoot(record, folders) : null,
             Runtimes = [.. declaration.DependsOn.Select(dependency => dependency.PackageId)],
             RuntimeAddress = configurationValues.GetValueOrDefault(DeclaredRuntimeAddressSource.RuntimeAddressPlaceholder),
         };

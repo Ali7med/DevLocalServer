@@ -132,7 +132,9 @@ internal sealed class UpdateDetectionWorkflow
 
         // The listing is already newest first, and the order is preserved: it is what makes
         // "the first obtainable candidate" mean "the newest obtainable candidate".
-        var newer = listing.Versions.Where(version => IsNewerThan(version, installedOrder.Value)).ToArray();
+        var newer = listing.Versions
+            .Where(version => IsNewerThan(version, installedOrder.Value) && IsReachable(version, current, listing.UpdateLine))
+            .ToArray();
 
         if (newer.Length == 0)
         {
@@ -195,6 +197,14 @@ internal sealed class UpdateDetectionWorkflow
     /// cannot order is not newer either: it cannot be <em>shown</em> to be, and the
     /// permissive answer to a question nobody can answer is the one that offers a downgrade.
     /// </remarks>
+    /// <summary>
+    /// Whether an update may go there. A database whose next release line cannot read this one's
+    /// files would be updated into something that does not start (CR-56).
+    /// </summary>
+    private static bool IsReachable(AvailableVersion candidate, string current, int? line) =>
+        line is not { } numbers ||
+        PackageVersion.LineOf(candidate.Version, numbers) == PackageVersion.LineOf(current, numbers);
+
     private static bool IsNewerThan(AvailableVersion candidate, PackageVersion installed) =>
         PackageVersion.TryParse(candidate.Version, out var order) && order.Value > installed;
 

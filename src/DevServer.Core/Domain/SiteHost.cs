@@ -16,13 +16,16 @@ public static class SiteHost
     /// A name for every Project, all different. The Project's own name gives it, then its
     /// folder's, because a name in another script leaves nothing a host name may contain.
     /// Whoever registered first keeps a shared name, and the next one gets part of its identity.
+    /// A reserved name belongs to something other than a Project and is never given to one.
     /// </summary>
-    public static IReadOnlyDictionary<ProjectId, string> Assign(IEnumerable<Project> projects)
+    public static IReadOnlyDictionary<ProjectId, string> Assign(
+        IEnumerable<Project> projects,
+        IEnumerable<string>? reserved = null)
     {
         ArgumentNullException.ThrowIfNull(projects);
 
         var hosts = new Dictionary<ProjectId, string>();
-        var taken = new HashSet<string>(StringComparer.Ordinal);
+        var taken = new HashSet<string>(reserved ?? [], StringComparer.Ordinal);
 
         foreach (var project in projects
             .OrderBy(project => project.RegisteredAt)

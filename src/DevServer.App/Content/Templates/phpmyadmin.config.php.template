@@ -1,0 +1,66 @@
+<?php
+/**
+ * phpMyAdmin settings written by DevServer. Repair writes this file again.
+ *
+ * The databases come from .connections.json, which DevServer rewrites whenever a service starts,
+ * so one that was added or moved to another port appears here by itself.
+ */
+
+declare(strict_types=1);
+
+$devserverList = json_decode((string) @file_get_contents(__DIR__ . '/.connections.json'), true);
+$devserverChosen = (int) ($_REQUEST['server'] ?? 0);
+
+foreach ((array) ($devserverList['connections'] ?? []) as $devserverEntry) {
+    // Numbered by port, so that an address keeps meaning the same server.
+    $i = (int) $devserverEntry['port'];
+
+    if (! isset($cfg['ServerDefault'])) {
+        $cfg['ServerDefault'] = $i;
+    }
+
+    $cfg['Servers'][$i] = [
+        'verbose' => $devserverEntry['name'],
+        'host' => $devserverEntry['host'],
+        'port' => (string) $i,
+        'user' => $devserverEntry['user'],
+        'password' => '',
+        'AllowNoPassword' => true,
+        'auth_type' => 'config',
+    ];
+
+    // DevServer creates the first user without a password. Once one is set, ask for it instead.
+    if ($i === ($devserverChosen ?: $cfg['ServerDefault'])) {
+        mysqli_report(MYSQLI_REPORT_OFF);
+        $devserverTry = @mysqli_connect($devserverEntry['host'], $devserverEntry['user'], '', '', $i);
+
+        if ($devserverTry === false && mysqli_connect_errno() === 1045) {
+            $cfg['Servers'][$i]['auth_type'] = 'cookie';
+        } elseif ($devserverTry !== false) {
+            mysqli_close($devserverTry);
+        }
+    }
+}
+
+// Encrypts the password kept in the browser. Made once for this installation.
+$devserverSecret = __DIR__ . '/.secret.php';
+
+if (! is_file($devserverSecret)) {
+    @file_put_contents($devserverSecret, '<?php return ' . var_export(bin2hex(random_bytes(16)), true) . ';', LOCK_EX);
+}
+
+$cfg['blowfish_secret'] = is_file($devserverSecret) ? (string) include $devserverSecret : bin2hex(random_bytes(16));
+
+$cfg['TempDir'] = __DIR__ . '/.tmp';
+
+if (! is_dir($cfg['TempDir'])) {
+    @mkdir($cfg['TempDir']);
+}
+
+// DevServer finds new versions itself.
+$cfg['VersionCheck'] = false;
+$cfg['PmaNoRelation_DisableWarning'] = true;
+$cfg['SendErrorReports'] = 'never';
+
+// ==== YOUR SETTINGS: DevServer keeps everything below this line ====
+// PHP, one setting per line, for example $cfg['MaxRows'] = 100;

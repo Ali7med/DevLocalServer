@@ -4291,3 +4291,32 @@ second environment made by hand.
 **Proven with the real programs:** the `--sites` run, 65 checks, moves one project from 8.5.9 to
 8.3.33 and the project beside it does not change. The list itself was operated in a drawn window,
 not in the application's.
+
+---
+
+# 2026-12-23 — PostgreSQL, and databases managed in the browser
+
+**Decision:** CR-56 · **Suite:** 1806/1806, 0 warnings · **Roadmap:** `22`, 1.9 and 2.3
+
+**Proven with the real programs:** PostgreSQL 19.0 installs, keeps Arabic text and still has it after a
+stop and a start. Adminer opens signed in on PostgreSQL and on MySQL 8.4.13, and phpMyAdmin on MySQL,
+all behind nginx on PHP 8.6.1. The list of databases is not given out. After MySQL's `root` got a
+password, both pages asked for it. In the application's window, Open Adminer on MySQL 8.4.11 opened it
+signed in, through Apache.
+
+**Found on the way:** PostgreSQL 19 wants a settings file that 18 does not have, so it is started with
+its data directory rather than a list of files. phpMyAdmin 5.2.3 prints a notice on PHP 8.6 that stops
+its session, so it gets PHP settings of its own that do not show notices. In the application's own
+window, a web server installed before sites existed answered with its first page instead of Adminer:
+opening now stops and names the web server to repair.
+
+**After the owner tried it.** A download was drawn on whichever package was selected, and its result
+would have landed there too. Both now belong to the package they are about; any other one says what it
+is waiting for. An installation also read its port from the screen after it had started, so choosing
+another package at that moment could have given it that one's: it is now taken when the button is
+pressed. Each page has an Open button and its address in Packages, and answers at the web server's own
+address too. A web server shows its root folder. Checked behind nginx on PHP 8.5.14 and behind Apache
+on PHP 8.6.1.
+
+**An old test that failed once** (`HealthChanged_is_raised_with_the_new_snapshot_when_the_signal_changes`)
+looked for the event a moment before it was raised. The test waits for it now.

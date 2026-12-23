@@ -249,7 +249,7 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
             // The root is supplied by the workflow from the installation record, so it is
             // absent here for the same reason it is absent from an install plan: the Core
             // hands it back as a typed member and never spells the placeholder (Rule 3).
-            Values = ValuesOf(record.Version, record.DataDirectory, supplied.Configuration),
+            Values = ValuesOf(declaration, record.Version, record.DataDirectory, supplied.Configuration),
         };
 
         return OperationResult<RepairRequest>.Success(new RepairRequest
@@ -297,7 +297,7 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
                 return OperationResult<RemovalRequest>.Failure([.. confirmed.Problems]);
             }
 
-            var resolved = ResolveAgainst(declared, record, supplied.Configuration);
+            var resolved = ResolveAgainst(declaration, declared, record, supplied.Configuration);
 
             if (resolved.Value is not { } removalSteps)
             {
@@ -413,7 +413,7 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
             Operation = operation,
             DeclarationRevision = declaration.Revision,
             Steps = Project(declared),
-            Values = ValuesOf(version, dataDirectory, values.Configuration),
+            Values = ValuesOf(declaration, version, dataDirectory, values.Configuration),
         };
 
         return compose(declaration, declaredVersion, plan, values);
@@ -551,6 +551,7 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
     /// configuration.
     /// </remarks>
     private static IReadOnlyDictionary<string, string> ValuesOf(
+        PackageDeclaration declaration,
         string version,
         string? dataDirectory,
         IReadOnlyDictionary<string, string> configured)
@@ -558,6 +559,7 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
         var values = new Dictionary<string, string>(configured, StringComparer.Ordinal)
         {
             [DeclaredValueSource.VersionPlaceholder] = version,
+            [DeclaredValueSource.LinePlaceholder] = DeclaredValueSource.LineOf(declaration, version),
         };
 
         if (dataDirectory is not null)
@@ -595,12 +597,13 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
     /// artifact no longer comes through here — it plans, retrieves and resolves late.
     /// </remarks>
     private static OperationResult<IReadOnlyList<ResolvedStep>> ResolveAgainst(
+        PackageDeclaration declaration,
         IReadOnlyList<DeclaredStep> steps,
         InstallationRecord record,
         IReadOnlyDictionary<string, string> supplied)
     {
         var values = new Dictionary<string, string>(
-            ValuesOf(record.Version, record.DataDirectory, supplied),
+            ValuesOf(declaration, record.Version, record.DataDirectory, supplied),
             StringComparer.Ordinal)
         {
             [DeclaredStepPlanResolver.RootPlaceholder] = record.InstallRoot,
@@ -680,6 +683,7 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
             // defect in a quieter form: an installation is at its most likely to be missing
             // a supplied value exactly when the user is repairing or removing it.
             var resolved = ResolveAgainst(
+                declaration,
                 [template with { Values = EmptyValues }],
                 record,
                 supplied);
@@ -739,7 +743,7 @@ public sealed class DeclaredOperationPlanner : IPackageOperationPlanner
             return null;
         }
 
-        var resolved = ResolveAgainst([service], record, supplied);
+        var resolved = ResolveAgainst(declaration, [service], record, supplied);
 
         if (resolved.Value is not [{ } step])
         {

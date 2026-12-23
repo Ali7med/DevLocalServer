@@ -47,6 +47,16 @@ public sealed class DeclaredValueSource : IDeclaredValueSource
     public const string DataDirectoryPlaceholder = "dataDir";
 
     /// <summary>
+    /// The version's release line (CR-56). A database whose next line cannot read this one's
+    /// files keeps them in a folder named after it, inside the shared data directory.
+    /// </summary>
+    public const string LinePlaceholder = "line";
+
+    /// <summary>The line of a version, or the version itself when the Package declares no lines.</summary>
+    internal static string LineOf(PackageDeclaration declaration, string version) =>
+        declaration.Updates is { } feed ? UpdateFeedReader.LineOf(feed, version) : version;
+
+    /// <summary>
     /// The placeholders an operation supplies about itself rather than the user
     /// configuring.
     /// </summary>
@@ -71,6 +81,7 @@ public sealed class DeclaredValueSource : IDeclaredValueSource
     [
         DeclaredStepPlanResolver.RootPlaceholder,
         VersionPlaceholder,
+        LinePlaceholder,
         DataDirectoryPlaceholder,
     ];
 

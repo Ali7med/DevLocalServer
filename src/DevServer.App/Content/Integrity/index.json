@@ -140,6 +140,46 @@
       "hash": "f38623ebdeeab5905b24b048fd32804150e598436cc43db9fc12362894c1279d",
       "sizeInBytes": 2410619,
       "publishedBy": "https://getcomposer.org/download/2.2.29/composer.phar.sha256sum"
+    },
+    {
+      "reference": "postgresql/19.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80",
+      "sizeInBytes": 68540492,
+      "publishedBy": "https://get.enterprisedb.com/postgresql/postgresql-19.0-4-windows-x64-binaries.zip.sha256"
+    },
+    {
+      "reference": "postgresql/18.7",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347",
+      "sizeInBytes": 389514203,
+      "publishedBy": "https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip.sha256"
+    },
+    {
+      "reference": "postgresql/17.12",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08",
+      "sizeInBytes": 386261230,
+      "publishedBy": "https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64-binaries.zip.sha256"
+    },
+    {
+      "reference": "phpmyadmin/5.2.3",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "2d2e13c735366d318425c78e4ee2cc8fc648d77faba3ddea2cd516e43885733f",
+      "sizeInBytes": 16431330,
+      "publishedBy": "https://files.phpmyadmin.net/phpMyAdmin/5.2.3/phpMyAdmin-5.2.3-all-languages.zip.sha256"
+    },
+    {
+      "reference": "adminer/6.3.3",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "3ee6992bb46e04472c8f1d6e9282791a753b9db5c01182145fc763720795b24b",
+      "sizeInBytes": 593945,
+      "publishedBy": "https://github.com/vrana/adminer/releases/tag/v6.3.3"
     }
   ]
 }

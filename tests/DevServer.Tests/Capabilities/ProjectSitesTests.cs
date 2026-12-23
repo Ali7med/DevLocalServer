@@ -17,10 +17,11 @@ public sealed class ProjectSitesTests
     private readonly FakePackageConfigurationStore _configuration = new();
     private readonly ProjectSettings _settings = new();
     private readonly Publisher _publisher = new();
+    private readonly FakeWebTools _tools = new();
 
     private ProjectSites Sites() => new(
         _projects, _settings, _environments, _installed, _configuration,
-        new WebServerDeclares(), new PortValueIsTheEndpoint(), _publisher);
+        new WebServerDeclares(), new PortValueIsTheEndpoint(), _publisher, _tools, _tools);
 
     [Fact]
     public async Task Projects_on_one_web_server_each_get_the_runtime_of_their_environment()
@@ -127,6 +128,36 @@ public sealed class ProjectSitesTests
         Assert.Equal("https://shop.localhost/", Assert.Single(await Sites().AddressesAsync()).Value.AbsoluteUri);
     }
 
+    [Fact]
+    public async Task Installed_pages_are_served_beside_the_projects()
+    {
+        await InstallAsync("web", "1.0", "8081");
+        _tools.Sites.Add(new WebToolSite
+        {
+            Tool = null!,
+            Runtime = null!,
+            Site = new ProjectSite
+            {
+                ProjectName = "Page", Host = "page.localhost", Location = @"C:\page", RuntimeAddress = "127.0.0.1:9001",
+            },
+        });
+
+        await Sites().PrepareAsync(await SubjectAsync("web"), running: false);
+
+        Assert.Equal(["page.localhost"], _publisher.Sites.Select(site => site.Host));
+    }
+
+    [Fact]
+    public async Task A_database_that_starts_is_in_the_list_the_pages_read()
+    {
+        await InstallAsync("store", "1.0", "3307");
+
+        await Sites().PrepareAsync(await SubjectAsync("store"), running: false);
+
+        Assert.Equal(1, _tools.Preparations);
+        Assert.Equal(0, _publisher.Calls);
+    }
+
     private async Task InstallAsync(string package, string version, string port)
     {
         _installed.With(package, version);
@@ -219,6 +250,8 @@ public sealed class ProjectSitesTests
 
     private sealed class Publisher : ISitePublisher
     {
+        public bool ServesFolders(DeclaredSites declared) => false;
+
         public IReadOnlyList<ProjectSite> Sites { get; private set; } = [];
 
         public int Calls { get; private set; }

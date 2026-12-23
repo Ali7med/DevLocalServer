@@ -151,6 +151,41 @@
                         Margin="{StaticResource Space.InlineGap}"/>
             </StackPanel>
 
+            <!--
+                The pages that manage the chosen database, one button each. Present only for a
+                database, and only for the pages that are installed.
+            -->
+            <ItemsControl ItemsSource="{Binding Tools}" Margin="{StaticResource Space.StackGap}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Command="{Binding DataContext.OpenToolCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Content="{Binding Text, Mode=OneTime}"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="{StaticResource Space.InlineGapWideEnd}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="{x:Static res:Strings.Services_SuggestTool}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                        <Setter Property="Margin" Value="{StaticResource Space.StackGap}"/>
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding SuggestsTool}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+
             <TextBlock Text="{x:Static res:Strings.Services_Loading}"
                        Style="{StaticResource WhileLoading}"/>
 
@@ -196,6 +231,30 @@
                     <TextBlock Text="{x:Static res:Strings.Services_Field_Name}"
                                Style="{StaticResource FieldLabel}"/>
                     <TextBlock Text="{Binding ServiceName}" Style="{StaticResource PathText}"/>
+
+                    <!-- The folder a web server publishes. -->
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasRootFolder}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="{x:Static res:Strings.Common_RootFolder}"
+                                   Style="{StaticResource FieldLabel}"/>
+                        <TextBlock Text="{Binding RootFolder, Mode=OneTime}"
+                                   Style="{StaticResource PathText}"
+                                   TextWrapping="Wrap"/>
+                        <Button Content="{x:Static res:Strings.Common_OpenFolder}"
+                                Command="{Binding DataContext.OpenRootFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource LinkButton}"
+                                HorizontalAlignment="Left"/>
+                    </StackPanel>
 
                     <TextBlock Text="{Binding StartedBy}"
                                Style="{StaticResource CaptionText}"

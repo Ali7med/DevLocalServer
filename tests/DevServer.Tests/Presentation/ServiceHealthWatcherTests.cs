@@ -213,6 +213,12 @@ public sealed class ServiceHealthWatcherTests
 
         await WaitForAsync(watcher, s => !s.IsHealthy);
 
+        // The state is there a moment before the event that announces it.
+        for (var attempt = 0; attempt < 200 && raised is null; attempt++)
+        {
+            await Task.Delay(10);
+        }
+
         Assert.NotNull(raised);
         Assert.False(raised!.IsHealthy);
         Assert.Equal(ServiceHealthProblemKind.Terminated, raised.Problem);

@@ -3,7 +3,7 @@
   "name": "PHP",
   "type": "Runtime",
   "descriptionCode": "PackageDescription_Php",
-  "revision": "5",
+  "revision": "6",
 
   "versions": [
     {

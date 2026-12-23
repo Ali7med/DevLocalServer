@@ -69,6 +69,9 @@ public static class PackagesServiceRegistration
         // CR-26. The kinds of Project the application recognises.
         services.TryAddSingleton<IProjectTypeSource, DeclaredProjectTypes>();
 
+        // CR-56. Which Packages are pages to open in a browser.
+        services.TryAddSingleton<IDeclaredToolSource, DeclaredToolSource>();
+
         // CR-53. How a web server serves one site per Project.
         services.TryAddSingleton<IDeclaredSiteSource, DeclaredSiteSource>();
 

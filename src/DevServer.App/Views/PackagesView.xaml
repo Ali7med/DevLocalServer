@@ -181,10 +181,8 @@
                            Margin="{StaticResource Space.TightGap}"/>
 
                 <!--
-                    Progress, on the row itself. An operation runs against the selected
-                    Package, so the row shows it exactly when this row is the selected one and
-                    the screen is busy — no per-row state, and no row can show a bar for work
-                    happening to a different Package.
+                    Progress, on the row it belongs to. It stays there when another Package is
+                    chosen, and no row can show a bar for work happening to a different one.
 
                     Indeterminate whenever the source stated no length: a determinate bar
                     would sit at zero for the whole download, which is how a working transfer
@@ -201,22 +199,18 @@
                         <Style TargetType="StackPanel">
                             <Setter Property="Visibility" Value="Collapsed"/>
                             <Style.Triggers>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/>
-                                        <Condition Binding="{Binding DataContext.HasProgress, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"/>
-                                    </MultiDataTrigger.Conditions>
+                                <DataTrigger Binding="{Binding HasProgress}" Value="True">
                                     <Setter Property="Visibility" Value="Visible"/>
-                                </MultiDataTrigger>
+                                </DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </StackPanel.Style>
 
                     <ProgressBar Style="{StaticResource OperationProgress}"
-                                 Value="{Binding DataContext.OperationProgress.Percent, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"
-                                 IsIndeterminate="{Binding DataContext.OperationProgress.IsIndeterminate, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"/>
+                                 Value="{Binding Progress.Percent, Mode=OneWay}"
+                                 IsIndeterminate="{Binding Progress.IsIndeterminate, Mode=OneWay}"/>
 
-                    <TextBlock Text="{Binding DataContext.OperationProgress.Text, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"
+                    <TextBlock Text="{Binding Progress.Text, Mode=OneWay}"
                                Style="{StaticResource CaptionText}"
                                TextTrimming="CharacterEllipsis"
                                Margin="{StaticResource Space.StackGap}"/>
@@ -870,6 +864,40 @@
                                 </Style>
                             </StackPanel.Style>
 
+                            <!-- A Package that is a page: opening it is what it was installed for. -->
+                            <StackPanel Margin="{StaticResource Space.CardGap}">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasPage}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <Button Content="{Binding OpenPageText}"
+                                        Command="{Binding OpenPageCommand}"
+                                        Style="{StaticResource PrimaryButton}"
+                                        HorizontalAlignment="Left"
+                                        AutomationProperties.Name="{Binding OpenPageText}"/>
+                                <Button Content="{Binding PageAddress}"
+                                        Command="{Binding OpenPageCommand}"
+                                        HorizontalAlignment="Left"
+                                        Margin="{StaticResource Space.StackGap}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource LinkButton}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasPageAddress}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
+
                             <Border Style="{StaticResource Divider}"
                                     Margin="{StaticResource Space.CardGap}"/>
 
@@ -1122,6 +1150,30 @@
                                            ToolTip="{Binding InstallPath}"/>
                             </StackPanel>
 
+                            <!-- The folder a web server publishes. -->
+                            <StackPanel Margin="{StaticResource Space.ItemGap}">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasRootFolder}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Text="{x:Static res:Strings.Common_RootFolder}"
+                                           Style="{StaticResource FieldLabel}"
+                                           Margin="{StaticResource Space.RowGapTight}"/>
+                                <TextBlock Text="{Binding RootFolder}"
+                                           Style="{StaticResource PathText}"
+                                           TextWrapping="Wrap"/>
+                                <Button Content="{x:Static res:Strings.Common_OpenFolder}"
+                                        Command="{Binding OpenRootFolderCommand}"
+                                        Style="{StaticResource LinkButton}"
+                                        HorizontalAlignment="Left"/>
+                            </StackPanel>
+
                             <!--
                                 T-306: this installed version's own configuration values
                                 (CR-5) — the file `renderTemplate` reads from, isolated per
@@ -1153,12 +1205,9 @@
                                               ItemTemplate="{StaticResource ConfigurationValueRow}"/>
 
                                 <!--
-                                    A key and its value on one line, at the paired width,
-                                    with the control that commits them at the end of it. The
-                                    two boxes plus their gap come to the same measure as a
-                                    single field, so the row sits at the width the rest of
-                                    this pane is drawn to instead of stretching to whatever
-                                    the detail happens to be.
+                                    A key and its value on one line, sharing what the pane has
+                                    left beside the control that commits them. A fixed width
+                                    pushed the second box and that control out of the window.
                                 -->
                                 <!--
                                     Each box says what it is. Two unlabelled fields side by
@@ -1169,8 +1218,8 @@
                                 -->
                                 <Grid Margin="{StaticResource Space.TightGap}">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <Grid.RowDefinitions>
@@ -1190,10 +1239,12 @@
                                     <TextBox Grid.Row="1" Grid.Column="0"
                                              Text="{Binding NewPackageConfigKey, UpdateSourceTrigger=PropertyChanged}"
                                              Style="{StaticResource FormInputNarrow}"
+                                             Width="Auto" HorizontalAlignment="Stretch"
                                              AutomationProperties.Name="{x:Static res:Strings.Projects_Configuration_Key}"/>
                                     <TextBox Grid.Row="1" Grid.Column="1"
                                              Text="{Binding NewPackageConfigValue, UpdateSourceTrigger=PropertyChanged}"
                                              Style="{StaticResource FormInputNarrow}"
+                                             Width="Auto" HorizontalAlignment="Stretch"
                                              Margin="{StaticResource Space.InlineGap}"
                                              AutomationProperties.Name="{x:Static res:Strings.Projects_Configuration_Value}"/>
                                     <Button Grid.Row="1" Grid.Column="2"
@@ -1304,27 +1355,34 @@
                                         Margin="{StaticResource Space.InlineGap}"
                                         AutomationProperties.Name="{x:Static res:Strings.Packages_Remove}"/>
 
-                                <!--
-                                    Hidden once this version already is the default, rather
-                                    than shown and refusing: a control that does nothing and
-                                    reports success teaches the user it does nothing.
-                                -->
-                                <Button Content="{x:Static res:Strings.Packages_MakeDefault}" pres:Glyph.Data="{StaticResource Icon.Check}"
-                                        Command="{Binding MakeDefaultCommand}"
-                                        Margin="{StaticResource Space.InlineGap}"
-                                        AutomationProperties.Name="{x:Static res:Strings.Packages_MakeDefault}">
-                                    <Button.Style>
-                                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-                                            <Setter Property="Visibility" Value="Visible"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SelectedIsDefault}" Value="True">
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Button.Style>
-                                </Button>
                             </StackPanel>
+
+                            <!--
+                                Hidden once this version already is the default, rather
+                                than shown and refusing: a control that does nothing and
+                                reports success teaches the user it does nothing. On its own line,
+                                because beside the other two it did not fit the pane.
+                            -->
+                            <Button Content="{x:Static res:Strings.Packages_MakeDefault}" pres:Glyph.Data="{StaticResource Icon.Check}"
+                                    Command="{Binding MakeDefaultCommand}"
+                                    HorizontalAlignment="Left"
+                                    Margin="{StaticResource Space.StackGap}"
+                                    AutomationProperties.Name="{x:Static res:Strings.Packages_MakeDefault}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding ShowInstalledActions}" Value="True"/>
+                                                    <Condition Binding="{Binding SelectedIsDefault}" Value="False"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
 
                             <!--
                                 Said rather than implied. A developer whose shell keeps
@@ -1359,7 +1417,7 @@
                                     <Style TargetType="Border">
                                         <Setter Property="Visibility" Value="Collapsed"/>
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                            <DataTrigger Binding="{Binding IsWorkingHere}" Value="True">
                                                 <Setter Property="Visibility" Value="Visible"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -1397,6 +1455,23 @@
                                     </ProgressBar>
                                 </StackPanel>
                             </Border>
+
+                            <!-- Why the buttons above are waiting, when the work is on another Package. -->
+                            <TextBlock Text="{Binding ElsewhereText}"
+                                       TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                                        <Setter Property="Margin" Value="{StaticResource Space.GroupGap}"/>
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasElsewhere}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
 
                             <!--
                                 What happened. Three grades, drawn apart because they mean

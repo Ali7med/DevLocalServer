@@ -1,0 +1,15 @@
+# /{path}
+Alias "/{path}" "{documentRoot}"
+
+<Directory "{documentRoot}">
+    Options FollowSymLinks
+    AllowOverride All
+    Require all granted
+    CGIPassAuth On
+
+    <FilesMatch "\.php$">
+        SetHandler "proxy:fcgi://{runtimeAddress}/"
+    </FilesMatch>
+</Directory>
+
+RedirectMatch 404 "^/{path}/(.*/)?\."

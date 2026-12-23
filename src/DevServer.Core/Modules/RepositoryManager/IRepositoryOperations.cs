@@ -138,6 +138,9 @@ public sealed record VersionListing
     /// <summary>Declared versions, newest first.</summary>
     public required IReadOnlyList<AvailableVersion> Versions { get; init; }
 
+    /// <inheritdoc cref="Abstractions.PackageSummary.UpdateLine" />
+    public int? UpdateLine { get; init; }
+
     public IReadOnlyList<Problem> Problems { get; init; } = [];
 }
 

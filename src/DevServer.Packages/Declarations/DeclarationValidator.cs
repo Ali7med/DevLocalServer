@@ -48,7 +48,7 @@ public static class DeclarationValidator
     /// </remarks>
     private static readonly string[] KnownPlaceholders =
     [
-        "{root}", "{dataDir}", "{version}", "{port}", "{documentRoot}", "{runtimeAddress}",
+        "{root}", "{dataDir}", "{version}", "{line}", "{port}", "{documentRoot}", "{runtimeAddress}",
     ];
 
     /// <summary>
@@ -119,6 +119,7 @@ public static class DeclarationValidator
         ValidateDefaults(declaration, component, problems);
         ValidateSites(declaration.Sites, component, problems);
         ValidateUpdates(declaration.Updates, component, problems);
+        ValidateTool(declaration.Tool, component, problems);
 
         return problems.Count == 0
             ? OperationResult.Success()
@@ -176,7 +177,12 @@ public static class DeclarationValidator
             problems.Add(Problem.Error(ProblemCodes.DeclarationSitesInvalid, component, "template"));
         }
 
-        foreach (var path in new[] { sites.File, sites.IncludedBy })
+        if (sites.FolderTemplate is null != sites.FoldersFile is null)
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationSitesInvalid, component, "folderTemplate"));
+        }
+
+        foreach (var path in new[] { sites.File, sites.IncludedBy, sites.FoldersFile }.OfType<string>())
         {
             if (!path.StartsWith(DeclaredSiteSource.RootPrefix, StringComparison.Ordinal))
             {
@@ -194,6 +200,34 @@ public static class DeclarationValidator
             RequireContainedPath(folder, component, problems);
             RequireRelative(folder, component, problems);
         }
+    }
+
+    /// <summary>Its address is one plain label, and what it reads stays inside the installation.</summary>
+    private static void ValidateTool(ToolDeclaration? tool, string component, List<Problem> problems)
+    {
+        if (tool is null)
+        {
+            return;
+        }
+
+        if (tool.Host.Length == 0 || !tool.Host.All(character => char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character)))
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationToolInvalid, component, tool.Host));
+        }
+
+        if (tool.Connections.Count == 0 || tool.Connections.Any(connection => connection.User.Length == 0))
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationToolInvalid, component, "connections"));
+        }
+
+        if (!tool.ConnectionsFile.StartsWith(DeclaredSiteSource.RootPrefix, StringComparison.Ordinal))
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationToolInvalid, component, tool.ConnectionsFile));
+            return;
+        }
+
+        RequireContainedPath(tool.ConnectionsFile, component, problems);
+        RequireRelative(tool.ConnectionsFile[DeclaredSiteSource.RootPrefix.Length..], component, problems);
     }
 
     /// <summary>
@@ -376,8 +410,18 @@ public static class DeclarationValidator
                 RequireContainedPath(place.Target, component, problems);
                 break;
 
-            case ExtractArchiveStep archive when archive.Strip < 0:
-                problems.Add(Problem.Error(ProblemCodes.DeclarationStripNegative, component));
+            case ExtractArchiveStep archive:
+                if (archive.Strip < 0)
+                {
+                    problems.Add(Problem.Error(ProblemCodes.DeclarationStripNegative, component));
+                }
+
+                foreach (var folder in archive.Skip)
+                {
+                    RequireContainedPath(folder, component, problems);
+                    RequireRelative(folder, component, problems);
+                }
+
                 break;
         }
     }

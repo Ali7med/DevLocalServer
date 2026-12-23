@@ -1,0 +1,90 @@
+{
+  "id": "adminer",
+  "name": "Adminer",
+  "type": "DevelopmentTool",
+  "placement": "Managed",
+  "descriptionCode": "PackageDescription_Adminer",
+  "revision": "1",
+  "versions": [
+    {
+      "version": "6.3.3",
+      "source": "https://github.com/vrana/adminer/releases/download/v6.3.3/adminer-6.3.3.php",
+      "reference": "adminer/6.3.3"
+    }
+  ],
+  "updates": {
+    "lists": [
+      "https://api.github.com/repos/vrana/adminer/releases?per_page=5"
+    ],
+    "pattern": "\"name\":\\s*\"adminer-(?<version>\\d+\\.\\d+\\.\\d+)\\.php\".{0,3000}?\"digest\":\\s*\"sha256:(?<sha256>[0-9a-f]{64})\"",
+    "line": 1,
+    "source": "https://github.com/vrana/adminer/releases/download/v{version}/adminer-{version}.php"
+  },
+  "dependsOn": [
+    {
+      "id": "php",
+      "minimum": "7.4"
+    }
+  ],
+  "tool": {
+    "host": "adminer",
+    "connections": {
+      "file": "{root}/.connections.json",
+      "to": [
+        {
+          "id": "postgresql",
+          "user": "postgres",
+          "open": "pgsql=127.0.0.1:{port}&username=postgres"
+        },
+        {
+          "id": "mysql",
+          "user": "root",
+          "open": "server=127.0.0.1:{port}&username=root"
+        },
+        {
+          "id": "mariadb",
+          "user": "root",
+          "open": "server=127.0.0.1:{port}&username=root"
+        }
+      ]
+    }
+  },
+  "operations": {
+    "install": [
+      {
+        "kind": "placeArtifact",
+        "target": "adminer.php"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "adminer.index.php.template",
+        "target": "{root}/index.php",
+        "values": {}
+      }
+    ],
+    "update": [
+      {
+        "kind": "placeArtifact",
+        "target": "adminer.php"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "adminer.index.php.template",
+        "target": "{root}/index.php",
+        "values": {}
+      }
+    ],
+    "repair": [
+      {
+        "kind": "placeArtifact",
+        "target": "adminer.php"
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "adminer.index.php.template",
+        "target": "{root}/index.php",
+        "values": {}
+      }
+    ]
+  }
+}

@@ -270,7 +270,7 @@ no `shell`.
 
 | Kind | Does | Parameters |
 |---|---|---|
-| `extractArchive` | Expands the retrieved artifact into the versioned root | `strip` (leading path components to drop) |
+| `extractArchive` | Expands the retrieved artifact into the versioned root | `strip` (leading path components to drop), `skip` (folders to leave in the archive) |
 | `placeArtifact` | Copies the retrieved artifact into the versioned root under a declared name. **Never runs it** | `target` (relative to the root) |
 | `runInstaller` | Executes the retrieved artifact, after verification, with declared silent-install arguments | `arguments`, `targetArgument`, `timeout` |
 | `ensureDirectory` | Creates a directory inside a boundary the workflow supplies | `path` |
@@ -392,7 +392,8 @@ discovers at the next boot of a machine that is not theirs.
    included; the copy is safe because of where it may land, not because copying is
    harmless.
 3. **Substitutions are resolved by the interpreter, from a fixed set** —
-   `{root}`, `{dataDir}`, `{version}`, `{port}`, `{documentRoot}`, `{runtimeAddress}`.
+   `{root}`, `{dataDir}`, `{version}`, `{line}`, `{port}`, `{documentRoot}`, `{runtimeAddress}`.
+   `{line}` is the leading numbers of `{version}`, as many as `updates.line` says (`14` CR-56).
    A declaration cannot introduce a new substitution name, because a declaration that
    can name arbitrary values is a language.
 
@@ -514,6 +515,9 @@ turned HTTPS on (CR-55). It is also given `securePort`, `certificate` and `certi
 `secureServerTemplate`, when present, is written once before every site, for a server that needs
 something said once.
 
+`folderTemplate` describes one page (§3.8) as a folder of the web server's own address, and is given
+`path` as well. Those are written to `foldersFile`, which `includedBy` must read. Both or neither.
+
 ## 3.7 Updates
 
 Where the Package's provider lists its versions (`14` CR-54):
@@ -533,10 +537,32 @@ Where the Package's provider lists its versions (`14` CR-54):
 ```
 
 `pattern` names `version`, and any other part an address needs. `line` is how many leading numbers
-make one release line; the newest version of each is offered. The digest is `sha256` in `pattern`, or
+make one release line; the newest version of each is offered. `staysInLine` keeps an update in the
+line it started from, for a database whose next line cannot read this one's files. The digest is `sha256` in `pattern`, or
 in the `checksum` document. A provider that publishes neither gives `signature` instead: `location`,
 the `key` shipped with the application, and its `fingerprint`. Every address is HTTPS with the
 server written out.
+
+## 3.8 Tools
+
+Optional, for a Package that is a page and not a program (`14` CR-56):
+
+```json
+"tool": {
+  "host": "adminer",
+  "connections": {
+    "file": "{root}/.connections.json",
+    "to": [
+      { "id": "postgresql", "user": "postgres", "open": "pgsql=127.0.0.1:{port}&username=postgres" }
+    ]
+  }
+}
+```
+
+It is served at `host`.localhost, and at localhost/`host`, by whichever web server is installed, on the newest installed
+runtime its `dependsOn` accepts. Before any service starts, `file` is rewritten with every installed
+database named in `to`. `open` is what follows `?` to open the page on one of them. The file's name
+starts with a dot because the web servers give out no such file.
 
 ---
 

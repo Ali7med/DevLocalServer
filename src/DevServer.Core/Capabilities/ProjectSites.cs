@@ -25,6 +25,8 @@ public sealed class ProjectSites : IProjectSites
     private readonly IDeclaredSiteSource _declared;
     private readonly IServiceEndpointSource _endpoints;
     private readonly ISitePublisher _publisher;
+    private readonly IDeclaredToolSource _tools;
+    private readonly IWebToolSites _toolSites;
 
     public ProjectSites(
         IProjectStore projects,
@@ -34,7 +36,9 @@ public sealed class ProjectSites : IProjectSites
         IPackageConfigurationStore configuration,
         IDeclaredSiteSource declared,
         IServiceEndpointSource endpoints,
-        ISitePublisher publisher)
+        ISitePublisher publisher,
+        IDeclaredToolSource tools,
+        IWebToolSites toolSites)
     {
         _projects = projects;
         _projectConfiguration = projectConfiguration;
@@ -44,6 +48,8 @@ public sealed class ProjectSites : IProjectSites
         _declared = declared;
         _endpoints = endpoints;
         _publisher = publisher;
+        _tools = tools;
+        _toolSites = toolSites;
     }
 
     public async Task<OperationResult<bool>> PrepareAsync(
@@ -53,13 +59,17 @@ public sealed class ProjectSites : IProjectSites
     {
         ArgumentNullException.ThrowIfNull(subject);
 
+        // Before every service, and not only a web server: a database that starts now has to be in
+        // the list its management page reads (CR-56).
+        var pages = await _toolSites.PrepareAsync(cancellationToken).ConfigureAwait(false);
+
         if (_declared.Sites(subject.Installation, subject.ConfigurationValues) is not { } declared)
         {
             return OperationResult<bool>.Success(false);
         }
 
         var projects = await _projects.GetAllAsync(cancellationToken).ConfigureAwait(false);
-        var hosts = SiteHost.Assign(projects);
+        var hosts = SiteHost.Assign(projects, _tools.Hosts());
         var environments = await EnvironmentsAsync(cancellationToken).ConfigureAwait(false);
 
         var sites = new List<ProjectSite>();
@@ -94,6 +104,8 @@ public sealed class ProjectSites : IProjectSites
             });
         }
 
+        sites.AddRange(pages.Select(page => page.Site));
+
         var published = await _publisher.PublishAsync(declared, sites, running, cancellationToken).ConfigureAwait(false);
 
         problems.AddRange(published.Problems);
@@ -106,7 +118,7 @@ public sealed class ProjectSites : IProjectSites
     public async Task<IReadOnlyDictionary<ProjectId, Uri>> AddressesAsync(CancellationToken cancellationToken = default)
     {
         var projects = await _projects.GetAllAsync(cancellationToken).ConfigureAwait(false);
-        var hosts = SiteHost.Assign(projects);
+        var hosts = SiteHost.Assign(projects, _tools.Hosts());
         var environments = await EnvironmentsAsync(cancellationToken).ConfigureAwait(false);
         var addresses = new Dictionary<ProjectId, Uri>();
 

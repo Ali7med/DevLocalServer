@@ -59,6 +59,9 @@ public static class StepResolver
         public const string Archive = "archive";
         public const string Artifact = "artifact";
         public const string Strip = "strip";
+
+        /// <summary>Folders left in the archive, separated by a character no file name may hold.</summary>
+        public const string Skip = "skip";
         public const string Installer = "installer";
         public const string Path = "path";
         public const string Template = "template";
@@ -217,6 +220,7 @@ public static class StepResolver
                 [Parameters.Root] = context.VersionedRoot,
                 [Parameters.Archive] = context.ArtifactPath,
                 [Parameters.Strip] = step.Strip.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                [Parameters.Skip] = string.Join('|', step.Skip),
             },
         };
     }

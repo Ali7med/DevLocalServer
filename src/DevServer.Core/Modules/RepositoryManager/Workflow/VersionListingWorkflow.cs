@@ -112,6 +112,7 @@ internal sealed class VersionListingWorkflow
         {
             PackageId = packageId,
             Versions = versions,
+            UpdateLine = summary.UpdateLine,
 
             // Read after the versions, deliberately: a repository fails while the versions
             // are being described, and a list of problems copied beforehand would report a

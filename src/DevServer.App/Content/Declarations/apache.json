@@ -4,7 +4,7 @@
   "type": "WebServer",
   "placement": "Managed",
   "descriptionCode": "PackageDescription_Apache",
-  "revision": "3",
+  "revision": "4",
 
   "versions": [
     {
@@ -53,7 +53,9 @@
     "includedBy": "{root}/conf/httpd.conf",
     "publicFolders": ["public"],
     "secureTemplate": "apache-site-secure.conf.template",
-    "secureServerTemplate": "apache-secure.conf.template"
+    "secureServerTemplate": "apache-secure.conf.template",
+    "folderTemplate": "apache-folder.conf.template",
+    "foldersFile": "{root}/conf/folders.conf"
   },
 
   "operations": {

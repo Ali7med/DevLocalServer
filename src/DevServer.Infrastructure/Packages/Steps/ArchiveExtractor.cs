@@ -63,7 +63,8 @@ internal static class ArchiveExtractor
         int strip,
         string label,
         ILogger log,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyCollection<string>? skip = null)
     {
         string destinationRoot;
         string terminatedRoot;
@@ -89,7 +90,7 @@ internal static class ArchiveExtractor
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var refusal = ExtractEntry(entry, destinationRoot, terminatedRoot, strip, label, log);
+                var refusal = ExtractEntry(entry, destinationRoot, terminatedRoot, strip, skip ?? [], label, log);
 
                 if (refusal is not null)
                 {
@@ -139,6 +140,7 @@ internal static class ArchiveExtractor
         string destinationRoot,
         string terminatedRoot,
         int strip,
+        IReadOnlyCollection<string> skip,
         string label,
         ILogger log)
     {
@@ -165,6 +167,11 @@ internal static class ArchiveExtractor
         {
             // The entry lies entirely inside the stripped prefix — it is the wrapper
             // directory the strip level exists to remove. Nothing to write.
+            return null;
+        }
+
+        if (skip.Any(folder => IsUnder(relative, folder)))
+        {
             return null;
         }
 
@@ -245,6 +252,15 @@ internal static class ArchiveExtractor
         var segments = entryName.Split('/', '\\');
 
         return Array.Exists(segments, segment => string.Equals(segment, "..", StringComparison.Ordinal));
+    }
+
+    /// <summary>Whether an entry is a folder the declaration leaves out, or lies inside one.</summary>
+    private static bool IsUnder(string relative, string folder)
+    {
+        var top = folder.Replace('/', Path.DirectorySeparatorChar);
+
+        return relative.Equals(top, StringComparison.OrdinalIgnoreCase) ||
+            relative.StartsWith(top + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>True when the entry denotes a symbolic link, junction or reparse point.</summary>

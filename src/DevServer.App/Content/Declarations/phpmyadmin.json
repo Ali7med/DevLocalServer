@@ -1,0 +1,117 @@
+{
+  "id": "phpmyadmin",
+  "name": "phpMyAdmin",
+  "type": "DevelopmentTool",
+  "placement": "Managed",
+  "descriptionCode": "PackageDescription_PhpMyAdmin",
+  "revision": "1",
+  "versions": [
+    {
+      "version": "5.2.3",
+      "source": "https://files.phpmyadmin.net/phpMyAdmin/5.2.3/phpMyAdmin-5.2.3-all-languages.zip",
+      "reference": "phpmyadmin/5.2.3"
+    }
+  ],
+  "updates": {
+    "lists": [
+      "https://www.phpmyadmin.net/home_page/version.json"
+    ],
+    "pattern": "\"version\":\\s*\"(?<version>\\d+\\.\\d+\\.\\d+)\"",
+    "line": 1,
+    "source": "https://files.phpmyadmin.net/phpMyAdmin/{version}/phpMyAdmin-{version}-all-languages.zip",
+    "checksum": {
+      "location": "https://files.phpmyadmin.net/phpMyAdmin/{version}/phpMyAdmin-{version}-all-languages.zip.sha256",
+      "pattern": "(?<sha256>[0-9a-f]{64})  phpMyAdmin-{version}-all-languages\\.zip"
+    }
+  },
+  "dependsOn": [
+    {
+      "id": "php",
+      "minimum": "7.2.5",
+      "maximum": "8.6.999"
+    }
+  ],
+  "tool": {
+    "host": "phpmyadmin",
+    "connections": {
+      "file": "{root}/.connections.json",
+      "to": [
+        {
+          "id": "mysql",
+          "user": "root",
+          "open": "server={port}"
+        },
+        {
+          "id": "mariadb",
+          "user": "root",
+          "open": "server={port}"
+        }
+      ]
+    }
+  },
+  "operations": {
+    "install": [
+      {
+        "kind": "extractArchive",
+        "strip": 1,
+        "skip": [
+          "setup"
+        ]
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "phpmyadmin.config.php.template",
+        "target": "{root}/config.inc.php",
+        "values": {}
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "phpmyadmin.user.ini.template",
+        "target": "{root}/.user.ini",
+        "values": {}
+      }
+    ],
+    "update": [
+      {
+        "kind": "extractArchive",
+        "strip": 1,
+        "skip": [
+          "setup"
+        ]
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "phpmyadmin.config.php.template",
+        "target": "{root}/config.inc.php",
+        "values": {}
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "phpmyadmin.user.ini.template",
+        "target": "{root}/.user.ini",
+        "values": {}
+      }
+    ],
+    "repair": [
+      {
+        "kind": "extractArchive",
+        "strip": 1,
+        "skip": [
+          "setup"
+        ]
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "phpmyadmin.config.php.template",
+        "target": "{root}/config.inc.php",
+        "values": {}
+      },
+      {
+        "kind": "renderTemplate",
+        "template": "phpmyadmin.user.ini.template",
+        "target": "{root}/.user.ini",
+        "values": {}
+      }
+    ]
+  }
+}

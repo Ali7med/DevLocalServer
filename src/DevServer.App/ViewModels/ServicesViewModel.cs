@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
+using DevServer.App.Services;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.ServiceManager;
@@ -68,6 +69,10 @@ public sealed partial class ServicesViewModel : ObservableObject
     /// </remarks>
     private readonly IPackageConfigurationStore _configuration;
 
+    private readonly IWebTools _tools;
+
+    private readonly IDialogService _dialogs;
+
     private readonly ILogger<ServicesViewModel> _log;
 
     public ServicesViewModel(
@@ -75,12 +80,16 @@ public sealed partial class ServicesViewModel : ObservableObject
         IVersionManager versions,
         IPackageIndexSource catalog,
         IPackageConfigurationStore configuration,
+        IWebTools tools,
+        IDialogService dialogs,
         ILogger<ServicesViewModel> log)
     {
         _services = services;
         _versions = versions;
         _catalog = catalog;
         _configuration = configuration;
+        _tools = tools;
+        _dialogs = dialogs;
         _log = log;
 
         Title = Strings.Services_Title;
@@ -108,6 +117,7 @@ public sealed partial class ServicesViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenToolCommand))]
     private bool isLoading;
 
     /// <summary>Whether a start, a stop or a restart is running right now.</summary>
@@ -122,6 +132,7 @@ public sealed partial class ServicesViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenToolCommand))]
     private bool isBusy;
 
     [ObservableProperty]
@@ -251,6 +262,114 @@ public sealed partial class ServicesViewModel : ObservableObject
     /// identical. Three copies would be three chances for one of them to leave the screen
     /// busy after a failure.
     /// </remarks>
+    /// <summary>The installed pages that manage the chosen database.</summary>
+    public ObservableCollection<ServiceToolItem> Tools { get; } = [];
+
+    /// <summary>
+    /// Whether to say that the chosen database can be managed in the browser, because a page for
+    /// it exists and none is installed.
+    /// </summary>
+    [ObservableProperty]
+    private bool suggestsTool;
+
+    partial void OnSelectedChanged(ServiceListItem? value) => ShowingTools = ShowToolsAsync(value);
+
+    /// <summary>The reading of <see cref="Tools"/>, while it runs.</summary>
+    internal Task ShowingTools { get; private set; } = Task.CompletedTask;
+
+    private async Task ShowToolsAsync(ServiceListItem? item)
+    {
+        Tools.Clear();
+        SuggestsTool = false;
+
+        if (item is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var database = item.Subject.Installation.PackageId;
+            var found = await _tools.ForAsync(database).ConfigureAwait(true);
+
+            // The selection may have moved while this was read.
+            if (!ReferenceEquals(Selected, item))
+            {
+                return;
+            }
+
+            foreach (var tool in found)
+            {
+                Tools.Add(new ServiceToolItem(tool));
+            }
+
+            SuggestsTool = found.Count == 0 && _tools.CanManage(database);
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "The pages for {Service} could not be read", item.ServiceName);
+        }
+    }
+
+    /// <summary>
+    /// Starts the chosen database and everything the page needs, then opens it on that database.
+    /// </summary>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanOpenTool))]
+    private async Task OpenToolAsync(ServiceToolItem? choice, CancellationToken cancellationToken)
+    {
+        if (choice?.Tool is not { } tool || Selected is not { } item)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusMessage = string.Empty;
+
+        try
+        {
+            var opened = await _tools.OpenAsync(tool.PackageId, item.Subject, cancellationToken).ConfigureAwait(true);
+
+            if (opened.Value is { } page)
+            {
+                _dialogs.OpenPage(page);
+            }
+            else if (!opened.IsCancelled && opened.Problems.Count > 0)
+            {
+                StatusMessage = ProblemText.Describe(opened.Problems[0]);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopped by the user. The refresh below says what had started.
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "{Tool} could not be opened", tool.Name);
+
+            StatusMessage = Strings.Services_LoadFailed;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        await RefreshAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>Shows the web server's root folder in File Explorer.</summary>
+    [RelayCommand]
+    private void OpenRootFolder(ServiceListItem? item)
+    {
+        if (item is { HasRootFolder: true })
+        {
+            StatusMessage = _dialogs.OpenFolder(item.RootFolder)
+                ? string.Empty
+                : Strings.Format(nameof(Strings.Common_FolderMissing), item.RootFolder);
+        }
+    }
+
+    private bool CanOpenTool(ServiceToolItem? choice) => IsIdle && choice is not null;
+
     private async Task ControlAsync(
         Func<ServiceListItem, CancellationToken, Task<ServiceReport>> control,
         CancellationToken cancellationToken)

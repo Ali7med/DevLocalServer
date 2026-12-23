@@ -108,6 +108,9 @@ public sealed record PackageDeclaration
 
     /// <summary>Where newer versions are found, or null when only the shipped ones are known (CR-54).</summary>
     public UpdateFeed? Updates { get; init; }
+
+    /// <summary>What makes this Package a page to open in a browser, or null (CR-56).</summary>
+    public ToolDeclaration? Tool { get; init; }
 }
 
 /// <summary>The operation names a declaration may define. Closed.</summary>

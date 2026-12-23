@@ -143,6 +143,11 @@ public static class CoreServiceRegistration
         // CR-58. What a Project's terminal finds first.
         services.TryAddSingleton<IProjectTools, ProjectTools>();
 
+        // CR-56. The pages that manage a database. Two contracts, because serving them is asked
+        // for by the Service Manager and opening them asks it in turn.
+        services.TryAddSingleton<IWebToolSites, WebToolSites>();
+        services.TryAddSingleton<IWebTools, WebTools>();
+
         return services;
     }
 }

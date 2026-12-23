@@ -67,7 +67,7 @@ public sealed class ShippedCatalogTests
 
         var ids = catalog.Declarations.Select(d => d.Id.Value).ToArray();
 
-        Assert.Equal(8, catalog.Count);
+        Assert.Equal(11, catalog.Count);
         Assert.Contains("php", ids);
         Assert.Contains("mariadb", ids);
         Assert.Contains("git", ids);
@@ -92,6 +92,12 @@ public sealed class ShippedCatalogTests
         // written to keep true.
         Assert.Contains("apache", ids);
         Assert.Contains("nginx", ids);
+
+        // A database whose release lines cannot read each other's files, and the two pages that
+        // manage databases in the browser (CR-56).
+        Assert.Contains("postgresql", ids);
+        Assert.Contains("phpmyadmin", ids);
+        Assert.Contains("adminer", ids);
     }
 
     [Fact]

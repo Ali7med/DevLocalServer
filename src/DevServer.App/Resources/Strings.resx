@@ -1558,6 +1558,54 @@
   <data name="PackageDescription_MariaDb" xml:space="preserve">
     <value>A relational database server for local development.</value>
   </data>
+  <data name="Packages_Elsewhere_Working" xml:space="preserve">
+    <value>Working on {0}. You can change this package when that finishes.</value>
+  </data>
+  <data name="Packages_Elsewhere_Finished" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Packages_Outcome_Open_Refused" xml:space="preserve">
+    <value>The page was not opened.</value>
+  </data>
+  <data name="Common_RootFolder" xml:space="preserve">
+    <value>Root folder</value>
+  </data>
+  <data name="Common_OpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="Common_FolderMissing" xml:space="preserve">
+    <value>This folder no longer exists: {0}</value>
+  </data>
+  <data name="Problem_WebToolDatabaseMissing" xml:space="preserve">
+    <value>This page needs a database it can manage, and none is installed. Install one from Packages.</value>
+  </data>
+  <data name="Services_OpenTool" xml:space="preserve">
+    <value>Open {0}</value>
+  </data>
+  <data name="Services_SuggestTool" xml:space="preserve">
+    <value>You can manage this database in your browser: install Adminer or phpMyAdmin from Packages.</value>
+  </data>
+  <data name="PackageDescription_PostgreSql" xml:space="preserve">
+    <value>The PostgreSQL relational database server, for local development.</value>
+  </data>
+  <data name="PackageDescription_PhpMyAdmin" xml:space="preserve">
+    <value>Manages MySQL and MariaDB databases in your browser. Open it from here, or from Services on the database you want.</value>
+  </data>
+  <data name="PackageDescription_Adminer" xml:space="preserve">
+    <value>Manages PostgreSQL, MySQL and MariaDB databases in your browser. Open it from here, or from Services on the database you want.</value>
+  </data>
+  <data name="Problem_DeclarationToolInvalid" xml:space="preserve">
+    <value>A package definition describes how its page is opened incorrectly.</value>
+  </data>
+  <data name="Problem_WebToolServerMissing" xml:space="preserve">
+    <value>This page needs a web server. Install nginx or Apache from Packages.</value>
+  </data>
+  <data name="Problem_WebToolServerOutdated" xml:space="preserve">
+    <value>{0} was installed before it could show this page. In Packages, choose it and press Repair, then open the page again.</value>
+  </data>
+  <data name="Problem_WebToolRuntimeMissing" xml:space="preserve">
+    <value>This page needs a PHP version it supports. Install one from Packages.</value>
+  </data>
   <data name="PackageDescription_MySql" xml:space="preserve">
     <value>The MySQL relational database server, for local development.</value>
   </data>
