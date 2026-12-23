@@ -4590,3 +4590,14 @@ and every page was looked at. Four defects came out of it, and were corrected:
 - The times of earlier diagnostic runs were in UTC.
 
 Contrast was measured: every text colour has at least 4.5:1 on every surface in both themes, except disabled text.
+
+---
+
+# 2026-12-23 — dumps in the order they were sent, and everything once more
+
+**Suite:** 2305/2305, 0 warnings
+
+All eleven end-to-end runs were repeated on the final code: the usual one, `--sites`, `--databases`, `--import`,
+`--fixes`, `--blueprint`, `--data`, `--dumps`, `--share`, `--mcp` and `--new postgresql`. The last one failed once:
+two calls of `dump()` right after each other had arrived the wrong way round, because each comes over a connection
+of its own and both were read at once. They are now handed on in the order they were sent, and it passes.

@@ -20,7 +20,7 @@ internal sealed class DumpListener : IDumpListener
 {
     private const int Largest = 8 * 1024 * 1024;
 
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(2);
 
     private readonly IClock _clock;
     private readonly ILogger<DumpListener> _log;
@@ -150,12 +150,14 @@ internal sealed class DumpListener : IDumpListener
 
     private async Task AcceptAsync(TcpListener listener, string key, CancellationToken cancellationToken)
     {
+        var before = Task.CompletedTask;
+
         while (!cancellationToken.IsCancellationRequested)
         {
             try
             {
                 var client = await listener.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false);
-                _ = ReadAsync(client, key, cancellationToken);
+                before = DeliverAsync(before, ReadAsync(client, key, cancellationToken));
             }
             catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
             {
@@ -173,7 +175,30 @@ internal sealed class DumpListener : IDumpListener
         }
     }
 
-    private async Task ReadAsync(TcpClient client, string key, CancellationToken cancellationToken)
+    /// <summary>
+    /// Hands them on in the order they were sent. Each comes over a connection of its own, and the second
+    /// of a page can be read before the first is.
+    /// </summary>
+    private async Task DeliverAsync(Task before, Task<CaughtDump?> reading)
+    {
+        try
+        {
+            var dump = await reading.ConfigureAwait(false);
+            await before.ConfigureAwait(false);
+
+            if (dump is not null)
+            {
+                Caught?.Invoke(this, dump);
+            }
+        }
+        catch (Exception ex)
+        {
+            // The next one waits for this task, so it never fails.
+            _log.LogError(ex, "Something that was caught could not be shown");
+        }
+    }
+
+    private async Task<CaughtDump?> ReadAsync(TcpClient client, string key, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(Patience);
@@ -191,21 +216,19 @@ internal sealed class DumpListener : IDumpListener
                     if (text.Length + read > Largest)
                     {
                         _log.LogWarning("Something larger than {Size} bytes was sent and is left out", Largest);
-                        return;
+                        return null;
                     }
 
                     text.Write(buffer, 0, read);
                 }
 
-                if (Parse(text.ToArray(), key, _clock.UtcNow) is { } dump)
-                {
-                    Caught?.Invoke(this, dump);
-                }
+                return Parse(text.ToArray(), key, _clock.UtcNow);
             }
         }
         catch (Exception ex) when (ex is IOException or OperationCanceledException or SocketException)
         {
             _log.LogInformation("A message did not arrive whole: {Reason}", ex.GetType().Name);
+            return null;
         }
     }
 

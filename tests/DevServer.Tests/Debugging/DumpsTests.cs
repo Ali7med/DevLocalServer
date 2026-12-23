@@ -81,6 +81,47 @@ public sealed class DumpsTests : IDisposable
     }
 
     [Fact]
+    public async Task They_come_in_the_order_they_were_sent_even_when_the_first_is_slower()
+    {
+        var hook = Hook();
+        _listener.Open();
+        await _listener.AnnounceAsync(hook);
+        var told = JsonDocument.Parse(await File.ReadAllTextAsync(hook.Watch)).RootElement;
+        var seen = new List<string>();
+        var both = new TaskCompletionSource();
+        _listener.Caught += (_, dump) =>
+        {
+            seen.Add(dump.Values[0].Text);
+
+            if (seen.Count == 2)
+            {
+                both.TrySetResult();
+            }
+        };
+
+        byte[] Message(string text) => Encoding.UTF8.GetBytes(JsonSerializer.Serialize(
+            new { key = told.GetProperty("key").GetString(), file = "a.php", line = 1, values = new[] { new { label = "", text } } }));
+
+        using var first = new TcpClient();
+        await first.ConnectAsync(IPAddress.Loopback, told.GetProperty("port").GetInt32());
+
+        using (var second = new TcpClient())
+        {
+            await second.ConnectAsync(IPAddress.Loopback, told.GetProperty("port").GetInt32());
+            await second.GetStream().WriteAsync(Message("second"));
+        }
+
+        await Task.Delay(200);
+        Assert.Empty(seen);
+
+        await first.GetStream().WriteAsync(Message("first"));
+        first.Close();
+        await both.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(["first", "second"], seen);
+    }
+
+    [Fact]
     public async Task Turning_it_on_is_remembered_and_tells_only_those_that_can_send()
     {
         Assert.True(PackageId.TryCreate("runtime", out var id));
