@@ -231,8 +231,11 @@ public sealed class JobObjectDriveTests
     /// <summary>The built host executable, located without a reference to its project.</summary>
     private static string HostExecutable()
     {
-        var configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent?.Name ?? "Debug";
-        var output = Path.Combine(SolutionRoot, "src", "DevServer.ServiceHost", "bin", configuration);
+        // The framework is part of the path: after a move to a newer one, the old build stays on
+        // disk beside the new one and would be found first.
+        var tests = new DirectoryInfo(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
+        var configuration = tests.Parent?.Name ?? "Debug";
+        var output = Path.Combine(SolutionRoot, "src", "DevServer.ServiceHost", "bin", configuration, tests.Name);
 
         Assert.True(Directory.Exists(output), $"DevServer.ServiceHost has no {configuration} output at {output}.");
 
