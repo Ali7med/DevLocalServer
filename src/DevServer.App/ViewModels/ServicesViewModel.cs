@@ -165,7 +165,20 @@ public sealed partial class ServicesViewModel : ObservableObject
     /// <summary>Whether nothing is in flight.</summary>
     public bool IsIdle => !IsLoading && !IsBusy;
 
-    private bool CanControl => IsIdle && Selected is { IsRegistered: true };
+    /// <summary>The row whose button was pressed, or the chosen one when a caller names none.</summary>
+    private bool CanControl(ServiceListItem? item) => IsIdle && (item ?? Selected) is { IsRegistered: true };
+
+    /// <summary>How many of them are running, which is what most visits to this page are to find out.</summary>
+    [ObservableProperty]
+    private string summary = string.Empty;
+
+    private void Summarise() => Summary = Services.Count == 0
+        ? string.Empty
+        : Strings.Format(nameof(Strings.Services_Summary), Services.Count(item => item.IsRunning), Services.Count);
+
+    /// <summary>Opens one row's detail, or closes it when it is the open one.</summary>
+    [RelayCommand]
+    private void ToggleDetails(ServiceListItem? item) => Selected = ReferenceEquals(Selected, item) ? null : item;
 
     /// <summary>Reads what is installed and asks the machine what each service is doing.</summary>
     /// <remarks>
@@ -185,6 +198,8 @@ public sealed partial class ServicesViewModel : ObservableObject
             var reports = await _services.StatusAsync(subjects.Keys.ToArray(), cancellationToken)
                 .ConfigureAwait(true);
 
+            // Read before the list is emptied, which empties the selection with it.
+            var selectedName = Selected?.ServiceName;
             Services.Clear();
 
             for (var index = 0; index < reports.Count; index++)
@@ -206,8 +221,10 @@ public sealed partial class ServicesViewModel : ObservableObject
                 Services.Add(item);
             }
 
-            Selected = Services.FirstOrDefault(item => item.ServiceName == Selected?.ServiceName)
-                ?? Services.FirstOrDefault();
+            // Nothing is opened for the user: the list answers the usual question by itself, and
+            // a detail nobody asked for pushes half of it off the page.
+            Selected = Services.FirstOrDefault(item => item.ServiceName == selectedName);
+            Summarise();
 
             IsEmpty = Services.Count == 0;
             HasLoaded = true;
@@ -229,31 +246,25 @@ public sealed partial class ServicesViewModel : ObservableObject
         }
     }
 
-    /// <summary>Starts the selected service, because the user asked (CR-16).</summary>
-    /// <remarks>
-    /// The requester is recorded as a person and not as this application, because that is
-    /// what happened: somebody pressed a button. It is the same fact CR-4 needs, established
-    /// at the start rather than reconstructed later.
-    /// </remarks>
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanControl))]
-    private Task StartAsync(CancellationToken cancellationToken) =>
-        ControlAsync(
-            (item, token) => _services.StartAsync(
-                new ServiceStartRequest { Subject = item.Subject, RequestedBy = ServiceRequester.Person },
-                token),
-            cancellationToken);
+    private Task StartAsync(ServiceListItem? item, CancellationToken cancellationToken) => ControlAsync(
+        item,
+        Strings.Services_Starting,
+        shouldRun: true,
+        subject => _services.StartAsync(
+            new ServiceStartRequest { Subject = subject, RequestedBy = ServiceRequester.Person }, cancellationToken));
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanControl))]
-    private Task StopAsync(CancellationToken cancellationToken) =>
-        ControlAsync((item, token) => _services.StopAsync(item.Subject, token), cancellationToken);
+    private Task StopAsync(ServiceListItem? item, CancellationToken cancellationToken) => ControlAsync(
+        item, Strings.Services_Stopping, shouldRun: false, subject => _services.StopAsync(subject, cancellationToken));
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanControl))]
-    private Task RestartAsync(CancellationToken cancellationToken) =>
-        ControlAsync(
-            (item, token) => _services.RestartAsync(
-                new ServiceStartRequest { Subject = item.Subject, RequestedBy = ServiceRequester.Person },
-                token),
-            cancellationToken);
+    private Task RestartAsync(ServiceListItem? item, CancellationToken cancellationToken) => ControlAsync(
+        item,
+        Strings.Services_Restarting,
+        shouldRun: true,
+        subject => _services.RestartAsync(
+            new ServiceStartRequest { Subject = subject, RequestedBy = ServiceRequester.Person }, cancellationToken));
 
     /// <summary>Runs one control and applies whatever it reports.</summary>
     /// <remarks>
@@ -371,10 +382,12 @@ public sealed partial class ServicesViewModel : ObservableObject
     private bool CanOpenTool(ServiceToolItem? choice) => IsIdle && choice is not null;
 
     private async Task ControlAsync(
-        Func<ServiceListItem, CancellationToken, Task<ServiceReport>> control,
-        CancellationToken cancellationToken)
+        ServiceListItem? pressed,
+        string activity,
+        bool shouldRun,
+        Func<ServiceSubject, Task<ServiceReport>> control)
     {
-        if (Selected is not { } item)
+        if ((pressed ?? Selected) is not { } item)
         {
             return;
         }
@@ -383,18 +396,7 @@ public sealed partial class ServicesViewModel : ObservableObject
 
         try
         {
-            item.Apply(await control(item, cancellationToken).ConfigureAwait(true));
-        }
-        catch (OperationCanceledException)
-        {
-            // Stopped by the user. The service is in whatever state it reached; the refresh
-            // below is what says which, rather than this method guessing.
-        }
-        catch (Exception ex)
-        {
-            _log.LogError(ex, "A service control did not complete for {Service}", item.ServiceName);
-
-            StatusMessage = Strings.Services_LoadFailed;
+            await item.ControlAsync(activity, shouldRun, () => control(item.Subject), _log).ConfigureAwait(true);
         }
         finally
         {
@@ -440,6 +442,8 @@ public sealed partial class ServicesViewModel : ObservableObject
         {
             Services[index].Apply(reports[index]);
         }
+
+        Summarise();
     }
 
     /// <summary>

@@ -1823,7 +1823,7 @@
     <value>Started for the project {0}.</value>
   </data>
   <data name="Services_OutlivesApplication" xml:space="preserve">
-    <value>A running service keeps running after you close this application. Windows decides when it starts.</value>
+    <value>A running service keeps running after you close DevServer, until you stop it or sign out of Windows.</value>
   </data>
   <data name="Tray_Tooltip_Ok" xml:space="preserve">
     <value>DevServer — all services healthy</value>
@@ -1943,7 +1943,7 @@
     <value>The projects list could not be read. Try again.</value>
   </data>
   <data name="Projects_Add_Heading" xml:space="preserve">
-    <value>Register or import a project</value>
+    <value>Add a project</value>
   </data>
   <data name="Projects_Field_Name" xml:space="preserve">
     <value>Name</value>
@@ -1964,22 +1964,13 @@
     <value>Filled in for Laravel, WordPress, PHP, Node.js and static websites. For anything else, type a short name: lowercase letters, numbers and hyphens, such as "my-app".</value>
   </data>
   <data name="Projects_Register" xml:space="preserve">
-    <value>Register</value>
-  </data>
-  <data name="Projects_Import" xml:space="preserve">
-    <value>Import existing</value>
+    <value>Add project</value>
   </data>
   <data name="Projects_RegisterFailed" xml:space="preserve">
     <value>The project could not be added.</value>
   </data>
   <data name="Projects_Empty" xml:space="preserve">
-    <value>No projects are registered yet.</value>
-  </data>
-  <data name="Projects_List_Heading" xml:space="preserve">
-    <value>Registered projects</value>
-  </data>
-  <data name="Projects_Field_Status" xml:space="preserve">
-    <value>Status</value>
+    <value>No projects yet. Add a folder to begin.</value>
   </data>
   <data name="Projects_Field_Environment" xml:space="preserve">
     <value>Environment</value>
@@ -1988,7 +1979,7 @@
     <value>No environment assigned yet.</value>
   </data>
   <data name="Projects_AssignEnvironment" xml:space="preserve">
-    <value>Assign environment</value>
+    <value>Use this environment</value>
   </data>
   <data name="Projects_AssignFailed" xml:space="preserve">
     <value>This environment could not be assigned to the project.</value>
@@ -2110,9 +2101,6 @@
   <data name="Projects_ConfigurationSaveFailed" xml:space="preserve">
     <value>The configuration could not be saved.</value>
   </data>
-  <data name="Projects_Control_Heading" xml:space="preserve">
-    <value>Run</value>
-  </data>
   <data name="Projects_Start" xml:space="preserve">
     <value>Start</value>
   </data>
@@ -2194,9 +2182,6 @@
   <data name="Problem_ApplicationUpdateFailed" xml:space="preserve">
     <value>The update could not be downloaded or started, and nothing was changed. Check your internet connection and try again.</value>
   </data>
-  <data name="Projects_Field_Address" xml:space="preserve">
-    <value>Address</value>
-  </data>
   <data name="Projects_NoAddress" xml:space="preserve">
     <value>No address yet. Assign an environment that includes a web server.</value>
   </data>
@@ -2243,7 +2228,7 @@
     <value>Turn off HTTPS</value>
   </data>
   <data name="Settings_Https_Waiting" xml:space="preserve">
-    <value>Windows is asking you to confirm. Its window may be behind this one.</value>
+    <value>Windows is asking you to confirm. Its window may be behind this one, or on another screen.</value>
   </data>
   <data name="Settings_Https_Refused" xml:space="preserve">
     <value>Nothing was changed, because you chose No.</value>
@@ -2286,5 +2271,26 @@
   </data>
   <data name="Projects_RuntimeChanged" xml:space="preserve">
     <value>{0} now uses {1} {2}. Press Start to apply it. Your other projects are unchanged.</value>
+  </data>
+  <data name="Services_Port" xml:space="preserve">
+    <value>Port {0}</value>
+  </data>
+  <data name="Services_Summary" xml:space="preserve">
+    <value>{0} of {1} running</value>
+  </data>
+  <data name="Services_Starting" xml:space="preserve">
+    <value>Starting…</value>
+  </data>
+  <data name="Services_Stopping" xml:space="preserve">
+    <value>Stopping…</value>
+  </data>
+  <data name="Services_Restarting" xml:space="preserve">
+    <value>Restarting…</value>
+  </data>
+  <data name="Services_ControlFailed" xml:space="preserve">
+    <value>That did not work. Try again, or look in Diagnostics.</value>
+  </data>
+  <data name="Services_ShowDetails" xml:space="preserve">
+    <value>Details</value>
   </data>
 </root>

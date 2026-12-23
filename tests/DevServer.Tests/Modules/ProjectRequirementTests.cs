@@ -142,6 +142,7 @@ public sealed class ProjectRequirementTests
                     NullLogger<JsonProjectConfigurationStore>.Instance),
                 new FileSystemProjectInspector(NullLogger<FileSystemProjectInspector>.Instance),
                 new FakeProjectTypes(),
+                new FakeProjectSites(),
                 new FileProjectFileRemover(NullLogger<FileProjectFileRemover>.Instance),
                 packages,
                 environments,

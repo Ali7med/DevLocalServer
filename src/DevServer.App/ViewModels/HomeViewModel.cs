@@ -194,6 +194,8 @@ public sealed partial class HomeViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopAllCommand))]
     [NotifyCanExecuteChangedFor(nameof(MakeDefaultCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StartServiceCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StopServiceCommand))]
     private bool isLoading;
 
     /// <summary>Whether a stop, or a change of which version resolves, is running right now.</summary>
@@ -206,6 +208,8 @@ public sealed partial class HomeViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopAllCommand))]
     [NotifyCanExecuteChangedFor(nameof(MakeDefaultCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StartServiceCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StopServiceCommand))]
     private bool isBusy;
 
     /// <summary>Whether a read has completed, whatever it found.</summary>
@@ -403,6 +407,39 @@ public sealed partial class HomeViewModel : ObservableObject
         // the screen. The first await inside returns to the dispatcher immediately, so the
         // overview paints while the walk runs.
         await MeasureDiskUsageAsync(cancellationToken).ConfigureAwait(true);
+    }
+
+    private bool CanControl(HomeServiceItem? item) => IsIdle && item is { IsRegistered: true };
+
+    /// <summary>Starts one service from its own row.</summary>
+    [RelayCommand(CanExecute = nameof(CanControl))]
+    private Task StartServiceAsync(HomeServiceItem item) => ControlAsync(
+        item,
+        Strings.Services_Starting,
+        shouldRun: true,
+        () => _services.StartAsync(new ServiceStartRequest { Subject = item.Subject, RequestedBy = ServiceRequester.Person }));
+
+    /// <summary>Stops one service from its own row.</summary>
+    [RelayCommand(CanExecute = nameof(CanControl))]
+    private Task StopServiceAsync(HomeServiceItem item) => ControlAsync(
+        item, Strings.Services_Stopping, shouldRun: false, () => _services.StopAsync(item.Subject));
+
+    private async Task ControlAsync(
+        HomeServiceItem item, string activity, bool shouldRun, Func<Task<ServiceReport>> control)
+    {
+        IsBusy = true;
+
+        try
+        {
+            await item.ControlAsync(activity, shouldRun, control, _log).ConfigureAwait(true);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        // Every row, because one service can change what another one is missing (CR-40).
+        await RefreshServiceStatesAsync().ConfigureAwait(true);
     }
 
     /// <summary>Stops everything the machine says is running, because the user asked.</summary>

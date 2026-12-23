@@ -631,6 +631,43 @@ public sealed class HomeViewModelTests
     }
 
     [Fact]
+    public async Task One_service_is_started_and_stopped_from_its_own_row_and_the_others_are_left_alone()
+    {
+        var server = FakeVersionManager.Record(Id("nginx"), "1.31");
+        var runtime = FakeVersionManager.Record(Id("php"), "8.5");
+        var services = new FakeServiceOperations { Startable = true }
+            .Declaring(server, ServiceRunState.Stopped)
+            .Declaring(runtime, ServiceRunState.Running);
+
+        var screen = Screen(
+            catalog: new FakePackageIndexSource
+            {
+                Packages = [Summary("nginx", "nginx", PackageType.WebServer), Summary("php", "PHP")],
+            },
+            versions: new FakeVersionManager
+            {
+                Installed = new Dictionary<PackageId, IReadOnlyList<InstallationRecord>>
+                {
+                    [Id("nginx")] = [server],
+                    [Id("php")] = [runtime],
+                },
+            },
+            services: services);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        var row = screen.Services.Single(item => item.PackageName == "nginx");
+
+        await screen.StartServiceCommand.ExecuteAsync(row);
+        Assert.True(row.IsRunning);
+
+        await screen.StopServiceCommand.ExecuteAsync(row);
+        Assert.False(row.IsRunning);
+
+        Assert.Equal(["start:nginx", "stop:nginx"], services.Operations);
+        Assert.True(screen.AnyServiceRunning);
+    }
+
+    [Fact]
     public async Task Stopping_everything_acts_only_on_what_is_running_and_asks_again_afterwards()
     {
         var running = FakeVersionManager.Record(Id("mysql"), "8.4.0");

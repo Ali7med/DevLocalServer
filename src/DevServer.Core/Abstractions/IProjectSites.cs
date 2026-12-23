@@ -22,6 +22,13 @@ public interface IProjectSites
     Task<OperationResult<bool>> PrepareAsync(
         ServiceSubject subject, bool running, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Whether the web server was told about this Project as it is now. Running services alone do
+    /// not say so: another Project may have started them, and the address then shows its page.
+    /// True for a Project that has no site.
+    /// </summary>
+    Task<bool> IsServedAsync(ProjectId projectId, CancellationToken cancellationToken = default);
+
     /// <summary>Where each Project is served. A Project without a site is absent.</summary>
     Task<IReadOnlyDictionary<ProjectId, Uri>> AddressesAsync(CancellationToken cancellationToken = default);
 }

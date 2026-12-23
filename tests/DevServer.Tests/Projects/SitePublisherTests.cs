@@ -111,6 +111,20 @@ public sealed class SitePublisherTests : IDisposable
     }
 
     [Fact]
+    public async Task A_site_is_served_only_as_it_was_last_written()
+    {
+        var site = Site(Folder("shop"));
+        Assert.False(await _publisher.ServesAsync(_declared, site));
+
+        await _publisher.PublishAsync(_declared, [Site(Folder("blog")) with { Host = "blog.localhost" }], running: false);
+        Assert.False(await _publisher.ServesAsync(_declared, site));
+
+        await _publisher.PublishAsync(_declared, [site], running: false);
+        Assert.True(await _publisher.ServesAsync(_declared, site));
+        Assert.False(await _publisher.ServesAsync(_declared, site with { RuntimeAddress = "127.0.0.1:9001" }));
+    }
+
+    [Fact]
     public async Task Settings_written_before_sites_existed_are_reported()
     {
         File.WriteAllText(_declared.IncludedBy, "nothing about sites");

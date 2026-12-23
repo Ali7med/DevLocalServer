@@ -107,7 +107,9 @@ public static class InfrastructureServiceRegistration
         services.TryAddSingleton<IUserSettingsFiles, UserSettingsFiles>();
 
         // CR-53. Writes the Projects' sites into a web server's settings.
-        services.TryAddSingleton<ISitePublisher, SitePublisher>();
+        services.TryAddSingleton<SitePublisher>();
+        services.TryAddSingleton<ISitePublisher>(provider => provider.GetRequiredService<SitePublisher>());
+        services.TryAddSingleton<ISiteReader>(provider => provider.GetRequiredService<SitePublisher>());
 
         // CR-55. HTTPS for those sites, once the user turned it on.
         services.TryAddSingleton<ICertificateTrust, WindowsCertificateTrust>();

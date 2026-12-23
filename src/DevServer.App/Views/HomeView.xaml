@@ -35,119 +35,6 @@
 
     <UserControl.Resources>
 
-        <!--
-            The service light.
-
-            Base: hollow and neutral — this application has not established what the service
-            is doing. Each trigger below is a state it did establish. Nothing here invents a
-            state: the values are the closed set ServiceIndicator declares, and a member
-            added to it and forgotten here keeps the base ring rather than borrowing a
-            neighbour's colour.
-        -->
-        <Style x:Key="ServiceDot" TargetType="Border" BasedOn="{StaticResource StatusDot}">
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding Indicator}"
-                             Value="{x:Static pres:ServiceIndicator.Running}">
-                    <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
-                    <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding Indicator}"
-                             Value="{x:Static pres:ServiceIndicator.Settling}">
-                    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding Indicator}"
-                             Value="{x:Static pres:ServiceIndicator.Stopped}">
-                    <Setter Property="Background" Value="{DynamicResource TextSecondaryBrush}"/>
-                    <Setter Property="BorderBrush" Value="{DynamicResource TextSecondaryBrush}"/>
-                </DataTrigger>
-                <!--
-                    Not registered stays hollow, like the unknown state, and takes the
-                    warning colour: nothing is there to be running, and a filled dot would
-                    say the opposite of what is true.
-                -->
-                <DataTrigger Binding="{Binding Indicator}"
-                             Value="{x:Static pres:ServiceIndicator.NotRegistered}">
-                    <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding Indicator}"
-                             Value="{x:Static pres:ServiceIndicator.Terminated}">
-                    <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
-                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
-                </DataTrigger>
-                <!--
-                    Running, and something it requires is not (CR-40 consequence 1). Filled,
-                    because the service really is up, and warning-coloured rather than green,
-                    because a green dot here is this screen telling the user a site works
-                    while every dynamic request on it fails.
-                -->
-                <DataTrigger Binding="{Binding Indicator}"
-                             Value="{x:Static pres:ServiceIndicator.Impaired}">
-                    <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
-                    <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-
-        <!-- The word the light stands beside, which is what actually carries the meaning. -->
-        <Style x:Key="ServiceStateText" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding Indicator}"
-                             Value="{x:Static pres:ServiceIndicator.Running}">
-                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding Indicator}"
-                             Value="{x:Static pres:ServiceIndicator.NotRegistered}">
-                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding Indicator}"
-                             Value="{x:Static pres:ServiceIndicator.Terminated}">
-                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding Indicator}"
-                             Value="{x:Static pres:ServiceIndicator.Impaired}">
-                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-
-        <!--
-            The correction CR-34 consequence 4 requires, in words and not only in colour.
-            The machine says "stopped" about a service that died on its own, and the machine
-            is not wrong — it simply does not know anybody expected otherwise. So this line
-            appears above the fold rather than inside the row's detail.
-        -->
-        <Style x:Key="WhenTerminated" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
-            <Setter Property="Visibility" Value="Collapsed"/>
-            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding Indicator}"
-                             Value="{x:Static pres:ServiceIndicator.Terminated}">
-                    <Setter Property="Visibility" Value="Visible"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-
-        <!--
-            The correction CR-40 consequence 1 requires, and the same argument as the one
-            above it. The machine says "running" and is right; what it does not know is that
-            the request this server hands on goes to a listener nobody started. Above the
-            fold, because a user who has to open the row's detail to learn it will meet the
-            web server's 502 first.
-        -->
-        <Style x:Key="WhenImpaired" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
-            <Setter Property="Visibility" Value="Collapsed"/>
-            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding Indicator}"
-                             Value="{x:Static pres:ServiceIndicator.Impaired}">
-                    <Setter Property="Visibility" Value="Visible"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-
         <!-- The row's own detail, shown only when the user asked for it. -->
         <Style x:Key="WhenInfoOpen" TargetType="StackPanel">
             <Setter Property="Visibility" Value="Collapsed"/>
@@ -195,6 +82,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <Border Grid.Row="0" Grid.Column="0"
@@ -212,13 +100,26 @@
                         name to forget: the label is the affordance, and it reads the same in
                         both shipped languages.
                     -->
-                    <Button Grid.Row="0" Grid.Column="2"
-                            Content="{x:Static res:Strings.Home_Services_Info}"
-                            Command="{Binding ToggleInfoCommand}"
-                            Style="{StaticResource LinkButton}"
-                            Margin="{StaticResource Space.InlineGapWide}"/>
+                    <StackPanel Grid.Row="0" Grid.Column="2" Grid.RowSpan="2"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center">
+                        <Button Content="{x:Static res:Strings.Home_Services_Info}"
+                                Command="{Binding ToggleInfoCommand}"
+                                Style="{StaticResource LinkButton}"
+                                Margin="{StaticResource Space.InlineGapWide}"/>
+                        <Button Content="{x:Static res:Strings.Services_Start}"
+                                pres:Glyph.Data="{StaticResource Icon.Play}"
+                                Command="{Binding DataContext.StartServiceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource StartServiceButton}"/>
+                        <Button Content="{x:Static res:Strings.Services_Stop}"
+                                pres:Glyph.Data="{StaticResource Icon.Stop}"
+                                Command="{Binding DataContext.StopServiceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource StopServiceButton}"/>
+                    </StackPanel>
 
-                    <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                    <StackPanel Grid.Row="1" Grid.Column="1"
                                 Orientation="Horizontal"
                                 Margin="{StaticResource Space.TightGap}">
                         <TextBlock Text="{Binding Version, Mode=OneTime}"
@@ -238,22 +139,19 @@
                                Style="{StaticResource WhenImpaired}"
                                Margin="{StaticResource Space.TightGap}"/>
 
-                    <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2"
-                                Style="{StaticResource WhenInfoOpen}">
+                    <TextBlock Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2"
+                               Text="{Binding Failure}"
+                               Style="{StaticResource ServiceFailure}"/>
 
-                        <TextBlock Text="{x:Static res:Strings.Services_Field_StartType}"
-                                   Style="{StaticResource FieldLabel}"/>
-                        <TextBlock Text="{Binding StartType}" Style="{StaticResource FieldValue}"/>
+                    <StackPanel Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2"
+                                Style="{StaticResource WhenInfoOpen}">
 
                         <TextBlock Text="{x:Static res:Strings.Services_Field_Name}"
                                    Style="{StaticResource FieldLabel}"/>
                         <TextBlock Text="{Binding ServiceName, Mode=OneTime}"
                                    Style="{StaticResource PathText}"/>
 
-                        <TextBlock Text="{Binding StartedBy}"
-                                   Style="{StaticResource CaptionText}"
-                                   Margin="{StaticResource Space.ItemGap}"
-                                   TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding StartedBy}" Style="{StaticResource ServiceNote}"/>
 
                         <TextBlock Text="{x:Static res:Strings.Services_Notices_Heading}"
                                    Style="{StaticResource WhenRowNotices}"/>
@@ -601,10 +499,9 @@
                                     top right in English and the top left in Arabic without
                                     this file knowing which.
 
-                                    Stopping is a thing the user pressed. Nothing on this
-                                    screen starts anything (CR-16), and the control is
-                                    offered only while the machine says something is
-                                    running.
+                                    Nothing here starts or stops except by a press
+                                    (CR-16), and this one is offered only while the machine
+                                    says something is running.
                                 -->
                                 <Button Grid.Column="1"
                                         Content="{x:Static res:Strings.Home_Services_StopAll}" pres:Glyph.Data="{StaticResource Icon.Stop}"

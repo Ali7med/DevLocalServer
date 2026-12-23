@@ -15,6 +15,9 @@
         rule 12). Every word comes already resolved from the view model; nothing here
         decides anything, and every colour, gap and font size comes from the design system.
 
+        The buttons are on the rows. At the top of the page they acted on whichever row was chosen
+        further down, and had scrolled out of sight by the time it was.
+
         A stopped service is drawn as an ordinary state and not as a fault, because that is
         what it is (`03`'s reasoning about "not installed", applied to the same question one
         layer up). Only an unexpected termination is marked, and it is marked in words as
@@ -55,63 +58,172 @@
             </Style.Triggers>
         </Style>
 
-        <!--
-            The state line. Running reads as success, an unexpected termination as a
-            warning, and everything else stays neutral — including Stopped, which is what
-            most of these will be most of the time.
-
-            A running service missing something it requires is NOT drawn as success, and the
-            trigger sits last so it wins over the one above it (CR-40 consequence 1). The
-            word is still "running", because that is what the machine said and it is true;
-            what is withdrawn is the colour that invites a user to stop reading there.
-        -->
-        <Style x:Key="ServiceState" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
-            <Setter Property="Margin" Value="{StaticResource Space.TightGap}"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding TerminatedUnexpectedly}" Value="True">
-                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding RequirementNotRunning}" Value="True">
-                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-
-        <!--
-            The correction CR-40 consequence 1 requires, in words and in the list rather
-            than in the detail pane. Two services have to be started, not one; a row that
-            said only "running" would be true about the process and would have the user
-            meet the web server's own 502 with nothing on screen connecting the two.
-        -->
-        <Style x:Key="WhenRequirementNotRunning" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+        <!-- Only what the chosen row opens. -->
+        <Style x:Key="WhenChosen" TargetType="StackPanel">
             <Setter Property="Visibility" Value="Collapsed"/>
-            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="MaxWidth" Value="420"/>
-            <Setter Property="HorizontalAlignment" Value="Left"/>
-            <Setter Property="Margin" Value="{StaticResource Space.TightGap}"/>
             <Style.Triggers>
-                <DataTrigger Binding="{Binding RequirementNotRunning}" Value="True">
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                     <Setter Property="Visibility" Value="Visible"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
 
         <!--
-            One service, as a row: what it is, which version, and what it is doing. The row
-            surface and its selected state come from SelectionList; this only decides what
-            is written on it.
+            One service. What it is, what it is doing and what can be done about it are on one
+            line, so the usual visit needs no selection, no scrolling and no second card. The rest
+            opens inside the row, under the thing it is about.
         -->
         <DataTemplate x:Key="ServiceRow" DataType="{x:Type vm:ServiceListItem}">
             <StackPanel>
-                <TextBlock Text="{Binding PackageName}" Style="{StaticResource BodyText}"/>
-                <TextBlock Text="{Binding Version}" Style="{StaticResource PathText}"/>
-                <TextBlock Text="{Binding State}" Style="{StaticResource ServiceState}"/>
-                <TextBlock Text="{x:Static res:Strings.Services_RequirementNotRunning}"
-                           Style="{StaticResource WhenRequirementNotRunning}"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Path Grid.Column="0"
+                          Style="{StaticResource PackageIcon}"
+                          VerticalAlignment="Center"
+                          Margin="{StaticResource Space.InlineGapWideEnd}"/>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <WrapPanel>
+                            <TextBlock Text="{Binding PackageName, Mode=OneTime}"
+                                       Style="{StaticResource BodyText}"
+                                       FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding Version, Mode=OneTime}"
+                                       Style="{StaticResource PathText}"
+                                       VerticalAlignment="Center"
+                                       Margin="{StaticResource Space.InlineGap}"/>
+                        </WrapPanel>
+                        <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.TightGap}">
+                            <Border Style="{StaticResource ServiceDot}" Margin="{StaticResource Space.InlineGapEnd}"/>
+                            <TextBlock Text="{Binding State}" Style="{StaticResource ServiceStateText}"/>
+                            <TextBlock Text="{Binding PortText, Mode=OneTime}"
+                                       Style="{StaticResource CaptionText}"
+                                       Margin="{StaticResource Space.InlineGapWide}"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="{x:Static res:Strings.Services_Start}"
+                                pres:Glyph.Data="{StaticResource Icon.Play}"
+                                Command="{Binding DataContext.StartCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource StartServiceButton}"/>
+                        <Button Content="{x:Static res:Strings.Services_Restart}"
+                                pres:Glyph.Data="{StaticResource Icon.Power}"
+                                Command="{Binding DataContext.RestartCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource StopServiceButton}"/>
+                        <Button Content="{x:Static res:Strings.Services_Stop}"
+                                pres:Glyph.Data="{StaticResource Icon.Stop}"
+                                Command="{Binding DataContext.StopCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource StopServiceButton}"/>
+                        <Button Command="{Binding DataContext.ToggleDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource DetailsButton}"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2">
+                        <!-- What the machine's word alone would hide (CR-34, CR-40), and why a press failed. -->
+                        <TextBlock Text="{x:Static res:Strings.Home_Services_Terminated}"
+                                   Style="{StaticResource WhenTerminated}"
+                                   Margin="{StaticResource Space.TightGap}"/>
+                        <TextBlock Text="{x:Static res:Strings.Services_RequirementNotRunning}"
+                                   Style="{StaticResource WhenImpaired}"
+                                   Margin="{StaticResource Space.TightGap}"/>
+                        <TextBlock Text="{Binding Failure}" Style="{StaticResource ServiceFailure}"/>
+
+                        <StackPanel Style="{StaticResource WhenChosen}">
+
+                            <!-- The pages that manage this database, and only for one. -->
+                            <ItemsControl ItemsSource="{Binding DataContext.Tools, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                          Margin="{StaticResource Space.ItemGap}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Command="{Binding DataContext.OpenToolCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Content="{Binding Text, Mode=OneTime}"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Margin="{StaticResource Space.WrapItemGap}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="{x:Static res:Strings.Services_SuggestTool}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DataContext.SuggestsTool, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <!-- The folder a web server publishes. -->
+                            <StackPanel>
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasRootFolder}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Text="{x:Static res:Strings.Common_RootFolder}"
+                                           Style="{StaticResource FieldLabel}"
+                                           Margin="{StaticResource Space.RowGapTight}"/>
+                                <TextBlock Text="{Binding RootFolder, Mode=OneTime}"
+                                           Style="{StaticResource PathText}"
+                                           TextWrapping="Wrap"/>
+                                <Button Content="{x:Static res:Strings.Common_OpenFolder}"
+                                        Command="{Binding DataContext.OpenRootFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        Style="{StaticResource LinkButton}"
+                                        HorizontalAlignment="Left"/>
+                            </StackPanel>
+
+                            <!-- What a developer looks for in the logs. -->
+                            <TextBlock Text="{x:Static res:Strings.Services_Field_Name}" Style="{StaticResource FieldLabel}"/>
+                            <TextBlock Text="{Binding ServiceName, Mode=OneTime}"
+                                       Style="{StaticResource PathText}"
+                                       HorizontalAlignment="Left"/>
+
+                            <TextBlock Text="{Binding StartedBy}" Style="{StaticResource ServiceNote}"/>
+
+                            <TextBlock Text="{x:Static res:Strings.Services_Notices_Heading}"
+                                       Style="{StaticResource WhenNotices}"/>
+                            <ItemsControl ItemsSource="{Binding Notices}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}"
+                                                   Style="{StaticResource BodyText}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="{StaticResource Space.TightGap}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
             </StackPanel>
         </DataTemplate>
 
@@ -133,59 +245,6 @@
                        MaxWidth="{StaticResource Size.ProseWidth}"
                        HorizontalAlignment="Left"/>
 
-            <StackPanel Style="{StaticResource ActionRow}">
-                <Button Content="{x:Static res:Strings.Services_Start}" pres:Glyph.Data="{StaticResource Icon.Play}"
-                        Command="{Binding StartCommand}"
-                        Style="{StaticResource PrimaryButton}"/>
-                <Button Content="{x:Static res:Strings.Services_Stop}" pres:Glyph.Data="{StaticResource Icon.Stop}"
-                        Command="{Binding StopCommand}"
-                        Style="{StaticResource SecondaryButton}"
-                        Margin="{StaticResource Space.InlineGap}"/>
-                <Button Content="{x:Static res:Strings.Services_Restart}" pres:Glyph.Data="{StaticResource Icon.Power}"
-                        Command="{Binding RestartCommand}"
-                        Style="{StaticResource SecondaryButton}"
-                        Margin="{StaticResource Space.InlineGap}"/>
-                <Button Content="{x:Static res:Strings.Services_Refresh}" pres:Glyph.Data="{StaticResource Icon.Refresh}"
-                        Command="{Binding LoadCommand}"
-                        Style="{StaticResource SubtleButton}"
-                        Margin="{StaticResource Space.InlineGap}"/>
-            </StackPanel>
-
-            <!--
-                The pages that manage the chosen database, one button each. Present only for a
-                database, and only for the pages that are installed.
-            -->
-            <ItemsControl ItemsSource="{Binding Tools}" Margin="{StaticResource Space.StackGap}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Button Command="{Binding DataContext.OpenToolCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                CommandParameter="{Binding}"
-                                Content="{Binding Text, Mode=OneTime}"
-                                Style="{StaticResource SecondaryButton}"
-                                Margin="{StaticResource Space.InlineGapWideEnd}"/>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <TextBlock Text="{x:Static res:Strings.Services_SuggestTool}">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
-                        <Setter Property="Margin" Value="{StaticResource Space.StackGap}"/>
-                        <Setter Property="Visibility" Value="Collapsed"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding SuggestsTool}" Value="True">
-                                <Setter Property="Visibility" Value="Visible"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
-
             <TextBlock Text="{x:Static res:Strings.Services_Loading}"
                        Style="{StaticResource WhileLoading}"/>
 
@@ -198,84 +257,27 @@
 
             <Border Style="{StaticResource SectionCard}">
                 <StackPanel>
-                    <TextBlock Text="{x:Static res:Strings.Services_List_Heading}"
-                               Style="{StaticResource CardHeading}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding Summary}"
+                                   Style="{StaticResource CardHeading}"
+                                   VerticalAlignment="Center"/>
+                        <Button Grid.Column="1"
+                                Content="{x:Static res:Strings.Services_Refresh}"
+                                pres:Glyph.Data="{StaticResource Icon.Refresh}"
+                                Command="{Binding LoadCommand}"
+                                Style="{StaticResource SubtleButton}"/>
+                    </Grid>
 
                     <ListBox ItemsSource="{Binding Services}"
                              SelectedItem="{Binding Selected, Mode=TwoWay}"
                              ItemTemplate="{StaticResource ServiceRow}"
                              Style="{StaticResource SelectionList}"
-                             Margin="{StaticResource Space.BlockGap}"/>
-                </StackPanel>
-            </Border>
-
-            <!-- Whichever service is chosen, in full. -->
-            <Border Style="{StaticResource SectionCard}" DataContext="{Binding Selected}">
-                <StackPanel>
-
-                    <TextBlock Text="{x:Static res:Strings.Services_Field_State}"
-                               Style="{StaticResource FieldLabel}"
-                               Margin="{StaticResource Space.RowGapTight}"/>
-                    <TextBlock Text="{Binding State}" Style="{StaticResource FieldValue}"/>
-
-                    <TextBlock Text="{x:Static res:Strings.Services_Field_StartType}"
-                               Style="{StaticResource FieldLabel}"/>
-                    <TextBlock Text="{Binding StartType}" Style="{StaticResource FieldValue}"/>
-
-                    <!--
-                        The derived name, shown rather than hidden: it is the string a
-                        developer types into the Services applet to see the entry for
-                        themselves, which is the property CR-34 derives the name to give
-                        them.
-                    -->
-                    <TextBlock Text="{x:Static res:Strings.Services_Field_Name}"
-                               Style="{StaticResource FieldLabel}"/>
-                    <TextBlock Text="{Binding ServiceName}" Style="{StaticResource PathText}"/>
-
-                    <!-- The folder a web server publishes. -->
-                    <StackPanel>
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding HasRootFolder}" Value="True">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                        <TextBlock Text="{x:Static res:Strings.Common_RootFolder}"
-                                   Style="{StaticResource FieldLabel}"/>
-                        <TextBlock Text="{Binding RootFolder, Mode=OneTime}"
-                                   Style="{StaticResource PathText}"
-                                   TextWrapping="Wrap"/>
-                        <Button Content="{x:Static res:Strings.Common_OpenFolder}"
-                                Command="{Binding DataContext.OpenRootFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                CommandParameter="{Binding}"
-                                Style="{StaticResource LinkButton}"
-                                HorizontalAlignment="Left"/>
-                    </StackPanel>
-
-                    <TextBlock Text="{Binding StartedBy}"
-                               Style="{StaticResource CaptionText}"
-                               Margin="{StaticResource Space.BlockGap}"
-                               TextWrapping="Wrap"/>
-
-                    <TextBlock Text="{x:Static res:Strings.Services_Notices_Heading}"
-                               Style="{StaticResource WhenNotices}"/>
-
-                    <ItemsControl ItemsSource="{Binding Notices}"
-                                  Margin="{StaticResource Space.StackGap}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding}"
-                                           Style="{StaticResource BodyText}"
-                                           TextWrapping="Wrap"
-                                           Margin="{StaticResource Space.RowGap}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-
+                             Margin="{StaticResource Space.ItemGap}"/>
                 </StackPanel>
             </Border>
 

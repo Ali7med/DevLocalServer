@@ -21,7 +21,7 @@ public sealed class ProjectSitesTests
 
     private ProjectSites Sites() => new(
         _projects, _settings, _environments, _installed, _configuration,
-        new WebServerDeclares(), new PortValueIsTheEndpoint(), _publisher, _tools, _tools);
+        new WebServerDeclares(), new PortValueIsTheEndpoint(), _publisher, _publisher, _tools, _tools);
 
     [Fact]
     public async Task Projects_on_one_web_server_each_get_the_runtime_of_their_environment()
@@ -94,6 +94,23 @@ public sealed class ProjectSitesTests
         await Sites().PrepareAsync(await SubjectAsync("web"), running: false);
 
         Assert.Equal("web/root", Assert.Single(_publisher.Sites).PublicFolder);
+    }
+
+    [Fact]
+    public async Task Whether_a_project_is_served_is_asked_about_the_site_it_should_have_now()
+    {
+        await InstallAsync("web", "1.0", "8081");
+        await InstallAsync("runtime", "8.3", "9001");
+        _environments.With("e", "E", ("web", "1.0"), ("runtime", "8.3"));
+        _environments.With("tools", "Tools", ("runtime", "8.3"));
+        var shop = await AddAsync("shop", "e");
+        var script = await AddAsync("script", "tools");
+
+        Assert.False(await Sites().IsServedAsync(shop.Id));
+        Assert.Equal(("shop.localhost", "127.0.0.1:9001"), (_publisher.Asked?.Host, _publisher.Asked?.RuntimeAddress));
+
+        // Nothing serves this one, so there is nothing it could be missing.
+        Assert.True(await Sites().IsServedAsync(script.Id));
     }
 
     [Fact]
@@ -248,8 +265,16 @@ public sealed class ProjectSitesTests
             throw new NotSupportedException();
     }
 
-    private sealed class Publisher : ISitePublisher
+    private sealed class Publisher : ISitePublisher, ISiteReader
     {
+        public ProjectSite? Asked { get; private set; }
+
+        public Task<bool> ServesAsync(DeclaredSites declared, ProjectSite site, CancellationToken cancellationToken = default)
+        {
+            Asked = site;
+            return Task.FromResult(false);
+        }
+
         public bool ServesFolders(DeclaredSites declared) => false;
 
         public IReadOnlyList<ProjectSite> Sites { get; private set; } = [];

@@ -50,9 +50,16 @@ internal static class ProblemText
         // Which port and which program: the one detail that is about the user's own computer
         // and that they need in order to do anything about it.
         return problem is { Code: ProblemCodes.ServicePortInUse or ProblemCodes.SitesSecurePortInUse, Detail: { } detail }
-            ? $"{text} ({detail})"
+            ? $"{text} {LeftToRight($"({detail})")}"
             : text;
     }
+
+    /// <summary>
+    /// Keeps a detail in its own reading order. A port and a program's name are left-to-right, and
+    /// inside an Arabic sentence their numbers and brackets would otherwise change places.
+    /// </summary>
+    /// <remarks>A mark on each side. WPF does not lay out the embedding and isolate characters.</remarks>
+    private static string LeftToRight(string detail) => $"\u200E{detail}\u200E";
 
     /// <summary>
     /// Converts a problem code such as <c>configuration.file_corrupt</c> into the

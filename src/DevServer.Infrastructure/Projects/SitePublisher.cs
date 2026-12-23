@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace DevServer.Infrastructure.Projects;
 
 /// <summary>Writes every site of a web server to the one file its settings read (CR-53).</summary>
-internal sealed class SitePublisher : ISitePublisher
+internal sealed class SitePublisher : ISitePublisher, ISiteReader
 {
     private const string FirstPage = "index.*";
 
@@ -194,6 +194,30 @@ internal sealed class SitePublisher : ISitePublisher
             .ConfigureAwait(false) is { } refused
                 ? OperationResult<bool>.Failure(Problem.Error(ProblemCodes.SitesNotWritten, file, refused.Detail))
                 : OperationResult<bool>.Success(true);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> ServesAsync(
+        DeclaredSites declared,
+        ProjectSite site,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(declared);
+        ArgumentNullException.ThrowIfNull(site);
+
+        try
+        {
+            return File.Exists(declared.File) &&
+                PublishedFolder(site, declared.PublicFolders) is { } folder &&
+                await _templates.ReadTemplateAsync(declared.Template, cancellationToken).ConfigureAwait(false) is { } template &&
+                TemplateRenderer.TryRender(template, Values(declared, site, folder), out var rendered, out _) &&
+                (await File.ReadAllTextAsync(declared.File, cancellationToken).ConfigureAwait(false))
+                    .Contains(rendered, StringComparison.Ordinal);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <inheritdoc />

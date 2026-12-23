@@ -87,7 +87,6 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
     [NotifyCanExecuteChangedFor(nameof(RegisterCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
     [NotifyCanExecuteChangedFor(nameof(AssignEnvironmentCommand))]
     [NotifyCanExecuteChangedFor(nameof(VerifyCommand))]
@@ -103,7 +102,6 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyCanExecuteChangedFor(nameof(LoadCommand))]
     [NotifyCanExecuteChangedFor(nameof(RegisterCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
     [NotifyCanExecuteChangedFor(nameof(AssignEnvironmentCommand))]
     [NotifyCanExecuteChangedFor(nameof(VerifyCommand))]
@@ -121,12 +119,59 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [ObservableProperty]
     private bool isEmpty;
 
+    /// <summary>Whether the form that adds a Project is open. The page is about the Projects there are.</summary>
+    [ObservableProperty]
+    private bool isAdding;
+
+    /// <summary>How many Projects are running, out of all of them.</summary>
+    [ObservableProperty]
+    private string summary = string.Empty;
+
     [ObservableProperty]
     private string statusMessage = string.Empty;
 
     /// <summary>What went well and is worth knowing, apart from <see cref="StatusMessage"/>'s problems.</summary>
     [ObservableProperty]
     private string noticeMessage = string.Empty;
+
+    /// <summary><see cref="StatusMessage"/> when it is about no Project on the list. Otherwise its row says it.</summary>
+    [ObservableProperty]
+    private string pageStatus = string.Empty;
+
+    /// <summary><see cref="NoticeMessage"/>, shown by the same rule.</summary>
+    [ObservableProperty]
+    private string pageNotice = string.Empty;
+
+    /// <summary>The Project the two messages are about.</summary>
+    private ProjectId? _subject;
+
+    partial void OnStatusMessageChanged(string value) => PlaceMessages();
+
+    partial void OnNoticeMessageChanged(string value) => PlaceMessages();
+
+    /// <summary>Begins something new: what was said before is over, and what is said next is about this.</summary>
+    private void About(ProjectId? project)
+    {
+        _subject = project;
+        StatusMessage = string.Empty;
+        NoticeMessage = string.Empty;
+    }
+
+    private void PlaceMessages()
+    {
+        var onRow = false;
+
+        foreach (var row in Projects)
+        {
+            var isSubject = row.Id == _subject;
+            onRow |= isSubject;
+            row.Failure = isSubject ? StatusMessage : string.Empty;
+            row.Notice = isSubject ? NoticeMessage : string.Empty;
+        }
+
+        PageStatus = onRow ? string.Empty : StatusMessage;
+        PageNotice = onRow ? string.Empty : NoticeMessage;
+    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
@@ -138,6 +183,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSiteCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenTerminalCommand))]
+    [NotifyPropertyChangedFor(nameof(OffersEnvironment))]
     private ProjectListItem? selected;
 
     /// <summary>The selected Project's configuration values (T-305; `05`).</summary>
@@ -173,17 +219,14 @@ public sealed partial class ProjectsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RegisterCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
     private string newProjectName = string.Empty;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RegisterCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
     private string newProjectLocation = string.Empty;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RegisterCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
     private string newProjectType = string.Empty;
 
     /// <summary>What `IdentifyTypeAsync` said about the current location, once asked.</summary>
@@ -203,7 +246,12 @@ public sealed partial class ProjectsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AssignEnvironmentCommand))]
+    [NotifyPropertyChangedFor(nameof(OffersEnvironment))]
     private EnvironmentOption? selectedEnvironmentToAssign;
+
+    /// <summary>Whether the list shows another Environment than the one in use, so there is something to confirm.</summary>
+    public bool OffersEnvironment =>
+        SelectedEnvironmentToAssign is { } chosen && Selected is { } project && chosen.Id != project.AssignedEnvironmentId;
 
     /// <summary>Whether removal should also delete the Project's own files.</summary>
     [ObservableProperty]
@@ -211,7 +259,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
 
     public bool IsIdle => !IsLoading && !IsBusy;
 
-    private bool CanRegisterOrImport =>
+    private bool CanRegister =>
         IsIdle
         && !string.IsNullOrWhiteSpace(NewProjectName)
         && !string.IsNullOrWhiteSpace(NewProjectLocation)
@@ -219,14 +267,16 @@ public sealed partial class ProjectsViewModel : ObservableObject
 
     private bool CanActOnSelected => IsIdle && Selected is not null;
 
+    /// <summary>A button on a row acts on that row, and one without a row on the open one.</summary>
+    private bool CanActOn(ProjectListItem? item) => IsIdle && (item ?? Selected) is not null;
+
     private bool CanAssign => CanActOnSelected && SelectedEnvironmentToAssign is not null;
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(IsIdle))]
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         IsLoading = true;
-        StatusMessage = string.Empty;
-        NoticeMessage = string.Empty;
+        About(null);
 
         try
         {
@@ -243,12 +293,15 @@ public sealed partial class ProjectsViewModel : ObservableObject
             var projects = await _projects.ListAsync(cancellationToken).ConfigureAwait(true);
             var addresses = await _sites.AddressesAsync(cancellationToken).ConfigureAwait(true);
             var selectedId = Selected?.Id;
-
-            Projects.Clear();
+            var rows = new List<ProjectListItem>();
 
             foreach (var project in projects)
             {
-                var item = new ProjectListItem(project) { Address = addresses.GetValueOrDefault(project.Id) };
+                // A row that is still right is kept, so that reading again closes nothing the user
+                // has open and loses nothing half typed.
+                var item = Projects.FirstOrDefault(row => row.Shows(project)) ?? new ProjectListItem(project);
+                item.Address = addresses.GetValueOrDefault(project.Id);
+                item.ForgetVerification();
 
                 var status = await _projects.StatusAsync(project.Id, cancellationToken).ConfigureAwait(true);
 
@@ -261,16 +314,36 @@ public sealed partial class ProjectsViewModel : ObservableObject
                     .ConfigureAwait(true);
 
                 item.ApplyAssignedEnvironment(
-                    assigned is { IsSuccess: true, Value: { } environmentId }
-                        && environmentNames.TryGetValue(environmentId, out var name)
-                        ? name
-                        : null);
+                    assigned.Value,
+                    assigned.Value is { } environmentId ? environmentNames.GetValueOrDefault(environmentId) : null);
 
-                Projects.Add(item);
+                rows.Add(item);
             }
 
-            Selected = Projects.FirstOrDefault(p => p.Id == selectedId) ?? Projects.FirstOrDefault();
-            IsEmpty = Projects.Count == 0;
+            if (!rows.SequenceEqual(Projects))
+            {
+                Projects.Clear();
+                rows.ForEach(Projects.Add);
+            }
+
+            var open = rows.FirstOrDefault(row => row.Id == selectedId);
+
+            if (ReferenceEquals(open, Selected))
+            {
+                ShowWhatItUses(open);
+            }
+            else
+            {
+                Selected = open;
+            }
+
+            Summary = rows.Count == 0
+                ? string.Empty
+                : Strings.Format(nameof(Strings.Services_Summary), rows.Count(row => row.IsRunning), rows.Count);
+            IsEmpty = rows.Count == 0;
+
+            // With nothing on the page yet, adding is the only thing to do here.
+            IsAdding |= IsEmpty && !HasLoaded;
             HasLoaded = true;
         }
         catch (OperationCanceledException)
@@ -296,9 +369,24 @@ public sealed partial class ProjectsViewModel : ObservableObject
     /// </remarks>
     partial void OnSelectedChanged(ProjectListItem? value)
     {
+        // Ticked for one Project, it must not still be ticked for the next.
+        DeleteFilesOnRemove = false;
+
         _ = LoadProjectConfigurationAsync(value?.Id);
-        _ = LoadRuntimeAsync(value?.Id);
+        ShowWhatItUses(value);
     }
+
+    private void ShowWhatItUses(ProjectListItem? project)
+    {
+        // The list shows what is assigned. Left empty, it read as if nothing were.
+        SelectedEnvironmentToAssign = AvailableEnvironments.FirstOrDefault(option => option.Id == project?.AssignedEnvironmentId);
+
+        _ = LoadRuntimeAsync(project?.Id);
+    }
+
+    /// <summary>Opens one row's detail, or closes it when it is the open one.</summary>
+    [RelayCommand]
+    private void ToggleDetails(ProjectListItem? item) => Selected = ReferenceEquals(Selected, item) ? null : item;
 
     private async Task LoadRuntimeAsync(ProjectId? projectId)
     {
@@ -361,6 +449,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
 
         // Read again whatever happened, so that the list shows the version really in use.
         await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+        _subject = project.Id;
 
         if (result is { IsSuccess: true })
         {
@@ -436,7 +525,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         }
 
         IsBusy = true;
-        StatusMessage = string.Empty;
+        About(project.Id);
 
         try
         {
@@ -559,8 +648,10 @@ public sealed partial class ProjectsViewModel : ObservableObject
     }
 
     /// <summary>Says what a Project was given, or what to install so that it can be given one.</summary>
-    private void Report(string project, OperationResult<ProjectEnvironmentOutcome> setUp)
+    private void Report(ProjectId id, string project, OperationResult<ProjectEnvironmentOutcome> setUp)
     {
+        _subject = id;
+
         if (setUp.Value is not { } outcome)
         {
             // Registered all the same, and an Environment can still be assigned by hand.
@@ -583,17 +674,28 @@ public sealed partial class ProjectsViewModel : ObservableObject
     private static string FolderNameOf(string location) =>
         location.TrimEnd('\\', '/').Split('\\', '/')[^1];
 
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRegisterOrImport))]
-    private Task RegisterAsync(CancellationToken cancellationToken) =>
-        AddProjectAsync(_projects.RegisterAsync, cancellationToken);
+    /// <summary>Opens the form that adds a Project.</summary>
+    [RelayCommand]
+    private void ShowAdding() => IsAdding = true;
 
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRegisterOrImport))]
-    private Task ImportAsync(CancellationToken cancellationToken) =>
-        AddProjectAsync(_projects.ImportAsync, cancellationToken);
+    /// <summary>Closes it, and forgets what was filled in.</summary>
+    [RelayCommand]
+    private void CancelAdding()
+    {
+        ClearForm();
+        About(null);
+        IsAdding = false;
+    }
 
-    private async Task AddProjectAsync(
-        Func<ProjectRegistrationRequest, CancellationToken, Task<OperationResult<Project>>> operation,
-        CancellationToken cancellationToken)
+    private void ClearForm()
+    {
+        NewProjectName = _suggestedName = string.Empty;
+        NewProjectLocation = string.Empty;
+        NewProjectType = _suggestedType = string.Empty;
+    }
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRegister))]
+    private async Task RegisterAsync(CancellationToken cancellationToken)
     {
         if (!ProjectType.TryCreate(NewProjectType, out var type))
         {
@@ -601,7 +703,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         }
 
         IsBusy = true;
-        StatusMessage = string.Empty;
+        About(null);
 
         try
         {
@@ -612,7 +714,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
                 Type = type.Value,
             };
 
-            var result = await operation(request, cancellationToken).ConfigureAwait(true);
+            var result = await _projects.RegisterAsync(request, cancellationToken).ConfigureAwait(true);
 
             if (!result.IsSuccess)
             {
@@ -623,9 +725,8 @@ public sealed partial class ProjectsViewModel : ObservableObject
                 return;
             }
 
-            NewProjectName = _suggestedName = string.Empty;
-            NewProjectLocation = string.Empty;
-            NewProjectType = _suggestedType = string.Empty;
+            ClearForm();
+            IsAdding = false;
 
             var project = result.Value!;
             var setUp = await _setup.SetUpAsync(project.Id, cancellationToken).ConfigureAwait(true);
@@ -633,7 +734,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
             await LoadAsync(cancellationToken).ConfigureAwait(true);
 
             Selected = Projects.FirstOrDefault(p => p.Id == project.Id);
-            Report(project.Name, setUp);
+            Report(project.Id, project.Name, setUp);
         }
         catch (OperationCanceledException)
         {
@@ -659,7 +760,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         }
 
         IsBusy = true;
-        StatusMessage = string.Empty;
+        About(project.Id);
 
         try
         {
@@ -676,10 +777,12 @@ public sealed partial class ProjectsViewModel : ObservableObject
                 return;
             }
 
-            project.ApplyAssignedEnvironment(environment.Name);
+            project.ApplyAssignedEnvironment(environment.Id, environment.Name);
             project.Address = (await _sites.AddressesAsync(cancellationToken).ConfigureAwait(true))
                 .GetValueOrDefault(project.Id);
+            project.ForgetVerification();
             OpenSiteCommand.NotifyCanExecuteChanged();
+            OnPropertyChanged(nameof(OffersEnvironment));
             await LoadRuntimeAsync(project.Id).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
@@ -706,7 +809,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         }
 
         IsBusy = true;
-        StatusMessage = string.Empty;
+        About(project.Id);
 
         try
         {
@@ -746,18 +849,22 @@ public sealed partial class ProjectsViewModel : ObservableObject
     /// and could not — it comes from the Project Manager, which is the only party that knows
     /// which Project asked.
     /// </remarks>
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanActOnSelected))]
-    private async Task StartAsync(CancellationToken cancellationToken)
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanActOn))]
+    private async Task StartAsync(ProjectListItem? item, CancellationToken cancellationToken)
     {
         // A Project registered before its web server was installed, or before this existed.
-        if (Selected is { HasAssignedEnvironment: false } project)
+        if ((item ?? Selected) is { HasAssignedEnvironment: false } project)
         {
             OperationResult<ProjectEnvironmentOutcome> setUp;
             IsBusy = true;
+            About(project.Id);
 
             try
             {
-                setUp = await _setup.SetUpAsync(project.Id, cancellationToken).ConfigureAwait(true);
+                using (project.Showing(Strings.Services_Starting))
+                {
+                    setUp = await _setup.SetUpAsync(project.Id, cancellationToken).ConfigureAwait(true);
+                }
             }
             catch (OperationCanceledException)
             {
@@ -770,27 +877,33 @@ public sealed partial class ProjectsViewModel : ObservableObject
 
             if (setUp.Value is { Missing.Count: > 0 })
             {
-                Report(project.Name, setUp);
+                Report(project.Id, project.Name, setUp);
                 return;
             }
         }
 
         await ControlAsync(
+            item,
+            Strings.Services_Starting,
             (id, token) => _projects.StartAsync(id, token),
             Strings.Projects_StartFailed,
             cancellationToken).ConfigureAwait(true);
     }
 
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanActOnSelected))]
-    private Task StopAsync(CancellationToken cancellationToken) =>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanActOn))]
+    private Task StopAsync(ProjectListItem? item, CancellationToken cancellationToken) =>
         ControlAsync(
+            item,
+            Strings.Services_Stopping,
             (id, token) => _projects.StopAsync(id, token),
             Strings.Projects_StopFailed,
             cancellationToken);
 
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanActOnSelected))]
-    private Task RestartAsync(CancellationToken cancellationToken) =>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanActOn))]
+    private Task RestartAsync(ProjectListItem? item, CancellationToken cancellationToken) =>
         ControlAsync(
+            item,
+            Strings.Services_Restarting,
             (id, token) => _projects.RestartAsync(id, token),
             Strings.Projects_RestartFailed,
             cancellationToken);
@@ -806,27 +919,27 @@ public sealed partial class ProjectsViewModel : ObservableObject
         is ProblemCodes.SitesNotIncluded or ProblemCodes.SiteFolderUnusable or ProblemCodes.SiteRuntimeUnknown
         or ProblemCodes.SitesSecurePortInUse or ProblemCodes.LocalHttpsFailed;
 
-    private bool CanOpenSite => IsIdle && Selected is { HasAddress: true };
+    private bool CanOpenSite(ProjectListItem? item) => IsIdle && (item ?? Selected) is { HasAddress: true };
 
     [RelayCommand(CanExecute = nameof(CanOpenSite))]
-    private void OpenSite()
+    private void OpenSite(ProjectListItem? item)
     {
-        if (Selected?.Address is { } address)
+        if ((item ?? Selected)?.Address is { } address)
         {
             _dialogs.OpenPage(address);
         }
     }
 
     /// <summary>Opens a terminal in the Project's folder, with the Project's own tools (CR-58).</summary>
-    [RelayCommand(CanExecute = nameof(CanActOnSelected))]
-    private async Task OpenTerminalAsync()
+    [RelayCommand(CanExecute = nameof(CanActOn))]
+    private async Task OpenTerminalAsync(ProjectListItem? item)
     {
-        if (Selected is not { } project)
+        if ((item ?? Selected) is not { } project)
         {
             return;
         }
 
-        StatusMessage = string.Empty;
+        About(project.Id);
 
         var tools = await _tools.ForAsync(project.Id).ConfigureAwait(true);
 
@@ -840,22 +953,45 @@ public sealed partial class ProjectsViewModel : ObservableObject
         }
     }
 
+    [RelayCommand]
+    private void OpenProjectFolder(ProjectListItem? item)
+    {
+        if ((item ?? Selected) is not { } project)
+        {
+            return;
+        }
+
+        About(project.Id);
+
+        if (!_dialogs.OpenFolder(project.Location))
+        {
+            StatusMessage = Strings.Format(nameof(Strings.Common_FolderMissing), project.Location);
+        }
+    }
+
     private async Task ControlAsync(
+        ProjectListItem? item,
+        string activity,
         Func<ProjectId, CancellationToken, Task<OperationResult>> control,
         string fallback,
         CancellationToken cancellationToken)
     {
-        if (Selected is not { } project)
+        if ((item ?? Selected) is not { } project)
         {
             return;
         }
 
         IsBusy = true;
-        StatusMessage = string.Empty;
+        About(project.Id);
 
         try
         {
-            var result = await control(project.Id, cancellationToken).ConfigureAwait(true);
+            OperationResult result;
+
+            using (project.Showing(activity))
+            {
+                result = await control(project.Id, cancellationToken).ConfigureAwait(true);
+            }
 
             if (!result.IsSuccess)
             {
@@ -896,6 +1032,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         // looks freshly confirmed.
         if (message.Length > 0)
         {
+            _subject = project.Id;
             StatusMessage = message;
         }
     }
@@ -909,7 +1046,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         }
 
         IsBusy = true;
-        StatusMessage = string.Empty;
+        About(project.Id);
 
         try
         {

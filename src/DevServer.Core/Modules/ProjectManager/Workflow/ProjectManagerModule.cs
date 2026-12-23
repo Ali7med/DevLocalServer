@@ -63,6 +63,7 @@ public sealed class ProjectManagerModule : IProjectOperations
     private readonly IProjectStore _store;
     private readonly IProjectInspector _inspector;
     private readonly IProjectTypeSource _types;
+    private readonly IProjectSites _sites;
     private readonly IProjectConfigurationStore _configuration;
     private readonly IPackageOperations _packages;
     private readonly IEnvironmentOperations _environments;
@@ -90,6 +91,7 @@ public sealed class ProjectManagerModule : IProjectOperations
         IProjectConfigurationStore configuration,
         IProjectInspector inspector,
         IProjectTypeSource types,
+        IProjectSites sites,
         IProjectFileRemover files,
         IPackageOperations packages,
         IEnvironmentOperations environments,
@@ -103,6 +105,7 @@ public sealed class ProjectManagerModule : IProjectOperations
         _store = store;
         _inspector = inspector;
         _types = types;
+        _sites = sites;
         _configuration = configuration;
         _packages = packages;
         _environments = environments;
@@ -248,7 +251,10 @@ public sealed class ProjectManagerModule : IProjectOperations
         // uses it at Stopped forever.
         var declared = reports.Where(report => report.IsDeclared).ToArray();
 
-        var status = declared.Length > 0 && declared.All(report => report.IsRunning)
+        // Running services are not enough: another Project may have started them, and this one's
+        // address then answers with a page that is not its own until it is started too (CR-53).
+        var status = declared.Length > 0 && declared.All(report => report.IsRunning) &&
+            await _sites.IsServedAsync(projectId, cancellationToken).ConfigureAwait(false)
             ? ProjectStatus.Running
             : ProjectStatus.Stopped;
 

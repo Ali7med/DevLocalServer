@@ -1,0 +1,207 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:pres="clr-namespace:DevServer.App.Presentation"
+                    xmlns:res="clr-namespace:DevServer.App.Resources">
+
+    <!--
+        How one service looks, wherever it is listed. The overview and the services page both draw
+        from here, so a state cannot be green on one and amber on the other.
+    -->
+
+    <!--
+        The service light.
+
+        Base: hollow and neutral — this application has not established what the service
+        is doing. Each trigger below is a state it did establish. Nothing here invents a
+        state: the values are the closed set ServiceIndicator declares, and a member
+        added to it and forgotten here keeps the base ring rather than borrowing a
+        neighbour's colour.
+    -->
+    <Style x:Key="ServiceDot" TargetType="Border" BasedOn="{StaticResource StatusDot}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Indicator}"
+                         Value="{x:Static pres:ServiceIndicator.Running}">
+                <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Indicator}"
+                         Value="{x:Static pres:ServiceIndicator.Settling}">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Indicator}"
+                         Value="{x:Static pres:ServiceIndicator.Stopped}">
+                <Setter Property="Background" Value="{DynamicResource TextSecondaryBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource TextSecondaryBrush}"/>
+            </DataTrigger>
+            <!--
+                Not registered stays hollow, like the unknown state, and takes the
+                warning colour: nothing is there to be running, and a filled dot would
+                say the opposite of what is true.
+            -->
+            <DataTrigger Binding="{Binding Indicator}"
+                         Value="{x:Static pres:ServiceIndicator.NotRegistered}">
+                <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Indicator}"
+                         Value="{x:Static pres:ServiceIndicator.Terminated}">
+                <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
+            </DataTrigger>
+            <!--
+                Running, and something it requires is not (CR-40 consequence 1). Filled,
+                because the service really is up, and warning-coloured rather than green,
+                because a green dot here is this screen telling the user a site works
+                while every dynamic request on it fails.
+            -->
+            <DataTrigger Binding="{Binding Indicator}"
+                         Value="{x:Static pres:ServiceIndicator.Impaired}">
+                <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- The word the light stands beside, which is what actually carries the meaning. -->
+    <Style x:Key="ServiceStateText" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Indicator}"
+                         Value="{x:Static pres:ServiceIndicator.Running}">
+                <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Indicator}"
+                         Value="{x:Static pres:ServiceIndicator.NotRegistered}">
+                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Indicator}"
+                         Value="{x:Static pres:ServiceIndicator.Terminated}">
+                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Indicator}"
+                         Value="{x:Static pres:ServiceIndicator.Impaired}">
+                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!--
+        The correction CR-34 consequence 4 requires, in words and not only in colour.
+        The machine says "stopped" about a service that died on its own, and the machine
+        is not wrong — it simply does not know anybody expected otherwise. So this line
+        appears above the fold rather than inside the row's detail.
+    -->
+    <Style x:Key="WhenTerminated" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+        <Setter Property="Visibility" Value="Collapsed"/>
+        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Indicator}"
+                         Value="{x:Static pres:ServiceIndicator.Terminated}">
+                <Setter Property="Visibility" Value="Visible"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!--
+        The correction CR-40 consequence 1 requires, and the same argument as the one
+        above it. The machine says "running" and is right; what it does not know is that
+        the request this server hands on goes to a listener nobody started. Above the
+        fold, because a user who has to open the row's detail to learn it will meet the
+        web server's 502 first.
+    -->
+    <Style x:Key="WhenImpaired" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+        <Setter Property="Visibility" Value="Collapsed"/>
+        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Indicator}"
+                         Value="{x:Static pres:ServiceIndicator.Impaired}">
+                <Setter Property="Visibility" Value="Visible"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Why the button just pressed did not do what it says, right under the row it belongs to. -->
+    <Style x:Key="ServiceFailure" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="{StaticResource Space.TightGap}"/>
+        <Setter Property="AutomationProperties.LiveSetting" Value="Polite"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Failure}" Value="">
+                <Setter Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- A line that takes no room while it has nothing to say. -->
+    <Style x:Key="ServiceNote" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="{StaticResource Space.StackGap}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value="">
+                <Setter Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!--
+        One button for the one thing that can be done next. A stopped service offers Start and a
+        running one Stop: two buttons of which one is always dead are a question the row can
+        answer itself. The state is what the machine says, so the button cannot disagree with the
+        word beside it.
+    -->
+    <Style x:Key="StartServiceButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+        <Setter Property="Margin" Value="{StaticResource Space.InlineGapWide}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                <Setter Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="StopServiceButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+        <Setter Property="Margin" Value="{StaticResource Space.InlineGapWide}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Visibility" Value="Collapsed"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                <Setter Property="Visibility" Value="Visible"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Opens a row and closes it again. It points up while the row is open. -->
+    <Style x:Key="DetailsButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+        <Setter Property="Margin" Value="{StaticResource Space.InlineGap}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="ToolTip" Value="{x:Static res:Strings.Services_ShowDetails}"/>
+        <Setter Property="AutomationProperties.Name" Value="{x:Static res:Strings.Services_ShowDetails}"/>
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <Path Width="12" Height="12" Stretch="Uniform"
+                          Data="{StaticResource Icon.ChevronDown}"
+                          Fill="{DynamicResource TextSecondaryBrush}"
+                          RenderTransformOrigin="0.5,0.5">
+                        <Path.Style>
+                            <Style TargetType="Path">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                        <Setter Property="RenderTransform">
+                                            <Setter.Value>
+                                                <RotateTransform Angle="180"/>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

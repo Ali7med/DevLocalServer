@@ -35,8 +35,26 @@ public sealed partial class ProjectListItem : ObservableObject
 
     public ProjectOrigin Origin { get; }
 
+    /// <summary>What it is doing, or what is being done to it right now.</summary>
     [ObservableProperty]
     private string status = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRunning))]
+    private ServiceIndicator indicator;
+
+    public bool IsRunning => Indicator is ServiceIndicator.Running;
+
+    /// <summary>
+    /// Why the last thing asked of this Project was not done. On the row, because the button that
+    /// was pressed is here.
+    /// </summary>
+    [ObservableProperty]
+    private string failure = string.Empty;
+
+    /// <summary>What went well and is worth knowing, apart from <see cref="Failure"/>.</summary>
+    [ObservableProperty]
+    private string notice = string.Empty;
 
     [ObservableProperty]
     private string assignedEnvironmentName = string.Empty;
@@ -63,12 +81,56 @@ public sealed partial class ProjectListItem : ObservableObject
 
     public bool HasAddress => Address is not null;
 
-    public void ApplyStatus(ProjectReport report) => Status = ProjectText.Status(report.Status);
-
-    public void ApplyAssignedEnvironment(string? name)
+    public void ApplyStatus(ProjectReport report)
     {
+        ArgumentNullException.ThrowIfNull(report);
+
+        Status = ProjectText.Status(report.Status);
+        Indicator = report.Status switch
+        {
+            ProjectStatus.Running => ServiceIndicator.Running,
+            ProjectStatus.Stopped => ServiceIndicator.Stopped,
+            ProjectStatus.Failed => ServiceIndicator.Terminated,
+            _ => ServiceIndicator.Unestablished,
+        };
+    }
+
+    /// <summary>
+    /// Says on the row what is being done until the result is disposed, which puts back what it said
+    /// before. The state it ends in is read from the modules and never assumed.
+    /// </summary>
+    internal IDisposable Showing(string activity)
+    {
+        var before = (Status, Indicator);
+        (Status, Indicator) = (activity, ServiceIndicator.Settling);
+        return new Activity(() => (Status, Indicator) = before);
+    }
+
+    private sealed class Activity(Action end) : IDisposable
+    {
+        public void Dispose() => end();
+    }
+
+    /// <summary>Whether this row is already about <paramref name="project"/>, exactly as it is now.</summary>
+    internal bool Shows(Project project) =>
+        Id == project.Id && Name == project.Name && Location == project.Location && Type == project.Type.Value;
+
+    /// <summary>The assigned Environment, for the list that offers another one.</summary>
+    public EnvironmentId? AssignedEnvironmentId { get; private set; }
+
+    public void ApplyAssignedEnvironment(EnvironmentId? id, string? name)
+    {
+        AssignedEnvironmentId = name is null ? null : id;
         HasAssignedEnvironment = name is not null;
         AssignedEnvironmentName = name ?? string.Empty;
+    }
+
+    /// <summary>What was found out earlier may no longer be so.</summary>
+    internal void ForgetVerification()
+    {
+        IsVerified = false;
+        RequirementsSatisfied = false;
+        UnmetRequirements = [];
     }
 
     public void ApplyVerification(ProjectRequirementReport report)

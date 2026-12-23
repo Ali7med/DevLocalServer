@@ -1740,7 +1740,7 @@
     <value>شُغِّلت من أجل المشروع {0}.</value>
   </data>
   <data name="Services_OutlivesApplication" xml:space="preserve">
-    <value>تستمر الخدمة العاملة بعد إغلاق هذا التطبيق، وويندوز هو من يقرر متى تبدأ.</value>
+    <value>تستمر الخدمة العاملة بعد إغلاق DevServer، حتى توقفها أو تسجّل الخروج من Windows.</value>
   </data>
   <data name="Tray_Tooltip_Ok" xml:space="preserve">
     <value>DevServer — كل الخدمات تعمل بسلامة</value>
@@ -1860,7 +1860,7 @@
     <value>تعذّرت قراءة قائمة المشاريع. حاول مرة أخرى.</value>
   </data>
   <data name="Projects_Add_Heading" xml:space="preserve">
-    <value>تسجيل أو استيراد مشروع</value>
+    <value>إضافة مشروع</value>
   </data>
   <data name="Projects_Field_Name" xml:space="preserve">
     <value>الاسم</value>
@@ -1881,22 +1881,13 @@
     <value>يُملأ تلقائياً لمشاريع Laravel وWordPress وPHP وNode.js والمواقع الثابتة. لغير ذلك اكتب اسماً قصيراً بأحرف لاتينية صغيرة وأرقام وشرطات، مثل "my-app".</value>
   </data>
   <data name="Projects_Register" xml:space="preserve">
-    <value>تسجيل</value>
-  </data>
-  <data name="Projects_Import" xml:space="preserve">
-    <value>استيراد مشروع موجود</value>
+    <value>إضافة مشروع</value>
   </data>
   <data name="Projects_RegisterFailed" xml:space="preserve">
     <value>تعذّرت إضافة المشروع.</value>
   </data>
   <data name="Projects_Empty" xml:space="preserve">
-    <value>لا يوجد أي مشروع مسجَّل بعد.</value>
-  </data>
-  <data name="Projects_List_Heading" xml:space="preserve">
-    <value>المشاريع المسجَّلة</value>
-  </data>
-  <data name="Projects_Field_Status" xml:space="preserve">
-    <value>الحالة</value>
+    <value>لا توجد مشاريع بعد. أضف مجلداً للبدء.</value>
   </data>
   <data name="Projects_Field_Environment" xml:space="preserve">
     <value>البيئة</value>
@@ -1905,7 +1896,7 @@
     <value>لم تُعيَّن بيئة بعد.</value>
   </data>
   <data name="Projects_AssignEnvironment" xml:space="preserve">
-    <value>تعيين البيئة</value>
+    <value>استخدم هذه البيئة</value>
   </data>
   <data name="Projects_AssignFailed" xml:space="preserve">
     <value>تعذّر تعيين هذه البيئة للمشروع.</value>
@@ -2024,9 +2015,6 @@
   <data name="Projects_ConfigurationSaveFailed" xml:space="preserve">
     <value>تعذّر حفظ الإعدادات.</value>
   </data>
-  <data name="Projects_Control_Heading" xml:space="preserve">
-    <value>التشغيل</value>
-  </data>
   <data name="Projects_Start" xml:space="preserve">
     <value>تشغيل</value>
   </data>
@@ -2111,9 +2099,6 @@
   <data name="Problem_ApplicationUpdateFailed" xml:space="preserve">
     <value>تعذّر تنزيل التحديث أو تشغيله، ولم يتغيّر شيء. تحقّق من اتصالك بالإنترنت ثم حاول مجدداً.</value>
   </data>
-  <data name="Projects_Field_Address" xml:space="preserve">
-    <value>العنوان</value>
-  </data>
   <data name="Projects_NoAddress" xml:space="preserve">
     <value>لا يوجد عنوان بعد. عيّن بيئة تتضمن خادم ويب.</value>
   </data>
@@ -2160,7 +2145,7 @@
     <value>إيقاف HTTPS</value>
   </data>
   <data name="Settings_Https_Waiting" xml:space="preserve">
-    <value>يطلب منك Windows التأكيد. قد تكون نافذته خلف هذه النافذة.</value>
+    <value>يطلب منك Windows التأكيد. قد تكون نافذته خلف هذه النافذة، أو على شاشة أخرى.</value>
   </data>
   <data name="Settings_Https_Refused" xml:space="preserve">
     <value>لم يتغيّر شيء لأنك اخترت لا.</value>
@@ -2203,5 +2188,26 @@
   </data>
   <data name="Projects_RuntimeChanged" xml:space="preserve">
     <value>يستخدم {0} الآن {1} {2}. اضغط «تشغيل» لتطبيقه. لم تتغيّر مشاريعك الأخرى.</value>
+  </data>
+  <data name="Services_Port" xml:space="preserve">
+    <value>المنفذ {0}</value>
+  </data>
+  <data name="Services_Summary" xml:space="preserve">
+    <value>يعمل {0} من {1}</value>
+  </data>
+  <data name="Services_Starting" xml:space="preserve">
+    <value>جارٍ التشغيل…</value>
+  </data>
+  <data name="Services_Stopping" xml:space="preserve">
+    <value>جارٍ الإيقاف…</value>
+  </data>
+  <data name="Services_Restarting" xml:space="preserve">
+    <value>جارٍ إعادة التشغيل…</value>
+  </data>
+  <data name="Services_ControlFailed" xml:space="preserve">
+    <value>لم ينجح ذلك. حاول مجدداً، أو راجع صفحة التشخيص.</value>
+  </data>
+  <data name="Services_ShowDetails" xml:space="preserve">
+    <value>التفاصيل</value>
   </data>
 </root>

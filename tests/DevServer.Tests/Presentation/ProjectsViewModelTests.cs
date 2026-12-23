@@ -145,21 +145,6 @@ public sealed class ProjectsViewModelTests
     }
 
     [Fact]
-    public async Task Importing_records_the_project_as_imported_rather_than_registered()
-    {
-        var projects = new FakeProjectOperations();
-        var screen = Screen(projects);
-
-        screen.NewProjectName = "shop";
-        screen.NewProjectLocation = @"D:\work\shop";
-        screen.NewProjectType = "sample-type";
-
-        await screen.ImportCommand.ExecuteAsync(null);
-
-        Assert.Equal(ProjectOrigin.Imported, Assert.Single(projects.Registered).Origin);
-    }
-
-    [Fact]
     public void Browsing_fills_the_location_from_the_dialog()
     {
         var screen = Screen(
@@ -371,6 +356,7 @@ public sealed class ProjectsViewModelTests
         var setup = new FakeProjectEnvironmentSetup { Outcome = new() { Missing = [["PHP"], ["nginx", "Apache"]] } };
         var screen = Screen(projects, setup: setup);
         await screen.LoadCommand.ExecuteAsync(null);
+        screen.Selected = screen.Projects[0];
 
         await screen.StartCommand.ExecuteAsync(null);
 
@@ -403,6 +389,24 @@ public sealed class ProjectsViewModelTests
     }
 
     [Fact]
+    public async Task The_environment_list_shows_the_one_that_is_assigned()
+    {
+        var environments = new FakeEnvironmentOperations();
+        var environment = (await environments.CreateAsync(new CreateEnvironmentRequest { Name = "PHP and nginx" })).Value!;
+        var project = SampleProject();
+        var projects = new FakeProjectOperations().With(project).With(SampleProject("draft"));
+        await projects.AssignEnvironmentAsync(project.Id, environment.Id);
+        var screen = Screen(projects, environments);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        screen.Selected = screen.Projects.Single(item => item.Id == project.Id);
+        Assert.Equal("PHP and nginx", screen.SelectedEnvironmentToAssign?.Name);
+        screen.Selected = screen.Projects.Single(item => item.Id != project.Id);
+        Assert.Null(screen.SelectedEnvironmentToAssign);
+    }
+
+    [Fact]
     public async Task A_refused_version_leaves_the_real_one_on_screen()
     {
         var setup = new FakeProjectEnvironmentSetup
@@ -413,6 +417,7 @@ public sealed class ProjectsViewModelTests
 
         var screen = Screen(new FakeProjectOperations().With(SampleProject()), setup: setup);
         await screen.LoadCommand.ExecuteAsync(null);
+        screen.Selected = screen.Projects[0];
 
         screen.RuntimeVersion = "8.3.33";
 
@@ -447,6 +452,7 @@ public sealed class ProjectsViewModelTests
         Assert.False(screen.OpenTerminalCommand.CanExecute(null));
 
         await screen.LoadCommand.ExecuteAsync(null);
+        screen.Selected = screen.Projects[0];
         await screen.OpenTerminalCommand.ExecuteAsync(null);
         Assert.Single(terminal.Opened);
         Assert.Equal(string.Empty, screen.StatusMessage);
@@ -663,6 +669,138 @@ public sealed class ProjectsViewModelTests
         // meant to explain it would leave the user nothing to act on.
         Assert.Equal(ProblemText.Describe(refusal), screen.StatusMessage);
         Assert.NotEqual(ProjectText.Status(ProjectStatus.Running), screen.Selected!.Status);
+    }
+
+    [Fact]
+    public async Task Nothing_is_opened_until_a_row_is_and_reading_again_keeps_it_open()
+    {
+        var screen = Screen(new FakeProjectOperations().With(SampleProject()).With(SampleProject("blog")));
+        await screen.LoadCommand.ExecuteAsync(null);
+        Assert.Null(screen.Selected);
+
+        var row = screen.Projects[0];
+        screen.ToggleDetailsCommand.Execute(row);
+        Assert.Same(row, screen.Selected);
+        screen.NewProjectConfigKey = "half-typed";
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        Assert.Same(row, screen.Selected);
+        Assert.Same(row, screen.Projects[0]);
+        Assert.Equal("half-typed", screen.NewProjectConfigKey);
+
+        screen.ToggleDetailsCommand.Execute(row);
+        Assert.Null(screen.Selected);
+    }
+
+    [Fact]
+    public async Task A_row_is_started_and_stopped_by_its_own_buttons_whichever_row_is_open()
+    {
+        var projects = new FakeProjectOperations().With(SampleProject()).With(SampleProject("blog"));
+        var screen = Screen(projects);
+        await screen.LoadCommand.ExecuteAsync(null);
+        var (open, other) = (screen.Projects[0], screen.Projects[1]);
+        screen.Selected = open;
+
+        await screen.StartCommand.ExecuteAsync(other);
+        Assert.True(other.IsRunning);
+        Assert.False(open.IsRunning);
+        Assert.Equal(Strings.Format(nameof(Strings.Services_Summary), 1, 2), screen.Summary);
+
+        await screen.StopCommand.ExecuteAsync(other);
+        Assert.False(other.IsRunning);
+        Assert.Same(open, screen.Selected);
+        Assert.Equal([$"start:{other.Id.Value}", $"stop:{other.Id.Value}"], projects.Operations);
+    }
+
+    [Fact]
+    public async Task What_went_wrong_is_said_on_the_project_it_is_about()
+    {
+        var refusal = Problem.Error(ProblemCodes.ProjectServiceStartFailed, detail: "php");
+        var projects = new FakeProjectOperations { StartRefusal = refusal }.With(SampleProject()).With(SampleProject("blog"));
+        var screen = Screen(projects);
+        await screen.LoadCommand.ExecuteAsync(null);
+        var (quiet, refused) = (screen.Projects[0], screen.Projects[1]);
+
+        await screen.StartCommand.ExecuteAsync(refused);
+        Assert.Equal(ProblemText.Describe(refusal), refused.Failure);
+        Assert.Equal((string.Empty, string.Empty), (quiet.Failure, screen.PageStatus));
+
+        // The next thing that is done is about something else.
+        await screen.OpenTerminalCommand.ExecuteAsync(quiet);
+        Assert.Equal(string.Empty, refused.Failure);
+    }
+
+    [Fact]
+    public async Task The_form_opens_by_itself_only_when_there_is_nothing_else_here()
+    {
+        var empty = Screen(new FakeProjectOperations());
+        await empty.LoadCommand.ExecuteAsync(null);
+        Assert.True(empty.IsAdding);
+
+        empty.NewProjectName = "shop";
+        empty.CancelAddingCommand.Execute(null);
+        Assert.Equal((false, string.Empty), (empty.IsAdding, empty.NewProjectName));
+        await empty.LoadCommand.ExecuteAsync(null);
+        Assert.False(empty.IsAdding);
+
+        var some = Screen(new FakeProjectOperations().With(SampleProject()));
+        await some.LoadCommand.ExecuteAsync(null);
+        Assert.False(some.IsAdding);
+
+        some.ShowAddingCommand.Execute(null);
+        some.NewProjectLocation = @"D:\work\blog";
+        some.NewProjectName = "blog";
+        some.NewProjectType = "sample-type";
+        await some.RegisterCommand.ExecuteAsync(null);
+        Assert.False(some.IsAdding);
+        Assert.Equal("blog", some.Selected?.Name);
+    }
+
+    [Fact]
+    public async Task Deleting_the_files_is_never_carried_over_to_another_project()
+    {
+        var screen = Screen(new FakeProjectOperations().With(SampleProject()).With(SampleProject("blog")));
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.Selected = screen.Projects[0];
+        screen.DeleteFilesOnRemove = true;
+
+        screen.Selected = screen.Projects[1];
+
+        Assert.False(screen.DeleteFilesOnRemove);
+    }
+
+    [Fact]
+    public async Task Another_environment_is_confirmed_and_the_one_in_use_is_not()
+    {
+        var environments = new FakeEnvironmentOperations();
+        var used = (await environments.CreateAsync(new CreateEnvironmentRequest { Name = "in use" })).Value!;
+        await environments.CreateAsync(new CreateEnvironmentRequest { Name = "other" });
+        var project = SampleProject();
+        var projects = new FakeProjectOperations().With(project);
+        await projects.AssignEnvironmentAsync(project.Id, used.Id);
+        var screen = Screen(projects, environments);
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.Selected = screen.Projects[0];
+        Assert.False(screen.OffersEnvironment);
+
+        screen.SelectedEnvironmentToAssign = screen.AvailableEnvironments.Single(option => option.Name == "other");
+        Assert.True(screen.OffersEnvironment);
+
+        await screen.AssignEnvironmentCommand.ExecuteAsync(null);
+        Assert.False(screen.OffersEnvironment);
+    }
+
+    [Fact]
+    public async Task The_folder_opens_and_a_missing_one_is_said_on_the_row()
+    {
+        var dialogs = new FakeDialogService { OpensFolders = false };
+        var screen = Screen(new FakeProjectOperations().With(SampleProject()), dialogs: dialogs);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        screen.OpenProjectFolderCommand.Execute(screen.Projects[0]);
+
+        Assert.Equal([@"D:\work\shop"], dialogs.OpenedFolders);
+        Assert.Contains(@"D:\work\shop", screen.Projects[0].Failure, StringComparison.Ordinal);
     }
 
     [Fact]

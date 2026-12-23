@@ -4351,3 +4351,30 @@ by the installation and the old rows still there.
 newest PHP even when it had never been started: one that is running now comes first, then the default.
 After an update both MySQL versions have one port, and phpMyAdmin showed the wrong one: a port is
 listed once, under the version that is running.
+
+---
+
+# 2026-12-23 — clicked through for real, and services on their own rows
+
+**Decision:** CR-61 · **Roadmap:** `22`, 1.8
+
+**The project screens were used in the application's window**, with sample projects: recognised,
+registered, started, opened in the browser and in a terminal, and moved from PHP 8.5.9 to 8.6.1. Two
+ran at once on two versions. **HTTPS was turned on**: Windows asked, the owner agreed, and Edge
+opened the page without a warning.
+
+**Found there and fixed:** a project said Running before its site was served, so its address showed
+another page. Messages appeared at the top of the page, out of sight of the buttons. The environment
+list looked empty although one was assigned. The three form fields had no name for a screen reader.
+
+**The Services page is new, and Home can start and stop each service.** Its buttons used to scroll
+away, a failed start lost its reason, and two texts still said that Windows starts the services.
+
+**Tried in the window:** Apache started from Home and answered; MySQL 8.4.11 was refused because its
+port was in use, and its row said so. The owner then found that **the Services page did not scroll
+with the mouse wheel**. The list took the wheel. Every page with a list had the same fault, and all
+are fixed. One turn over the list moved the page 0 before and 48 after.
+
+**The Projects page is new too** (CR-61). On the way: the Remove link beside a configuration value
+had never worked, because it looked for its command on the project; and "also delete the files",
+ticked for one project, stayed ticked for the next one chosen.

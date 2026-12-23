@@ -396,11 +396,8 @@ public static class Strings
     public static string Projects_Field_Type => Get(nameof(Projects_Field_Type));
     public static string Projects_Field_Type_Help => Get(nameof(Projects_Field_Type_Help));
     public static string Projects_Register => Get(nameof(Projects_Register));
-    public static string Projects_Import => Get(nameof(Projects_Import));
     public static string Projects_RegisterFailed => Get(nameof(Projects_RegisterFailed));
     public static string Projects_Empty => Get(nameof(Projects_Empty));
-    public static string Projects_List_Heading => Get(nameof(Projects_List_Heading));
-    public static string Projects_Field_Status => Get(nameof(Projects_Field_Status));
     public static string Projects_Field_Environment => Get(nameof(Projects_Field_Environment));
     public static string Projects_NoEnvironment => Get(nameof(Projects_NoEnvironment));
     public static string Projects_AssignEnvironment => Get(nameof(Projects_AssignEnvironment));
@@ -423,7 +420,6 @@ public static class Strings
     public static string Projects_ConfigurationSaveFailed => Get(nameof(Projects_ConfigurationSaveFailed));
 
     // Project Operations (T-308; `04`; CR-43, CR-46).
-    public static string Projects_Control_Heading => Get(nameof(Projects_Control_Heading));
     public static string Projects_Start => Get(nameof(Projects_Start));
     public static string Projects_Stop => Get(nameof(Projects_Stop));
     public static string Projects_Restart => Get(nameof(Projects_Restart));
@@ -440,6 +436,13 @@ public static class Strings
     public static string Settings_Https_Refused => Get(nameof(Settings_Https_Refused));
     public static string Settings_Https_TurnedOn => Get(nameof(Settings_Https_TurnedOn));
     public static string Settings_Https_TurnedOff => Get(nameof(Settings_Https_TurnedOff));
+    public static string Services_Port => Get(nameof(Services_Port));
+    public static string Services_Summary => Get(nameof(Services_Summary));
+    public static string Services_Starting => Get(nameof(Services_Starting));
+    public static string Services_Stopping => Get(nameof(Services_Stopping));
+    public static string Services_Restarting => Get(nameof(Services_Restarting));
+    public static string Services_ControlFailed => Get(nameof(Services_ControlFailed));
+    public static string Services_ShowDetails => Get(nameof(Services_ShowDetails));
     public static string Projects_RuntimeChanged => Get(nameof(Projects_RuntimeChanged));
     public static string Projects_OpenTerminal => Get(nameof(Projects_OpenTerminal));
     public static string Projects_TerminalFailed => Get(nameof(Projects_TerminalFailed));
@@ -448,7 +451,6 @@ public static class Strings
     public static string Projects_NeedsPackages_And => Get(nameof(Projects_NeedsPackages_And));
     public static string Projects_NeedsPackages_Or => Get(nameof(Projects_NeedsPackages_Or));
     public static string Projects_Recognised => Get(nameof(Projects_Recognised));
-    public static string Projects_Field_Address => Get(nameof(Projects_Field_Address));
     public static string Projects_NoAddress => Get(nameof(Projects_NoAddress));
     public static string Projects_OpenSite => Get(nameof(Projects_OpenSite));
 

@@ -97,12 +97,12 @@ public sealed class ProjectTests
     /// </remarks>
     private static Fixture StartableFixture(
         out FakeServiceOperations services,
-        out FakeProjectServiceResolver resolver)
+        out FakeProjectServiceResolver resolver, FakeProjectSites? sites = null)
     {
         services = new FakeServiceOperations { Startable = true };
         resolver = new FakeProjectServiceResolver();
 
-        return Fixture.Create(services: services, resolver: resolver);
+        return Fixture.Create(services: services, resolver: resolver, sites: sites);
     }
 
     /// <summary>The module, its doubles, and two separate directories on disk.</summary>
@@ -166,7 +166,8 @@ public sealed class ProjectTests
             FakeEnvironmentStore? environmentStore = null,
             FakeServiceOperations? services = null,
             FakeProjectServiceResolver? resolver = null,
-            FakeDeclaredDependencySource? dependencies = null)
+            FakeDeclaredDependencySource? dependencies = null,
+            FakeProjectSites? sites = null)
         {
             var application = new TemporaryDirectory();
             var sources = new TemporaryDirectory();
@@ -217,6 +218,7 @@ public sealed class ProjectTests
                 configuration,
                 new FileSystemProjectInspector(NullLogger<FileSystemProjectInspector>.Instance),
                 new FakeProjectTypes(),
+                sites ?? new FakeProjectSites(),
                 new FileProjectFileRemover(NullLogger<FileProjectFileRemover>.Instance),
                 packages,
                 environments,
@@ -903,6 +905,22 @@ public sealed class ProjectTests
 
         Assert.True(report.IsSuccess);
         Assert.Equal(ProjectStatus.Running, report.Value!.Status);
+    }
+
+    [Fact]
+    public async Task Services_another_project_started_do_not_make_this_one_running()
+    {
+        // Its address would answer with another page until the web server is told about it.
+        var sites = new FakeProjectSites { IsServed = false };
+        using var fixture = StartableFixture(out var services, out var resolver, sites: sites);
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+        resolver.Supplying(project.Id, Package("acme-database"));
+        services.Declaring(Installed("acme-database"), ServiceRunState.Running);
+
+        Assert.Equal(ProjectStatus.Stopped, (await fixture.Projects.StatusAsync(project.Id)).Value!.Status);
+
+        sites.IsServed = true;
+        Assert.Equal(ProjectStatus.Running, (await fixture.Projects.StatusAsync(project.Id)).Value!.Status);
     }
 
     [Fact]

@@ -13,6 +13,11 @@ internal sealed class FakeProjectSites : IProjectSites
 
     public List<ServiceSubject> Asked { get; } = [];
 
+    public bool IsServed { get; set; } = true;
+
+    public Task<bool> IsServedAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(IsServed);
+
     public Task<OperationResult<bool>> PrepareAsync(ServiceSubject subject, bool running, CancellationToken cancellationToken = default)
     {
         Asked.Add(subject);

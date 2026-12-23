@@ -6,17 +6,13 @@
              xmlns:vm="clr-namespace:DevServer.App.ViewModels">
 
     <!--
-        T-301/T-302/T-303/T-304/T-307/T-310: register or import a Project over a directory
-        that already exists, assign it the Environment it needs, verify its required
-        Packages, and remove it — the files only when explicitly asked and approved.
+        T-301/T-302/T-303/T-304/T-307/T-308/T-310: add a Project over a directory that already
+        exists, run it, choose what it runs on, and remove it (the files only when explicitly asked
+        and approved).
 
-        Nothing here starts, stops or restarts a Project; IProjectOperations has no such
-        member yet (slice 3.8's Project half, CR-43).
-
-        The detail pane is the longest run of content in the application, so it is broken
-        into named groups — Environment, control, configuration, removal — with the group
-        heading role carrying the gap. Read as one unbroken column of fields it was
-        impossible to tell where the thing being configured changed.
+        The page is about the Projects there are. Each is one row with its own buttons, as on the
+        Services page (CR-61), and what is chosen once and then left alone opens inside the row.
+        The form that adds a Project is closed until it is asked for.
     -->
 
     <UserControl.Resources>
@@ -30,13 +26,20 @@
             </Style.Triggers>
         </Style>
 
-        <DataTemplate x:Key="ProjectRow" DataType="{x:Type vm:ProjectListItem}">
-            <StackPanel>
-                <TextBlock Text="{Binding Name}" Style="{StaticResource BodyText}"/>
-                <TextBlock Text="{Binding Location}" Style="{StaticResource PathText}"/>
-                <TextBlock Text="{Binding Type}" Style="{StaticResource PathText}"/>
-            </StackPanel>
-        </DataTemplate>
+        <Style x:Key="WhenRequirementsSatisfied" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+            <Setter Property="Margin" Value="{StaticResource Space.StackGap}"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsVerified}" Value="True"/>
+                        <Condition Binding="{Binding RequirementsSatisfied}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible"/>
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
 
         <DataTemplate x:Key="EnvironmentOptionRow" DataType="{x:Type vm:EnvironmentOption}">
             <TextBlock Text="{Binding Name}" Style="{StaticResource BodyText}"/>
@@ -57,61 +60,312 @@
                         Content="{x:Static res:Strings.Common_Remove}"
                         Style="{StaticResource LinkButton}"
                         Margin="{StaticResource Space.InlineGapWide}"
-                        Command="{Binding DataContext.RemoveProjectConfigurationValueCommand,
-                                  RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                        Command="{Binding DataContext.RemoveProjectConfigurationValueCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                         CommandParameter="{Binding}"/>
             </Grid>
         </DataTemplate>
 
-        <Style x:Key="WhenHasEnvironment" TargetType="TextBlock" BasedOn="{StaticResource FieldValue}">
-            <Setter Property="Visibility" Value="Collapsed"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding HasAssignedEnvironment}" Value="True">
-                    <Setter Property="Visibility" Value="Visible"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
+        <!-- What opens inside the chosen row. Built only there, because its lists belong to that Project. -->
+        <DataTemplate x:Key="ProjectDetails" DataType="{x:Type vm:ProjectListItem}">
+            <StackPanel>
 
-        <Style x:Key="WhenNoEnvironment" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
-            <Setter Property="Visibility" Value="Visible"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding HasAssignedEnvironment}" Value="True">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
+                <WrapPanel Margin="{StaticResource Space.ItemGap}">
+                    <Button Content="{x:Static res:Strings.Projects_OpenTerminal}"
+                            Command="{Binding DataContext.OpenTerminalCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Style="{StaticResource SecondaryButton}"
+                            Margin="{StaticResource Space.WrapItemGap}"/>
+                    <Button Content="{x:Static res:Strings.Common_OpenFolder}"
+                            pres:Glyph.Data="{StaticResource Icon.Folder}"
+                            Command="{Binding DataContext.OpenProjectFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Style="{StaticResource SecondaryButton}"
+                            Margin="{StaticResource Space.WrapItemGap}"/>
+                    <Button Content="{x:Static res:Strings.Projects_Restart}"
+                            pres:Glyph.Data="{StaticResource Icon.Power}"
+                            Command="{Binding DataContext.RestartCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Style="{StaticResource StopServiceButton}"
+                            Margin="{StaticResource Space.WrapItemGap}"/>
+                </WrapPanel>
 
-        <Style x:Key="WhenHasAddress" TargetType="TextBlock" BasedOn="{StaticResource PathText}">
-            <Setter Property="Visibility" Value="Collapsed"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding HasAddress}" Value="True">
-                    <Setter Property="Visibility" Value="Visible"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
+                <TextBlock Text="{Binding Location, Mode=OneTime}"
+                           Style="{StaticResource PathText}"
+                           TextWrapping="Wrap"
+                           HorizontalAlignment="Left"/>
 
-        <Style x:Key="WhenNoAddress" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding HasAddress}" Value="True">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
+                <TextBlock Text="{x:Static res:Strings.Projects_NoAddress}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource ServiceNote}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasAddress}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
 
-        <Style x:Key="WhenRequirementsSatisfied" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
-            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
-            <Setter Property="Margin" Value="{StaticResource Space.StackGap}"/>
-            <Setter Property="Visibility" Value="Collapsed"/>
-            <Style.Triggers>
-                <MultiDataTrigger>
-                    <MultiDataTrigger.Conditions>
-                        <Condition Binding="{Binding IsVerified}" Value="True"/>
-                        <Condition Binding="{Binding RequirementsSatisfied}" Value="True"/>
-                    </MultiDataTrigger.Conditions>
-                    <Setter Property="Visibility" Value="Visible"/>
-                </MultiDataTrigger>
-            </Style.Triggers>
-        </Style>
+                <!-- What it runs on. A drop-down, because one is in use at a time. -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MaxWidth="{StaticResource Size.FormField}"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="{x:Static res:Strings.Projects_Field_Environment}"
+                                   Style="{StaticResource FieldLabel}"/>
+                        <ComboBox ItemsSource="{Binding DataContext.AvailableEnvironments, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  SelectedItem="{Binding DataContext.SelectedEnvironmentToAssign, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
+                                  IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  ItemTemplate="{StaticResource EnvironmentOptionRow}"
+                                  Style="{StaticResource FluentComboBox}"
+                                  Margin="{StaticResource Space.TightGap}"
+                                  AutomationProperties.Name="{x:Static res:Strings.Projects_Field_Environment}"/>
+                    </StackPanel>
+
+                    <!-- What the project's code runs on. Only here when its environment has one. -->
+                    <StackPanel Grid.Column="1" Margin="{StaticResource Space.InlineGapWide}">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DataContext.HasRuntime, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="{Binding DataContext.RuntimeName, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                   Style="{StaticResource FieldLabel}"/>
+                        <ComboBox ItemsSource="{Binding DataContext.RuntimeVersions, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  SelectedItem="{Binding DataContext.RuntimeVersion, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
+                                  IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  Style="{StaticResource FluentComboBox}"
+                                  Width="{StaticResource Size.FormFieldNarrow}"
+                                  Margin="{StaticResource Space.TightGap}"
+                                  AutomationProperties.Name="{Binding DataContext.RuntimeName, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="{x:Static res:Strings.Projects_NoEnvironment}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                            <Setter Property="Margin" Value="{StaticResource Space.TightGap}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasAssignedEnvironment}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                <!-- Only when the list shows another one than the one in use. -->
+                <Button Content="{x:Static res:Strings.Projects_AssignEnvironment}"
+                        pres:Glyph.Data="{StaticResource Icon.Check}"
+                        Command="{Binding DataContext.AssignEnvironmentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        HorizontalAlignment="Left"
+                        Margin="{StaticResource Space.StackGap}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext.OffersEnvironment, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+
+                <Button Content="{x:Static res:Strings.Projects_Verify}"
+                        Command="{Binding DataContext.VerifyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        Style="{StaticResource LinkButton}"
+                        HorizontalAlignment="Left"
+                        Margin="{StaticResource Space.StackGap}"/>
+
+                <TextBlock Text="{x:Static res:Strings.Projects_Requirements_Satisfied}"
+                           Style="{StaticResource WhenRequirementsSatisfied}"/>
+                <ItemsControl ItemsSource="{Binding UnmetRequirements}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}"
+                                       Style="{StaticResource BodyText}"
+                                       Foreground="{DynamicResource WarningBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="{StaticResource Space.TightGap}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Seldom needed, so closed. -->
+                <Expander Header="{x:Static res:Strings.Projects_Configuration_Heading}"
+                          Style="{StaticResource FluentExpander}"
+                          Margin="{StaticResource Space.ItemGap}">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding DataContext.ProjectConfigurationValues, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                      ItemTemplate="{StaticResource ConfigurationValueRow}"/>
+
+                        <!--
+                            Each box says what it is. Two unlabelled fields side by side are a guess
+                            about which one is the key; the labels also give each field a name a
+                            screen reader can announce, which a placeholder would not (`11`).
+                        -->
+                        <Grid HorizontalAlignment="Left">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0"
+                                       Text="{x:Static res:Strings.Projects_Configuration_Key}"
+                                       Style="{StaticResource CaptionText}"
+                                       Margin="{StaticResource Space.RowGapTight}"/>
+                            <TextBlock Grid.Row="0" Grid.Column="1"
+                                       Text="{x:Static res:Strings.Projects_Configuration_Value}"
+                                       Style="{StaticResource CaptionText}"
+                                       Margin="{StaticResource Space.PairedLabelGap}"/>
+
+                            <TextBox Grid.Row="1" Grid.Column="0"
+                                     Text="{Binding DataContext.NewProjectConfigKey, RelativeSource={RelativeSource AncestorType=UserControl}, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource FormInputNarrow}"
+                                     AutomationProperties.Name="{x:Static res:Strings.Projects_Configuration_Key}"/>
+                            <TextBox Grid.Row="1" Grid.Column="1"
+                                     Text="{Binding DataContext.NewProjectConfigValue, RelativeSource={RelativeSource AncestorType=UserControl}, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource FormInputNarrow}"
+                                     Margin="{StaticResource Space.InlineGap}"
+                                     AutomationProperties.Name="{x:Static res:Strings.Projects_Configuration_Value}"/>
+                            <Button Grid.Row="1" Grid.Column="2"
+                                    Content="{x:Static res:Strings.Environments_AddSupply}"
+                                    pres:Glyph.Data="{StaticResource Icon.Add}"
+                                    Command="{Binding DataContext.AddProjectConfigurationValueCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Margin="{StaticResource Space.InlineGap}"/>
+                        </Grid>
+
+                        <Button Content="{x:Static res:Strings.Projects_Configuration_Save}"
+                                pres:Glyph.Data="{StaticResource Icon.Save}"
+                                Command="{Binding DataContext.SaveProjectConfigurationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                Style="{StaticResource SecondaryButton}"
+                                HorizontalAlignment="Left"
+                                Margin="{StaticResource Space.ItemGap}"/>
+                    </StackPanel>
+                </Expander>
+
+                <!-- Last, closed and on its own: the one thing here that destroys something. -->
+                <Expander Header="{x:Static res:Strings.Projects_Remove_Heading}"
+                          Style="{StaticResource FluentExpander}"
+                          Margin="{StaticResource Space.StackGap}">
+                    <StackPanel>
+                        <CheckBox Content="{x:Static res:Strings.Projects_DeleteFiles}"
+                                  Style="{StaticResource FluentCheckBox}"
+                                  IsChecked="{Binding DataContext.DeleteFilesOnRemove, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"/>
+                        <Button Content="{x:Static res:Strings.Projects_Remove}"
+                                pres:Glyph.Data="{StaticResource Icon.Delete}"
+                                Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                Style="{StaticResource DangerButton}"
+                                HorizontalAlignment="Left"
+                                Margin="{StaticResource Space.ItemGap}"/>
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="NoDetails"/>
+
+        <!-- One Project: what it is, what it is doing, where it answers and what can be done next. -->
+        <DataTemplate x:Key="ProjectRow" DataType="{x:Type vm:ProjectListItem}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Path Grid.Column="0"
+                      Width="{StaticResource Size.IconNav}"
+                      Height="{StaticResource Size.IconNav}"
+                      Stretch="Uniform"
+                      Data="{StaticResource Icon.Folder}"
+                      Fill="{DynamicResource AccentBrush}"
+                      VerticalAlignment="Center"
+                      Margin="{StaticResource Space.InlineGapWideEnd}"/>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <WrapPanel>
+                        <TextBlock Text="{Binding Name, Mode=OneTime}"
+                                   Style="{StaticResource BodyText}"
+                                   FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Type, Mode=OneTime}"
+                                   Style="{StaticResource PathText}"
+                                   VerticalAlignment="Center"
+                                   Margin="{StaticResource Space.InlineGap}"/>
+                    </WrapPanel>
+                    <WrapPanel Margin="{StaticResource Space.TightGap}">
+                        <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.InlineGapWideEnd}">
+                            <Border Style="{StaticResource ServiceDot}" Margin="{StaticResource Space.InlineGapEnd}"/>
+                            <TextBlock Text="{Binding Status}" Style="{StaticResource ServiceStateText}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding AddressText}" Style="{StaticResource PathText}"/>
+                    </WrapPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="{x:Static res:Strings.Projects_Start}"
+                            pres:Glyph.Data="{StaticResource Icon.Play}"
+                            Command="{Binding DataContext.StartCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Style="{StaticResource StartServiceButton}"/>
+                    <!-- Offered while it runs. Before that the address shows somebody else's page. -->
+                    <Button Content="{x:Static res:Strings.Projects_OpenSite}"
+                            pres:Glyph.Data="{StaticResource Icon.Open}"
+                            Command="{Binding DataContext.OpenSiteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Style="{StaticResource StopServiceButton}"/>
+                    <Button Content="{x:Static res:Strings.Projects_Stop}"
+                            pres:Glyph.Data="{StaticResource Icon.Stop}"
+                            Command="{Binding DataContext.StopCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Style="{StaticResource StopServiceButton}"/>
+                    <Button Command="{Binding DataContext.ToggleDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Style="{StaticResource DetailsButton}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2">
+                    <TextBlock Text="{Binding Failure}" Style="{StaticResource ServiceFailure}"/>
+                    <TextBlock Text="{Binding Notice}"
+                               Style="{StaticResource ServiceNote}"
+                               Foreground="{DynamicResource SuccessBrush}"
+                               Margin="{StaticResource Space.TightGap}"
+                               AutomationProperties.LiveSetting="Polite"/>
+
+                    <ContentControl Content="{Binding}" Focusable="False">
+                        <ContentControl.Style>
+                            <Style TargetType="ContentControl">
+                                <Setter Property="ContentTemplate" Value="{StaticResource NoDetails}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                        <Setter Property="ContentTemplate" Value="{StaticResource ProjectDetails}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ContentControl.Style>
+                    </ContentControl>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
 
     </UserControl.Resources>
 
@@ -121,21 +375,18 @@
             <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
             <TextBlock Text="{Binding Description}" Style="{StaticResource PageDescription}"/>
 
-            <StackPanel Style="{StaticResource ActionRow}">
-                <Button Content="{x:Static res:Strings.Projects_Refresh}" pres:Glyph.Data="{StaticResource Icon.Refresh}"
-                        Command="{Binding LoadCommand}"
-                        Style="{StaticResource SubtleButton}"/>
-            </StackPanel>
-
-            <TextBlock Text="{Binding StatusMessage}"
-                       Style="{StaticResource StatusLine}"
-                       Foreground="{DynamicResource WarningBrush}"/>
-            <TextBlock Text="{Binding NoticeMessage}"
-                       Style="{StaticResource StatusLine}"
-                       Foreground="{DynamicResource SuccessBrush}"/>
-
-            <!-- Register or import -->
-            <Border Style="{StaticResource SectionCard}">
+            <!-- Add a project -->
+            <Border>
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource SectionCard}">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsAdding}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <StackPanel>
                     <TextBlock Text="{x:Static res:Strings.Projects_Add_Heading}"
                                Style="{StaticResource CardHeading}"/>
@@ -148,6 +399,7 @@
                                Style="{StaticResource ControlLabel}"/>
                     <StackPanel Orientation="Horizontal">
                         <TextBox Text="{Binding NewProjectLocation, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{x:Static res:Strings.Projects_Field_Location}"
                                  Style="{StaticResource FormInput}"/>
                         <Button Content="{x:Static res:Strings.Projects_Browse}"
                                 pres:Glyph.Data="{StaticResource Icon.Folder}"
@@ -168,11 +420,13 @@
                     <TextBlock Text="{x:Static res:Strings.Projects_Field_Name}"
                                Style="{StaticResource ControlLabel}"/>
                     <TextBox Text="{Binding NewProjectName, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="{x:Static res:Strings.Projects_Field_Name}"
                              Style="{StaticResource FormTextInput}"/>
 
                     <TextBlock Text="{x:Static res:Strings.Projects_Field_Type}"
                                Style="{StaticResource ControlLabel}"/>
                     <TextBox Text="{Binding NewProjectType, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="{x:Static res:Strings.Projects_Field_Type}"
                              Style="{StaticResource FormInput}"/>
                     <TextBlock Text="{x:Static res:Strings.Projects_Field_Type_Help}"
                                Style="{StaticResource CaptionText}"
@@ -180,263 +434,69 @@
                                TextWrapping="Wrap"/>
 
                     <StackPanel Style="{StaticResource ActionRow}">
-                        <Button Content="{x:Static res:Strings.Projects_Register}" pres:Glyph.Data="{StaticResource Icon.Add}"
+                        <Button Content="{x:Static res:Strings.Projects_Register}"
+                                pres:Glyph.Data="{StaticResource Icon.Add}"
                                 Command="{Binding RegisterCommand}"
                                 Style="{StaticResource PrimaryButton}"/>
-                        <Button Content="{x:Static res:Strings.Projects_Import}" pres:Glyph.Data="{StaticResource Icon.Import}"
-                                Command="{Binding ImportCommand}"
+                        <Button Content="{x:Static res:Strings.Common_Cancel}"
+                                Command="{Binding CancelAddingCommand}"
                                 Style="{StaticResource SecondaryButton}"
                                 Margin="{StaticResource Space.InlineGap}"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="{x:Static res:Strings.Projects_Empty}"
-                       Style="{StaticResource WhenEmpty}"/>
+            <!-- What is about no Project on the list. Everything else is said on its row. -->
+            <TextBlock Text="{Binding PageStatus}"
+                       Style="{StaticResource StatusLine}"
+                       Foreground="{DynamicResource WarningBrush}"/>
+            <TextBlock Text="{Binding PageNotice}"
+                       Style="{StaticResource StatusLine}"
+                       Foreground="{DynamicResource SuccessBrush}"/>
 
             <Border Style="{StaticResource SectionCard}">
                 <StackPanel>
-                    <TextBlock Text="{x:Static res:Strings.Projects_List_Heading}"
-                               Style="{StaticResource CardHeading}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding Summary}"
+                                   Style="{StaticResource CardHeading}"
+                                   VerticalAlignment="Center"/>
+                        <Button Grid.Column="1"
+                                Content="{x:Static res:Strings.Projects_Refresh}"
+                                pres:Glyph.Data="{StaticResource Icon.Refresh}"
+                                Command="{Binding LoadCommand}"
+                                Style="{StaticResource SubtleButton}"/>
+                        <Button Grid.Column="2"
+                                Content="{x:Static res:Strings.Projects_Register}"
+                                pres:Glyph.Data="{StaticResource Icon.Add}"
+                                Command="{Binding ShowAddingCommand}"
+                                Margin="{StaticResource Space.InlineGap}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsAdding}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </Grid>
+
+                    <TextBlock Text="{x:Static res:Strings.Projects_Empty}"
+                               Style="{StaticResource WhenEmpty}"/>
 
                     <ListBox ItemsSource="{Binding Projects}"
                              SelectedItem="{Binding Selected, Mode=TwoWay}"
                              ItemTemplate="{StaticResource ProjectRow}"
                              Style="{StaticResource SelectionList}"
-                             Margin="{StaticResource Space.BlockGap}"/>
-                </StackPanel>
-            </Border>
-
-            <!-- The selected Project, in full -->
-            <Border Style="{StaticResource SectionCard}">
-                <StackPanel DataContext="{Binding Selected}">
-
-                    <TextBlock Text="{x:Static res:Strings.Projects_Field_Location}"
-                               Style="{StaticResource FieldLabel}"
-                               Margin="{StaticResource Space.RowGapTight}"/>
-                    <TextBlock Text="{Binding Location}" Style="{StaticResource PathText}"/>
-
-                    <TextBlock Text="{x:Static res:Strings.Projects_Field_Type}"
-                               Style="{StaticResource FieldLabel}"/>
-                    <TextBlock Text="{Binding Type}" Style="{StaticResource PathText}"/>
-
-                    <TextBlock Text="{x:Static res:Strings.Projects_Field_Status}"
-                               Style="{StaticResource FieldLabel}"/>
-                    <TextBlock Text="{Binding Status}" Style="{StaticResource FieldValue}"/>
-
-                    <TextBlock Text="{x:Static res:Strings.Projects_Field_Address}"
-                               Style="{StaticResource FieldLabel}"/>
-                    <TextBlock Text="{Binding AddressText}" Style="{StaticResource WhenHasAddress}"/>
-                    <TextBlock Text="{x:Static res:Strings.Projects_NoAddress}"
-                               Style="{StaticResource WhenNoAddress}"
-                               TextWrapping="Wrap"/>
-
-                    <!-- Environment -->
-                    <TextBlock Text="{x:Static res:Strings.Projects_Field_Environment}"
-                               Style="{StaticResource GroupHeading}"/>
-                    <TextBlock Text="{Binding AssignedEnvironmentName}"
-                               Style="{StaticResource WhenHasEnvironment}"/>
-                    <TextBlock Text="{x:Static res:Strings.Projects_NoEnvironment}"
-                               Style="{StaticResource WhenNoEnvironment}"/>
-
-                    <!--
-                        A drop-down, not a list. One Environment is assigned at a time and
-                        the set is short, so a permanently open list of every option — under
-                        a line already naming the one in force — spent the height of four
-                        rows restating the same field. The choice is the same; only what it
-                        costs to look at is different.
-                    -->
-                    <ComboBox ItemsSource="{Binding DataContext.AvailableEnvironments,
-                                   RelativeSource={RelativeSource AncestorType=UserControl}}"
-                              SelectedItem="{Binding DataContext.SelectedEnvironmentToAssign,
-                                   RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
-                              ItemTemplate="{StaticResource EnvironmentOptionRow}"
-                              Style="{StaticResource FluentComboBox}"
-                              HorizontalAlignment="Left"
-                              Width="{StaticResource Size.FormField}"
-                              Margin="{StaticResource Space.StackGap}"
-                              AutomationProperties.Name="{x:Static res:Strings.Projects_Field_Environment}"/>
-
-                    <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.StackGap}">
-                        <Button Content="{x:Static res:Strings.Projects_AssignEnvironment}" pres:Glyph.Data="{StaticResource Icon.Check}"
-                                Command="{Binding DataContext.AssignEnvironmentCommand,
-                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                Style="{StaticResource SecondaryButton}"/>
-                        <Button Content="{x:Static res:Strings.Projects_Verify}" pres:Glyph.Data="{StaticResource Icon.Check}"
-                                Command="{Binding DataContext.VerifyCommand,
-                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                Style="{StaticResource SecondaryButton}"
-                                Margin="{StaticResource Space.InlineGap}"/>
-                    </StackPanel>
-
-                    <TextBlock Text="{x:Static res:Strings.Projects_Requirements_Satisfied}"
-                               Style="{StaticResource WhenRequirementsSatisfied}"/>
-
-                    <ItemsControl ItemsSource="{Binding UnmetRequirements}"
-                                  Margin="{StaticResource Space.StackGap}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding}"
-                                           Style="{StaticResource BodyText}"
-                                           Foreground="{DynamicResource WarningBrush}"
-                                           TextWrapping="Wrap"
-                                           Margin="{StaticResource Space.RowGapTight}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-
-                    <!-- What the project's code runs on. Only here when its environment has one. -->
-                    <StackPanel>
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding DataContext.HasRuntime,
-                                                     RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                        <TextBlock Text="{Binding DataContext.RuntimeName, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                   Style="{StaticResource GroupHeading}"/>
-                        <ComboBox ItemsSource="{Binding DataContext.RuntimeVersions,
-                                       RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                  SelectedItem="{Binding DataContext.RuntimeVersion,
-                                       RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
-                                  IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                  Style="{StaticResource FluentComboBox}"
-                                  HorizontalAlignment="Left"
-                                  Width="{StaticResource Size.FormField}"
-                                  Margin="{StaticResource Space.StackGap}"
-                                  AutomationProperties.Name="{Binding DataContext.RuntimeName,
-                                       RelativeSource={RelativeSource AncestorType=UserControl}}"/>
-                    </StackPanel>
-
-                    <!-- Project Operations (T-308; `04`). Enabled whenever a Project is
-                         selected: a start with an unmet requirement or no Environment is
-                         refused with a reason, and a disabled button would say only that
-                         the application will not. -->
-                    <TextBlock Text="{x:Static res:Strings.Projects_Control_Heading}"
-                               Style="{StaticResource GroupHeading}"/>
-
-                    <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.StackGap}">
-                        <Button Content="{x:Static res:Strings.Projects_Start}" pres:Glyph.Data="{StaticResource Icon.Play}"
-                                Command="{Binding DataContext.StartCommand,
-                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                Style="{StaticResource SecondaryButton}"/>
-                        <Button Content="{x:Static res:Strings.Projects_Stop}" pres:Glyph.Data="{StaticResource Icon.Stop}"
-                                Command="{Binding DataContext.StopCommand,
-                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                Style="{StaticResource SecondaryButton}"
-                                Margin="{StaticResource Space.InlineGap}"/>
-                        <Button Content="{x:Static res:Strings.Projects_Restart}" pres:Glyph.Data="{StaticResource Icon.Power}"
-                                Command="{Binding DataContext.RestartCommand,
-                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                Style="{StaticResource SecondaryButton}"
-                                Margin="{StaticResource Space.InlineGap}"/>
-                        <Button Content="{x:Static res:Strings.Projects_OpenSite}"
-                                Command="{Binding DataContext.OpenSiteCommand,
-                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                Style="{StaticResource SecondaryButton}"
-                                Margin="{StaticResource Space.InlineGap}"/>
-                        <Button Content="{x:Static res:Strings.Projects_OpenTerminal}"
-                                Command="{Binding DataContext.OpenTerminalCommand,
-                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                Style="{StaticResource SecondaryButton}"
-                                Margin="{StaticResource Space.InlineGap}"/>
-                    </StackPanel>
-
-                    <!-- Configuration -->
-                    <TextBlock Text="{x:Static res:Strings.Projects_Configuration_Heading}"
-                               Style="{StaticResource GroupHeading}"/>
-
-                    <ItemsControl ItemsSource="{Binding DataContext.ProjectConfigurationValues,
-                                      RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                  ItemTemplate="{StaticResource ConfigurationValueRow}"
-                                  Margin="{StaticResource Space.StackGap}"/>
-
-                    <!--
-                        A key and its value on one line, at the paired width, with the
-                        control that commits them at the end of it. The two boxes plus their
-                        gap come to the same measure as a single field, so this row lines up
-                        with the ones in the card above rather than sitting at a third width
-                        of its own.
-                    -->
-                    <!--
-                        Each box says what it is. Two unlabelled fields side by side are a
-                        guess about which one is the key, and the guess is wrong half the
-                        time; the labels also give each field a name a screen reader can
-                        announce, which a placeholder inside the box would not (`11`).
-                    -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-
-                        <TextBlock Grid.Row="0" Grid.Column="0"
-                                   Text="{x:Static res:Strings.Projects_Configuration_Key}"
-                                   Style="{StaticResource CaptionText}"
-                                   Margin="{StaticResource Space.RowGapTight}"/>
-                        <TextBlock Grid.Row="0" Grid.Column="1"
-                                   Text="{x:Static res:Strings.Projects_Configuration_Value}"
-                                   Style="{StaticResource CaptionText}"
-                                   Margin="{StaticResource Space.PairedLabelGap}"/>
-
-                        <TextBox Grid.Row="1" Grid.Column="0"
-                                 x:Name="ConfigKey"
-                                 Text="{Binding DataContext.NewProjectConfigKey,
-                                     RelativeSource={RelativeSource AncestorType=UserControl},
-                                     UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource FormInputNarrow}"
-                                 AutomationProperties.Name="{x:Static res:Strings.Projects_Configuration_Key}"/>
-                        <TextBox Grid.Row="1" Grid.Column="1"
-                                 Text="{Binding DataContext.NewProjectConfigValue,
-                                     RelativeSource={RelativeSource AncestorType=UserControl},
-                                     UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource FormInputNarrow}"
-                                 Margin="{StaticResource Space.InlineGap}"
-                                 AutomationProperties.Name="{x:Static res:Strings.Projects_Configuration_Value}"/>
-                        <Button Grid.Row="1" Grid.Column="2"
-                                Content="{x:Static res:Strings.Environments_AddSupply}"
-                                pres:Glyph.Data="{StaticResource Icon.Add}"
-                                Command="{Binding DataContext.AddProjectConfigurationValueCommand,
-                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                Style="{StaticResource SecondaryButton}"
-                                Margin="{StaticResource Space.InlineGap}"/>
-                    </Grid>
-
-                    <Button Content="{x:Static res:Strings.Projects_Configuration_Save}" pres:Glyph.Data="{StaticResource Icon.Save}"
-                            Command="{Binding DataContext.SaveProjectConfigurationCommand,
-                                RelativeSource={RelativeSource AncestorType=UserControl}}"
-                            Style="{StaticResource SecondaryButton}"
-                            HorizontalAlignment="Left"
-                            Margin="{StaticResource Space.StackGap}"/>
-
-                    <!-- Removal, last and on its own: the one group here that destroys
-                         something. -->
-                    <TextBlock Text="{x:Static res:Strings.Projects_Remove_Heading}"
-                               Style="{StaticResource GroupHeading}"/>
-
-                    <CheckBox Content="{x:Static res:Strings.Projects_DeleteFiles}"
-                              Style="{StaticResource FluentCheckBox}"
-                              Margin="{StaticResource Space.StackGap}"
-                              IsChecked="{Binding DataContext.DeleteFilesOnRemove,
-                                  RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"/>
-
-                    <Button Content="{x:Static res:Strings.Projects_Remove}" pres:Glyph.Data="{StaticResource Icon.Delete}"
-                            Command="{Binding DataContext.RemoveCommand,
-                                RelativeSource={RelativeSource AncestorType=UserControl}}"
-                            Style="{StaticResource DangerButton}"
-                            HorizontalAlignment="Left"
-                            Margin="{StaticResource Space.BlockGap}"/>
-
+                             Margin="{StaticResource Space.ItemGap}"/>
                 </StackPanel>
             </Border>
 

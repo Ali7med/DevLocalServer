@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace DevServer.App.Presentation;
 
@@ -28,6 +29,11 @@ namespace DevServer.App.Presentation;
 /// wheel would give the panel two scrolling behaviours depending on a pixel of pointer
 /// position, and "it scrolls unless you happen to be over the list" is the same complaint
 /// in a smaller form.
+/// </para>
+/// <para>
+/// Two things are left their own wheel. A list marked <see cref="KeepsWheelProperty"/> has a short
+/// height and a scroll bar of its own, and keeps the wheel until it reaches its end. An open
+/// drop-down is a window over the page, and the page must not move behind it.
 /// </para>
 /// </remarks>
 public static class PanelScrolling
@@ -63,6 +69,20 @@ public static class PanelScrolling
     public static bool GetOwnsWheel(DependencyObject element) =>
         (bool)element.GetValue(OwnsWheelProperty);
 
+    /// <summary>Set on a list with a scroll bar of its own, inside a page that owns the wheel.</summary>
+    public static readonly DependencyProperty KeepsWheelProperty =
+        DependencyProperty.RegisterAttached(
+            "KeepsWheel",
+            typeof(bool),
+            typeof(PanelScrolling),
+            new PropertyMetadata(false));
+
+    public static void SetKeepsWheel(DependencyObject element, bool value) =>
+        element.SetValue(KeepsWheelProperty, value);
+
+    public static bool GetKeepsWheel(DependencyObject element) =>
+        (bool)element.GetValue(KeepsWheelProperty);
+
     private static void OnOwnsWheelChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
     {
         if (element is not ScrollViewer viewer)
@@ -96,6 +116,11 @@ public static class PanelScrolling
             return;
         }
 
+        if (e.OriginalSource is DependencyObject source && BelongsToSomethingInside(viewer, source, e.Delta))
+        {
+            return;
+        }
+
         // How far one notch travels. The unit here is device-independent pixels, not
         // lines: this scroll viewer scrolls its content physically, so ScrollToVerticalOffset
         // is measured in the same units as Height. Multiplying the user's line count without
@@ -115,4 +140,37 @@ public static class PanelScrolling
 
         e.Handled = true;
     }
+
+    private static bool BelongsToSomethingInside(ScrollViewer page, DependencyObject source, int delta)
+    {
+        // A drop-down's events still pass through the page, although it is drawn in its own window.
+        if (PresentationSource.FromDependencyObject(source) != PresentationSource.FromDependencyObject(page))
+        {
+            return true;
+        }
+
+        ScrollViewer? inner = null;
+
+        for (var element = source; element is not null && element != page; element = ParentOf(element))
+        {
+            if (element is ScrollViewer found)
+            {
+                inner = found;
+            }
+
+            if (GetKeepsWheel(element))
+            {
+                return inner is not null && CanMove(inner, delta);
+            }
+        }
+
+        return false;
+    }
+
+    private static bool CanMove(ScrollViewer viewer, int delta) =>
+        delta > 0 ? viewer.VerticalOffset > 0 : viewer.VerticalOffset < viewer.ScrollableHeight;
+
+    // The words inside a TextBlock are not visuals, and the pointer can be over one.
+    private static DependencyObject? ParentOf(DependencyObject element) =>
+        element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
 }

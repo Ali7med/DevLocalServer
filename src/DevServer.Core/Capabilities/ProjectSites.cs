@@ -25,6 +25,7 @@ public sealed class ProjectSites : IProjectSites
     private readonly IDeclaredSiteSource _declared;
     private readonly IServiceEndpointSource _endpoints;
     private readonly ISitePublisher _publisher;
+    private readonly ISiteReader _reader;
     private readonly IDeclaredToolSource _tools;
     private readonly IWebToolSites _toolSites;
 
@@ -37,6 +38,7 @@ public sealed class ProjectSites : IProjectSites
         IDeclaredSiteSource declared,
         IServiceEndpointSource endpoints,
         ISitePublisher publisher,
+        ISiteReader reader,
         IDeclaredToolSource tools,
         IWebToolSites toolSites)
     {
@@ -48,6 +50,7 @@ public sealed class ProjectSites : IProjectSites
         _declared = declared;
         _endpoints = endpoints;
         _publisher = publisher;
+        _reader = reader;
         _tools = tools;
         _toolSites = toolSites;
     }
@@ -83,25 +86,14 @@ public sealed class ProjectSites : IProjectSites
                 continue;
             }
 
-            var address = await RuntimeAddressAsync(environment, declared, cancellationToken).ConfigureAwait(false);
-
-            if (address is null)
+            if (await SiteOfAsync(project, environment, declared, hosts[project.Id], cancellationToken).ConfigureAwait(false) is { } site)
+            {
+                sites.Add(site);
+            }
+            else
             {
                 problems.Add(Problem.Warning(ProblemCodes.SiteRuntimeUnknown, project.Name));
-                continue;
             }
-
-            // Unreadable settings leave the folder to be recognised, rather than the Project unserved.
-            var settings = await _projectConfiguration.ReadAsync(project.Id, cancellationToken).ConfigureAwait(false);
-
-            sites.Add(new ProjectSite
-            {
-                ProjectName = project.Name,
-                Host = hosts[project.Id],
-                Location = project.Location,
-                PublicFolder = settings.Value?.Values.GetValueOrDefault(PublicFolderKey),
-                RuntimeAddress = address,
-            });
         }
 
         sites.AddRange(pages.Select(page => page.Site));
@@ -143,6 +135,59 @@ public sealed class ProjectSites : IProjectSites
         }
 
         return addresses;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> IsServedAsync(ProjectId projectId, CancellationToken cancellationToken = default)
+    {
+        var projects = await _projects.GetAllAsync(cancellationToken).ConfigureAwait(false);
+        var environments = await EnvironmentsAsync(cancellationToken).ConfigureAwait(false);
+
+        if (projects.FirstOrDefault(candidate => candidate.Id == projectId) is not { } project ||
+            await EnvironmentOfAsync(projectId, environments, cancellationToken).ConfigureAwait(false) is not { } environment)
+        {
+            return true;
+        }
+
+        var host = SiteHost.Assign(projects, _tools.Hosts())[projectId];
+
+        foreach (var supplied in environment.Supplies)
+        {
+            if (await InstalledAsync(supplied, cancellationToken).ConfigureAwait(false) is { } found &&
+                _declared.Sites(found.Record, found.Values) is { } declared)
+            {
+                return await SiteOfAsync(project, environment, declared, host, cancellationToken).ConfigureAwait(false) is { } site &&
+                    await _reader.ServesAsync(declared, site, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>The Project as its web server should know it, or null when its runtime is not usable.</summary>
+    private async Task<ProjectSite?> SiteOfAsync(
+        Project project,
+        DevelopmentEnvironment environment,
+        DeclaredSites declared,
+        string host,
+        CancellationToken cancellationToken)
+    {
+        if (await RuntimeAddressAsync(environment, declared, cancellationToken).ConfigureAwait(false) is not { } address)
+        {
+            return null;
+        }
+
+        // Unreadable settings leave the folder to be recognised, rather than the Project unserved.
+        var settings = await _projectConfiguration.ReadAsync(project.Id, cancellationToken).ConfigureAwait(false);
+
+        return new ProjectSite
+        {
+            ProjectName = project.Name,
+            Host = host,
+            Location = project.Location,
+            PublicFolder = settings.Value?.Values.GetValueOrDefault(PublicFolderKey),
+            RuntimeAddress = address,
+        };
     }
 
     private async Task<Dictionary<EnvironmentId, DevelopmentEnvironment>> EnvironmentsAsync(CancellationToken cancellationToken) =>

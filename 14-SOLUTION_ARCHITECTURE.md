@@ -4146,6 +4146,35 @@ never stops a removal.
 **The order is that of use**: what it is and its main action, what is happening, addresses and folders,
 settings, versions, then the terminal, repair and removal.
 
+## CR-61 — a service is controlled on its own row
+
+**Answered by the owner 2026-12-23**, who asked for a better Services page and for starting and
+stopping each service from Home.
+
+**The buttons are on the row**, on both pages. On the Services page they stood at the top and acted
+on whichever row was chosen further down, by which time they had scrolled away. A row offers what
+can be done next: Start when stopped, Restart and Stop when running. This does not change CR-16:
+nothing starts except by a press.
+
+**Both pages draw one row type** (`ServiceRowItem`, `Resources/Services.xaml`), so they cannot
+describe a service differently. Details open inside the row, and none is open at first.
+
+**A failed start says why, on its row, and keeps saying it.** The states are read again after every
+press, and that reading knows only that the service is stopped, so the reason used to disappear.
+
+**The Projects page follows the same rules**, asked for the same day. A row offers Start, or Open
+site and Stop. What it runs on, its configuration and its removal open inside it, and a message is
+said on the Project it is about. The form that adds a Project is closed until it is asked for, or
+until there is no Project. Register and Import were two buttons for one operation (they differ only
+in the recorded origin), so the page has one, "Add project". The Core keeps both.
+
+**A page owns the mouse wheel** (`PanelScrolling`, set by the `PageScroll` style). A list on a page
+used to take the wheel and the page stood still. A short list with its own scroll bar keeps it
+until its end.
+
+**A Project is Running only when its site is served.** Services another Project had started made it
+look running while its address answered with somebody else's page.
+
 ## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
 
 > **Reopened by the owner 2026-12-22: Apache installs, from Apache Lounge.** The digest is the
@@ -4627,6 +4656,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-57** | **A Project is given its Environment from what is installed.** **ANSWERED by the owner 2026-12-23 and built** | No — answered | — |
 | **CR-58** | **A terminal with the Project's own tools.** **BUILT 2026-12-23** on the owner's instruction | No | — |
 | **CR-60** | **The runtime version is chosen on the Project.** **BUILT 2026-12-23** | No | — |
+| **CR-61** | **A service is controlled on its own row, on Home too.** **ANSWERED by the owner 2026-12-23 and built** | No — answered | — |
 | **CR-59** | **The details of a Package, and settings that take effect.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-27** | **Whether the Local Cache Repository's directory is relocatable by the user.** CR-6 defines the Local Cache Repository as "the application's own download directory" — singular, and the application's — while the Repository Definitions format carries a per-repository `directory` that a user edits by hand, and `06` puts repository storage implementation out of scope. The two cannot both be taken at face value. If the directory is configurable then "the cache" is not one place: several `LocalCache` definitions may each name a different one, and nothing in the approved documents says which of them a *download* is written into — which the single `IArtifactCache` registration and §12.6's "one type decides the layout" both assume has an answer. If it is not configurable, the field exists only to state where artifacts are kept, and any other value is a configuration error. **Version 1 takes the second reading and reports the first**: a `LocalCache` definition naming any other folder is refused with `repository_definitions.cache_directory_unsupported`, because the previous behaviour — accepting the value and never reading it — was a setting the application honoured silently in the negative (§17.4 rule 1, Rule 12). What is needed is the product decision: may a user relocate the cache, and if so, which of several named directories receives a download. Not blocking: the reporting behaviour is complete and the default configuration is unaffected. | No | new |
 

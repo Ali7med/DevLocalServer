@@ -125,12 +125,14 @@
                                  SelectedItem="{Binding SelectedSupplyPackage, Mode=TwoWay}"
                                  ItemTemplate="{StaticResource AvailablePackageRow}"
                                  Style="{StaticResource SelectionList}"
+                                 pres:PanelScrolling.KeepsWheel="True"
                                  MaxHeight="{StaticResource Size.ListPeek}"/>
 
                         <ListBox Grid.Column="2"
                                  ItemsSource="{Binding SelectedSupplyPackage.Versions}"
                                  SelectedItem="{Binding SelectedSupplyVersion, Mode=TwoWay}"
                                  Style="{StaticResource SelectionList}"
+                                 pres:PanelScrolling.KeepsWheel="True"
                                  MaxHeight="{StaticResource Size.ListPeek}"/>
                     </Grid>
 

@@ -20,6 +20,7 @@ In **English and Arabic**, with full right-to-left layout.
 | Install, update, repair and remove | PHP 8.2 to 8.5, nginx, Apache, MariaDB, MySQL, PostgreSQL, phpMyAdmin, Adminer, Node.js and Composer. Every download is checked against a digest shipped with the application, and MySQL also against Oracle's signature |
 | Run | PHP, the web servers and the databases run under **your own Windows account**. They keep running when the window closes, and end when you stop them or sign out |
 | Your settings | Anything below the dividing line in `php.ini` or `my.ini` survives a repair and an update |
+| Services | Start and stop each one from Home or the Services page. A start that fails says why, on the service itself |
 | Diagnose | Port conflicts, damaged installations, unreadable configuration, stopped services. Two of these can be repaired from the screen |
 | Update | When a newer version is published, a button appears; one click installs it |
 | Manage databases | On Services, choose a database and press Open: Adminer for PostgreSQL, MySQL and MariaDB, phpMyAdmin for the last two |
