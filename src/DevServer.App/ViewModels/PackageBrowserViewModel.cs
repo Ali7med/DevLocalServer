@@ -71,7 +71,9 @@ public sealed partial class PackageBrowserViewModel : ObservableObject
     /// a page that closed itself would have to know who opened it.
     /// </remarks>
     private readonly INavigationService _navigation;
+    private readonly LiveWork _live;
     private readonly ILogger<PackageBrowserViewModel> _log;
+    private IDisposable? _following;
 
     /// <summary>Whether the catalog is being read right now.</summary>
     [ObservableProperty]
@@ -141,6 +143,7 @@ public sealed partial class PackageBrowserViewModel : ObservableObject
     /// Application Configuration, holding which Packages the catalog list shows.
     /// </param>
     /// <param name="navigation">The way back to the list this page was opened from.</param>
+    /// <param name="live">What is running now.</param>
     /// <param name="log">
     /// Where a defect goes. The user is told the catalog could not be read; what actually
     /// happened is written here, which is the split `11` requires.
@@ -151,8 +154,10 @@ public sealed partial class PackageBrowserViewModel : ObservableObject
         IPackageOperationPlanner planner,
         IApplicationSettingsService settings,
         INavigationService navigation,
+        LiveWork live,
         ILogger<PackageBrowserViewModel> log)
     {
+        _live = live;
         _repositories = repositories;
         _packages = packages;
         _planner = planner;
@@ -204,6 +209,33 @@ public sealed partial class PackageBrowserViewModel : ObservableObject
     /// everything in one category.
     /// </remarks>
     private IReadOnlyList<PackageCatalogEntry> _entries = [];
+
+    /// <summary>While the page is on the screen (CR-87).</summary>
+    public void Attach() => _following ??= _live.Follow(ShowProgress, packages =>
+    {
+        // Not while the user is choosing: what was ticked and not saved would be gone.
+        if (!IsIdle || _entries.Any(entry => entry.IsChosen != CatalogVisibility.IsChosen(_settings.Current.VisiblePackages, entry.PackageId)))
+        {
+            return false;
+        }
+
+        _ = LoadCommand.ExecuteAsync(null);
+        return true;
+    });
+
+    public void Detach()
+    {
+        _following?.Dispose();
+        _following = null;
+    }
+
+    private void ShowProgress()
+    {
+        foreach (var entry in _entries)
+        {
+            entry.Progress = _live.Of(entry.PackageId);
+        }
+    }
 
     /// <summary>Whether the page is free to start something.</summary>
     private bool IsIdle => !IsLoading;
@@ -408,6 +440,7 @@ public sealed partial class PackageBrowserViewModel : ObservableObject
     private void Publish(IReadOnlyList<PackageCatalogEntry> entries, IReadOnlyList<Problem> problems)
     {
         _entries = entries;
+        ShowProgress();
 
         Categories.Clear();
 

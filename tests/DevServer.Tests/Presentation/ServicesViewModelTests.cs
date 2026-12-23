@@ -1,5 +1,6 @@
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
+using DevServer.App.Services;
 using DevServer.App.ViewModels;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
@@ -50,7 +51,8 @@ public sealed class ServicesViewModelTests
         FakeServiceOperations services,
         FakeWebTools? tools = null,
         FakeDialogService? dialogs = null,
-        FakeFixes? fixes = null) =>
+        FakeFixes? fixes = null,
+        LiveWork? live = null) =>
         new(
             services,
             versions,
@@ -58,7 +60,7 @@ public sealed class ServicesViewModelTests
             new FakePackageConfigurationStore(),
             tools ?? new FakeWebTools(),
             dialogs ?? new FakeDialogService(),
-            fixes ?? new FakeFixes(), NullLogger<ServicesViewModel>.Instance);
+            fixes ?? new FakeFixes(), live ?? LiveWorks.Quiet(), NullLogger<ServicesViewModel>.Instance);
 
     [Fact]
     public async Task A_start_that_fails_offers_what_would_fix_it_and_then_starts()

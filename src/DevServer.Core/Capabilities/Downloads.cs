@@ -21,6 +21,9 @@ public sealed class Downloads : IDownloads
     public event EventHandler? Changed;
 
     /// <inheritdoc />
+    public event EventHandler<DownloadRecord>? Ended;
+
+    /// <inheritdoc />
     public IReadOnlyList<DownloadState> Current
     {
         get
@@ -54,16 +57,20 @@ public sealed class Downloads : IDownloads
     }
 
     /// <inheritdoc />
-    public void Stop(Guid id)
-    {
-        Transfer? found;
+    public void Stop(Guid id) => Find(id)?.Stop();
 
+    /// <inheritdoc />
+    public void Pause(Guid id) => Find(id)?.Pause(unreachable: false);
+
+    /// <inheritdoc />
+    public void Resume(Guid id) => Find(id)?.Resume();
+
+    private Transfer? Find(Guid id)
+    {
         lock (_gate)
         {
-            found = _current.Find(transfer => transfer.Id == id);
+            return _current.Find(transfer => transfer.Id == id);
         }
-
-        found?.Stop();
     }
 
     /// <inheritdoc />
@@ -98,6 +105,7 @@ public sealed class Downloads : IDownloads
             _current.Remove(transfer);
         }
 
+        Ended?.Invoke(this, record);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -128,6 +136,14 @@ public sealed class Downloads : IDownloads
         private Uri? _address;
         private int _ended;
 
+        // A pause is no part of how long it takes, and no slow download either.
+        private CancellationTokenSource _flowing = new();
+        private TaskCompletionSource? _resumed;
+        private long _pausedAt;
+        private TimeSpan _paused;
+        private bool _beganAgain;
+        private bool _unreachable;
+
         public Transfer(Downloads owner, DownloadSubject subject, CancellationToken cancellationToken)
         {
             _owner = owner;
@@ -141,10 +157,95 @@ public sealed class Downloads : IDownloads
 
         public CancellationToken Token { get; }
 
+        public CancellationToken Flowing
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _flowing.Token;
+                }
+            }
+        }
+
+        public Task ResumedAsync(CancellationToken cancellationToken)
+        {
+            lock (_gate)
+            {
+                return _resumed?.Task.WaitAsync(cancellationToken) ?? Task.CompletedTask;
+            }
+        }
+
+        public void GoesOnFrom(long position)
+        {
+            lock (_gate)
+            {
+                _beganAgain |= position == 0 && _received > 0;
+                _received = position;
+            }
+        }
+
+        public void NotReached() => Pause(unreachable: true);
+
+        public void Pause(bool unreachable)
+        {
+            CancellationTokenSource flowing;
+
+            lock (_gate)
+            {
+                if (!CanPause)
+                {
+                    return;
+                }
+
+                CloseSeconds();
+                _pausedAt = _owner._time.GetTimestamp();
+                _resumed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                _unreachable = unreachable;
+                flowing = _flowing;
+            }
+
+            // Outside the lock: whoever waits for it goes on in here.
+            flowing.Cancel();
+            _owner.Changed?.Invoke(_owner, EventArgs.Empty);
+        }
+
+        public void Resume()
+        {
+            lock (_gate)
+            {
+                if (_resumed is null)
+                {
+                    return;
+                }
+
+                GoOn();
+            }
+
+            _owner.Changed?.Invoke(_owner, EventArgs.Empty);
+        }
+
+        private bool CanPause => _ended == 0 && _resumed is null && _address is not null && _took is null;
+
+        private void GoOn()
+        {
+            if (_resumed is not { } resumed)
+            {
+                return;
+            }
+
+            _paused += _owner._time.GetElapsedTime(_pausedAt);
+            _flowing = new CancellationTokenSource();
+            _unreachable = false;
+            _resumed = null;
+            resumed.SetResult();
+        }
+
         public void From(Uri address, long? totalBytes)
         {
             lock (_gate)
             {
+                _beganAgain = false;
                 _began ??= _owner._time.GetTimestamp();
                 _took = null;
                 _address = address;
@@ -168,6 +269,8 @@ public sealed class Downloads : IDownloads
         {
             lock (_gate)
             {
+                // Paused at its very last byte: there is nothing left to wait for.
+                GoOn();
                 CloseSeconds();
                 _took = Elapsed();
             }
@@ -237,15 +340,20 @@ public sealed class Downloads : IDownloads
                     BytesReceived = _received,
                     TotalBytes = _total,
                     IsChecking = _took is not null,
+                    IsPaused = _resumed is not null,
+                    CanPause = CanPause,
+                    BeganAgain = _beganAgain,
+                    IsUnreachable = _unreachable,
                     Rates = [.. _rates],
-                    Rate = _took is not null ? 0 : last.Length > 0 ? (long)last.Average() : PerSecond(_ever, elapsed),
+                    Rate = _took is not null || _resumed is not null ? 0 : last.Length > 0 ? (long)last.Average() : PerSecond(_ever, elapsed),
                     HighestRate = Math.Max(_highest, _rates.Count == 0 ? PerSecond(_ever, elapsed) : 0),
                     AverageRate = PerSecond(_ever, elapsed),
                 };
             }
         }
 
-        private TimeSpan Elapsed() => _began is { } began ? _owner._time.GetElapsedTime(began) : TimeSpan.Zero;
+        private TimeSpan Elapsed() => _began is not { } began ? TimeSpan.Zero
+            : (_resumed is null ? _owner._time.GetElapsedTime(began) : _owner._time.GetElapsedTime(began, _pausedAt)) - _paused;
 
         // Of less than half a second nothing can be said.
         private static long PerSecond(long bytes, TimeSpan elapsed) =>

@@ -73,6 +73,37 @@ public sealed class PackageOperationProgress
                 : Strings.Packages_Progress_Retrieving;
     }
 
+    /// <summary>The same for a download asked how far it is, whichever page began it (CR-87).</summary>
+    public PackageOperationProgress(DownloadState state)
+        : this(new RetrievalProgress { BytesReceived = state.BytesReceived, TotalBytes = state.TotalBytes, Verifying = state.IsChecking })
+    {
+        if (!state.IsPaused)
+        {
+            return;
+        }
+
+        IsPaused = true;
+        Text = IsIndeterminate ? Strings.Downloads_Paused : Strings.Format(nameof(Strings.Packages_Progress_Paused), Math.Floor(Percent));
+
+        // A bar that runs would say that something does.
+        IsIndeterminate = false;
+    }
+
+    /// <summary>Work that has no file to wait for, or has it.</summary>
+    public PackageOperationProgress(PackageWorkKind kind)
+    {
+        IsIndeterminate = true;
+        Text = kind switch
+        {
+            PackageWorkKind.Update => Strings.Work_Update,
+            PackageWorkKind.Remove => Strings.Work_Remove,
+            PackageWorkKind.Repair => Strings.Work_Repair,
+            _ => Strings.Work_Install,
+        };
+    }
+
+    public bool IsPaused { get; }
+
     /// <summary>What is happening right now, already localized.</summary>
     /// <remarks>
     /// Always present. A bar with no sentence beside it cannot distinguish "downloading with

@@ -585,7 +585,7 @@ public sealed class OperationPlanningTests
     [Fact]
     public void Nodes_declared_sources_project_into_the_plan_exactly()
     {
-        // A concrete shape, not just "it succeeded" — node declares one wellKnown location,
+        // A concrete shape, not just "it succeeded" — node declares two wellKnown locations,
         // one search path entry and a version probe, and this is the one place a wrong
         // field name or a swapped folder/relative pair would be caught.
         var planned = Shipped().Planner.PlanDiscovery(Id("node"));
@@ -593,9 +593,9 @@ public sealed class OperationPlanningTests
         Assert.True(planned.IsSuccess);
         var request = planned.Value!;
 
-        var location = Assert.Single(request.Plan.WellKnown);
-        Assert.Equal("LocalApplicationData", location.Folder);
-        Assert.Equal("Programs/nodejs/node.exe", location.Relative);
+        Assert.Equal(
+            [("ProgramFiles", "nodejs/node.exe"), ("LocalApplicationData", "Programs/nodejs/node.exe")],
+            request.Plan.WellKnown);
 
         Assert.Equal(["node.exe"], request.Plan.SearchPath);
         Assert.Empty(request.Plan.CurrentUserRegistry);

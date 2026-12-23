@@ -25,6 +25,11 @@
     "mailPort": "1025"
   },
   "page": "/",
+  "discovery": {
+    "path": [
+      "mailpit.exe"
+    ]
+  },
   "operations": {
     "install": [
       {

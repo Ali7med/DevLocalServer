@@ -1,4 +1,5 @@
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.PackageManager;
 using DevServer.Core.Modules.PackageManager.Workflow;
@@ -50,7 +51,8 @@ public sealed class RemovalAndRepairTests
         FakeStepExecutor? executor = null,
         FakeRepositoryOperations? artifacts = null,
         FakeStepPlanResolver? resolver = null,
-        FakePackageConfigurationStore? configuration = null) =>
+        FakePackageConfigurationStore? configuration = null,
+        IPackageActivity? activity = null) =>
         new PackageManagerModule(
             executor ?? new FakeStepExecutor(),
             approval ?? FakeApprovalService.Approving(),
@@ -69,9 +71,31 @@ public sealed class RemovalAndRepairTests
             new FakeDeclaredDependencySource(),
             new FakeServiceRegistry(),
             new TestClock(),
-            NullLogger<PackageManagerModule>.Instance);
+            NullLogger<PackageManagerModule>.Instance,
+            activity);
 
     // ---- removal (T-214) ----
+
+    [Fact]
+    public async Task Who_asks_is_told_what_is_being_done_and_can_stop_it()
+    {
+        // CR-87: the page that began it may be gone.
+        var activity = new PackageActivity();
+        var seen = new List<PackageWork>();
+        activity.Changed += (_, _) =>
+        {
+            seen.AddRange(activity.Current);
+            activity.Stop(Record().PackageId);
+        };
+        var remover = new FakeInstallationRemover();
+
+        var report = await Build(remover, activity: activity).RemoveAsync(new RemovalRequest { InstallationRecord = Record(), Steps = [Step("uninstaller")] });
+
+        Assert.Equal([new PackageWork(Record().PackageId, PackageWorkKind.Remove)], seen);
+        Assert.Empty(activity.Current);
+        Assert.True(report.Result.IsCancelled);
+        Assert.Empty(remover.Deleted);
+    }
 
     [Fact]
     public async Task A_removal_with_no_declared_steps_still_removes()

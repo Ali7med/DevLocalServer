@@ -84,8 +84,10 @@ public sealed partial class ServicesViewModel : ObservableObject
         IWebTools tools,
         IDialogService dialogs,
         IFixes fixes,
+        LiveWork live,
         ILogger<ServicesViewModel> log)
     {
+        Live = live;
         _services = services;
         _versions = versions;
         _catalog = catalog;
@@ -107,6 +109,29 @@ public sealed partial class ServicesViewModel : ObservableObject
     public string Title { get; }
 
     public string Description { get; }
+
+    /// <summary>What is being downloaded and installed now, and may be a service here soon (CR-87).</summary>
+    public LiveWork Live { get; }
+
+    private IDisposable? _following;
+
+    /// <summary>While the page is on the screen.</summary>
+    public void Attach() => _following ??= Live.Follow(ended: packages =>
+    {
+        if (!IsIdle)
+        {
+            return false;
+        }
+
+        _ = LoadCommand.ExecuteAsync(null);
+        return true;
+    });
+
+    public void Detach()
+    {
+        _following?.Dispose();
+        _following = null;
+    }
 
     /// <summary>What is true of every row, said once.</summary>
     public string Standing { get; }

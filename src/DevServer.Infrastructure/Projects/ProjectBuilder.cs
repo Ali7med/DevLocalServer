@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Capabilities;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Repository;
 using DevServer.Infrastructure.Packages.Steps;
 using Microsoft.Extensions.Logging;
 
@@ -408,7 +409,7 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
                 RequireSecure(response);
                 download.From(archive, response.Content.Headers.ContentLength);
 
-                received = await ReceiveAsync(response, file, activity, download, cancellationToken).ConfigureAwait(false);
+                received = await ReceiveAsync(archive, response, file, activity, download, cancellationToken).ConfigureAwait(false);
             }
 
             download.Checking();
@@ -458,7 +459,8 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
     /// It is compared over the provider's own secure connection, so it finds a damaged download.
     /// It is no signature, and these files are the user's website rather than a program DevServer runs.
     /// </remarks>
-    private static async Task<string> ReceiveAsync(
+    private async Task<string> ReceiveAsync(
+        Uri archive,
         HttpResponseMessage response,
         string file,
         IProgress<string>? activity,
@@ -471,26 +473,24 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
 #pragma warning restore CA5350
 
-        await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        await using var source = await PausableContent
+            .OpenAsync(_http, () => new HttpRequestMessage(HttpMethod.Get, archive), response, download, TimeSpan.FromMinutes(1), cancellationToken)
+            .ConfigureAwait(false);
         await using var target = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None);
 
         var buffer = new byte[81920];
         long received = 0;
         var total = response.Content.Headers.ContentLength;
 
-        using var stalled = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-
         while (true)
         {
-            stalled.CancelAfter(TimeSpan.FromMinutes(1));
-            var count = await source.ReadAsync(buffer, stalled.Token).ConfigureAwait(false);
+            var count = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
 
             if (count == 0)
             {
                 break;
             }
 
-            download.Received(count);
             hash.AppendData(buffer, 0, count);
             await target.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
 

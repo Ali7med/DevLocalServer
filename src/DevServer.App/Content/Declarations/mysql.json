@@ -33,6 +33,7 @@
 
   "discovery": {
     "wellKnown": [
+      { "folder": "ProgramFiles", "relative": "MySQL/MySQL Server 8.0/bin/mysqld.exe" },
       { "folder": "ProgramFiles", "relative": "MySQL/MySQL Server 8.4/bin/mysqld.exe" },
       { "folder": "LocalApplicationData", "relative": "Programs/mysql/bin/mysqld.exe" }
     ],

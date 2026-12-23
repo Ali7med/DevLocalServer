@@ -1,0 +1,68 @@
+<UserControl x:Class="DevServer.App.Views.LiveWorkView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pres="clr-namespace:DevServer.App.Presentation"
+             xmlns:res="clr-namespace:DevServer.App.Resources"
+             xmlns:vm="clr-namespace:DevServer.App.ViewModels"
+             Focusable="False">
+
+    <!--
+        CR-87. What is being downloaded and installed now, for a page that lists what is installed: a
+        service on its way is in none of its lists yet. Not there at all while nothing runs.
+    -->
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Shown"/>
+
+        <DataTemplate x:Key="WorkRow" DataType="{x:Type vm:LiveWorkItem}">
+            <Grid Margin="{StaticResource Space.BlockGap}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Path Style="{StaticResource PackageIcon}"
+                      VerticalAlignment="Top"
+                      Margin="{StaticResource Space.InlineGapWideEnd}"/>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource BodyText}" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Progress.Text}" Style="{StaticResource CaptionText}" TextWrapping="Wrap"/>
+                </StackPanel>
+                <TextBlock Grid.Column="2"
+                           Text="{Binding Speed}"
+                           Style="{StaticResource CaptionText}"
+                           VerticalAlignment="Bottom"
+                           Margin="{StaticResource Space.InlineGapWide}"/>
+                <ProgressBar Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                             Style="{StaticResource OperationProgress}"
+                             Margin="{StaticResource Space.StackGap}"
+                             Value="{Binding Progress.Percent, Mode=OneWay}"
+                             IsIndeterminate="{Binding Progress.IsIndeterminate, Mode=OneWay}"
+                             AutomationProperties.Name="{Binding Name}"/>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Border Style="{StaticResource LeadCard}" Visibility="{Binding HasItems, Converter={StaticResource Shown}}">
+        <StackPanel>
+            <DockPanel>
+                <Button DockPanel.Dock="Right"
+                        Style="{StaticResource SubtleButton}"
+                        Content="{x:Static res:Strings.Work_ShowDownloads}"
+                        pres:Glyph.Data="{StaticResource Icon.Download}"
+                        Command="{Binding ShowDownloadsCommand}"/>
+                <TextBlock Text="{x:Static res:Strings.Work_Now}"
+                           Style="{StaticResource CardHeading}"
+                           VerticalAlignment="Center"/>
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Items}"
+                          ItemTemplate="{StaticResource WorkRow}"
+                          Focusable="False"
+                          AutomationProperties.Name="{x:Static res:Strings.Work_Now}"/>
+        </StackPanel>
+    </Border>
+</UserControl>

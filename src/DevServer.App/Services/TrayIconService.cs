@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -47,6 +49,13 @@ internal sealed class TrayIconService : ITrayIconService
     private IntPtr _okIcon;
     private IntPtr _problemIcon;
     private bool _added;
+    private int _taskbarCreated;
+    private HwndSource? _source;
+    private ContextMenu? _menu;
+
+    /// <summary>What it shows now, to be shown again when Explorer comes back without it.</summary>
+    private IntPtr _shownIcon;
+    private string _shownTooltip = string.Empty;
 
     public TrayIconService(IServiceHealthWatcher health, Dispatcher dispatcher, ILogger<TrayIconService> log)
     {
@@ -78,27 +87,10 @@ internal sealed class TrayIconService : ITrayIconService
         _okIcon = TrayIconNativeMethods.CreateHIcon(RasterizePremultipliedBgra("Icon.Ok"), IconPixelSize, IconPixelSize);
         _problemIcon = TrayIconNativeMethods.CreateHIcon(RasterizePremultipliedBgra("Icon.Problem"), IconPixelSize, IconPixelSize);
 
-        var data = new TrayIconNativeMethods.NOTIFYICONDATAW
-        {
-            cbSize = System.Runtime.InteropServices.Marshal.SizeOf<TrayIconNativeMethods.NOTIFYICONDATAW>(),
-            hWnd = _hwnd,
-            uID = TrayIconId,
-            uFlags = TrayIconNativeMethods.NIF_ICON | TrayIconNativeMethods.NIF_TIP | TrayIconNativeMethods.NIF_MESSAGE,
-            uCallbackMessage = TrayIconNativeMethods.WM_TRAYICON_CALLBACK,
-            hIcon = _okIcon,
-            szTip = Strings.Tray_Tooltip_Ok,
-        };
-
-        _added = TrayIconNativeMethods.Shell_NotifyIconW(TrayIconNativeMethods.NIM_ADD, ref data);
-
-        if (!_added)
-        {
-            _log.LogWarning("The tray icon could not be created (Shell_NotifyIcon NIM_ADD failed)");
-        }
-        else
-        {
-            _log.LogInformation("Tray icon created");
-        }
+        _taskbarCreated = TrayIconNativeMethods.RegisterWindowMessage("TaskbarCreated");
+        _source = HwndSource.FromHwnd(_hwnd);
+        _source?.AddHook(OnMessage);
+        Add(_okIcon, Strings.Tray_Tooltip_Ok);
 
         window.Icon = (ImageSource)Application.Current!.Resources["Icon.Ok"];
 
@@ -109,23 +101,15 @@ internal sealed class TrayIconService : ITrayIconService
     public void Stop()
     {
         _health.HealthChanged -= OnHealthChanged;
+        _source?.RemoveHook(OnMessage);
+        _source = null;
 
-        if (_added)
+        if (_added && !Remove())
         {
-            var data = new TrayIconNativeMethods.NOTIFYICONDATAW
-            {
-                cbSize = System.Runtime.InteropServices.Marshal.SizeOf<TrayIconNativeMethods.NOTIFYICONDATAW>(),
-                hWnd = _hwnd,
-                uID = TrayIconId,
-            };
-
-            if (!TrayIconNativeMethods.Shell_NotifyIconW(TrayIconNativeMethods.NIM_DELETE, ref data))
-            {
-                _log.LogWarning("The tray icon could not be removed cleanly (Shell_NotifyIcon NIM_DELETE failed)");
-            }
-
-            _added = false;
+            _log.LogWarning("The tray icon could not be removed cleanly (Shell_NotifyIcon NIM_DELETE failed)");
         }
+
+        _added = false;
 
         if (_okIcon != IntPtr.Zero)
         {
@@ -137,6 +121,131 @@ internal sealed class TrayIconService : ITrayIconService
         {
             TrayIconNativeMethods.DestroyIcon(_problemIcon);
             _problemIcon = IntPtr.Zero;
+        }
+    }
+
+    /// <summary>What a message to the icon asks for.</summary>
+    internal enum TrayRequest
+    {
+        None,
+        Open,
+        Menu,
+    }
+
+    /// <summary>A click opens the window, and the right button opens the menu, as with every icon there.</summary>
+    internal static TrayRequest Read(int mouseMessage) => (mouseMessage & 0xFFFF) switch
+    {
+        TrayIconNativeMethods.WM_LBUTTONUP => TrayRequest.Open,
+        TrayIconNativeMethods.WM_RBUTTONUP => TrayRequest.Menu,
+        _ => TrayRequest.None,
+    };
+
+    /// <summary>Restored before it is brought forward: a minimized window ignores the second alone.</summary>
+    internal static void ShowWindow(Window window)
+    {
+        if (window.WindowState == WindowState.Minimized)
+        {
+            // To what it was, which may be the whole screen.
+            SystemCommands.RestoreWindow(window);
+        }
+
+        window.Activate();
+    }
+
+    private IntPtr OnMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message == TrayIconNativeMethods.WM_TRAYICON_CALLBACK)
+        {
+            handled = true;
+
+            switch (Read(unchecked((int)lParam.ToInt64())))
+            {
+                case TrayRequest.Open when Application.Current?.MainWindow is { } main:
+                    ShowWindow(main);
+                    break;
+
+                case TrayRequest.Menu:
+                    OpenMenu();
+                    break;
+            }
+        }
+        else if (message == _taskbarCreated && _taskbarCreated != 0)
+        {
+            // Explorer was started again and has forgotten every icon. It says the same when only the scale of
+            // the screen changed, and then the icon is still there and could not be added a second time.
+            Remove();
+            Add(_shownIcon, _shownTooltip);
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private void OpenMenu()
+    {
+        if (_menu is null)
+        {
+            var open = new MenuItem { Header = Strings.Tray_Open, FontWeight = FontWeights.SemiBold };
+            open.Click += (_, _) =>
+            {
+                if (Application.Current?.MainWindow is { } main)
+                {
+                    ShowWindow(main);
+                }
+            };
+
+            // As the cross of the window does it: what runs goes on.
+            var quit = new MenuItem { Header = Strings.Tray_Quit };
+            quit.Click += (_, _) => Application.Current?.MainWindow?.Close();
+
+            _menu = new ContextMenu
+            {
+                Placement = PlacementMode.MousePoint,
+                FlowDirection = System.Globalization.CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+                Items = { open, new Separator(), quit },
+            };
+        }
+
+        // Or a click anywhere else would not close it.
+        TrayIconNativeMethods.SetForegroundWindow(_hwnd);
+        _menu.IsOpen = true;
+    }
+
+    private bool Remove()
+    {
+        var data = new TrayIconNativeMethods.NOTIFYICONDATAW
+        {
+            cbSize = System.Runtime.InteropServices.Marshal.SizeOf<TrayIconNativeMethods.NOTIFYICONDATAW>(),
+            hWnd = _hwnd,
+            uID = TrayIconId,
+        };
+
+        return TrayIconNativeMethods.Shell_NotifyIconW(TrayIconNativeMethods.NIM_DELETE, ref data);
+    }
+
+    private void Add(IntPtr icon, string tooltip)
+    {
+        (_shownIcon, _shownTooltip) = (icon, tooltip);
+
+        var data = new TrayIconNativeMethods.NOTIFYICONDATAW
+        {
+            cbSize = System.Runtime.InteropServices.Marshal.SizeOf<TrayIconNativeMethods.NOTIFYICONDATAW>(),
+            hWnd = _hwnd,
+            uID = TrayIconId,
+            uFlags = TrayIconNativeMethods.NIF_ICON | TrayIconNativeMethods.NIF_TIP | TrayIconNativeMethods.NIF_MESSAGE,
+            uCallbackMessage = TrayIconNativeMethods.WM_TRAYICON_CALLBACK,
+            hIcon = icon,
+            szTip = tooltip,
+        };
+
+        _added = TrayIconNativeMethods.Shell_NotifyIconW(TrayIconNativeMethods.NIM_ADD, ref data);
+
+        if (!_added)
+        {
+            _log.LogWarning("The tray icon could not be created (Shell_NotifyIcon NIM_ADD failed)");
+        }
+        else
+        {
+            _log.LogInformation("Tray icon created");
         }
     }
 
@@ -156,6 +265,7 @@ internal sealed class TrayIconService : ITrayIconService
         var icon = snapshot.IsHealthy ? _okIcon : _problemIcon;
         var resourceKey = snapshot.IsHealthy ? "Icon.Ok" : "Icon.Problem";
         var tooltip = BuildTooltip(snapshot);
+        (_shownIcon, _shownTooltip) = (icon, tooltip);
 
         if (_added)
         {

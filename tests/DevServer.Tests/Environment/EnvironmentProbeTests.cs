@@ -463,6 +463,39 @@ public sealed class EnvironmentProbeTests : IClassFixture<EnvironmentProbeTests.
         Assert.Null(version);
     }
 
+    [Fact]
+    public async Task What_the_search_path_does_not_say_is_found_where_programs_usually_are()
+    {
+        using var directory = new TemporaryDirectory();
+        var (path, usual) = (directory.File("path"), directory.File("usual"));
+
+        foreach (var folder in new[] { path, usual })
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "tool.exe"), "x");
+        }
+
+        var plan = new DiscoveryPlan { SearchPath = ["tool.exe"] };
+
+        Assert.Equal(usual, Assert.Single(await Locate(plan, new FakeEnvironmentFacts { Usual = [usual] })).Root);
+
+        // The one a terminal would run is named first, and one folder said twice is one copy.
+        var both = await Locate(plan, new FakeEnvironmentFacts { SearchPath = [path], Usual = [path, usual] });
+        Assert.Equal([path, usual], both.Select(copy => copy.Root));
+    }
+
+    [Fact]
+    public void A_program_that_runs_says_where_it_is()
+    {
+        using var here = System.Diagnostics.Process.GetCurrentProcess();
+        var file = here.MainModule!.FileName;
+
+        var directories = new WindowsEnvironmentFacts().UsualDirectories(Path.GetFileName(file));
+
+        Assert.Contains(Path.GetDirectoryName(file), directories);
+        Assert.All(directories, directory => Assert.True(directory.Length > 0));
+    }
+
     // ---------------------------------------------------------------------------------
     // Fixtures.
     // ---------------------------------------------------------------------------------
@@ -698,6 +731,10 @@ public sealed class EnvironmentProbeTests : IClassFixture<EnvironmentProbeTests.
 
         /// <inheritdoc />
         public IReadOnlyList<string> SearchPathDirectories() => SearchPath;
+
+        public IReadOnlyList<string> Usual { get; init; } = [];
+
+        public IReadOnlyList<string> UsualDirectories(string executable) => Usual;
 
         /// <inheritdoc />
         public string? CurrentUserRegistryValue(string key, string value) =>

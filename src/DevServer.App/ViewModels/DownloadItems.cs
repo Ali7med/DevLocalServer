@@ -66,6 +66,20 @@ public sealed partial class CurrentDownloadItem : DownloadItem
     [ObservableProperty]
     private IReadOnlyList<long> rates = [];
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PauseText))]
+    private bool isPaused;
+
+    /// <summary>Whether it can be paused, or resumed.</summary>
+    [ObservableProperty]
+    private bool canPause;
+
+    public string PauseText => IsPaused ? Strings.Downloads_Resume : Strings.Downloads_Pause;
+
+    /// <summary>What a pause means, or what became of one. Empty while there was none.</summary>
+    [ObservableProperty]
+    private string note = string.Empty;
+
     internal void Show(DownloadState state)
     {
         Address = state.Address?.AbsoluteUri ?? string.Empty;
@@ -82,7 +96,15 @@ public sealed partial class CurrentDownloadItem : DownloadItem
             ? Strings.Format(nameof(Strings.Downloads_Progress), SizeText.Of(state.BytesReceived), SizeText.Of(size), (int)Percent)
             : SizeText.Of(state.BytesReceived);
 
+        IsPaused = state.IsPaused;
+        CanPause = state.CanPause || state.IsPaused;
+        Note = state.IsUnreachable ? Strings.Downloads_Unreachable
+            : state.IsPaused ? Strings.Downloads_Paused_Note
+            : state.BeganAgain ? Strings.Downloads_BeganAgain
+            : string.Empty;
+
         Speed = state.IsChecking ? Strings.Downloads_Checking
+            : state.IsPaused ? Strings.Downloads_Paused
             : state.Address is null ? Strings.Downloads_Connecting
             : RateChart.PerSecond(state.Rate);
         Left = state is { IsChecking: false, Rate: > 0 } && total is { } end && end > state.BytesReceived

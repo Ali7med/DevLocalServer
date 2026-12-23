@@ -3240,4 +3240,71 @@ cloudflare.com/website-terms</value>
   <data name="Downloads_WholeMinutes" xml:space="preserve">
     <value>{0} د</value>
   </data>
+  <data name="Tray_Open" xml:space="preserve">
+    <value>افتح DevServer</value>
+  </data>
+  <data name="Tray_Quit" xml:space="preserve">
+    <value>خروج (الخوادم العاملة تبقى تعمل)</value>
+  </data>
+  <data name="Packages_Install_Beside_Title" xml:space="preserve">
+    <value>لديك {0} مسبقاً</value>
+  </data>
+  <data name="Packages_Install_Beside" xml:space="preserve">
+    <value>يوجد {0} على هذا الجهاز مسبقاً.
+الإصدار: {1}
+المجلد: ⁦{2}⁩
+
+لا يغيّر DevServer تلك النسخة. هل تريد تثبيت نسخة منفصلة يديرها DevServer؟</value>
+  </data>
+  <data name="Downloads_Pause" xml:space="preserve">
+    <value>أوقف هذا التنزيل مؤقتًا</value>
+  </data>
+  <data name="Downloads_Resume" xml:space="preserve">
+    <value>استأنف هذا التنزيل</value>
+  </data>
+  <data name="Downloads_Paused" xml:space="preserve">
+    <value>متوقف مؤقتًا</value>
+  </data>
+  <data name="Downloads_Paused_Note" xml:space="preserve">
+    <value>يبقى ما نُزِّل حتى الآن محفوظًا ما دام DevServer مفتوحًا.</value>
+  </data>
+  <data name="Downloads_BeganAgain" xml:space="preserve">
+    <value>لا يرسل هذا الخادم إلا الملفات كاملة، لذلك بدأ التنزيل من جديد.</value>
+  </data>
+  <data name="Downloads_Unreachable" xml:space="preserve">
+    <value>تعذّر الوصول إلى الخادم. لم يضع شيء: استأنف التنزيل للمحاولة مرة أخرى.</value>
+  </data>
+  <data name="Nav_Downloads_Running" xml:space="preserve">
+    <value>يُنزَّل الآن: {0}</value>
+  </data>
+  <data name="Nav_Downloads_Paused" xml:space="preserve">
+    <value>متوقف مؤقتًا: {0}</value>
+  </data>
+  <data name="Nav_Downloads_Finished" xml:space="preserve">
+    <value>انتهى منذ آخر مرة نظرت فيها: {0}</value>
+  </data>
+  <data name="Nav_Downloads_Failed" xml:space="preserve">
+    <value>انتهى منذ آخر مرة نظرت فيها: {0}. فشل: {1}</value>
+  </data>
+  <data name="Packages_Progress_Paused" xml:space="preserve">
+    <value>متوقف مؤقتًا عند {0}%</value>
+  </data>
+  <data name="Work_Install" xml:space="preserve">
+    <value>جارٍ التثبيت…</value>
+  </data>
+  <data name="Work_Update" xml:space="preserve">
+    <value>جارٍ التحديث…</value>
+  </data>
+  <data name="Work_Remove" xml:space="preserve">
+    <value>جارٍ الإزالة…</value>
+  </data>
+  <data name="Work_Repair" xml:space="preserve">
+    <value>جارٍ الإصلاح…</value>
+  </data>
+  <data name="Work_Now" xml:space="preserve">
+    <value>يجري العمل عليه الآن</value>
+  </data>
+  <data name="Work_ShowDownloads" xml:space="preserve">
+    <value>عرض التنزيلات</value>
+  </data>
 </root>

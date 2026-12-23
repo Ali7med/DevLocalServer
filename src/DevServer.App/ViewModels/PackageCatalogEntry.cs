@@ -79,6 +79,13 @@ public sealed partial class PackageCatalogEntry : ObservableObject
         IsLocked = IsInstalled;
     }
 
+    /// <summary>What is being done with it now, whichever page began that (CR-87). Null while nothing is.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProgress))]
+    private PackageOperationProgress? progress;
+
+    public bool HasProgress => Progress is not null;
+
     /// <summary>The Package's stable identifier. Carried, never shown.</summary>
     public PackageId PackageId { get; }
 

@@ -1,7 +1,9 @@
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
+using DevServer.App.Services;
 using DevServer.App.ViewModels;
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.PackageManager;
 using DevServer.Core.Modules.ServiceManager;
@@ -81,7 +83,8 @@ public sealed class PackagesViewModelTests
         FakeServiceOperations? services = null,
         IReadOnlyList<RuntimeAddress>? runtimes = null,
         IPackageModules? modules = null,
-        IProjectUpdates? projects = null) =>
+        IProjectUpdates? projects = null,
+        LiveWork? live = null) =>
         new(
             repositories ?? new FakeRepositoryOperations(),
             packages ?? new FakePackageOperations(),
@@ -103,6 +106,7 @@ public sealed class PackagesViewModelTests
             new EveryFileIsTheUsers(),
             modules ?? new Modules([]),
             projects ?? new FakeProjectUpdates(),
+            live ?? LiveWorks.Quiet(),
             NullLogger<PackagesViewModel>.Instance);
 
     /// <summary>
@@ -1040,6 +1044,39 @@ public sealed class PackagesViewModelTests
         Assert.Equal(
             PackageInstallState.NotInstalled,
             screen.Packages.Single(row => row.PackageId == Id("git")).InstallState);
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public async Task A_copy_the_user_has_already_is_asked_about_before_another_is_installed(bool isWanted, int installs)
+    {
+        // It came after the list was read, so only the look before the install can know of it (CR-86).
+        var isThere = false;
+        var having = AlreadyHaving("node", "26.12.1");
+        var packages = new FakePackageOperations
+        {
+            Discovering = (request, token) => isThere
+                ? having.Discovering!(request, token)
+                : Task.FromResult(new DiscoveryOutcome { PackageId = request.PackageId, Found = [] }),
+            Installing = (_, _) => throw new OperationCanceledException(),
+        };
+        var repositories = new FakeRepositoryOperations
+        {
+            Found = [Found("node")],
+            Versions = new Dictionary<PackageId, IReadOnlyList<AvailableVersion>> { [Id("node")] = [Declared("26.0.0")] },
+        };
+        var planner = new FakePackageOperationPlanner();
+        var screen = Screen(repositories, packages, planner, dialogs: new FakeDialogService { ConfirmResult = isWanted });
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.LookingElsewhere;
+        Assert.Equal(PackageInstallState.NotInstalled, screen.SelectedPackage!.InstallState);
+
+        isThere = true;
+        await screen.InstallCommand.ExecuteAsync(null);
+
+        Assert.Equal(installs, planner.Installs.Count);
+        Assert.Equal(1, screen.Packages.Count(row => row.InstallState == PackageInstallState.Elsewhere || installs == 1));
     }
 
     [Fact]
@@ -2084,7 +2121,7 @@ public sealed class PackagesViewModelTests
 
     /// <summary>Two Packages, the first of which installs when the test says so.</summary>
     private static (PackagesViewModel Screen, TaskCompletionSource<InstallReport> Gate, FakePackageOperations Packages) TwoPackages(
-        FakePackageOperationPlanner? planner = null)
+        LiveWork? live = null, FakePackageOperationPlanner? planner = null)
     {
         var gate = new TaskCompletionSource<InstallReport>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -2103,7 +2140,7 @@ public sealed class PackagesViewModelTests
             },
         };
 
-        return (Screen(repositories, packages, planner), gate, packages);
+        return (Screen(repositories, packages, planner, live: live), gate, packages);
     }
 
     private static InstallReport InstalledFirst() => new()
@@ -2112,6 +2149,70 @@ public sealed class PackagesViewModelTests
         Version = "1.0",
         Result = OperationResult.Success(),
     };
+
+    [Fact]
+    public async Task A_page_that_is_opened_again_shows_the_install_another_one_began()
+    {
+        SynchronizationContext.SetSynchronizationContext(null);
+        var activity = new PackageActivity();
+        var live = LiveWorks.Over(new Downloads(), activity);
+        var repositories = new FakeRepositoryOperations
+        {
+            Found = [Found("first", "First"), Found("second", "Second")],
+            Versions = new Dictionary<PackageId, IReadOnlyList<AvailableVersion>> { [Id("first")] = [Declared("1.0")], [Id("second")] = [Declared("2.0")] },
+        };
+        var work = activity.Begin(Id("second"), PackageWorkKind.Install);
+        var page = Screen(repositories, live: live);
+        page.Attach();
+        await page.LoadCommand.ExecuteAsync(null);
+
+        // It is the one that is shown first, and it cannot be begun twice.
+        Assert.Equal("Second", page.SelectedPackage!.Name);
+        Assert.Equal(Strings.Work_Install, page.SelectedPackage.Progress!.Text);
+        Assert.True(page.IsWorkingHere);
+        Assert.False(page.InstallCommand.CanExecute(null));
+        Assert.True(page.CancelOperationCommand.CanExecute(null));
+
+        // Another one is free, as it was before.
+        page.SelectedPackage = page.Packages[0];
+        Assert.False(page.IsWorkingHere);
+        Assert.True(page.InstallCommand.CanExecute(null));
+
+        page.SelectedPackage = page.Packages[1];
+        page.CancelOperationCommand.Execute(null);
+        Assert.True(work.Token.IsCancellationRequested);
+
+        var before = page.SelectedPackage;
+        work.Dispose();
+        Assert.NotSame(before, page.SelectedPackage);
+        Assert.False(page.SelectedPackage!.HasProgress);
+        Assert.True(page.InstallCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task What_an_install_came_to_waits_for_the_page_to_be_opened_again()
+    {
+        var live = LiveWorks.Quiet();
+        var (page, gate, _) = TwoPackages(live);
+        page.Attach();
+        await page.LoadCommand.ExecuteAsync(null);
+        var running = page.InstallCommand.ExecuteAsync(null);
+        page.Detach();
+        gate.SetResult(InstalledFirst());
+        await running;
+
+        var (next, _, _) = TwoPackages(live);
+        next.Attach();
+        await next.LoadCommand.ExecuteAsync(null);
+        Assert.Equal("First", next.SelectedPackage!.Name);
+        Assert.NotNull(next.Outcome);
+
+        // Once.
+        var (last, _, _) = TwoPackages(live);
+        last.Attach();
+        await last.LoadCommand.ExecuteAsync(null);
+        Assert.Null(last.Outcome);
+    }
 
     [Fact]
     public async Task Progress_stays_with_its_own_package_when_another_is_chosen()
@@ -2177,7 +2278,7 @@ public sealed class PackagesViewModelTests
             Requires = Suggesting("port", "2222"),
         };
 
-        var (screen, gate, _) = TwoPackages(planner);
+        var (screen, gate, _) = TwoPackages(planner: planner);
         await screen.LoadCommand.ExecuteAsync(null);
 
         Assert.Single(screen.RequiredValues).Text = "1111";

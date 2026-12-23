@@ -1,5 +1,6 @@
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
+using DevServer.App.Services;
 using DevServer.App.ViewModels;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.PackageManager;
@@ -51,13 +52,15 @@ public sealed class PackageBrowserViewModelTests
         FakePackageOperations? packages = null,
         FakePackageOperationPlanner? planner = null,
         FakeApplicationSettingsService? settings = null,
-        FakeNavigationService? navigation = null) =>
+        FakeNavigationService? navigation = null,
+        LiveWork? live = null) =>
         new(
             repositories ?? new FakeRepositoryOperations(),
             packages ?? new FakePackageOperations(),
             planner ?? new FakePackageOperationPlanner(),
             settings ?? new FakeApplicationSettingsService(),
             navigation ?? new FakeNavigationService(),
+            live ?? LiveWorks.Quiet(),
             NullLogger<PackageBrowserViewModel>.Instance);
 
     /// <summary>Every entry on the page, flattened out of its category.</summary>

@@ -12,6 +12,9 @@ public interface IDownloads
     /// <summary>Raised when one begins or ends, on any thread. How far one is has to be asked.</summary>
     event EventHandler? Changed;
 
+    /// <summary>Raised with what is kept of one that is over, after it has left <see cref="Current"/>.</summary>
+    event EventHandler<DownloadRecord>? Ended;
+
     /// <summary>What is being downloaded now, oldest first.</summary>
     IReadOnlyList<DownloadState> Current { get; }
 
@@ -20,6 +23,15 @@ public interface IDownloads
 
     /// <summary>Stops one. Nothing happens when it is over already.</summary>
     void Stop(Guid id);
+
+    /// <summary>
+    /// Pauses one (CR-87). What is here stays, and the connection is closed, so that it can wait for as long
+    /// as this application runs. Nothing happens before its first byte or after its last.
+    /// </summary>
+    void Pause(Guid id);
+
+    /// <summary>Lets a paused one go on.</summary>
+    void Resume(Guid id);
 
     /// <summary>The earlier ones, newest first.</summary>
     Task<OperationResult<IReadOnlyList<DownloadRecord>>> EarlierAsync(CancellationToken cancellationToken = default);
@@ -38,6 +50,18 @@ public interface IDownload : IAsyncDisposable
     void From(Uri address, long? totalBytes);
 
     void Received(int bytes);
+
+    /// <summary>Cancelled when it is paused. After it was resumed this is another token.</summary>
+    CancellationToken Flowing { get; }
+
+    /// <summary>Over at once while it is not paused, and when it is resumed while it is.</summary>
+    Task ResumedAsync(CancellationToken cancellationToken);
+
+    /// <summary>It is connected again, and the next byte is this one: zero when the server only sends whole files.</summary>
+    void GoesOnFrom(long position);
+
+    /// <summary>The server could not be reached to go on. It is paused again, so that nothing is lost.</summary>
+    void NotReached();
 
     /// <summary>Every byte is here, and is being compared with what the provider published.</summary>
     void Checking();
@@ -69,6 +93,17 @@ public sealed record DownloadState
     public long? TotalBytes { get; init; }
 
     public bool IsChecking { get; init; }
+
+    public bool IsPaused { get; init; }
+
+    /// <summary>Whether <see cref="IDownloads.Pause"/> would do something now.</summary>
+    public bool CanPause { get; init; }
+
+    /// <summary>It was resumed, and the server sent the file from its beginning.</summary>
+    public bool BeganAgain { get; init; }
+
+    /// <summary>It was resumed, the server did not answer, and it is paused again.</summary>
+    public bool IsUnreachable { get; init; }
 
     /// <summary>The bytes of each whole second, oldest first, of the last two minutes.</summary>
     public IReadOnlyList<long> Rates { get; init; } = [];

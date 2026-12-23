@@ -432,6 +432,8 @@ removed Wave 4 row said (that the question is which of several named directories
 | **CR-83** | **One card for each application, whatever versions it has** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-83 |
 | **CR-84** | **A key of its own for a server every web page can reach** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-84 |
 | **CR-85** | **Everything that is downloaded, on one page** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-85 |
+| **CR-86** | **What is on the computer already, and a tray icon that answers** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-86 |
+| **CR-87** | **What is running is seen everywhere, and a download can be paused** | Wave 5a | ✅ **Built 2026-12-24** on the owner's instruction. See `14` CR-87 |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-64 |
 | **CR-62** | **PHP's extensions and Xdebug are switches** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-62 |
 | **CR-63** | **One page for the logs** | Wave 5a | ✅ **Built 2026-12-23** on the owner's instruction. See `14` CR-63 |

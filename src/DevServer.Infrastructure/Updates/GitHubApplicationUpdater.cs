@@ -10,6 +10,7 @@ using System.Text.Json;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Capabilities;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Repository;
 using DevServer.Infrastructure.Paths;
 using Microsoft.Extensions.Logging;
 
@@ -238,7 +239,7 @@ public sealed class GitHubApplicationUpdater : IApplicationUpdater
         IProgress<double>? progress,
         CancellationToken cancellationToken)
     {
-        // Bounds the silence between two pieces of data, never the whole download.
+        // Bounds the wait for an answer, never the whole download.
         using var stalled = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         stalled.CancelAfter(StallLimit);
 
@@ -249,19 +250,19 @@ public sealed class GitHubApplicationUpdater : IApplicationUpdater
         response.EnsureSuccessStatusCode();
         download.From(address, size > 0 ? size : response.Content.Headers.ContentLength);
 
-        await using var source = await response.Content.ReadAsStreamAsync(stalled.Token).ConfigureAwait(false);
+        await using var source = await PausableContent
+            .OpenAsync(_http, () => Request(address), response, download, StallLimit, stalled.Token)
+            .ConfigureAwait(false);
         await using var target = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None);
 
         var buffer = new byte[81920];
         long received = 0;
         int read;
 
-        while ((read = await source.ReadAsync(buffer, stalled.Token).ConfigureAwait(false)) > 0)
+        while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
         {
             await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
             received += read;
-            download.Received(read);
-            stalled.CancelAfter(StallLimit);
 
             if (size > 0)
             {

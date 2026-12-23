@@ -793,6 +793,23 @@ public static class Strings
     public static string Downloads_Clear => Get(nameof(Downloads_Clear));
     public static string Downloads_Clear_Confirm => Get(nameof(Downloads_Clear_Confirm));
     public static string Downloads_Stop => Get(nameof(Downloads_Stop));
+    public static string Downloads_Pause => Get(nameof(Downloads_Pause));
+    public static string Downloads_Resume => Get(nameof(Downloads_Resume));
+    public static string Downloads_Paused => Get(nameof(Downloads_Paused));
+    public static string Downloads_Paused_Note => Get(nameof(Downloads_Paused_Note));
+    public static string Downloads_BeganAgain => Get(nameof(Downloads_BeganAgain));
+    public static string Downloads_Unreachable => Get(nameof(Downloads_Unreachable));
+    public static string Nav_Downloads_Running => Get(nameof(Nav_Downloads_Running));
+    public static string Nav_Downloads_Paused => Get(nameof(Nav_Downloads_Paused));
+    public static string Nav_Downloads_Finished => Get(nameof(Nav_Downloads_Finished));
+    public static string Nav_Downloads_Failed => Get(nameof(Nav_Downloads_Failed));
+    public static string Packages_Progress_Paused => Get(nameof(Packages_Progress_Paused));
+    public static string Work_Install => Get(nameof(Work_Install));
+    public static string Work_Update => Get(nameof(Work_Update));
+    public static string Work_Remove => Get(nameof(Work_Remove));
+    public static string Work_Repair => Get(nameof(Work_Repair));
+    public static string Work_Now => Get(nameof(Work_Now));
+    public static string Work_ShowDownloads => Get(nameof(Work_ShowDownloads));
     public static string Downloads_Connecting => Get(nameof(Downloads_Connecting));
     public static string Downloads_Checking => Get(nameof(Downloads_Checking));
     public static string Downloads_PerSecond => Get(nameof(Downloads_PerSecond));
@@ -822,4 +839,8 @@ public static class Strings
     public static string Downloads_Stopped => Get(nameof(Downloads_Stopped));
     public static string Downloads_Failed => Get(nameof(Downloads_Failed));
     public static string Problem_DownloadHistoryUnavailable => Get(nameof(Problem_DownloadHistoryUnavailable));
+    public static string Tray_Open => Get(nameof(Tray_Open));
+    public static string Tray_Quit => Get(nameof(Tray_Quit));
+    public static string Packages_Install_Beside_Title => Get(nameof(Packages_Install_Beside_Title));
+    public static string Packages_Install_Beside => Get(nameof(Packages_Install_Beside));
 }

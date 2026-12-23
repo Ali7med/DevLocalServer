@@ -35,6 +35,10 @@
 
   "discovery": {
     "wellKnown": [
+      { "folder": "ProgramFiles", "relative": "MariaDB 12.3/bin/mariadbd.exe" },
+      { "folder": "ProgramFiles", "relative": "MariaDB 11.8/bin/mariadbd.exe" },
+      { "folder": "ProgramFiles", "relative": "MariaDB 11.4/bin/mariadbd.exe" },
+      { "folder": "ProgramFiles", "relative": "MariaDB 10.11/bin/mariadbd.exe" },
       { "folder": "LocalApplicationData", "relative": "Programs/mariadb/bin/mariadbd.exe" }
     ],
     "path": ["mariadbd.exe"],

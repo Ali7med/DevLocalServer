@@ -140,8 +140,10 @@ public sealed partial class HomeViewModel : ObservableObject
         IWebTools tools,
         IDialogService dialogs,
         ProjectsViewModel projectList,
+        LiveWork live,
         ILogger<HomeViewModel> log)
     {
+        Live = live;
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(paths);
 
@@ -225,9 +227,34 @@ public sealed partial class HomeViewModel : ObservableObject
     }
 
     /// <summary>While the page is on the screen: a shared site can stop being shared by itself.</summary>
-    public void Attach() => ProjectList.Attach();
+    public void Attach()
+    {
+        ProjectList.Attach();
+        _following ??= Live.Follow(ended: _ => ReadAgain());
+    }
 
-    public void Detach() => ProjectList.Detach();
+    public void Detach()
+    {
+        ProjectList.Detach();
+        _following?.Dispose();
+        _following = null;
+    }
+
+    private IDisposable? _following;
+
+    /// <summary>What is being downloaded and installed now, which is in none of the lists here yet (CR-87).</summary>
+    public LiveWork Live { get; }
+
+    private bool ReadAgain()
+    {
+        if (!IsIdle || ProjectList.IsBusy)
+        {
+            return false;
+        }
+
+        _ = LoadCommand.ExecuteAsync(null);
+        return true;
+    }
 
     private async Task ReadProjectsAsync()
     {

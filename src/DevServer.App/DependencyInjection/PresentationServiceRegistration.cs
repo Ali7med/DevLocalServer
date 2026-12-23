@@ -52,6 +52,14 @@ public static class PresentationServiceRegistration
         services.TryAddSingleton<IBackupScheduler, BackupScheduler>();
         services.TryAddSingleton<ITrayIconService, TrayIconService>();
 
+        // One, because what is running is the same for every page, and goes on between them (CR-87).
+        services.TryAddSingleton(provider => new LiveWork(
+            provider.GetRequiredService<IDownloads>(),
+            provider.GetRequiredService<IPackageActivity>(),
+            provider.GetRequiredService<IPackageIndexSource>(),
+            provider.GetRequiredService<INavigationService>(),
+            new DispatcherSynchronizationContext(provider.GetRequiredService<Dispatcher>())));
+
         // Per view. The shell is resolved again whenever the language changes and the
         // window is rebuilt, so each instance is short-lived by design.
         services.TryAddTransient<ShellViewModel>();

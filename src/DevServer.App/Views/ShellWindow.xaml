@@ -140,11 +140,17 @@
                             the rail one language change away from disappearing.
                         -->
                         <DataTemplate DataType="{x:Type vm:NavigationItem}">
-                            <StackPanel Orientation="Horizontal">
+                            <DockPanel>
                                 <Path x:Name="Glyph" Style="{StaticResource NavigationIcon}"/>
+                                <Border DockPanel.Dock="Right" Style="{StaticResource NavigationNews}">
+                                    <TextBlock Text="{Binding News}" Style="{StaticResource NavigationNewsText}"/>
+                                </Border>
+                                <Border DockPanel.Dock="Right" Style="{StaticResource NavigationRunning}">
+                                    <TextBlock Text="{Binding Running}" Style="{StaticResource NavigationMarkText}"/>
+                                </Border>
                                 <TextBlock Text="{Binding Title, Mode=OneTime}"
                                            Style="{StaticResource NavigationLabel}"/>
-                            </StackPanel>
+                            </DockPanel>
 
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"

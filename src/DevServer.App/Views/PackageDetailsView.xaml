@@ -341,21 +341,21 @@
                                     Content="{x:Static res:Strings.Packages_CancelOperation}"
                                     pres:Glyph.Data="{StaticResource Icon.Close}"
                                     Command="{Binding CancelOperationCommand}"/>
-                            <TextBlock Text="{Binding OperationProgress.Text}"
+                            <TextBlock Text="{Binding SelectedPackage.Progress.Text}"
                                        Style="{StaticResource BodyText}"
                                        VerticalAlignment="Center"
                                        AutomationProperties.LiveSetting="Polite"/>
                         </DockPanel>
                         <ProgressBar Margin="{StaticResource Space.ItemGap}"
-                                     Value="{Binding OperationProgress.Percent, Mode=OneWay}"
-                                     AutomationProperties.Name="{Binding OperationProgress.Text}">
+                                     Value="{Binding SelectedPackage.Progress.Percent, Mode=OneWay}"
+                                     AutomationProperties.Name="{Binding SelectedPackage.Progress.Text}">
                             <ProgressBar.Style>
                                 <Style TargetType="ProgressBar" BasedOn="{StaticResource OperationProgress}">
                                     <!-- No report yet: it is being approved, or planned. -->
                                     <Setter Property="IsIndeterminate" Value="True"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasProgress}" Value="True">
-                                            <Setter Property="IsIndeterminate" Value="{Binding OperationProgress.IsIndeterminate, Mode=OneWay}"/>
+                                        <DataTrigger Binding="{Binding SelectedPackage.HasProgress}" Value="True">
+                                            <Setter Property="IsIndeterminate" Value="{Binding SelectedPackage.Progress.IsIndeterminate, Mode=OneWay}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>

@@ -4762,3 +4762,32 @@ one was stopped and the other went on, and both were in the table afterwards. A 
 chart found a fault that would have ended the application, so a test draws it from now on.
 
 **Not proven:** the page in the running window, and a download from the internet on it.
+
+---
+
+# 2026-12-23 — what is on the computer already, and the tray icon
+
+**Decision:** CR-86 · **Suite:** 2632/2632, 0 warnings
+
+**Proven** on this computer: the look found Git, Node.js, .NET, Composer, PHP and nginx with their versions and folders, 20 packages in 3.6 seconds. With the
+messages Windows sends for clicks, a minimized window came back, the menu opened with both entries, Quit closed the window, and the icon was
+put back after the message of a new taskbar.
+
+**Found on the way:** Cloudflare Tunnel, which the owner thought was there, is on neither drive.
+
+**Not proven:** the icon under a real mouse, and the question before an install, in the running window.
+
+---
+
+# 2026-12-24 — running work seen on every page, and downloads that pause
+
+**Decision:** CR-87 · **Suite:** 2651/2651, 0 warnings
+
+**Proven** over a real encrypted connection that led to another address, as a release on GitHub does: a download was paused after a third, asked for the rest
+only, and was the published file at the end. The same with a server that only sends whole files, one that could not be reached, one whose file had been
+replaced, and one that sent another part than asked. Home, Packages, the catalog, Services and Downloads were drawn in the whole window
+with two installs running, in both languages and themes.
+
+**Found on the way:** with both marks beside it the word Downloads did not fit in the menu, so the marks are narrower.
+
+**Not proven:** all of it in the running window, and a pause with a provider's own server.

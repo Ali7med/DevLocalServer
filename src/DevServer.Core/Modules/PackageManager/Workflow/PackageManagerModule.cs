@@ -1,4 +1,5 @@
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.RepositoryManager;
 using DevServer.Core.Modules.VersionManager;
@@ -35,6 +36,7 @@ public sealed class PackageManagerModule : IPackageOperations
     private readonly UpdateWorkflow _update;
     private readonly UpdateDetectionWorkflow _updateDetection;
     private readonly IVersionManager _versions;
+    private readonly IPackageActivity _activity;
 
     public PackageManagerModule(
         IStepExecutor executor,
@@ -54,8 +56,10 @@ public sealed class PackageManagerModule : IPackageOperations
         IDeclaredDependencySource declaredDependencies,
         IServiceRegistry serviceRegistry,
         IClock clock,
-        ILogger<PackageManagerModule> log)
+        ILogger<PackageManagerModule> log,
+        IPackageActivity? activity = null)
     {
+        _activity = activity ?? new PackageActivity();
         _versions = versions;
         _pipeline = new OperationPipeline(executor, approval, restorePoints, history, clock, log);
         _discovery = new DiscoveryWorkflow(probe, log);
@@ -95,24 +99,28 @@ public sealed class PackageManagerModule : IPackageOperations
         CancellationToken cancellationToken = default) =>
         _updateDetection.RunAsync(packageId, cancellationToken);
 
-    public Task<InstallReport> InstallAsync(
+    public async Task<InstallReport> InstallAsync(
         InstallRequest request,
         IProgress<RetrievalProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return _installation.RunAsync(request, progress: progress, cancellationToken: cancellationToken);
+        using var work = _activity.Begin(request.PackageId, PackageWorkKind.Install, cancellationToken);
+
+        return await _installation.RunAsync(request, progress: progress, cancellationToken: work.Token).ConfigureAwait(false);
     }
 
-    public Task<UpdateReport> UpdateAsync(
+    public async Task<UpdateReport> UpdateAsync(
         UpdateRequest request,
         IProgress<RetrievalProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return _update.RunAsync(request, progress, cancellationToken);
+        using var work = _activity.Begin(request.Target.PackageId, PackageWorkKind.Update, cancellationToken);
+
+        return await _update.RunAsync(request, progress, work.Token).ConfigureAwait(false);
     }
 
     public Task<OperationResult> ExecuteAsync(
@@ -120,22 +128,26 @@ public sealed class PackageManagerModule : IPackageOperations
         CancellationToken cancellationToken = default) =>
         _pipeline.ExecuteAsync(request, cancellationToken: cancellationToken);
 
-    public Task<RemovalReport> RemoveAsync(
+    public async Task<RemovalReport> RemoveAsync(
         RemovalRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return _removal.RunAsync(request, cancellationToken);
+        using var work = _activity.Begin(request.InstallationRecord.PackageId, PackageWorkKind.Remove, cancellationToken);
+
+        return await _removal.RunAsync(request, work.Token).ConfigureAwait(false);
     }
 
-    public Task<RepairReport> RepairAsync(
+    public async Task<RepairReport> RepairAsync(
         RepairRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return _repair.RunAsync(request, cancellationToken);
+        using var work = _activity.Begin(request.InstallationRecord.PackageId, PackageWorkKind.Repair, cancellationToken);
+
+        return await _repair.RunAsync(request, work.Token).ConfigureAwait(false);
     }
 
     public Task<DiscoveryOutcome> DiscoverAsync(

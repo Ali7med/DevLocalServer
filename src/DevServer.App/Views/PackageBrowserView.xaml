@@ -79,6 +79,26 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
+
+                        <StackPanel Margin="{StaticResource Space.StackGap}">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasProgress}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <ProgressBar Style="{StaticResource OperationProgress}"
+                                         Value="{Binding Progress.Percent, Mode=OneWay}"
+                                         IsIndeterminate="{Binding Progress.IsIndeterminate, Mode=OneWay}"
+                                         AutomationProperties.Name="{Binding Name, Mode=OneTime}"/>
+                            <TextBlock Text="{Binding Progress.Text, Mode=OneWay}"
+                                       Style="{StaticResource CaptionText}"
+                                       Margin="{StaticResource Space.StackGap}"/>
+                        </StackPanel>
                     </StackPanel>
 
                     <!--

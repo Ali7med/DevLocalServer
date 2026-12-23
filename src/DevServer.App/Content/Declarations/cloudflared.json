@@ -20,7 +20,16 @@
     "line": 1,
     "source": "https://github.com/cloudflare/cloudflared/releases/download/{version}/cloudflared-windows-amd64.exe"
   },
-  "discovery": {},
+  "discovery": {
+    "path": [
+      "cloudflared.exe"
+    ],
+    "versionProbe": {
+      "executable": "cloudflared.exe",
+      "argument": "--version",
+      "pattern": "version (\\d+\\.\\d+\\.\\d+)"
+    }
+  },
   "tunnel": {
     "executable": "cloudflared.exe",
     "arguments": [

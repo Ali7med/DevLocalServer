@@ -44,6 +44,12 @@ internal interface IEnvironmentFacts
     IReadOnlyList<string> SearchPathDirectories();
 
     /// <summary>
+    /// Where a program of this name usually is when the search path of this process does not say so (CR-86).
+    /// </summary>
+    /// <param name="executable">The name of its file, such as <c>node.exe</c>.</param>
+    IReadOnlyList<string> UsualDirectories(string executable);
+
+    /// <summary>
     /// Reads a string value beneath <c>HKEY_CURRENT_USER</c>.
     /// </summary>
     /// <remarks>
@@ -119,11 +125,70 @@ internal sealed class WindowsEnvironmentFacts : IEnvironmentFacts
             return [];
         }
 
-        return declared
+        return Split(declared);
+    }
+
+    private static string[] Split(string? declared) =>
+        (declared ?? string.Empty)
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(entry => entry.Trim('"'))
             .Where(entry => entry.Length > 0)
             .ToArray();
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> UsualDirectories(string executable)
+    {
+        var name = Path.GetFileNameWithoutExtension(executable);
+        var programs = FolderPath("ProgramFiles")!;
+        var programsX86 = FolderPath("ProgramFilesX86")!;
+        var local = FolderPath("LocalApplicationData")!;
+        var user = FolderPath("UserProfile")!;
+
+        return
+        [
+            // As they are now. This process has them as they were when it started, so what was installed
+            // since is missing from its own.
+            .. Split(System.Environment.GetEnvironmentVariable("PATH", System.EnvironmentVariableTarget.User)),
+            .. Split(System.Environment.GetEnvironmentVariable("PATH", System.EnvironmentVariableTarget.Machine)),
+
+            // Of WinGet, Scoop and Chocolatey.
+            Path.Combine(local, "Microsoft", "WinGet", "Links"),
+            Path.Combine(programs, "WinGet", "Links"),
+            Path.Combine(user, "scoop", "shims"),
+            Path.Combine(FolderPath("CommonApplicationData")!, "chocolatey", "bin"),
+
+            .. new[] { programs, programsX86, Path.Combine(local, "Programs"), user }
+                .Where(root => root.Length > 0)
+                .SelectMany(root => new[] { Path.Combine(root, name), Path.Combine(root, name, "bin") }),
+
+            // Wherever it was put: one that runs says where it is.
+            .. RunningFrom(name),
+        ];
+    }
+
+    private static List<string> RunningFrom(string name)
+    {
+        var found = new List<string>();
+
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName(name))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (Path.GetDirectoryName(process.MainModule?.FileName) is { Length: > 0 } directory)
+                    {
+                        found.Add(directory);
+                    }
+                }
+                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+                {
+                    // Somebody else's, or over already.
+                }
+            }
+        }
+
+        return found;
     }
 
     /// <inheritdoc />

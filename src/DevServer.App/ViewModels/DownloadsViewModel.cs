@@ -92,6 +92,22 @@ public sealed partial class DownloadsViewModel(IDownloads downloads, IPackageInd
         }
     }
 
+    /// <summary>Pauses one, or lets it go on when it is paused.</summary>
+    [RelayCommand]
+    private void Pause(CurrentDownloadItem? item)
+    {
+        if (item is { IsPaused: true })
+        {
+            downloads.Resume(item.Id);
+        }
+        else if (item is not null)
+        {
+            downloads.Pause(item.Id);
+        }
+
+        Look();
+    }
+
     [RelayCommand]
     private static void Toggle(EarlierDownloadItem? item)
     {

@@ -40,6 +40,18 @@ internal static class TrayIconNativeMethods
     /// </summary>
     public const int WM_TRAYICON_CALLBACK = 0x8000 + 1;
 
+    /// <summary>What the callback carries: the mouse message, in the low half of its second value.</summary>
+    public const int WM_LBUTTONUP = 0x0202;
+    public const int WM_RBUTTONUP = 0x0205;
+
+    /// <summary>The message Explorer sends every window when its taskbar is made again, without the icons.</summary>
+    [DllImport("user32.dll", EntryPoint = "RegisterWindowMessageW", CharSet = CharSet.Unicode)]
+    public static extern int RegisterWindowMessage(string name);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetForegroundWindow(IntPtr window);
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct NOTIFYICONDATAW
     {

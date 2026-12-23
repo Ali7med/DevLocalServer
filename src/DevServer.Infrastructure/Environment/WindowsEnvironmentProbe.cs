@@ -276,7 +276,7 @@ internal sealed class WindowsEnvironmentProbe : IEnvironmentProbe
                 continue;
             }
 
-            foreach (var directory in directories)
+            foreach (var directory in directories.Concat(Usual(name)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
@@ -297,6 +297,20 @@ internal sealed class WindowsEnvironmentProbe : IEnvironmentProbe
                     Report(ex, SearchPathSource);
                 }
             }
+        }
+    }
+
+    /// <summary>After the search path, so that the copy a terminal would run is the one that is named.</summary>
+    private IReadOnlyList<string> Usual(string name)
+    {
+        try
+        {
+            return _facts.UsualDirectories(name);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Report(ex, SearchPathSource);
+            return [];
         }
     }
 

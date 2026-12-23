@@ -20,11 +20,19 @@ public partial class PackageBrowserView : UserControl
         // again by re-parenting re-reads at worst once.
         Loaded += (_, _) =>
         {
-            if (DataContext is PackageBrowserViewModel viewModel &&
-                viewModel.LoadCommand.CanExecute(null))
+            if (DataContext is not PackageBrowserViewModel viewModel)
+            {
+                return;
+            }
+
+            viewModel.Attach();
+
+            if (viewModel.LoadCommand.CanExecute(null))
             {
                 viewModel.LoadCommand.Execute(null);
             }
         };
+
+        Unloaded += (_, _) => (DataContext as PackageBrowserViewModel)?.Detach();
     }
 }

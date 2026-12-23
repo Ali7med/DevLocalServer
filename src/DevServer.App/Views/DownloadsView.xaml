@@ -34,6 +34,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <Path Style="{StaticResource PackageIcon}"
                               VerticalAlignment="Center"
@@ -52,6 +53,25 @@
                                    Style="{StaticResource SubtitleText}"
                                    VerticalAlignment="Center"/>
                         <Button Grid.Column="3"
+                                Command="{Binding DataContext.PauseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Margin="{StaticResource Space.InlineGap}"
+                                Visibility="{Binding CanPause, Converter={StaticResource Shown}}"
+                                ToolTip="{Binding PauseText}"
+                                AutomationProperties.Name="{Binding PauseText}"
+                                AutomationProperties.HelpText="{Binding Name, Mode=OneTime}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                    <Setter Property="pres:Glyph.Data" Value="{StaticResource Icon.Pause}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                                            <Setter Property="pres:Glyph.Data" Value="{StaticResource Icon.Play}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Grid.Column="4"
                                 Style="{StaticResource IconButton}"
                                 Command="{Binding DataContext.StopCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                 CommandParameter="{Binding}"
@@ -75,6 +95,7 @@
                         <TextBlock Text="{Binding Progress}" Style="{StaticResource CaptionText}"/>
                         <TextBlock Grid.Column="1" Text="{Binding Left}" Style="{StaticResource CaptionText}"/>
                     </Grid>
+                    <TextBlock Text="{Binding Note}" Style="{StaticResource ServiceNote}" AutomationProperties.LiveSetting="Polite"/>
 
                     <!-- Time runs from left to right in Arabic too, as on every chart there. -->
                     <StackPanel FlowDirection="LeftToRight" Margin="{StaticResource Space.BlockGap}">

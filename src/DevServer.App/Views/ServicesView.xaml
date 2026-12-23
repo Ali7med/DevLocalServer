@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:pres="clr-namespace:DevServer.App.Presentation"
              xmlns:res="clr-namespace:DevServer.App.Resources"
-             xmlns:vm="clr-namespace:DevServer.App.ViewModels">
+             xmlns:vm="clr-namespace:DevServer.App.ViewModels"
+             xmlns:views="clr-namespace:DevServer.App.Views">
 
     <!--
         The control CR-16 answered for: the user is the one who starts a service, and what
@@ -272,6 +273,8 @@
                        Style="{StaticResource HeadingCaption}"
                        MaxWidth="{StaticResource Size.ProseWidth}"
                        HorizontalAlignment="Left"/>
+
+            <views:LiveWorkView DataContext="{Binding Live}"/>
 
             <TextBlock Text="{x:Static res:Strings.Services_Loading}"
                        Style="{StaticResource WhileLoading}"/>

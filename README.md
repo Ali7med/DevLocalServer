@@ -34,7 +34,7 @@ In **English and Arabic**, with full right-to-left layout.
 | Test mail | Mailpit catches what your sites send and shows it in the browser. PHP's `mail()` goes there by itself, and nothing reaches a real inbox |
 | Set up PHP | A switch for every extension, and one for Xdebug, which is downloaded when you turn it on |
 | Read logs | Errors, requests and starts of every server on one page, with search. New lines appear by themselves |
-| Downloads | One page shows what is being downloaded, with its speed drawn live, and a table of the last 200. Each can be stopped on its own |
+| Downloads | One page shows what is being downloaded, with its speed drawn live, and a table of the last 200. Each can be paused, resumed or stopped on its own, and the menu shows how far they are |
 | New versions | Read from each provider (nodejs.org, php.net, nginx.org and so on), checked against the checksum or signature it publishes |
 | New projects | Laravel, WordPress or Laravel for Rust in one step: its files, a database of its own, its settings and its address |
 | Move from XAMPP or Laragon | Copies the sites and databases you choose, points Laravel and WordPress at their new database, and changes nothing in the old tool |

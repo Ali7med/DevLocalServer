@@ -41,6 +41,7 @@
 
   "discovery": {
     "wellKnown": [
+      { "folder": "ProgramFiles", "relative": "nodejs/node.exe" },
       { "folder": "LocalApplicationData", "relative": "Programs/nodejs/node.exe" }
     ],
     "path": ["node.exe"],

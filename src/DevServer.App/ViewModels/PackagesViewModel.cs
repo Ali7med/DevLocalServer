@@ -136,6 +136,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     private readonly IUserSettingsFiles _settingsFiles;
     private readonly IPackageModules _modules;
     private readonly IProjectUpdates _projects;
+    private readonly LiveWork _live;
     private readonly ILogger<PackagesViewModel> _log;
 
     /// <summary>
@@ -383,16 +384,66 @@ public sealed partial class PackagesViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasProgress))]
     private PackageOperationProgress? operationProgress;
 
-    partial void OnOperationProgressChanged(PackageOperationProgress? value)
+    partial void OnOperationProgressChanged(PackageOperationProgress? value) => ShowProgress();
+
+    /// <summary>
+    /// Puts beside each Package what is being done with it, whichever page began that (CR-87).
+    /// </summary>
+    private void ShowProgress()
     {
         foreach (var row in _catalog)
         {
-            row.Progress = row.PackageId == _workingOn?.PackageId ? value : null;
+            row.Progress = _live.Of(row.PackageId) ?? (row.PackageId == _workingOn?.PackageId ? OperationProgress : null);
         }
+
+        ShowWork();
     }
 
-    /// <summary>Whether the work that is running is on the Package being looked at.</summary>
+    private IDisposable? _following;
+
+    /// <summary>Whether the page has been left. What an operation comes to then waits for the next one.</summary>
+    private bool _left;
+
+    /// <summary>While the page is on the screen.</summary>
+    public void Attach()
+    {
+        _left = false;
+        _following ??= _live.Follow(ShowProgress, ReadAgain);
+    }
+
+    public void Detach()
+    {
+        _left = true;
+        _following?.Dispose();
+        _following = null;
+    }
+
+    /// <summary>Work begun on another page is over: what is installed may be different.</summary>
+    private bool ReadAgain(IReadOnlyCollection<PackageId> packages)
+    {
+        // This page's own work reads the list again itself.
+        if (IsBusy && packages.All(package => package == _workingOn?.PackageId))
+        {
+            return true;
+        }
+
+        if (!IsIdle)
+        {
+            return false;
+        }
+
+        _ = LoadCommand.ExecuteAsync(null);
+        return true;
+    }
+
+    /// <summary>Whether something is being done with the Package being looked at, by this page or another.</summary>
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(InstallCommand))]
+    [NotifyCanExecuteChangedFor(nameof(InstallNextLineCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CancelOperationCommand))]
     private bool isWorkingHere;
 
     /// <summary>
@@ -466,6 +517,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// <param name="runtimes">Where the installed runtimes answer, to choose one instead of typing it.</param>
     /// <param name="settingsFiles">Which settings files the user may write in.</param>
     /// <param name="modules">The parts of an installation that are turned on one by one.</param>
+    /// <param name="live">What is running now, also what another page began.</param>
     /// <param name="log">
     /// Where a defect goes. The user is told that something could not be done; what actually
     /// happened is written here, which is the split `11` requires and the reason nothing on
@@ -492,8 +544,10 @@ public sealed partial class PackagesViewModel : ObservableObject
         IUserSettingsFiles settingsFiles,
         IPackageModules modules,
         IProjectUpdates projects,
+        LiveWork live,
         ILogger<PackagesViewModel> log)
     {
+        _live = live;
         _userPath = userPath;
         _machinePath = machinePath;
         _navigation = navigation;
@@ -829,6 +883,11 @@ public sealed partial class PackagesViewModel : ObservableObject
         return RunAsync(
             async token =>
             {
+                if (!await IsWantedBesideAsync(row, token).ConfigureAwait(true))
+                {
+                    return null;
+                }
+
                 // T-210 (`13` slice 2.10). Checked before the plan is composed: a Package
                 // whose declared dependency is missing would still plan and copy correctly,
                 // then sit on disk unable to do anything useful, with nothing having asked
@@ -887,6 +946,25 @@ public sealed partial class PackagesViewModel : ObservableObject
             cancellationToken);
     }
 
+    /// <summary>
+    /// Looks once more for a copy the user has already, and asks whether another one is wanted (CR-86).
+    /// The list may have been read before that copy was there.
+    /// </summary>
+    private async Task<bool> IsWantedBesideAsync(PackageListItem row, CancellationToken cancellationToken)
+    {
+        if (row.HasInstalledVersions ||
+            await CopyElsewhere.FindAsync(_planner, _packages, row.PackageId, _log, cancellationToken).ConfigureAwait(true) is not { } copy)
+        {
+            return !cancellationToken.IsCancellationRequested;
+        }
+
+        row.ShowCopyElsewhere(copy);
+
+        return _dialogs.Confirm(
+            Strings.Format(nameof(Strings.Packages_Install_Beside_Title), row.Name),
+            Strings.Format(nameof(Strings.Packages_Install_Beside), row.Name, copy.Version ?? Strings.Packages_Elsewhere_VersionUnknown, copy.Root));
+    }
+
     private bool CanInstallNextLine => CanInstall && SelectedPackage is { HasNextLine: true };
 
     /// <summary>Installs the newer release line beside the one that is there (CR-75).</summary>
@@ -931,6 +1009,11 @@ public sealed partial class PackagesViewModel : ObservableObject
                 }
 
                 var outcome = await _packages.DiscoverAsync(request, token).ConfigureAwait(true);
+
+                if ((outcome.Found.FirstOrDefault(copy => copy.Version is not null) ?? outcome.Found.FirstOrDefault()) is { } found)
+                {
+                    row.ShowCopyElsewhere(found);
+                }
 
                 return PackageOperationOutcome.Discovered(outcome);
             },
@@ -1259,9 +1342,16 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// described like any other partial outcome (Rule 13).
     /// </para>
     /// </remarks>
-    [RelayCommand(CanExecute = nameof(IsBusy))]
+    [RelayCommand(CanExecute = nameof(CanCancelOperation))]
     private void CancelOperation()
     {
+        // Begun by another page, or by this one before it was left.
+        if (SelectedPackage is { } shown && shown.PackageId != _workingOn?.PackageId && _live.Of(shown.PackageId) is not null)
+        {
+            _live.Stop(shown.PackageId);
+            return;
+        }
+
         OpenPageCancelCommand.Execute(null);
         OpenPlaceCancelCommand.Execute(null);
         SaveSettingsCancelCommand.Execute(null);
@@ -1273,6 +1363,8 @@ public sealed partial class PackagesViewModel : ObservableObject
         RepairCancelCommand.Execute(null);
     }
 
+    private bool CanCancelOperation => IsBusy || IsWorkingHere;
+
     /// <summary>
     /// Whether there is a Package, a declared version, and every value it needs.
     /// </summary>
@@ -1283,7 +1375,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// above the one that is disabled.
     /// </remarks>
     private bool CanInstall =>
-        IsIdle && SelectedPackage is not null && SelectedVersion is not null && AreValuesSupplied && AreValuesUsable;
+        IsIdle && !IsWorkingHere && SelectedPackage is not null && SelectedVersion is not null && AreValuesSupplied && AreValuesUsable;
 
     /// <summary>
     /// Whether an update can be attempted: something of this Package is installed, and
@@ -1297,7 +1389,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// afterwards.
     /// </remarks>
     private bool CanUpdate =>
-        IsIdle && SelectedPackage is { HasInstalledVersions: true } && AreValuesSupplied;
+        IsIdle && !IsWorkingHere && SelectedPackage is { HasInstalledVersions: true } && AreValuesSupplied;
 
     /// <summary>Whether an installed version is chosen for a removal or a repair.</summary>
     /// <remarks>
@@ -1307,7 +1399,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// asked this application to put right.
     /// </remarks>
     private bool CanOperateOnInstalled =>
-        IsIdle && SelectedPackage is not null && HasInstalledSelection && AreValuesSupplied;
+        IsIdle && !IsWorkingHere && SelectedPackage is not null && HasInstalledSelection && AreValuesSupplied;
 
     /// <summary>Whether a search for an already-installed copy can be started.</summary>
     /// <remarks>
@@ -1396,6 +1488,12 @@ public sealed partial class PackagesViewModel : ObservableObject
     {
         _result = result;
         _resultSeen = false;
+
+        if (_left && result is not null && _workingOn is { } row)
+        {
+            _live.Keep(row.PackageId, result);
+        }
+
         ShowWork();
     }
 
@@ -1407,7 +1505,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     {
         var here = SelectedPackage is { } selected && selected.PackageId == _workingOn?.PackageId;
 
-        IsWorkingHere = IsBusy && here;
+        IsWorkingHere = (IsBusy && here) || (SelectedPackage is { } shown && _live.Of(shown.PackageId) is not null);
         Outcome = here ? _result : null;
         _resultSeen |= Outcome is not null;
 
@@ -1765,7 +1863,8 @@ public sealed partial class PackagesViewModel : ObservableObject
         // Remembered across the replacement so a refresh does not throw the user back to
         // the top of the list — the rows are new objects, so the previous selection can only
         // be found again by identity.
-        var previous = SelectedPackage?.PackageId;
+        // On a page that has just been opened, it is the one something is being done with (CR-87).
+        var previous = SelectedPackage?.PackageId ?? _live.Any;
 
         // Kept whole, so the chooser can offer every Package the catalog declares even while
         // the list shows a subset. Filtering the source would make a Package unreachable the
@@ -1773,7 +1872,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         _catalog = rows;
 
         // The rows are new, and work may still be running on one of them.
-        OnOperationProgressChanged(OperationProgress);
+        ShowProgress();
 
         var updates = rows.Count(row => row.IsUpdateAvailable);
         UpdatesFilterText = updates == 0
@@ -1807,6 +1906,20 @@ public sealed partial class PackagesViewModel : ObservableObject
         // unreachable" look identical to a user and mean opposite things (`14` §12.1).
         IsEmpty = !HasCatalog && !HasNotices;
         HasLoaded = true;
+        ShowUnread();
+    }
+
+    /// <summary>Shows what an operation came to that ended while no page was there to say so (CR-87).</summary>
+    private void ShowUnread()
+    {
+        if (IsBusy || _left || _result is not null || _live.Take() is not { } unread ||
+            _catalog.FirstOrDefault(row => row.PackageId == unread.Package) is not { } row)
+        {
+            return;
+        }
+
+        _workingOn = row;
+        Report(unread.Outcome);
     }
 
     /// <summary>

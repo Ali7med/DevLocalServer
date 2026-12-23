@@ -156,6 +156,19 @@ public sealed class ShippedCatalogTests
     }
 
     [Fact]
+    public void Every_program_says_where_a_copy_of_it_may_be()
+    {
+        // Without that the list says "Not installed" to somebody who has it (CR-86).
+        var silent = PackageCatalog.Load(ShippedDocuments()).Declarations
+            .Where(declaration => declaration.PartOf is null && declaration.Tool is null)
+            .Where(declaration => declaration.Discovery is { SearchPath.Count: 0, WellKnown.Count: 0, Registry.Count: 0 })
+            .Select(declaration => declaration.Id.Value);
+
+        // A compiler of this name comes with much else, and would be taken for this one.
+        Assert.Equal(["w64devkit"], silent);
+    }
+
+    [Fact]
     public void MySql_is_started_so_that_it_can_be_stopped_cleanly()
     {
         // Without both, mysqld installs no console handler: a stop kills it in the middle of

@@ -1,6 +1,7 @@
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
 using DevServer.App.Startup;
+using DevServer.App.Services;
 using DevServer.App.ViewModels;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
@@ -97,7 +98,8 @@ public sealed class HomeViewModelTests
         FakeServiceUses? uses = null,
         FakeWebTools? tools = null,
         FakeDialogService? dialogs = null,
-        FakePackageConfigurationStore? configuration = null) =>
+        FakePackageConfigurationStore? configuration = null,
+        LiveWork? live = null) =>
         new(
             catalog ?? new FakePackageIndexSource(),
             versions ?? new FakeVersionManager(),
@@ -114,6 +116,7 @@ public sealed class HomeViewModelTests
             tools ?? new FakeWebTools(),
             dialogs ?? new FakeDialogService(),
             projects ?? ProjectsViewModelTests.Screen(new FakeProjectOperations()),
+            live ?? LiveWorks.Quiet(),
             NullLogger<HomeViewModel>.Instance);
 
     // ----- the projects (CR-75) -------------------------------------------------------

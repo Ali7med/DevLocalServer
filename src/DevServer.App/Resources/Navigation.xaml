@@ -124,6 +124,64 @@
         <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
     </Style>
 
+    <!--
+        What goes on behind a destination, at the end of its row (CR-87). Two marks, because they are two
+        things: the quiet one says that something is running, and the full one that something is over and
+        has not been looked at. Each says it in words to whoever points at it or has it read out.
+    -->
+    <Style x:Key="NavigationRunning" TargetType="Border">
+        <Setter Property="Visibility" Value="Collapsed"/>
+        <Setter Property="Margin" Value="4,0,0,0"/>
+        <Setter Property="Padding" Value="5,1"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Round}"/>
+        <Setter Property="Background" Value="{DynamicResource AccentMutedBrush}"/>
+        <Setter Property="ToolTip" Value="{Binding RunningHint}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                <Setter Property="Visibility" Value="Visible"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource SurfacePressedBrush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="NavigationNews" TargetType="Border">
+        <Setter Property="Visibility" Value="Collapsed"/>
+        <Setter Property="Margin" Value="4,0,0,0"/>
+        <Setter Property="Padding" Value="4,1"/>
+        <Setter Property="MinWidth" Value="18"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Round}"/>
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="ToolTip" Value="{Binding NewsHint}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding HasNews}" Value="True">
+                <Setter Property="Visibility" Value="Visible"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsBadNews}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource DangerMutedBrush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="NavigationMarkText" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="TextWrapping" Value="NoWrap"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+    </Style>
+
+    <Style x:Key="NavigationNewsText" TargetType="TextBlock" BasedOn="{StaticResource NavigationMarkText}">
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsBadNews}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- ===================== Selection list ===================== -->
     <Style x:Key="SelectionItem" TargetType="ListBoxItem">
         <Setter Property="Margin" Value="0,0,0,4"/>

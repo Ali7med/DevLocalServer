@@ -25,6 +25,16 @@
   },
   "secrets": ["key"],
   "page": "/",
+  "discovery": {
+    "path": [
+      "meilisearch.exe"
+    ],
+    "versionProbe": {
+      "executable": "meilisearch.exe",
+      "argument": "--version",
+      "pattern": "meilisearch (\\d+\\.\\d+\\.\\d+)"
+    }
+  },
   "operations": {
     "install": [
       {

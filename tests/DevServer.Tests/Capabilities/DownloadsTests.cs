@@ -122,6 +122,80 @@ public sealed class DownloadsTests
     }
 
     [Fact]
+    public async Task A_pause_is_no_slow_download()
+    {
+        await using var download = _downloads.Begin(new DownloadSubject("one"));
+        var id = _downloads.Current[0].Id;
+
+        // There is nothing to keep yet.
+        _downloads.Pause(id);
+        Assert.False(_downloads.Current[0].IsPaused);
+        Assert.False(_downloads.Current[0].CanPause);
+
+        download.From(Address, 1000);
+        download.Received(100);
+        _clock.Pass(1);
+        var flowing = download.Flowing;
+        Assert.True(download.ResumedAsync(default).IsCompleted);
+
+        _downloads.Pause(id);
+        var resumed = download.ResumedAsync(default);
+        _clock.Pass(600);
+
+        var state = _downloads.Current[0];
+        Assert.Equal((true, false, 0, 100), (state.IsPaused, state.CanPause, state.Rate, state.AverageRate));
+        Assert.Equal([100], state.Rates);
+        Assert.True(flowing.IsCancellationRequested);
+        Assert.False(resumed.IsCompleted);
+
+        _downloads.Resume(id);
+        await resumed.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(download.Flowing.IsCancellationRequested);
+        download.GoesOnFrom(100);
+        download.Received(300);
+        _clock.Pass(1);
+
+        state = _downloads.Current[0];
+        Assert.Equal([100, 300], state.Rates);
+        Assert.Equal((400, 200, false, false), (state.BytesReceived, state.AverageRate, state.IsPaused, state.BeganAgain));
+
+        download.Checking();
+        _downloads.Pause(id);
+        Assert.False(_downloads.Current[0].IsPaused);
+        await download.EndAsync(DownloadOutcome.Completed);
+        Assert.Equal(TimeSpan.FromSeconds(2), Assert.Single(_history.Records).Took);
+    }
+
+    [Fact]
+    public async Task What_became_of_a_pause_is_told()
+    {
+        var download = _downloads.Begin(new DownloadSubject("one"));
+        var id = _downloads.Current[0].Id;
+        download.From(Address, 1000);
+        download.Received(100);
+        _downloads.Pause(id);
+        _downloads.Resume(id);
+
+        download.NotReached();
+        Assert.Equal((true, true), (_downloads.Current[0].IsPaused, _downloads.Current[0].IsUnreachable));
+
+        _downloads.Resume(id);
+        download.GoesOnFrom(0);
+        Assert.Equal((false, false, true, 0), (_downloads.Current[0].IsPaused, _downloads.Current[0].IsUnreachable, _downloads.Current[0].BeganAgain, _downloads.Current[0].BytesReceived));
+
+        // Stopped while it is paused: whoever waits is let go.
+        _downloads.Pause(id);
+        var waiting = download.ResumedAsync(download.Token);
+        _downloads.Stop(id);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+
+        DownloadRecord? told = null;
+        _downloads.Ended += (_, record) => told = record;
+        await download.DisposeAsync();
+        Assert.Equal(DownloadOutcome.Stopped, told?.Outcome);
+    }
+
+    [Fact]
     public async Task A_list_that_cannot_be_written_does_not_spoil_the_download()
     {
         _history.Fails = true;

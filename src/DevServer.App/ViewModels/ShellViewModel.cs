@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevServer.App.Resources;
 using DevServer.App.Services;
@@ -15,6 +16,9 @@ namespace DevServer.App.ViewModels;
 public sealed partial class ShellViewModel : ObservableObject, IDisposable
 {
     private readonly INavigationService _navigation;
+    private readonly LiveWork _live;
+    private readonly NavigationItem _downloads = new(Strings.Nav_Downloads, typeof(DownloadsViewModel));
+    private readonly IDisposable _following;
     private bool _disposed;
 
     [ObservableProperty]
@@ -23,8 +27,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private NavigationItem? selectedItem;
 
-    public ShellViewModel(INavigationService navigation, UpdateViewModel update)
+    public ShellViewModel(INavigationService navigation, UpdateViewModel update, LiveWork live)
     {
+        _live = live;
         Update = update;
         _navigation = navigation;
         _navigation.Navigated += OnNavigated;
@@ -33,9 +38,6 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         [
             new NavigationItem(Strings.Nav_Home, typeof(HomeViewModel)),
             new NavigationItem(Strings.Nav_Packages, typeof(PackagesViewModel)),
-
-            // Beside Packages, where most of them begin (CR-85).
-            new NavigationItem(Strings.Nav_Downloads, typeof(DownloadsViewModel)),
 
             // After Packages, because a service belongs to something installed and reading
             // the rail in order is how a user finds out. Navigating here starts nothing —
@@ -62,11 +64,14 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
             // Beside Diagnostics: that says what is wrong, and this is where the reason is.
             new NavigationItem(Strings.Nav_Logs, typeof(LogsViewModel)),
+            _downloads,
             new NavigationItem(Strings.Nav_Settings, typeof(SettingsViewModel)),
         ];
 
         Title = Strings.App_Title;
         Subtitle = Strings.App_Subtitle;
+
+        _following = live.Follow(ShowDownloads);
 
         // Selecting the first item performs the initial navigation through the same path
         // every later navigation takes — there is no separate "startup" route.
@@ -111,6 +116,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void OnNavigated(object? sender, ObservableObject viewModel)
     {
         CurrentViewModel = viewModel;
+        _live.IsWatched = viewModel is DownloadsViewModel;
 
         var destination = NavigationItems
             .FirstOrDefault(item => item.ViewModelType == viewModel?.GetType());
@@ -133,6 +139,26 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
+    /// Says beside Downloads what is on its way, and what ended since that page was last open (CR-87).
+    /// </summary>
+    private void ShowDownloads()
+    {
+        var percent = _live.Percent is { } known ? $"{known}%" : null;
+
+        _downloads.IsPaused = _live.IsPaused;
+        _downloads.Running = _live.Running == 0 ? string.Empty : percent ?? _live.Running.ToString(CultureInfo.CurrentCulture);
+        _downloads.RunningHint = _live.Running == 0 ? string.Empty
+            : Strings.Format(_live.IsPaused ? nameof(Strings.Nav_Downloads_Paused) : nameof(Strings.Nav_Downloads_Running), _live.Running)
+                + (percent is null ? string.Empty : $" ({percent})");
+
+        _downloads.IsBadNews = _live.Failed > 0;
+        _downloads.News = _live.Finished == 0 ? string.Empty : _live.Finished.ToString(CultureInfo.CurrentCulture);
+        _downloads.NewsHint = _live.Finished == 0 ? string.Empty
+            : _live.Failed > 0 ? Strings.Format(nameof(Strings.Nav_Downloads_Failed), _live.Finished, _live.Failed)
+            : Strings.Format(nameof(Strings.Nav_Downloads_Finished), _live.Finished);
+    }
+
+    /// <summary>
     /// Unsubscribes from the navigation service.
     /// </summary>
     /// <remarks>
@@ -148,6 +174,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         _navigation.Navigated -= OnNavigated;
+        _following.Dispose();
         Update.Dispose();
         _disposed = true;
     }

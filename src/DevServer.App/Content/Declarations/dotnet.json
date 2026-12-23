@@ -21,7 +21,16 @@
     "staysInLine": true,
     "source": "https://builds.dotnet.microsoft.com/dotnet/Runtime/{version}/dotnet-runtime-{version}-win-x64.zip"
   },
-  "discovery": {},
+  "discovery": {
+    "path": [
+      "dotnet.exe"
+    ],
+    "versionProbe": {
+      "executable": "dotnet.exe",
+      "argument": "--list-runtimes",
+      "pattern": "Microsoft\\.NETCore\\.App (\\d+\\.\\d+\\.\\d+)(?![\\s\\S]*Microsoft\\.NETCore\\.App )"
+    }
+  },
   "operations": {
     "install": [
       {

@@ -463,8 +463,15 @@ internal sealed class HttpArtifactSource : IArtifactSource
             // A connection for each file. One provider's server answers the first request on a
             // connection and garbles the next (xdebug.org, 2026-12-23), so the second download
             // failed, or whatever else was read from it.
-            using var request = new HttpRequestMessage(HttpMethod.Get, location);
-            request.Headers.ConnectionClose = true;
+            HttpRequestMessage Ask()
+            {
+                var message = new HttpRequestMessage(HttpMethod.Get, location);
+                message.Headers.ConnectionClose = true;
+
+                return message;
+            }
+
+            using var request = Ask();
 
             using var response = await _http
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stalled.Token)
@@ -528,8 +535,8 @@ internal sealed class HttpArtifactSource : IArtifactSource
                     detail: $"Expected {expected} bytes, {location} announces {announced}."));
             }
 
-            await using var source = await response.Content
-                .ReadAsStreamAsync(stalled.Token)
+            await using var source = await PausableContent
+                .OpenAsync(_http, Ask, response, tracked, _stallLimit, stalled.Token)
                 .ConfigureAwait(false);
 
             await using var target = new FileStream(
@@ -552,8 +559,7 @@ internal sealed class HttpArtifactSource : IArtifactSource
 
                 try
                 {
-                    stalled.CancelAfter(_stallLimit);
-                    read = await source.ReadAsync(buffer, stalled.Token).ConfigureAwait(false);
+                    read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
                 }
                 catch (IOException ex)
                 {
@@ -574,7 +580,6 @@ internal sealed class HttpArtifactSource : IArtifactSource
 
                 await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                 received += read;
-                tracked.Received(read);
 
                 // TotalBytes stays null when the server did not say. Reported as null
                 // rather than guessed, so the user is not shown a progress bar that is

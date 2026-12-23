@@ -4668,6 +4668,42 @@ afterwards there was no trace of what came from where.
 **Known:** what Composer, npm and Cargo fetch is fetched by those programs, and is not seen here. A file from the cache is no download. One that runs
 when DevServer is closed is not in the list.
 
+## CR-86 — What is on the computer already, and a tray icon that answers
+
+Built 2026-12-23, on three remarks of the owner.
+
+- **Every program says where a copy of it may be.** The look for copies was there, but Cloudflare Tunnel, Mailpit, Meilisearch, RustFS, Garnet and
+  .NET had never been told their own names, so they were "Not installed" for whoever had them. A test asks every new package for it.
+- **It looks where programs usually are, and not only on the search path.** That path is the one of the moment DevServer started, so
+  what was installed since was missed. It now reads the path as it is, the folders of WinGet, Scoop and Chocolatey and the usual program folders, and
+  asks a program of that name that is running where it is.
+- **It looks once more before an install and asks.** A copy found is named with its version and folder. As before it is never adopted, repaired
+  or removed (CR-45).
+- **The tray icon was only a light.** Windows was told where to send its clicks, and nobody listened. A click opens the window, the right button a menu with
+  Open and Quit. Quitting there is closing the window: servers stay on. It comes back when Explorer is started again.
+- **Downloads is beside Settings** in the menu. This replaces its place in CR-85.
+
+**Known:** a copy in a folder of its own that is neither on the path nor running is not found, nor one inside XAMPP, Laragon, WSL or Docker.
+
+## CR-87 — What is running is seen everywhere, and a download can be paused
+
+Built 2026-12-24, on three remarks of the owner. A page is built again each time it is opened, so whoever left Packages during an install and came
+back saw a page that knew nothing of it, and could begin the same install twice.
+
+- **What is being installed is said in one place** (`IPackageActivity`), by the Package Manager itself, whoever asked it. `LiveWork` joins it with
+  the downloads and is the one thing the pages ask: Packages and the catalog show it on the row, Home and Services above their lists, since what is on its
+  way is in none of those yet. When it is over they read what is installed again. Any page can stop what another one began.
+- **What an operation came to waits.** When it ends after its page was left, the next Packages page shows it, once.
+- **Downloads has two marks in the menu.** One says how far the running ones are together. The other counts what ended since that page was last open,
+  red when one failed, and goes when it is opened. One the user stopped is not counted, nor one that ends while the page is open.
+- **A download can be paused.** The connection is closed, because no server waits for minutes, and going on asks for the rest only, under the
+  condition that the file is still the same. A server that sends the whole file again is listened to and what is here is left out; the page says that it
+  began again. A file that was replaced meanwhile fails, it is never joined. The digest is compared at the end as always.
+- **Going on without a connection loses nothing.** It is paused again and says so. The time of a pause counts in no speed.
+
+**Known:** a paused download, like a running one, is lost when DevServer is closed. One that breaks off by itself still fails and begins again. A removal
+without steps of its own cannot be stopped, as before.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -5229,6 +5265,8 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-83** | **One card for each application, whatever versions it has.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-84** | **A key of its own for a server every web page can reach.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-85** | **Everything that is downloaded, on one page.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-86** | **What is on the computer already, and a tray icon that answers.** The owner's instruction. **BUILT 2026-12-23** | No | — |
+| **CR-87** | **What is running is seen everywhere, and a download can be paused.** The owner's instruction. **BUILT 2026-12-24** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

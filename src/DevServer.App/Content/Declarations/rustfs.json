@@ -25,6 +25,16 @@
     "filesPort": "9000"
   },
   "page": "/rustfs/console/",
+  "discovery": {
+    "path": [
+      "rustfs.exe"
+    ],
+    "versionProbe": {
+      "executable": "rustfs.exe",
+      "argument": "--version",
+      "pattern": "(\\d+\\.\\d+\\.\\d+)"
+    }
+  },
   "operations": {
     "install": [
       {

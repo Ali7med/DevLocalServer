@@ -158,12 +158,7 @@ public partial class App : Application
             return;
         }
 
-        if (window.WindowState == WindowState.Minimized)
-        {
-            window.WindowState = WindowState.Normal;
-        }
-
-        window.Activate();
+        TrayIconService.ShowWindow(window);
     }
 
     /// <summary>Removes the local HTTPS certificate and its key. True also when there was none.</summary>

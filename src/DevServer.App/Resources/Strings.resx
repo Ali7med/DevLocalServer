@@ -3318,4 +3318,71 @@ Cloudflare's program is downloaded first, about 55 MB.</value>
   <data name="Downloads_WholeMinutes" xml:space="preserve">
     <value>{0} min</value>
   </data>
+  <data name="Tray_Open" xml:space="preserve">
+    <value>Open DevServer</value>
+  </data>
+  <data name="Tray_Quit" xml:space="preserve">
+    <value>Quit (running servers stay on)</value>
+  </data>
+  <data name="Packages_Install_Beside_Title" xml:space="preserve">
+    <value>You already have {0}</value>
+  </data>
+  <data name="Packages_Install_Beside" xml:space="preserve">
+    <value>{0} is on this computer already.
+Version: {1}
+Folder: {2}
+
+DevServer does not change that copy. Install a separate one that DevServer manages?</value>
+  </data>
+  <data name="Downloads_Pause" xml:space="preserve">
+    <value>Pause this download</value>
+  </data>
+  <data name="Downloads_Resume" xml:space="preserve">
+    <value>Resume this download</value>
+  </data>
+  <data name="Downloads_Paused" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="Downloads_Paused_Note" xml:space="preserve">
+    <value>What is here already is kept for as long as DevServer is open.</value>
+  </data>
+  <data name="Downloads_BeganAgain" xml:space="preserve">
+    <value>This server only sends whole files, so the download began again.</value>
+  </data>
+  <data name="Downloads_Unreachable" xml:space="preserve">
+    <value>The server could not be reached. Nothing is lost: resume the download to try again.</value>
+  </data>
+  <data name="Nav_Downloads_Running" xml:space="preserve">
+    <value>Downloading now: {0}</value>
+  </data>
+  <data name="Nav_Downloads_Paused" xml:space="preserve">
+    <value>Paused: {0}</value>
+  </data>
+  <data name="Nav_Downloads_Finished" xml:space="preserve">
+    <value>Finished since you last looked: {0}</value>
+  </data>
+  <data name="Nav_Downloads_Failed" xml:space="preserve">
+    <value>Finished since you last looked: {0}. Failed: {1}</value>
+  </data>
+  <data name="Packages_Progress_Paused" xml:space="preserve">
+    <value>Paused at {0}%</value>
+  </data>
+  <data name="Work_Install" xml:space="preserve">
+    <value>Installing…</value>
+  </data>
+  <data name="Work_Update" xml:space="preserve">
+    <value>Updating…</value>
+  </data>
+  <data name="Work_Remove" xml:space="preserve">
+    <value>Removing…</value>
+  </data>
+  <data name="Work_Repair" xml:space="preserve">
+    <value>Repairing…</value>
+  </data>
+  <data name="Work_Now" xml:space="preserve">
+    <value>Working on now</value>
+  </data>
+  <data name="Work_ShowDownloads" xml:space="preserve">
+    <value>Show downloads</value>
+  </data>
 </root>

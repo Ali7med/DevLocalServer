@@ -26,6 +26,8 @@ public partial class PackagesView : UserControl
                 return;
             }
 
+            viewModel.Attach();
+
             if (viewModel.LoadCommand.CanExecute(null))
             {
                 await viewModel.LoadCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -34,5 +36,7 @@ public partial class PackagesView : UserControl
             // After the list, which is answered from this machine and must not wait for a network.
             await viewModel.CheckVersionsWhenDueAsync(DateTimeOffset.UtcNow).ConfigureAwait(true);
         };
+
+        Unloaded += (_, _) => (DataContext as PackagesViewModel)?.Detach();
     }
 }

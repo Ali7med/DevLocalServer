@@ -84,6 +84,34 @@ public sealed class DownloadsViewModelTests
     }
 
     [Fact]
+    public async Task One_button_pauses_and_resumes_and_the_row_says_what_became_of_it()
+    {
+        _downloads.States = [State(30, 100, 10) with { CanPause = true }];
+        var page = Page();
+        await page.AttachAsync();
+        var item = page.Current[0];
+        Assert.Equal((true, false, Strings.Downloads_Pause, string.Empty), (item.CanPause, item.IsPaused, item.PauseText, item.Note));
+
+        page.PauseCommand.Execute(item);
+        Assert.Equal([item.Id], _downloads.Paused);
+
+        _downloads.States = [_downloads.States[0] with { CanPause = false, IsPaused = true, Rate = 0 }];
+        page.Look();
+        Assert.Equal((true, Strings.Downloads_Resume, Strings.Downloads_Paused, string.Empty, Strings.Downloads_Paused_Note), (item.CanPause, item.PauseText, item.Speed, item.Left, item.Note));
+
+        page.PauseCommand.Execute(item);
+        Assert.Equal([item.Id], _downloads.Resumed);
+
+        _downloads.States = [_downloads.States[0] with { IsUnreachable = true }];
+        page.Look();
+        Assert.Equal(Strings.Downloads_Unreachable, item.Note);
+
+        _downloads.States = [_downloads.States[0] with { IsPaused = false, CanPause = true, IsUnreachable = false, BeganAgain = true }];
+        page.Look();
+        Assert.Equal(Strings.Downloads_BeganAgain, item.Note);
+    }
+
+    [Fact]
     public async Task One_that_ends_moves_to_the_table_and_open_rows_stay_open()
     {
         _downloads.Records = [Record(DownloadOutcome.Failed, code: ProblemCodes.RepositoryRetrievalFailed), Record(DownloadOutcome.Stopped, "latest.zip")];
@@ -141,6 +169,20 @@ public sealed class DownloadsViewModelTests
     private sealed class Fake : IDownloads
     {
         public event EventHandler? Changed;
+
+        public event EventHandler<DownloadRecord>? Ended
+        {
+            add { }
+            remove { }
+        }
+
+        public List<Guid> Paused { get; } = [];
+
+        public List<Guid> Resumed { get; } = [];
+
+        public void Pause(Guid id) => Paused.Add(id);
+
+        public void Resume(Guid id) => Resumed.Add(id);
 
         public IReadOnlyList<DownloadState> States { get; set; } = [];
 

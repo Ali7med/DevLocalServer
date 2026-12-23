@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:pres="clr-namespace:DevServer.App.Presentation"
              xmlns:res="clr-namespace:DevServer.App.Resources"
-             xmlns:vm="clr-namespace:DevServer.App.ViewModels">
+             xmlns:vm="clr-namespace:DevServer.App.ViewModels"
+             xmlns:views="clr-namespace:DevServer.App.Views">
 
     <!--
         The overview.
@@ -718,6 +719,8 @@
 
                 <!-- Leading column: the projects, what they run on, and what is on the machine. -->
                 <StackPanel>
+
+                    <views:LiveWorkView DataContext="{Binding Live}"/>
 
                     <Border Style="{StaticResource LeadCard}">
                         <StackPanel>

@@ -29,6 +29,11 @@
   "defaults": {
     "port": "6379"
   },
+  "discovery": {
+    "path": [
+      "GarnetServer.exe"
+    ]
+  },
   "operations": {
     "install": [
       {

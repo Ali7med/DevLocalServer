@@ -24,6 +24,15 @@ public sealed class TrayIconServiceTests
             System.Windows.Threading.Dispatcher.CurrentDispatcher,
             NullLogger<TrayIconService>.Instance);
 
+    [Theory]
+    [InlineData(0x0202, "Open")]     // the left button, let go
+    [InlineData(0x0205, "Menu")]     // the right one
+    [InlineData(0x0200, "None")]     // the pointer passes over it
+    [InlineData(0x0201, "None")]     // pressed, and not yet let go
+    [InlineData(0x10202, "Open")]    // only the low half is the message
+    public void A_click_on_the_icon_is_answered(int message, string expected) =>
+        Assert.Equal(expected, TrayIconService.Read(message).ToString());
+
     [Fact]
     public void Healthy_snapshot_uses_the_plain_ok_tooltip()
     {
