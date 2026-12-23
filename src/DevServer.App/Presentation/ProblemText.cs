@@ -47,6 +47,12 @@ internal static class ProblemText
             return Strings.Format(key, component);
         }
 
+        // Which services and for whom, or a Stop that left some running looks like one that failed.
+        if (problem is { Code: ProblemCodes.ProjectServicesKept, Component: { } projects, Detail: { } services })
+        {
+            return Strings.Format(key, projects, LeftToRight(services));
+        }
+
         // Which port and which program: the one detail that is about the user's own computer
         // and that they need in order to do anything about it.
         return problem is { Code: ProblemCodes.ServicePortInUse or ProblemCodes.SitesSecurePortInUse, Detail: { } detail }

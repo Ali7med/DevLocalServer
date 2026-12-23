@@ -1005,6 +1005,10 @@ public sealed partial class ProjectsViewModel : ObservableObject
                     ? $"{site.Component}: {ProblemText.Describe(site)}"
                     : ProblemText.Describe(site);
             }
+            else if (result.Problems.FirstOrDefault(problem => problem.Code == ProblemCodes.ProjectServicesKept) is { } kept)
+            {
+                NoticeMessage = ProblemText.Describe(kept);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -1022,6 +1026,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
         }
 
         var message = StatusMessage;
+        var notice = NoticeMessage;
 
         await LoadAsync(CancellationToken.None).ConfigureAwait(true);
 
@@ -1034,6 +1039,11 @@ public sealed partial class ProjectsViewModel : ObservableObject
         {
             _subject = project.Id;
             StatusMessage = message;
+        }
+        else if (notice.Length > 0 && StatusMessage.Length == 0)
+        {
+            _subject = project.Id;
+            NoticeMessage = notice;
         }
     }
 

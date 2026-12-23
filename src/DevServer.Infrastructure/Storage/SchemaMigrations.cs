@@ -5,7 +5,7 @@ namespace DevServer.Infrastructure.Storage;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Seven steps, all from Phase 2 onwards.</b> Phase 1 delivered the store's bootstrap
+/// <b>Eight steps, all from Phase 2 onwards.</b> Phase 1 delivered the store's bootstrap
 /// and versioning <em>mechanism</em> and no tables at all
 /// (09-IMPLEMENTATION_ROADMAP.md); step 1 arrived with Operation History (CR-12), step 2
 /// with the installation record (14-SOLUTION_ARCHITECTURE.md §10.4), step 3 with
@@ -13,7 +13,7 @@ namespace DevServer.Infrastructure.Storage;
 /// with Registered Projects (`04`) and step 6 with the Packages those Projects depend on
 /// (`04` Project Dependencies, slice 3.7), and step 7 with the Environment a Project is
 /// assigned to (CR-24, `14` §6.10 — closing the gap that section recorded rather than
-/// filled). The tables for Package Versions and Application State
+/// filled), and step 8 with whether the user started it (CR-48). The tables for Package Versions and Application State
 /// (10-TECHNOLOGY_STACK.md) still belong to the phases that introduce those concepts, and
 /// creating them earlier would be building ahead of the roadmap.
 /// </para>
@@ -34,6 +34,7 @@ internal static class SchemaMigrations
         new(5, ProjectTables),
         new(6, ProjectRequirementTable),
         new(7, ProjectEnvironmentColumn),
+        new(8, ProjectStartedColumn),
     ];
 
     /// <summary>
@@ -447,5 +448,12 @@ internal static class SchemaMigrations
     private const string ProjectEnvironmentColumn =
         """
         ALTER TABLE RegisteredProject ADD COLUMN EnvironmentId TEXT NULL;
+        """;
+
+    /// <summary>Whether the user started this Project and has not stopped it since (CR-48).</summary>
+    /// <remarks>What was asked for. The status is still observed and never stored.</remarks>
+    private const string ProjectStartedColumn =
+        """
+        ALTER TABLE RegisteredProject ADD COLUMN StartRequested INTEGER NOT NULL DEFAULT 0;
         """;
 }

@@ -38,8 +38,19 @@ namespace DevServer.Tests.Support;
 /// was supposed to prove persistence would pass without it.
 /// </para>
 /// </remarks>
-internal sealed class FakeProjectStore : IProjectStore
+internal sealed class FakeProjectStore : IProjectStore, IStartedProjects
 {
+    private readonly HashSet<ProjectId> _started = [];
+
+    public Task<IReadOnlySet<ProjectId>> StartedAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlySet<ProjectId>>(_started.ToHashSet());
+
+    public Task<OperationResult> SetStartedAsync(ProjectId projectId, bool started, CancellationToken cancellationToken = default)
+    {
+        _ = started ? _started.Add(projectId) : _started.Remove(projectId);
+        return Task.FromResult(OperationResult.Success());
+    }
+
     /// <summary>Names this store in a <see cref="Problem"/>, as the real one does.</summary>
     private const string Component = "ProjectStore";
 

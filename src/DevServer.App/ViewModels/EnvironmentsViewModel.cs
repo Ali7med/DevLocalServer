@@ -7,6 +7,7 @@ using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Modules.PackageManager;
+using DevServer.Core.Modules.ProjectManager;
 using DevServer.Core.Modules.VersionManager;
 using DevServer.Core.Results;
 using Microsoft.Extensions.Logging;
@@ -54,6 +55,9 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
     /// </remarks>
     private readonly ISuppliedServiceControl _supplied;
 
+    /// <summary>Which Projects run on what: stopping an Environment stops them.</summary>
+    private readonly IProjectOperations _projects;
+
     private readonly ILogger<EnvironmentsViewModel> _log;
 
     public EnvironmentsViewModel(
@@ -61,12 +65,14 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
         IVersionManager versions,
         IPackageIndexSource catalog,
         ISuppliedServiceControl supplied,
+        IProjectOperations projects,
         ILogger<EnvironmentsViewModel> log)
     {
         _environments = environments;
         _versions = versions;
         _catalog = catalog;
         _supplied = supplied;
+        _projects = projects;
         _log = log;
 
         Title = Strings.Environments_Title;
@@ -107,8 +113,44 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
     [ObservableProperty]
     private bool isEmpty;
 
+    /// <summary>Whether the form that makes an Environment is open. The page is about those there are.</summary>
+    [ObservableProperty]
+    private bool isAdding;
+
+    /// <summary>How many Environments are running, out of all of them.</summary>
+    [ObservableProperty]
+    private string summary = string.Empty;
+
     [ObservableProperty]
     private string statusMessage = string.Empty;
+
+    /// <summary><see cref="StatusMessage"/> when it is about no Environment on the list. Otherwise its row says it.</summary>
+    [ObservableProperty]
+    private string pageStatus = string.Empty;
+
+    /// <summary>The Environment the message is about.</summary>
+    private EnvironmentId? _subject;
+
+    partial void OnStatusMessageChanged(string value)
+    {
+        var onRow = false;
+
+        foreach (var row in Environments)
+        {
+            var isSubject = row.Id == _subject;
+            onRow |= isSubject;
+            row.Failure = isSubject ? value : string.Empty;
+        }
+
+        PageStatus = onRow ? string.Empty : value;
+    }
+
+    /// <summary>Begins something new: what was said before is over, and what is said next is about this.</summary>
+    private void About(EnvironmentId? environment)
+    {
+        StatusMessage = string.Empty;
+        _subject = environment;
+    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ActivateCommand))]
@@ -129,16 +171,22 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
 
     public bool IsIdle => !IsLoading && !IsBusy;
 
-    private bool CanCreate => IsIdle && !string.IsNullOrWhiteSpace(NewName);
+    /// <summary>One that supplies nothing would run nothing, and usually means Add was forgotten.</summary>
+    private bool CanCreate => IsIdle && !string.IsNullOrWhiteSpace(NewName) && HasSupplies;
 
-    /// <summary>Whether there is an Environment to act on and nothing else in flight.</summary>
+    public bool HasSupplies => PendingSupplies.Count > 0;
+
+    /// <summary>
+    /// Whether there is an Environment to act on and nothing else in flight. A button on a row acts
+    /// on that row, and one without a row on the open one.
+    /// </summary>
     /// <remarks>
     /// Deliberately not narrowed by the row's status. Activation refuses an Environment that
     /// does not validate as Ready, and it refuses it with a reason the user can read and act
     /// on — a disabled button would say only that the application will not, which is the
     /// silence `07` exists to prevent.
     /// </remarks>
-    private bool CanControlSelected => IsIdle && Selected is not null;
+    private bool CanControl(EnvironmentListItem? item) => IsIdle && (item ?? Selected) is not null;
 
     private bool CanAddSupply =>
         SelectedSupplyPackage is not null
@@ -149,38 +197,49 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         IsLoading = true;
-        StatusMessage = string.Empty;
+        About(null);
 
         try
         {
-            await ReadAvailablePackagesAsync(cancellationToken).ConfigureAwait(true);
-
+            var names = await ReadAvailablePackagesAsync(cancellationToken).ConfigureAwait(true);
+            var users = await UsersAsync(cancellationToken).ConfigureAwait(true);
             var environments = await _environments.ListAsync(cancellationToken).ConfigureAwait(true);
             var selectedId = Selected?.Id;
-
-            Environments.Clear();
+            var rows = new List<EnvironmentListItem>();
 
             foreach (var environment in environments.OrderBy(e => e.Name, StringComparer.Ordinal))
             {
-                var item = new EnvironmentListItem(environment);
+                // A row that is there is kept, so that reading again closes nothing the user has open.
+                var item = Environments.FirstOrDefault(row => row.Id == environment.Id)
+                    ?? new EnvironmentListItem(environment, names);
+                var states = await ObserveAsync(environment, cancellationToken).ConfigureAwait(true);
 
                 var report = await _environments
                     .StatusAsync(
                         new EnvironmentStatusRequest
                         {
                             EnvironmentId = environment.Id,
-                            ServiceStates = await ObserveAsync(environment, cancellationToken)
-                                .ConfigureAwait(true),
+                            ServiceStates = states,
                         },
                         cancellationToken)
                     .ConfigureAwait(true);
 
-                item.Apply(report);
-                Environments.Add(item);
+                item.Apply(report, states);
+                item.ApplyUsers(users.GetValueOrDefault(environment.Id) ?? []);
+                rows.Add(item);
             }
 
-            Selected = Environments.FirstOrDefault(e => e.Id == selectedId) ?? Environments.FirstOrDefault();
-            IsEmpty = Environments.Count == 0;
+            if (!rows.SequenceEqual(Environments))
+            {
+                Environments.Clear();
+                rows.ForEach(Environments.Add);
+            }
+
+            Selected = rows.FirstOrDefault(row => row.Id == selectedId);
+            Summary = rows.Count == 0
+                ? string.Empty
+                : Strings.Format(nameof(Strings.Services_Summary), rows.Count(row => row.IsRunning), rows.Count);
+            IsEmpty = rows.Count == 0;
             HasLoaded = true;
         }
         catch (OperationCanceledException)
@@ -198,6 +257,33 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Opens one row's detail, or closes it when it is the open one.</summary>
+    [RelayCommand]
+    private void ToggleDetails(EnvironmentListItem? item) => Selected = ReferenceEquals(Selected, item) ? null : item;
+
+    [RelayCommand]
+    private void ShowAdding() => IsAdding = true;
+
+    [RelayCommand]
+    private void CancelAdding()
+    {
+        IsAdding = false;
+        ClearForm();
+        About(null);
+    }
+
+    private void ClearForm()
+    {
+        NewName = string.Empty;
+        SelectedSupplyPackage = null;
+        PendingSupplies.Clear();
+        SuppliesChanged();
+    }
+
+    /// <summary>The newest one, which is the usual answer. The list is in that order.</summary>
+    partial void OnSelectedSupplyPackageChanged(AvailablePackageOption? value) =>
+        SelectedSupplyVersion = value?.Versions.FirstOrDefault();
+
     [RelayCommand(CanExecute = nameof(CanAddSupply))]
     private void AddSupply()
     {
@@ -207,12 +293,19 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
         }
 
         PendingSupplies.Add(new PendingSupplyItem(package.PackageId, package.Name, version));
-        SelectedSupplyVersion = null;
+        SelectedSupplyPackage = null;
+        SuppliesChanged();
+    }
 
-        // The collection carries no change notification a command can subscribe to, and
-        // CanAddSupply reads it directly (no duplicate Package supplied twice) — told
-        // explicitly here and after Remove/Clear below, rather than left to go stale.
+    /// <summary>
+    /// The collection carries no change notification a command can subscribe to, so what reads it
+    /// is told here.
+    /// </summary>
+    private void SuppliesChanged()
+    {
+        OnPropertyChanged(nameof(HasSupplies));
         AddSupplyCommand.NotifyCanExecuteChanged();
+        CreateCommand.NotifyCanExecuteChanged();
     }
 
     [RelayCommand]
@@ -221,7 +314,7 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
         if (item is not null)
         {
             PendingSupplies.Remove(item);
-            AddSupplyCommand.NotifyCanExecuteChanged();
+            SuppliesChanged();
         }
     }
 
@@ -229,7 +322,7 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
     private async Task CreateAsync(CancellationToken cancellationToken)
     {
         IsBusy = true;
-        StatusMessage = string.Empty;
+        About(null);
 
         try
         {
@@ -254,9 +347,8 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
                 return;
             }
 
-            NewName = string.Empty;
-            PendingSupplies.Clear();
-            AddSupplyCommand.NotifyCanExecuteChanged();
+            ClearForm();
+            IsAdding = false;
 
             await LoadAsync(cancellationToken).ConfigureAwait(true);
 
@@ -277,18 +369,22 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
         }
     }
 
-    /// <summary>Starts everything the selected Environment supplies, because a user asked.</summary>
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanControlSelected))]
-    private Task ActivateAsync(CancellationToken cancellationToken) =>
+    /// <summary>Starts everything the Environment supplies, because a user asked.</summary>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanControl))]
+    private Task ActivateAsync(EnvironmentListItem? item, CancellationToken cancellationToken) =>
         ControlAsync(
+            item,
+            Strings.Services_Starting,
             (id, token) => _environments.ActivateAsync(id, token),
             Strings.Environments_ActivateFailed,
             cancellationToken);
 
     /// <summary>Stops everything it supplies, in the reverse of the order they started.</summary>
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanControlSelected))]
-    private Task DeactivateAsync(CancellationToken cancellationToken) =>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanControl))]
+    private Task DeactivateAsync(EnvironmentListItem? item, CancellationToken cancellationToken) =>
         ControlAsync(
+            item,
+            Strings.Services_Stopping,
             (id, token) => _environments.DeactivateAsync(id, token),
             Strings.Environments_DeactivateFailed,
             cancellationToken);
@@ -307,21 +403,28 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
     /// </para>
     /// </remarks>
     private async Task ControlAsync(
+        EnvironmentListItem? item,
+        string activity,
         Func<EnvironmentId, CancellationToken, Task<OperationResult>> control,
         string fallback,
         CancellationToken cancellationToken)
     {
-        if (Selected is not { } environment)
+        if ((item ?? Selected) is not { } environment)
         {
             return;
         }
 
         IsBusy = true;
-        StatusMessage = string.Empty;
+        About(environment.Id);
 
         try
         {
-            var result = await control(environment.Id, cancellationToken).ConfigureAwait(true);
+            OperationResult result;
+
+            using (environment.Showing(activity))
+            {
+                result = await control(environment.Id, cancellationToken).ConfigureAwait(true);
+            }
 
             if (!result.IsSuccess)
             {
@@ -354,6 +457,8 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
         // list that looks freshly confirmed.
         if (message.Length > 0)
         {
+            StatusMessage = string.Empty;
+            _subject = environment.Id;
             StatusMessage = message;
         }
     }
@@ -385,14 +490,46 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
         return states;
     }
 
-    private async Task ReadAvailablePackagesAsync(CancellationToken cancellationToken)
+    /// <summary>The names of the Projects that run on each Environment.</summary>
+    private async Task<Dictionary<EnvironmentId, List<string>>> UsersAsync(CancellationToken cancellationToken)
     {
+        var users = new Dictionary<EnvironmentId, List<string>>();
+
+        foreach (var project in await _projects.ListAsync(cancellationToken).ConfigureAwait(true))
+        {
+            var assigned = await _projects.AssignedEnvironmentAsync(project.Id, cancellationToken).ConfigureAwait(true);
+
+            if (assigned.Value is not { } environment)
+            {
+                continue;
+            }
+
+            if (!users.TryGetValue(environment, out var names))
+            {
+                users[environment] = names = [];
+            }
+
+            names.Add(project.Name);
+        }
+
+        return users;
+    }
+
+    /// <summary>Fills the form's list, and returns what every known Package is called.</summary>
+    private async Task<Dictionary<PackageId, string>> ReadAvailablePackagesAsync(CancellationToken cancellationToken)
+    {
+        // Put back below, because reading again must not empty a form somebody is filling in.
+        var (chosen, version) = (SelectedSupplyPackage?.PackageId, SelectedSupplyVersion);
+        var names = new Dictionary<PackageId, string>();
+
         AvailablePackages.Clear();
 
         var catalog = await _catalog.ReadAsync(cancellationToken).ConfigureAwait(true);
 
         foreach (var summary in catalog.Value ?? [])
         {
+            names[summary.PackageId] = summary.Name;
+
             var installed = await _versions.InstalledAsync(summary.PackageId, cancellationToken)
                 .ConfigureAwait(true);
 
@@ -406,6 +543,15 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
                 summary.Name,
                 [.. installed.Select(record => record.Version)]));
         }
+
+        SelectedSupplyPackage = AvailablePackages.FirstOrDefault(option => option.PackageId == chosen);
+
+        if (version is not null && SelectedSupplyPackage?.Versions.Contains(version) is true)
+        {
+            SelectedSupplyVersion = version;
+        }
+
+        return names;
     }
 }
 

@@ -4,6 +4,7 @@ using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Modules.PackageManager;
+using DevServer.Core.Modules.ProjectManager;
 using DevServer.Core.Results;
 using DevServer.Tests.Support;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -43,7 +44,8 @@ public sealed class EnvironmentsViewModelTests
         FakeEnvironmentOperations environments,
         FakeVersionManager versions,
         FakePackageIndexSource catalog,
-        FakeSuppliedServiceControl? supplied = null) =>
+        FakeSuppliedServiceControl? supplied = null,
+        FakeProjectOperations? projects = null) =>
         // The last one is optional because most of these tests are about listing and creating,
         // where nothing is running and an empty observation is the honest one. The activation
         // tests pass their own, arranged with what the machine is holding.
@@ -52,6 +54,7 @@ public sealed class EnvironmentsViewModelTests
             versions,
             catalog,
             supplied ?? new FakeSuppliedServiceControl(),
+            projects ?? new FakeProjectOperations(),
             NullLogger<EnvironmentsViewModel>.Instance);
 
     [Fact]
@@ -178,6 +181,7 @@ public sealed class EnvironmentsViewModelTests
 
         Assert.Equal(string.Empty, screen.NewName);
         Assert.Empty(screen.PendingSupplies);
+        Assert.False(screen.IsAdding);
     }
 
     [Fact]
@@ -199,7 +203,104 @@ public sealed class EnvironmentsViewModelTests
         Assert.Equal("PHP stack", screen.NewName);
     }
 
+    [Fact]
+    public async Task The_newest_version_is_chosen_and_nothing_is_created_without_a_package()
+    {
+        var screen = Screen(
+            new FakeEnvironmentOperations(),
+            new FakeVersionManager
+            {
+                Installed = new Dictionary<PackageId, IReadOnlyList<InstallationRecord>>
+                {
+                    [Id("php")] = [FakeVersionManager.Record(Id("php"), "8.5.9"), FakeVersionManager.Record(Id("php"), "8.3.14")],
+                },
+            },
+            new FakePackageIndexSource { Packages = [Summary("php", "PHP")] });
+        await screen.LoadCommand.ExecuteAsync(null);
+        Assert.False(screen.IsAdding);
+
+        screen.ShowAddingCommand.Execute(null);
+        screen.NewName = "PHP stack";
+        screen.SelectedSupplyPackage = screen.AvailablePackages[0];
+        Assert.Equal("8.5.9", screen.SelectedSupplyVersion);
+        Assert.False(screen.CreateCommand.CanExecute(null));
+
+        // Reading again leaves the form as it was.
+        screen.SelectedSupplyVersion = "8.3.14";
+        await screen.LoadCommand.ExecuteAsync(null);
+        Assert.Equal("8.3.14", screen.SelectedSupplyVersion);
+
+        screen.AddSupplyCommand.Execute(null);
+        Assert.True(screen.CreateCommand.CanExecute(null));
+
+        screen.CancelAddingCommand.Execute(null);
+        Assert.Empty(screen.PendingSupplies);
+        Assert.False(screen.IsAdding);
+    }
+
+    [Fact]
+    public async Task A_row_says_who_uses_it_and_stays_open_when_the_list_is_read_again()
+    {
+        var environment = Stack();
+        Assert.True(ProjectType.TryCreate("php", out var type));
+        var project = new Project
+        {
+            Id = ProjectId.New(),
+            Name = "Shop",
+            Location = "shop",
+            Type = type.Value,
+            Origin = ProjectOrigin.Registered,
+            RegisteredAt = DateTimeOffset.UnixEpoch,
+        };
+        var projects = new FakeProjectOperations().With(project);
+        await projects.AssignEnvironmentAsync(project.Id, environment.Id);
+        var screen = Screen(
+            new FakeEnvironmentOperations().With(environment).With(Stack("Other")),
+            new FakeVersionManager(), new FakePackageIndexSource(), projects: projects);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        Assert.Null(screen.Selected);
+        var row = screen.Environments.Single(item => item.Id == environment.Id);
+        Assert.Contains("Shop", row.UsedBy, StringComparison.Ordinal);
+        Assert.DoesNotContain("Shop", screen.Environments.Single(item => item != row).UsedBy, StringComparison.Ordinal);
+
+        screen.ToggleDetailsCommand.Execute(row);
+        await screen.LoadCommand.ExecuteAsync(null);
+        Assert.Same(row, screen.Selected);
+        Assert.Contains(row, screen.Environments);
+    }
+
     // ---- Activation and deactivation (T-309; `05`, CR-46) ----
+
+    [Fact]
+    public async Task One_that_is_partly_running_can_be_started_and_stopped()
+    {
+        var environment = Stack() with
+        {
+            Supplies =
+            [
+                new SuppliedPackage { PackageId = Id("php"), Version = "8.3.14" },
+                new SuppliedPackage { PackageId = Id("nginx"), Version = "1.31.6" },
+                new SuppliedPackage { PackageId = Id("composer"), Version = "2.9.0" },
+            ],
+        };
+        var supplied = new FakeSuppliedServiceControl();
+        supplied.Running.Add("php");
+        supplied.Unreadable.Add("composer");
+        var environments = new FakeEnvironmentOperations().With(environment);
+        environments.Reports[environment.Id] = new EnvironmentReport { EnvironmentId = environment.Id, Status = EnvironmentStatus.Stopped };
+        var screen = Screen(environments, new FakeVersionManager(), new FakePackageIndexSource(), supplied);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        var row = screen.Environments[0];
+        Assert.False(row.IsRunning);
+        Assert.True(row.HasRunning);
+        Assert.Equal(ServiceIndicator.Impaired, row.Indicator);
+        Assert.Contains("1", row.Status, StringComparison.Ordinal);
+        Assert.Contains("2", row.Status, StringComparison.Ordinal);
+        Assert.Equal([true, true, false], row.Packages.Select(package => package.HasService));
+    }
 
     [Fact]
     public async Task Activating_the_selected_environment_asks_the_module_and_re_reads_its_status()
@@ -276,6 +377,8 @@ public sealed class EnvironmentsViewModelTests
         // LoadAsync clears the message before it reads. A refusal that vanished in the refresh
         // meant to explain it would leave the user nothing to act on.
         Assert.Equal(ProblemText.Describe(refusal), screen.StatusMessage);
+        Assert.Equal(screen.StatusMessage, screen.Environments.Single(row => row.Id == environment.Id).Failure);
+        Assert.Empty(screen.PageStatus);
     }
 
     [Fact]

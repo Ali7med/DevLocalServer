@@ -35,12 +35,8 @@ namespace DevServer.Core.Modules.ProjectManager.Workflow;
 /// those name the operation the user asked for (`07`).
 /// </para>
 /// <para>
-/// <b>Stopping a Project stops the Environment's services, including ones another Project is
-/// using.</b> That follows from CR-24 — many Projects to one Environment — and this build does
-/// it plainly rather than quietly filtering, because the alternative is a Stop that leaves
-/// things running with no explanation. <b>Raised as CR-48</b> rather than answered here: whether
-/// a Project's stop should skip services another running Project shares is a product decision,
-/// and inventing it would be Rule 2's exact failure.
+/// <b>Stopping a Project leaves the services another running Project needs</b> (CR-48), and says
+/// which and for whom. Which those are is asked of the caller, because it is about other Projects.
 /// </para>
 /// </remarks>
 internal static class ProjectStarter
@@ -81,12 +77,15 @@ internal static class ProjectStarter
             ProblemCodes.ProjectServiceStranded);
     }
 
-    /// <summary>Stops everything the Project runs on, in the reverse of that order.</summary>
+    /// <summary>
+    /// Stops what the Project runs on and nothing else needs, in the reverse of that order.
+    /// </summary>
     public static async Task<OperationResult> StopAsync(
         ProjectId projectId,
         IProjectServiceResolver resolver,
         IServiceOperations services,
         IDeclaredDependencySource dependencies,
+        IReadOnlySet<(PackageId Package, string Version)> needed,
         CancellationToken cancellationToken)
     {
         var resolved = await Resolve(projectId, resolver, cancellationToken).ConfigureAwait(false);
@@ -98,7 +97,7 @@ internal static class ProjectStarter
 
         var outcome = await ServiceSweep
             .StopAsync(
-                [.. subjects.Keys],
+                [.. subjects.Where(entry => !needed.Contains((entry.Key, entry.Value.Installation.Version))).Select(entry => entry.Key)],
                 DeclaredRequirements.From(dependencies),
                 (packageId, token) => Stop(subjects[packageId], services, token),
                 cancellationToken)

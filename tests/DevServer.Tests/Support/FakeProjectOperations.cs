@@ -262,6 +262,9 @@ internal sealed class FakeProjectOperations : IProjectOperations
     /// </remarks>
     public Problem? StopRefusal { get; init; }
 
+    /// <summary>When set, every stop succeeds and reports it, as when services are left running.</summary>
+    public Problem? StopNotice { get; init; }
+
     public Task<OperationResult> StopAsync(
         ProjectId projectId,
         CancellationToken cancellationToken = default)
@@ -275,7 +278,9 @@ internal sealed class FakeProjectOperations : IProjectOperations
 
         _running.Remove(projectId);
 
-        return Task.FromResult(OperationResult.Success());
+        return Task.FromResult(StopNotice is { } notice
+            ? OperationResult.SuccessWithProblems(notice)
+            : OperationResult.Success());
     }
 
     public Task<OperationResult> RestartAsync(

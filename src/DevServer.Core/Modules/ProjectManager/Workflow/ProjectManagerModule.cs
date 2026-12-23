@@ -61,6 +61,7 @@ public sealed class ProjectManagerModule : IProjectOperations
     private const string Component = "ProjectManager";
 
     private readonly IProjectStore _store;
+    private readonly IStartedProjects _started;
     private readonly IProjectInspector _inspector;
     private readonly IProjectTypeSource _types;
     private readonly IProjectSites _sites;
@@ -88,6 +89,7 @@ public sealed class ProjectManagerModule : IProjectOperations
     /// </remarks>
     public ProjectManagerModule(
         IProjectStore store,
+        IStartedProjects started,
         IProjectConfigurationStore configuration,
         IProjectInspector inspector,
         IProjectTypeSource types,
@@ -103,6 +105,7 @@ public sealed class ProjectManagerModule : IProjectOperations
         ILogger<ProjectManagerModule> log)
     {
         _store = store;
+        _started = started;
         _inspector = inspector;
         _types = types;
         _sites = sites;
@@ -225,6 +228,18 @@ public sealed class ProjectManagerModule : IProjectOperations
             return OperationResult<ProjectReport>.Failure(Carried(found.Problems));
         }
 
+        var started = await _started.StartedAsync(cancellationToken).ConfigureAwait(false);
+        var (report, _) = await ObserveAsync(projectId, started.Contains(projectId), cancellationToken).ConfigureAwait(false);
+
+        return OperationResult<ProjectReport>.Success(report);
+    }
+
+    /// <summary>What a registered Project is doing, and the services that say so.</summary>
+    private async Task<(ProjectReport Report, IReadOnlyList<ServiceReport> Services)> ObserveAsync(
+        ProjectId projectId,
+        bool started,
+        CancellationToken cancellationToken)
+    {
         var resolved = await _resolver.ResolveAsync(projectId, cancellationToken).ConfigureAwait(false);
 
         if (resolved is not { IsSuccess: true, Value: { } subjects })
@@ -233,12 +248,12 @@ public sealed class ProjectManagerModule : IProjectOperations
             // Environment, or one whose Environment supplies something that is not installed,
             // is a Project that cannot run — and none of `04`'s other three states says that.
             // Failed would say a start went wrong, when no start was ever attempted.
-            return OperationResult<ProjectReport>.Success(new ProjectReport
+            return (new ProjectReport
             {
                 ProjectId = projectId,
                 Status = ProjectStatus.Registered,
                 Problems = resolved.Problems,
-            });
+            }, []);
         }
 
         var reports = await _services.StatusAsync(subjects, cancellationToken).ConfigureAwait(false);
@@ -251,14 +266,15 @@ public sealed class ProjectManagerModule : IProjectOperations
         // uses it at Stopped forever.
         var declared = reports.Where(report => report.IsDeclared).ToArray();
 
-        // Running services are not enough: another Project may have started them, and this one's
-        // address then answers with a page that is not its own until it is started too (CR-53).
-        var status = declared.Length > 0 && declared.All(report => report.IsRunning) &&
+        // Running services are not enough. Another Project may have started them, and one nobody
+        // started must not keep them up when that one is stopped (CR-48). Its address may also
+        // still answer with a page that is not its own (CR-53).
+        var status = started && declared.Length > 0 && declared.All(report => report.IsRunning) &&
             await _sites.IsServedAsync(projectId, cancellationToken).ConfigureAwait(false)
             ? ProjectStatus.Running
             : ProjectStatus.Stopped;
 
-        return OperationResult<ProjectReport>.Success(new ProjectReport
+        return (new ProjectReport
         {
             ProjectId = projectId,
 
@@ -266,7 +282,68 @@ public sealed class ProjectManagerModule : IProjectOperations
             // to be stopped, so saying so would describe a state this Project cannot be in.
             Status = declared.Length == 0 ? ProjectStatus.Registered : status,
             Problems = [.. resolved.Problems, .. declared.SelectMany(report => report.Problems)],
-        });
+        }, declared);
+    }
+
+    /// <summary>Every other Project that was started and still runs, with its services (CR-48).</summary>
+    private async Task<IReadOnlyList<(ProjectId Id, IReadOnlyList<ServiceReport> Services)>> OthersRunningAsync(
+        ProjectId projectId,
+        CancellationToken cancellationToken)
+    {
+        var running = new List<(ProjectId, IReadOnlyList<ServiceReport>)>();
+
+        foreach (var other in await _started.StartedAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (other == projectId)
+            {
+                continue;
+            }
+
+            var (report, services) = await ObserveAsync(other, started: true, cancellationToken).ConfigureAwait(false);
+
+            if (report.Status is ProjectStatus.Running)
+            {
+                running.Add((other, services));
+            }
+        }
+
+        return running;
+    }
+
+    /// <summary>
+    /// Forgets the Projects that were started once and are no longer running. After Windows is
+    /// restarted, starting one Project must not bring back all of yesterday's.
+    /// </summary>
+    private async Task ForgetStoppedAsync(ProjectId starting, CancellationToken cancellationToken)
+    {
+        var running = await OthersRunningAsync(starting, cancellationToken).ConfigureAwait(false);
+
+        foreach (var other in await _started.StartedAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (other != starting && running.All(entry => entry.Id != other))
+            {
+                await _started.SetStartedAsync(other, started: false, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Remembers that the user started this Project. One of its services may have failed, and it is
+    /// still this Project's once the user has fixed it.
+    /// </summary>
+    private async Task<OperationResult> RememberStartedAsync(
+        ProjectId projectId,
+        OperationResult result,
+        CancellationToken cancellationToken)
+    {
+        if (result.Status is OperationStatus.Failed or OperationStatus.Cancelled)
+        {
+            return result;
+        }
+
+        var remembered = await _started.SetStartedAsync(projectId, started: true, cancellationToken).ConfigureAwait(false);
+
+        return remembered.IsSuccess ? result : OperationResult.Failure([.. result.Problems, .. remembered.Problems]);
     }
 
     /// <inheritdoc />
@@ -462,9 +539,13 @@ public sealed class ProjectManagerModule : IProjectOperations
             return unmet;
         }
 
+        await ForgetStoppedAsync(projectId, cancellationToken).ConfigureAwait(false);
+
         var result = await ProjectStarter
             .StartAsync(projectId, _resolver, _services, _dependencies, cancellationToken)
             .ConfigureAwait(false);
+
+        result = await RememberStartedAsync(projectId, result, cancellationToken).ConfigureAwait(false);
 
         _log.LogInformation(
             "Project {Project} start: {Outcome}", projectId.Value, result.Status);
@@ -474,17 +555,37 @@ public sealed class ProjectManagerModule : IProjectOperations
 
     /// <inheritdoc />
     /// <remarks>
+    /// <para>
     /// No requirement check. Stopping is how a user recovers from a Project whose Packages are
     /// half-removed, and refusing to stop it because something is missing would leave them with
     /// services running and no way through this application to stop them.
+    /// </para>
+    /// <para>
+    /// What another running Project needs is left running, and reported (CR-48).
+    /// </para>
     /// </remarks>
     public async Task<OperationResult> StopAsync(
         ProjectId projectId,
         CancellationToken cancellationToken = default)
     {
+        var others = await OthersRunningAsync(projectId, cancellationToken).ConfigureAwait(false);
+        var needed = others
+            .SelectMany(other => other.Services)
+            .Select(service => (service.PackageId, service.Version))
+            .ToHashSet();
+
         var result = await ProjectStarter
-            .StopAsync(projectId, _resolver, _services, _dependencies, cancellationToken)
+            .StopAsync(projectId, _resolver, _services, _dependencies, needed, cancellationToken)
             .ConfigureAwait(false);
+
+        if (result.Status is not OperationStatus.Failed)
+        {
+            var forgotten = await _started.SetStartedAsync(projectId, started: false, cancellationToken).ConfigureAwait(false);
+
+            result = !forgotten.IsSuccess ? OperationResult.Failure([.. result.Problems, .. forgotten.Problems])
+                : result.IsSuccess ? await WithKeptAsync(projectId, result, others, cancellationToken).ConfigureAwait(false)
+                : result;
+        }
 
         _log.LogInformation(
             "Project {Project} stop: {Outcome}", projectId.Value, result.Status);
@@ -511,10 +612,52 @@ public sealed class ProjectManagerModule : IProjectOperations
             .RestartAsync(projectId, _resolver, _services, _dependencies, cancellationToken)
             .ConfigureAwait(false);
 
+        result = await RememberStartedAsync(projectId, result, cancellationToken).ConfigureAwait(false);
+
         _log.LogInformation(
             "Project {Project} restart: {Outcome}", projectId.Value, result.Status);
 
         return result;
+    }
+
+    /// <summary>Adds what was left running and for whom, or the stop would look incomplete (CR-48).</summary>
+    private async Task<OperationResult> WithKeptAsync(
+        ProjectId projectId,
+        OperationResult result,
+        IReadOnlyList<(ProjectId Id, IReadOnlyList<ServiceReport> Services)> others,
+        CancellationToken cancellationToken)
+    {
+        if (others.Count == 0 ||
+            (await _resolver.ResolveAsync(projectId, cancellationToken).ConfigureAwait(false)).Value is not { } own)
+        {
+            return result;
+        }
+
+        bool IsOwn(ServiceReport service) => own.Any(subject =>
+            subject.Installation.PackageId == service.PackageId && subject.Installation.Version == service.Version);
+
+        var sharing = others.Where(other => other.Services.Any(IsOwn)).ToArray();
+
+        if (sharing.Length == 0)
+        {
+            return result;
+        }
+
+        var projects = await _store.GetAllAsync(cancellationToken).ConfigureAwait(false);
+        var services = sharing
+            .SelectMany(other => other.Services)
+            .Where(IsOwn)
+            .Select(service => $"{service.PackageId.Value} {service.Version}")
+            .Distinct(StringComparer.Ordinal);
+
+        return OperationResult.SuccessWithProblems(
+        [
+            .. result.Problems,
+            Problem.Warning(
+                ProblemCodes.ProjectServicesKept,
+                component: string.Join(", ", projects.Where(project => sharing.Any(other => other.Id == project.Id)).Select(project => project.Name)),
+                detail: string.Join(", ", services)),
+        ]);
     }
 
     /// <summary>

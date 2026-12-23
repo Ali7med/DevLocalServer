@@ -139,8 +139,9 @@ public sealed class SuppliedServiceControl : ISuppliedServiceControl
 
         // `IsDeclared` first. A Package with no service is not a service that is stopped, and
         // the run state of something that does not exist is not a fact to pass on.
-        return OperationResult<bool>.Success(
-            report.IsDeclared && report.State == ServiceRunState.Running);
+        return report.IsDeclared
+            ? OperationResult<bool>.Success(report.State == ServiceRunState.Running)
+            : OperationResult<bool>.Failure(Problem.Warning(ProblemCodes.ServiceNotDeclared, packageId.Value));
     }
 
     private Task<OperationResult<ServiceSubject>> ResolveAsync(

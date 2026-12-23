@@ -136,6 +136,7 @@ public sealed class ProjectRequirementTests
 
             var module = new ProjectManagerModule(
                 store,
+                store,
                 new JsonProjectConfigurationStore(
                     paths,
                     new JsonFileStore(NullLogger<JsonFileStore>.Instance, new TestClock()),

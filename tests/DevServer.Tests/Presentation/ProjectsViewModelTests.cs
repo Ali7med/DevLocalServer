@@ -629,6 +629,23 @@ public sealed class ProjectsViewModelTests
     }
 
     [Fact]
+    public async Task A_stop_that_left_services_running_says_which_and_for_whom()
+    {
+        var projects = new FakeProjectOperations
+        {
+            StopNotice = Problem.Warning(ProblemCodes.ProjectServicesKept, "blog", "nginx 1.31.6"),
+        }.With(SampleProject());
+        var screen = Screen(projects);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        await screen.StopCommand.ExecuteAsync(screen.Projects[0]);
+
+        Assert.Contains("blog", screen.Projects[0].Notice, StringComparison.Ordinal);
+        Assert.Contains("nginx 1.31.6", screen.Projects[0].Notice, StringComparison.Ordinal);
+        Assert.Empty(screen.Projects[0].Failure);
+    }
+
+    [Fact]
     public async Task Restarting_asks_the_module_for_a_restart_rather_than_a_stop_and_a_start()
     {
         var project = SampleProject();

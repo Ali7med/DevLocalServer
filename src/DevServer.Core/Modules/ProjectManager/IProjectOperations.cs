@@ -388,11 +388,10 @@ public interface IProjectOperations
     /// could corrupt.
     /// </para>
     /// <para>
-    /// <b>It stops the Environment's services, including ones another Project is using.</b>
-    /// CR-24 allows many Projects to share one Environment, so this is a real consequence and
-    /// it is done plainly rather than by quietly skipping things — a Stop that left services
-    /// running with no explanation is worse than one whose effect is visible. Whether it
-    /// <em>should</em> skip them is <b>CR-48</b>, raised rather than answered here.
+    /// <b>What another running Project needs is left running</b> (CR-48). It is reported as
+    /// <see cref="ProblemCodes.ProjectServicesKept"/>, because a Stop that left services running
+    /// with no explanation would look as if it had not worked. Only a Project the user started
+    /// counts as running.
     /// </para>
     /// </remarks>
     Task<OperationResult> StopAsync(

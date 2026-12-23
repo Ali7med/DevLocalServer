@@ -4378,3 +4378,21 @@ are fixed. One turn over the list moved the page 0 before and 48 after.
 **The Projects page is new too** (CR-61). On the way: the Remove link beside a configuration value
 had never worked, because it looked for its command on the project; and "also delete the files",
 ticked for one project, stayed ticked for the next one chosen.
+
+---
+
+# 2026-12-23 — one project stops, the others go on
+
+**Decision:** CR-48 · **Suite:** 1907/1907, 0 warnings
+
+**Stopping a project no longer takes down the ones that share its services.** It says which services
+stay and for which project, and the last project stops everything. Checked with real servers, now part
+of the end-to-end run (73 checks): three projects on nginx, Apache and two PHP versions were stopped
+one after another, and the one still running answered each time.
+
+**A project is running only when it was started.** Starting one used to make every project of the same
+environment read as running.
+
+**The Environments page is new** (CR-61): a row for each, with Start and Stop, what is running inside
+it and which projects use it. **Found on the way:** an environment that also supplies Composer could
+never read as running, because a package without a service counted as a stopped one.

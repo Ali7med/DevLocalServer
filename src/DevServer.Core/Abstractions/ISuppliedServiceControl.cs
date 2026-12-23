@@ -82,8 +82,8 @@ public interface ISuppliedServiceControl
     /// <b>What it is for.</b> <c>EnvironmentStatusRequest.ServiceStates</c> is specified as
     /// something the caller observes and hands in, precisely so that reporting an Environment's
     /// status needs no edge; this is what a caller observes it with. A Package that declares no
-    /// service answers <c>false</c>, which reads as "not running" — correct for a status, since
-    /// nothing about that Environment is running on its account.
+    /// service is a failure and not <c>false</c>: an Environment that also supplies a command line
+    /// tool would otherwise never read as running.
     /// </para>
     /// </remarks>
     Task<OperationResult<bool>> IsRunningAsync(

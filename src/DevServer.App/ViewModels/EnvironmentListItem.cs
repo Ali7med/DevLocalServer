@@ -1,33 +1,36 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevServer.App.Presentation;
+using DevServer.App.Resources;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager;
+using DevServer.Core.Modules.ServiceManager;
 
 namespace DevServer.App.ViewModels;
 
 /// <summary>One defined Environment, as a row on the Environments screen.</summary>
 /// <remarks>
 /// A presentation type rather than <see cref="DevelopmentEnvironment"/> bound directly
-/// (`14` §7.2 rule 6): every word here is already resolved, and the report's
-/// <see cref="EnvironmentStatus"/> is applied onto the row rather than replacing it, so a
-/// refresh does not move the selection out from under the user.
+/// (`14` §7.2 rule 6): every word here is already resolved, and a report is applied onto the row
+/// rather than replacing it, so a refresh does not move the selection out from under the user.
 /// </remarks>
 public sealed partial class EnvironmentListItem : ObservableObject
 {
-    public EnvironmentListItem(DevelopmentEnvironment environment)
+    public EnvironmentListItem(DevelopmentEnvironment environment, IReadOnlyDictionary<PackageId, string> names)
     {
         ArgumentNullException.ThrowIfNull(environment);
+        ArgumentNullException.ThrowIfNull(names);
 
         Id = environment.Id;
         Name = environment.Name;
         CreatedAt = environment.CreatedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
-
-        SuppliesSummary = environment.Supplies.Count == 0
-            ? string.Empty
-            : string.Join(", ", environment.Supplies.Select(s => $"{s.PackageId.Value} {s.Version}"));
-
-        Supplies = [.. environment.Supplies.Select(s => $"{s.PackageId.Value} {s.Version}")];
+        Packages =
+        [
+            .. environment.Supplies.Select(supply => new EnvironmentPackageItem(
+                supply.PackageId,
+                $"{names.GetValueOrDefault(supply.PackageId, supply.PackageId.Value)} {supply.Version}")),
+        ];
+        SuppliesSummary = string.Join(", ", Packages.Select(package => package.Display));
     }
 
     public EnvironmentId Id { get; }
@@ -36,14 +39,26 @@ public sealed partial class EnvironmentListItem : ObservableObject
 
     public string CreatedAt { get; }
 
-    /// <summary>What it supplies, one line per Package. Machine-readable, left unmirrored.</summary>
-    public IReadOnlyList<string> Supplies { get; }
+    /// <summary>What it supplies, one line per Package, each with what its service is doing.</summary>
+    public IReadOnlyList<EnvironmentPackageItem> Packages { get; }
 
-    /// <summary>The same list, joined — for the row in the list, where one line fits.</summary>
+    /// <summary>The same list on one line. Machine-readable, left unmirrored.</summary>
     public string SuppliesSummary { get; }
 
+    /// <summary>What it is doing, or what is being done to it right now.</summary>
     [ObservableProperty]
     private string status = string.Empty;
+
+    [ObservableProperty]
+    private ServiceIndicator indicator;
+
+    /// <summary>Why the last thing asked of it was not done.</summary>
+    [ObservableProperty]
+    private string failure = string.Empty;
+
+    /// <summary>The Projects that run on it, which stop with it.</summary>
+    [ObservableProperty]
+    private string usedBy = string.Empty;
 
     [ObservableProperty]
     private bool isReady;
@@ -51,14 +66,17 @@ public sealed partial class EnvironmentListItem : ObservableObject
     [ObservableProperty]
     private bool isIncomplete;
 
-    [ObservableProperty]
-    private bool isInvalid;
-
-    /// <summary>At least one supplied service was observed running (T-309).</summary>
+    /// <summary>Every supplied service was observed running (T-309).</summary>
     [ObservableProperty]
     private bool isRunning;
 
-    /// <summary>Every supplied service was observed, and none of them was running.</summary>
+    /// <summary>
+    /// Some of it is running. Stop is offered then, and Start as well until all of it is.
+    /// </summary>
+    [ObservableProperty]
+    private bool hasRunning;
+
+    /// <summary>Supplied services were observed, and not every one of them was running.</summary>
     /// <remarks>
     /// Not <c>!IsRunning</c>. An Environment that is Ready and one that is Stopped differ by
     /// whether anything was observed at all, and only the second is a statement about services
@@ -71,22 +89,83 @@ public sealed partial class EnvironmentListItem : ObservableObject
     [ObservableProperty]
     private IReadOnlyList<string> unmet = [];
 
-    /// <summary>Whether validation has been asked for and answered at least once.</summary>
-    [ObservableProperty]
-    private bool hasBeenValidated;
-
-    /// <summary>Applies a validation or status report. Never replaces the row.</summary>
-    public void Apply(EnvironmentReport report)
+    /// <summary>Applies what was found out. Never replaces the row.</summary>
+    public void Apply(EnvironmentReport report, IReadOnlyList<ServiceState> states)
     {
         ArgumentNullException.ThrowIfNull(report);
+        ArgumentNullException.ThrowIfNull(states);
 
-        Status = EnvironmentText.Status(report.Status);
+        var running = states.Count(state => state.IsRunning);
+
         IsReady = report.Status is EnvironmentStatus.Ready or EnvironmentStatus.Running;
         IsIncomplete = report.Status == EnvironmentStatus.Incomplete;
-        IsInvalid = report.Status == EnvironmentStatus.Invalid;
         IsRunning = report.Status == EnvironmentStatus.Running;
         IsStopped = report.Status == EnvironmentStatus.Stopped;
+        HasRunning = IsRunning || running > 0;
         Unmet = [.. report.Unmet.Select(UnmetText.Describe)];
-        HasBeenValidated = true;
+
+        (Status, Indicator) = report.Status switch
+        {
+            EnvironmentStatus.Running => (ServiceText.State(ServiceRunState.Running), ServiceIndicator.Running),
+            EnvironmentStatus.Stopped when running > 0 => (
+                Strings.Format(nameof(Strings.Services_Summary), running, states.Count), ServiceIndicator.Impaired),
+            EnvironmentStatus.Stopped => (ServiceText.State(ServiceRunState.Stopped), ServiceIndicator.Stopped),
+            EnvironmentStatus.Incomplete => (EnvironmentText.Status(report.Status), ServiceIndicator.NotRegistered),
+            EnvironmentStatus.Invalid => (EnvironmentText.Status(report.Status), ServiceIndicator.Terminated),
+            _ => (EnvironmentText.Status(report.Status), ServiceIndicator.Unestablished),
+        };
+
+        foreach (var package in Packages)
+        {
+            package.Apply(states.FirstOrDefault(state => state.PackageId == package.PackageId));
+        }
+    }
+
+    public void ApplyUsers(IReadOnlyList<string> projects) => UsedBy = projects.Count == 0
+        ? Strings.Environments_Unused
+        : Strings.Format(nameof(Strings.Environments_UsedBy), string.Join(", ", projects));
+
+    /// <summary>
+    /// Says on the row what is being done until the result is disposed. The state it ends in is read
+    /// again and never assumed.
+    /// </summary>
+    internal IDisposable Showing(string activity)
+    {
+        var before = (Status, Indicator);
+        (Status, Indicator) = (activity, ServiceIndicator.Settling);
+        return new Activity(() => (Status, Indicator) = before);
+    }
+
+    private sealed class Activity(Action end) : IDisposable
+    {
+        public void Dispose() => end();
+    }
+}
+
+/// <summary>One Package an Environment supplies, and what its service is doing.</summary>
+public sealed partial class EnvironmentPackageItem(PackageId packageId, string display) : ObservableObject
+{
+    public PackageId PackageId { get; } = packageId;
+
+    public string Display { get; } = display;
+
+    /// <summary>Empty for a Package without a service, such as a command line tool.</summary>
+    [ObservableProperty]
+    private string state = string.Empty;
+
+    [ObservableProperty]
+    private ServiceIndicator indicator;
+
+    [ObservableProperty]
+    private bool hasService;
+
+    internal void Apply(ServiceState? observed)
+    {
+        HasService = observed is not null;
+        State = observed is null ? string.Empty
+            : ServiceText.State(observed.IsRunning ? ServiceRunState.Running : ServiceRunState.Stopped);
+        Indicator = observed is null ? ServiceIndicator.Unestablished
+            : observed.IsRunning ? ServiceIndicator.Running
+            : ServiceIndicator.Stopped;
     }
 }

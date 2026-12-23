@@ -103,6 +103,26 @@ public sealed class ProjectStoreTests
         }
     }
 
+    [Fact]
+    public async Task What_the_user_started_is_remembered_after_a_restart_and_goes_with_the_project()
+    {
+        using var fixture = await Fixture.OpenAsync();
+        await fixture.Store.AddAsync(Define("project-1"));
+        await fixture.Store.AddAsync(Define("project-2"));
+        var started = (IStartedProjects)fixture.Store;
+        Assert.Empty(await started.StartedAsync());
+
+        Assert.True((await started.SetStartedAsync(Id("project-1"), started: true)).IsSuccess);
+        Assert.True((await started.SetStartedAsync(Id("project-2"), started: true)).IsSuccess);
+        Assert.True((await started.SetStartedAsync(Id("project-2"), started: false)).IsSuccess);
+
+        var reopened = await fixture.ReopenAsync();
+        Assert.Equal([Id("project-1")], await ((IStartedProjects)reopened).StartedAsync());
+
+        await reopened.RemoveAsync(Id("project-1"));
+        Assert.Empty(await ((IStartedProjects)reopened).StartedAsync());
+    }
+
     private static Project Define(
         string projectId,
         string name = "shop",
@@ -259,12 +279,13 @@ public sealed class ProjectStoreTests
         // derived, never stored: a stored one is correct until the moment something stops,
         // and is thereafter a row asserting Running about a Project that is not — wrong in a
         // way nothing corrects and nobody sees, because the record looks exactly as it did
-        // when it was true.
+        // when it was true. StartRequested is what the user asked for (CR-48): a Project is only
+        // Running when the machine says so as well, which ProjectTests asserts.
         Assert.Equal(
             new[]
             {
                 "ProjectId", "Name", "Location", "ProjectType", "Origin", "RegisteredAt",
-                "EnvironmentId",
+                "EnvironmentId", "StartRequested",
             },
             columns);
 

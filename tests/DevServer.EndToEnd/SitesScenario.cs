@@ -128,6 +128,8 @@ internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Repo
         await CheckAsync("the Arabic project answers on the older PHP, same nginx", addresses[arabicId], "arabic", olderVersion, cancellationToken);
         await CheckAsync("My Blog answers through Apache", addresses[blogId], "blog", olderVersion, cancellationToken);
 
+        await CheckSharedServicesAsync(shopId, arabicId, blogId, addresses, (nginx, apache, newer, older), cancellationToken);
+
         await CheckAsync("page address, nginx", new Uri(addresses[shopId], "products/5?color=red"), "shop", newerVersion, cancellationToken, "/products/5?color=red");
         await CheckAsync("page address, Apache with .htaccess", new Uri(addresses[blogId], "2026/hello/?a=1"), "blog", olderVersion, cancellationToken, "/2026/hello/?a=1");
 
@@ -173,6 +175,45 @@ internal sealed class SitesScenario(RunPaths paths, ProcessGroup processes, Repo
             var stopped = await _control.StopAsync(subject, cancellationToken);
             _report.Check($"stop: {subject.Installation.PackageId.Value} {subject.Installation.Version}", !stopped.IsRunning, $"{stopped.State} {Describe(stopped.Problems)}");
         }
+    }
+
+    /// <summary>Stopping one Project leaves what the others need, and the last one leaves nothing (CR-48).</summary>
+    private async Task CheckSharedServicesAsync(
+        ProjectId shop,
+        ProjectId arabic,
+        ProjectId blog,
+        IReadOnlyDictionary<ProjectId, Uri> addresses,
+        (ServiceSubject Nginx, ServiceSubject Apache, ServiceSubject Newer, ServiceSubject Older) services,
+        CancellationToken cancellationToken)
+    {
+        async Task StopAsync(string name, ProjectId id, bool nginx, bool apache, bool newer, bool older)
+        {
+            var result = await Projects.StopAsync(id, cancellationToken);
+            var running = new List<bool>();
+
+            foreach (var subject in new[] { services.Nginx, services.Apache, services.Newer, services.Older })
+            {
+                running.Add((await _control.StatusAsync(subject, cancellationToken)).IsRunning);
+            }
+
+            var kept = result.Problems.FirstOrDefault(problem => problem.Code == ProblemCodes.ProjectServicesKept);
+            _report.Check(
+                name,
+                result.IsSuccess && running.SequenceEqual([nginx, apache, newer, older]) && kept is not null == (nginx || apache || newer || older),
+                $"nginx, Apache, newer PHP, older PHP: {string.Join(", ", running)}. Kept for {kept?.Component}: {kept?.Detail}");
+        }
+
+        await StopAsync("stopping My Blog stops Apache and keeps the PHP it shared", blog, nginx: true, apache: false, newer: true, older: true);
+        await CheckAsync("the Arabic project still answers", addresses[arabic], "arabic", services.Older.Installation.Version, cancellationToken);
+
+        await StopAsync("stopping Shop stops its PHP and keeps nginx", shop, nginx: true, apache: false, newer: false, older: true);
+        await CheckAsync("the Arabic project answers after Shop stopped", addresses[arabic], "arabic", services.Older.Installation.Version, cancellationToken);
+
+        await StopAsync("stopping the last project stops everything", arabic, nginx: false, apache: false, newer: false, older: false);
+
+        await StartAsync("Shop again", shop, cancellationToken);
+        await StartAsync("the Arabic project again", arabic, cancellationToken);
+        await StartAsync("My Blog again", blog, cancellationToken);
     }
 
     /// <summary>What typing <c>php</c> and <c>composer</c> finds in a Project's folder.</summary>

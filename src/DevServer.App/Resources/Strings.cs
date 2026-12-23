@@ -468,9 +468,12 @@ public static class Strings
     public static string Environments_Create => Get(nameof(Environments_Create));
     public static string Environments_CreateFailed => Get(nameof(Environments_CreateFailed));
     public static string Environments_Empty => Get(nameof(Environments_Empty));
-    public static string Environments_List_Heading => Get(nameof(Environments_List_Heading));
     public static string Environments_Field_CreatedAt => Get(nameof(Environments_Field_CreatedAt));
-    public static string Environments_Field_Status => Get(nameof(Environments_Field_Status));
+    public static string Environments_Field_Package => Get(nameof(Environments_Field_Package));
+    public static string Environments_Field_Version => Get(nameof(Environments_Field_Version));
+    public static string Environments_NoSupplies => Get(nameof(Environments_NoSupplies));
+    public static string Environments_UsedBy => Get(nameof(Environments_UsedBy));
+    public static string Environments_Unused => Get(nameof(Environments_Unused));
 
     // Activation (T-309; `05`; CR-46).
     public static string Environments_Activate => Get(nameof(Environments_Activate));

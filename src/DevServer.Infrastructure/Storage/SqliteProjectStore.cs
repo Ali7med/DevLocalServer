@@ -31,7 +31,8 @@ namespace DevServer.Infrastructure.Storage;
 /// <b>No status is stored</b>, for the reason `14` §21 gives about the identical sentence in
 /// `05`: a stored status is correct until something stops, and is thereafter a row asserting
 /// <c>Running</c> about a Project that is not. Status is reported by the module, computed
-/// each time it is asked for.
+/// each time it is asked for. What <see cref="IStartedProjects"/> keeps here is what the user asked
+/// for, which no reading of the machine can say.
 /// </para>
 /// <para>
 /// <b>This type cannot touch the user's files.</b> It holds a connection and nothing else —
@@ -60,7 +61,7 @@ namespace DevServer.Infrastructure.Storage;
 /// blocked.
 /// </para>
 /// </remarks>
-internal sealed class SqliteProjectStore : IProjectStore
+internal sealed class SqliteProjectStore : IProjectStore, IStartedProjects
 {
     /// <summary>Names this store in a <see cref="Problem"/>; never a file path.</summary>
     /// <remarks>
@@ -164,6 +165,78 @@ internal sealed class SqliteProjectStore : IProjectStore
         EnvironmentId? environmentId,
         CancellationToken cancellationToken = default) =>
         Task.Run(() => SetAssignedEnvironment(projectId, environmentId), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IReadOnlySet<ProjectId>> StartedAsync(CancellationToken cancellationToken = default) =>
+        Task.Run(Started, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<OperationResult> SetStartedAsync(
+        ProjectId projectId,
+        bool started,
+        CancellationToken cancellationToken = default) =>
+        Task.Run(() => SetStarted(projectId, started), cancellationToken);
+
+    private IReadOnlySet<ProjectId> Started()
+    {
+        var started = new HashSet<ProjectId>();
+
+        if (!_store.IsInitialized)
+        {
+            return started;
+        }
+
+        try
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT ProjectId FROM RegisteredProject WHERE StartRequested = 1;";
+            using var reader = command.ExecuteReader();
+
+            while (reader.Read())
+            {
+                if (ProjectId.TryCreate(reader.GetString(0), out var projectId))
+                {
+                    started.Add(projectId.Value);
+                }
+            }
+        }
+        catch (SqliteException ex)
+        {
+            _log.LogError(ex, "Which projects were started could not be read");
+        }
+
+        return started;
+    }
+
+    private OperationResult SetStarted(ProjectId projectId, bool started)
+    {
+        if (!_store.IsInitialized)
+        {
+            return OperationResult.Failure(Unavailable(ProblemCodes.ProjectWriteFailed));
+        }
+
+        try
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE RegisteredProject SET StartRequested = $Started WHERE ProjectId = $ProjectId;";
+            command.Parameters.AddWithValue("$ProjectId", projectId.Value);
+            command.Parameters.AddWithValue("$Started", started ? 1 : 0);
+            command.ExecuteNonQuery();
+
+            return OperationResult.Success();
+        }
+        catch (SqliteException ex)
+        {
+            _log.LogError(ex, "Whether project {ProjectId} was started could not be written", projectId.Value);
+
+            return OperationResult.Failure(Problem.Error(
+                ProblemCodes.ProjectWriteFailed,
+                component: Component,
+                detail: ex.Message));
+        }
+    }
 
     /// <summary>The Packages a Project requires, in the order they were set.</summary>
     /// <remarks>

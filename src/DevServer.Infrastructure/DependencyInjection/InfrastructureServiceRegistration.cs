@@ -65,7 +65,9 @@ public static class InfrastructureServiceRegistration
         // the same reason as the Environment above: what is stored is the registration, and
         // the status is derived — a stored one stays "Running" for a Project whose
         // components have since stopped.
-        services.TryAddSingleton<IProjectStore, SqliteProjectStore>();
+        services.TryAddSingleton<SqliteProjectStore>();
+        services.TryAddSingleton<IProjectStore>(provider => provider.GetRequiredService<SqliteProjectStore>());
+        services.TryAddSingleton<IStartedProjects>(provider => provider.GetRequiredService<SqliteProjectStore>());
 
         // Project Configuration: JSON, one file per Project, under the application's own
         // configuration directory (CR-5 fixes the format, `04` fixes the location). Never

@@ -6,10 +6,10 @@
              xmlns:vm="clr-namespace:DevServer.App.ViewModels">
 
     <!--
-        T-304: define an Environment, name the Packages and versions it supplies, and see
-        whether what it supplies is actually installed. Nothing here starts a service —
-        that stays refused everywhere in this build (T-309) — and nothing edits an
-        Environment once created, because IEnvironmentOperations has no member that does.
+        T-304/T-309: the Environments there are, each on one row with its own buttons, as on the
+        Services and Projects pages (CR-61). What it is made of opens inside the row, and the form
+        that makes a new one is closed until it is asked for. Nothing edits or removes an Environment
+        here, because IEnvironmentOperations has no member that does.
     -->
 
     <UserControl.Resources>
@@ -23,52 +23,158 @@
             </Style.Triggers>
         </Style>
 
-        <!--
-            Ready, incomplete or invalid — in the colour of what it means, over a word that
-            already says it (`11`).
-        -->
-        <Style x:Key="EnvironmentStatusText" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
-            <Setter Property="Margin" Value="{StaticResource Space.TightGap}"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding IsReady}" Value="True">
-                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding IsIncomplete}" Value="True">
-                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding IsInvalid}" Value="True">
-                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-
-        <DataTemplate x:Key="EnvironmentRow" DataType="{x:Type vm:EnvironmentListItem}">
-            <StackPanel>
-                <TextBlock Text="{Binding Name}" Style="{StaticResource BodyText}"/>
-                <TextBlock Text="{Binding SuppliesSummary}" Style="{StaticResource PathText}"/>
-                <TextBlock Text="{Binding Status}" Style="{StaticResource EnvironmentStatusText}"/>
-            </StackPanel>
-        </DataTemplate>
-
         <DataTemplate x:Key="AvailablePackageRow" DataType="{x:Type vm:AvailablePackageOption}">
             <TextBlock Text="{Binding Name}" Style="{StaticResource BodyText}"/>
         </DataTemplate>
 
         <DataTemplate x:Key="PendingSupplyRow" DataType="{x:Type vm:PendingSupplyItem}">
+            <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.TightGap}">
+                <TextBlock Text="{Binding Display}" Style="{StaticResource PathText}"
+                           VerticalAlignment="Center"/>
+                <Button Content="{x:Static res:Strings.Environments_RemoveSupply}"
+                        Style="{StaticResource LinkButton}"
+                        Margin="{StaticResource Space.InlineGapWide}"
+                        Command="{Binding DataContext.RemoveSupplyCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                        CommandParameter="{Binding}"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- One Package of an Environment. The light is only there when it has something to run. -->
+        <DataTemplate x:Key="PackageLine" DataType="{x:Type vm:EnvironmentPackageItem}">
+            <WrapPanel Margin="{StaticResource Space.TightGap}">
+                <TextBlock Text="{Binding Display}" Style="{StaticResource PathText}" VerticalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.InlineGapWide}">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasService}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <Border Style="{StaticResource ServiceDot}" Margin="{StaticResource Space.InlineGapEnd}"/>
+                    <TextBlock Text="{Binding State}" Style="{StaticResource ServiceStateText}"/>
+                </StackPanel>
+            </WrapPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="EnvironmentDetails" DataType="{x:Type vm:EnvironmentListItem}">
+            <StackPanel>
+                <TextBlock Text="{x:Static res:Strings.Environments_Field_Supplies}"
+                           Style="{StaticResource FieldLabel}"/>
+                <ItemsControl ItemsSource="{Binding Packages}"
+                              ItemTemplate="{StaticResource PackageLine}"
+                              Focusable="False"/>
+
+                <TextBlock Text="{Binding UsedBy}"
+                           Style="{StaticResource BodyText}"
+                           TextWrapping="Wrap"
+                           Margin="{StaticResource Space.ItemGap}"/>
+
+                <WrapPanel Margin="{StaticResource Space.StackGap}">
+                    <TextBlock Text="{x:Static res:Strings.Environments_Field_CreatedAt}"
+                               Style="{StaticResource CaptionText}"
+                               Margin="{StaticResource Space.InlineGapEnd}"/>
+                    <TextBlock Text="{Binding CreatedAt, Mode=OneTime}" Style="{StaticResource CaptionText}"/>
+                </WrapPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="NoDetails"/>
+
+        <!-- One Environment: what it is made of, what it is doing and what can be done next. -->
+        <DataTemplate x:Key="EnvironmentRow" DataType="{x:Type vm:EnvironmentListItem}">
             <Grid>
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{Binding Display}" Style="{StaticResource PathText}"
-                           VerticalAlignment="Center"/>
-                <Button Grid.Column="1"
-                        Content="{x:Static res:Strings.Environments_RemoveSupply}"
-                        Style="{StaticResource LinkButton}"
-                        Margin="{StaticResource Space.InlineGapWide}"
-                        Command="{Binding DataContext.RemoveSupplyCommand,
-                                  RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                        CommandParameter="{Binding}"/>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Path Grid.Column="0"
+                      Width="{StaticResource Size.IconNav}"
+                      Height="{StaticResource Size.IconNav}"
+                      Stretch="Uniform"
+                      Data="{StaticResource Icon.Categories}"
+                      Fill="{DynamicResource AccentBrush}"
+                      VerticalAlignment="Center"
+                      Margin="{StaticResource Space.InlineGapWideEnd}"/>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name, Mode=OneTime}"
+                               Style="{StaticResource BodyText}"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap"/>
+                    <WrapPanel Margin="{StaticResource Space.TightGap}">
+                        <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.InlineGapWideEnd}">
+                            <Border Style="{StaticResource ServiceDot}" Margin="{StaticResource Space.InlineGapEnd}"/>
+                            <TextBlock Text="{Binding Status}" Style="{StaticResource ServiceStateText}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding SuppliesSummary, Mode=OneTime}" Style="{StaticResource PathText}" TextWrapping="Wrap"/>
+                    </WrapPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="{x:Static res:Strings.Environments_Activate}"
+                            pres:Glyph.Data="{StaticResource Icon.Play}"
+                            Command="{Binding DataContext.ActivateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Style="{StaticResource StartServiceButton}"/>
+                    <!-- Also while only a part of it runs: that part has to be stoppable. -->
+                    <Button Content="{x:Static res:Strings.Environments_Deactivate}"
+                            pres:Glyph.Data="{StaticResource Icon.Stop}"
+                            Command="{Binding DataContext.DeactivateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource StopServiceButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasRunning}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Command="{Binding DataContext.ToggleDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Style="{StaticResource DetailsButton}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2">
+                    <TextBlock Text="{Binding Failure}" Style="{StaticResource ServiceFailure}"/>
+
+                    <!-- What is missing is why it cannot run, so it is said without opening the row. -->
+                    <ItemsControl ItemsSource="{Binding Unmet}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}"
+                                           Style="{StaticResource CaptionText}"
+                                           Foreground="{DynamicResource WarningBrush}"
+                                           TextWrapping="Wrap"
+                                           Margin="{StaticResource Space.TightGap}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <ContentControl Content="{Binding}" Focusable="False">
+                        <ContentControl.Style>
+                            <Style TargetType="ContentControl">
+                                <Setter Property="ContentTemplate" Value="{StaticResource NoDetails}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                        <Setter Property="ContentTemplate" Value="{StaticResource EnvironmentDetails}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ContentControl.Style>
+                    </ContentControl>
+                </StackPanel>
             </Grid>
         </DataTemplate>
 
@@ -80,18 +186,18 @@
             <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
             <TextBlock Text="{Binding Description}" Style="{StaticResource PageDescription}"/>
 
-            <StackPanel Style="{StaticResource ActionRow}">
-                <Button Content="{x:Static res:Strings.Environments_Refresh}" pres:Glyph.Data="{StaticResource Icon.Refresh}"
-                        Command="{Binding LoadCommand}"
-                        Style="{StaticResource SubtleButton}"/>
-            </StackPanel>
-
-            <TextBlock Text="{Binding StatusMessage}"
-                       Style="{StaticResource StatusLine}"
-                       Foreground="{DynamicResource WarningBrush}"/>
-
-            <!-- Create a new Environment -->
-            <Border Style="{StaticResource SectionCard}">
+            <!-- Make an Environment -->
+            <Border>
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource SectionCard}">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsAdding}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <StackPanel>
                     <TextBlock Text="{x:Static res:Strings.Environments_Create_Heading}"
                                Style="{StaticResource CardHeading}"/>
@@ -101,121 +207,122 @@
                     <TextBlock Text="{x:Static res:Strings.Environments_Field_Name}"
                                Style="{StaticResource ControlLabel}"/>
                     <TextBox Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="{x:Static res:Strings.Environments_Field_Name}"
                              Style="{StaticResource FormTextInput}"/>
 
-                    <TextBlock Text="{x:Static res:Strings.Environments_Field_Supplies}"
-                               Style="{StaticResource ControlLabel}"/>
-
-                    <!--
-                        A Package on the left, its versions on the right. Two lists rather
-                        than a drop-down of every pairing: the set of versions depends on
-                        the Package chosen, and a single flat list of "PHP 8.3.14, PHP
-                        8.2.26, MariaDB 11.4.4, …" is the same information with the
-                        structure taken out of it.
-                    -->
-                    <Grid>
+                    <!-- The versions depend on the Package, so there are two lists and not one. -->
+                    <Grid HorizontalAlignment="Left">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="{StaticResource Size.GutterColumn}"/>
-                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <ListBox Grid.Column="0"
-                                 ItemsSource="{Binding AvailablePackages}"
-                                 SelectedItem="{Binding SelectedSupplyPackage, Mode=TwoWay}"
-                                 ItemTemplate="{StaticResource AvailablePackageRow}"
-                                 Style="{StaticResource SelectionList}"
-                                 pres:PanelScrolling.KeepsWheel="True"
-                                 MaxHeight="{StaticResource Size.ListPeek}"/>
-
-                        <ListBox Grid.Column="2"
-                                 ItemsSource="{Binding SelectedSupplyPackage.Versions}"
-                                 SelectedItem="{Binding SelectedSupplyVersion, Mode=TwoWay}"
-                                 Style="{StaticResource SelectionList}"
-                                 pres:PanelScrolling.KeepsWheel="True"
-                                 MaxHeight="{StaticResource Size.ListPeek}"/>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="{x:Static res:Strings.Environments_Field_Package}"
+                                       Style="{StaticResource ControlLabel}"/>
+                            <ComboBox ItemsSource="{Binding AvailablePackages}"
+                                      SelectedItem="{Binding SelectedSupplyPackage, Mode=TwoWay}"
+                                      ItemTemplate="{StaticResource AvailablePackageRow}"
+                                      Style="{StaticResource FluentComboBox}"
+                                      Width="{StaticResource Size.FormFieldNarrow}"
+                                      AutomationProperties.Name="{x:Static res:Strings.Environments_Field_Package}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="{StaticResource Space.InlineGap}">
+                            <TextBlock Text="{x:Static res:Strings.Environments_Field_Version}"
+                                       Style="{StaticResource ControlLabel}"/>
+                            <ComboBox ItemsSource="{Binding SelectedSupplyPackage.Versions}"
+                                      SelectedItem="{Binding SelectedSupplyVersion, Mode=TwoWay}"
+                                      Style="{StaticResource FluentComboBox}"
+                                      Width="{StaticResource Size.FormFieldNarrow}"
+                                      AutomationProperties.Name="{x:Static res:Strings.Environments_Field_Version}"/>
+                        </StackPanel>
+                        <Button Grid.Column="2"
+                                Content="{x:Static res:Strings.Environments_AddSupply}"
+                                pres:Glyph.Data="{StaticResource Icon.Add}"
+                                Command="{Binding AddSupplyCommand}"
+                                Style="{StaticResource SecondaryButton}"
+                                VerticalAlignment="Bottom"
+                                Margin="{StaticResource Space.InlineGap}"/>
                     </Grid>
 
-                    <!-- Directly under the two lists it acts on, at the tighter gap: it
-                         belongs to the pair above it, not to the run of controls below. -->
-                    <Button Content="{x:Static res:Strings.Environments_AddSupply}"
-                            pres:Glyph.Data="{StaticResource Icon.Add}"
-                            Command="{Binding AddSupplyCommand}"
-                            Style="{StaticResource SecondaryButton}"
-                            HorizontalAlignment="Left"
-                            Margin="{StaticResource Space.ItemGap}"/>
-
-                    <!-- What has been chosen so far. Separated from the picker above by the
-                         group gap, because it is the result of using it rather than part
-                         of it. -->
+                    <TextBlock Text="{x:Static res:Strings.Environments_NoSupplies}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                                <Setter Property="Margin" Value="{StaticResource Space.StackGap}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasSupplies}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                     <ItemsControl ItemsSource="{Binding PendingSupplies}"
                                   ItemTemplate="{StaticResource PendingSupplyRow}"
-                                  Margin="{StaticResource Space.GroupGap}"/>
+                                  Focusable="False"/>
 
-                    <Button Content="{x:Static res:Strings.Environments_Create}" pres:Glyph.Data="{StaticResource Icon.Add}"
-                            Command="{Binding CreateCommand}"
-                            Style="{StaticResource PrimaryButton}"
-                            HorizontalAlignment="Left"
-                            Margin="{StaticResource Space.GroupGap}"/>
+                    <StackPanel Style="{StaticResource ActionRow}">
+                        <Button Content="{x:Static res:Strings.Environments_Create}"
+                                pres:Glyph.Data="{StaticResource Icon.Add}"
+                                Command="{Binding CreateCommand}"
+                                Style="{StaticResource PrimaryButton}"/>
+                        <Button Content="{x:Static res:Strings.Common_Cancel}"
+                                Command="{Binding CancelAddingCommand}"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="{StaticResource Space.InlineGap}"/>
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
-            <TextBlock Text="{x:Static res:Strings.Environments_Empty}"
-                       Style="{StaticResource WhenEmpty}"/>
+            <!-- What is about no Environment on the list. Everything else is said on its row. -->
+            <TextBlock Text="{Binding PageStatus}"
+                       Style="{StaticResource StatusLine}"
+                       Foreground="{DynamicResource WarningBrush}"/>
 
             <Border Style="{StaticResource SectionCard}">
                 <StackPanel>
-                    <TextBlock Text="{x:Static res:Strings.Environments_List_Heading}"
-                               Style="{StaticResource CardHeading}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding Summary}"
+                                   Style="{StaticResource CardHeading}"
+                                   VerticalAlignment="Center"/>
+                        <Button Grid.Column="1"
+                                Content="{x:Static res:Strings.Environments_Refresh}"
+                                pres:Glyph.Data="{StaticResource Icon.Refresh}"
+                                Command="{Binding LoadCommand}"
+                                Style="{StaticResource SubtleButton}"/>
+                        <Button Grid.Column="2"
+                                Content="{x:Static res:Strings.Environments_Create_Heading}"
+                                pres:Glyph.Data="{StaticResource Icon.Add}"
+                                Command="{Binding ShowAddingCommand}"
+                                Margin="{StaticResource Space.InlineGap}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsAdding}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </Grid>
+
+                    <TextBlock Text="{x:Static res:Strings.Environments_Empty}"
+                               Style="{StaticResource WhenEmpty}"/>
 
                     <ListBox ItemsSource="{Binding Environments}"
                              SelectedItem="{Binding Selected, Mode=TwoWay}"
                              ItemTemplate="{StaticResource EnvironmentRow}"
                              Style="{StaticResource SelectionList}"
-                             Margin="{StaticResource Space.BlockGap}"/>
-                </StackPanel>
-            </Border>
-
-            <!-- Whichever Environment is chosen, in full. -->
-            <Border Style="{StaticResource SectionCard}" DataContext="{Binding Selected}">
-                <StackPanel>
-                    <TextBlock Text="{x:Static res:Strings.Environments_Field_CreatedAt}"
-                               Style="{StaticResource FieldLabel}"
-                               Margin="{StaticResource Space.RowGapTight}"/>
-                    <TextBlock Text="{Binding CreatedAt}" Style="{StaticResource FieldValue}"/>
-
-                    <TextBlock Text="{x:Static res:Strings.Environments_Field_Status}"
-                               Style="{StaticResource FieldLabel}"/>
-                    <TextBlock Text="{Binding Status}" Style="{StaticResource EnvironmentStatusText}"/>
-
-                    <ItemsControl ItemsSource="{Binding Unmet}"
-                                  Margin="{StaticResource Space.BlockGap}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding}"
-                                           Style="{StaticResource BodyText}"
-                                           Foreground="{DynamicResource WarningBrush}"
-                                           TextWrapping="Wrap"
-                                           Margin="{StaticResource Space.RowGapTight}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-
-                    <!-- Activation (T-309; CR-46). Both stay enabled while an Environment is
-                         selected: an Environment that does not validate is refused with a
-                         reason, and one that has become incomplete is precisely the one whose
-                         services someone still needs to stop. -->
-                    <StackPanel Style="{StaticResource ActionRow}">
-                        <Button Content="{x:Static res:Strings.Environments_Activate}" pres:Glyph.Data="{StaticResource Icon.Play}"
-                                Command="{Binding DataContext.ActivateCommand,
-                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                Style="{StaticResource SecondaryButton}"/>
-                        <Button Content="{x:Static res:Strings.Environments_Deactivate}" pres:Glyph.Data="{StaticResource Icon.Stop}"
-                                Command="{Binding DataContext.DeactivateCommand,
-                                    RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                Style="{StaticResource SecondaryButton}"
-                                Margin="{StaticResource Space.InlineGap}"/>
-                    </StackPanel>
+                             Margin="{StaticResource Space.ItemGap}"/>
                 </StackPanel>
             </Border>
 

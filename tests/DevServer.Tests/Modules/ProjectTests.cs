@@ -215,6 +215,7 @@ public sealed class ProjectTests
 
             var module = new ProjectManagerModule(
                 store,
+                store,
                 configuration,
                 new FileSystemProjectInspector(NullLogger<FileSystemProjectInspector>.Instance),
                 new FakeProjectTypes(),
@@ -899,7 +900,8 @@ public sealed class ProjectTests
 
         var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
         resolver.Supplying(project.Id, Package("acme-database"));
-        services.Declaring(Installed("acme-database"), ServiceRunState.Running);
+        services.Declaring(Installed("acme-database"), ServiceRunState.Stopped);
+        await fixture.Projects.StartAsync(project.Id);
 
         var report = await fixture.Projects.StatusAsync(project.Id);
 
@@ -917,6 +919,12 @@ public sealed class ProjectTests
         resolver.Supplying(project.Id, Package("acme-database"));
         services.Declaring(Installed("acme-database"), ServiceRunState.Running);
 
+        // And nobody started it, so it is not running even where its address would answer (CR-48).
+        sites.IsServed = true;
+        Assert.Equal(ProjectStatus.Stopped, (await fixture.Projects.StatusAsync(project.Id)).Value!.Status);
+
+        await fixture.Projects.StartAsync(project.Id);
+        sites.IsServed = false;
         Assert.Equal(ProjectStatus.Stopped, (await fixture.Projects.StatusAsync(project.Id)).Value!.Status);
 
         sites.IsServed = true;
@@ -1396,6 +1404,109 @@ public sealed class ProjectTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(["stop:acme-web", "stop:acme-database"], services.Operations);
+    }
+
+    /// <summary>Two Projects on one web server: "shop" has a database of its own.</summary>
+    private static async Task<(Project Shop, Project Blog)> SharingAsync(
+        Fixture fixture, FakeServiceOperations services, FakeProjectServiceResolver resolver)
+    {
+        var shop = await RegisterAsync(fixture, fixture.CreateSourceTree("shop"), "shop");
+        var blog = await RegisterAsync(fixture, fixture.CreateSourceTree("blog"), "blog");
+
+        resolver
+            .Supplying(shop.Id, Package("acme-database"))
+            .Supplying(shop.Id, Package("acme-web"))
+            .Supplying(blog.Id, Package("acme-web"));
+
+        services.Declaring(Installed("acme-database"), ServiceRunState.Stopped);
+        services.Declaring(Installed("acme-web"), ServiceRunState.Stopped);
+
+        return (shop, blog);
+    }
+
+    [Fact]
+    public async Task Stopping_a_project_leaves_what_another_running_one_needs_and_says_so()
+    {
+        using var fixture = StartableFixture(out var services, out var resolver);
+        var (shop, blog) = await SharingAsync(fixture, services, resolver);
+        await fixture.Projects.StartAsync(shop.Id);
+        await fixture.Projects.StartAsync(blog.Id);
+
+        var result = await fixture.Projects.StopAsync(shop.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["stop:acme-database"], services.Operations.Where(operation => operation.StartsWith("stop", StringComparison.Ordinal)));
+
+        var kept = Assert.Single(result.Problems, problem => problem.Code == ProblemCodes.ProjectServicesKept);
+        Assert.Equal("blog", kept.Component);
+        Assert.Equal("acme-web 1.0.0", kept.Detail);
+
+        Assert.Equal(ProjectStatus.Stopped, (await fixture.Projects.StatusAsync(shop.Id)).Value!.Status);
+        Assert.Equal(ProjectStatus.Running, (await fixture.Projects.StatusAsync(blog.Id)).Value!.Status);
+
+        // The last one takes everything with it, and has nothing to explain.
+        var last = await fixture.Projects.StopAsync(blog.Id);
+        Assert.Empty(last.Problems);
+        Assert.Contains("stop:acme-web", services.Operations);
+    }
+
+    [Fact]
+    public async Task A_project_nobody_started_keeps_nothing_running()
+    {
+        using var fixture = StartableFixture(out var services, out var resolver);
+        var (shop, _) = await SharingAsync(fixture, services, resolver);
+        await fixture.Projects.StartAsync(shop.Id);
+
+        var result = await fixture.Projects.StopAsync(shop.Id);
+
+        Assert.Empty(result.Problems);
+        Assert.Contains("stop:acme-web", services.Operations);
+    }
+
+    [Fact]
+    public async Task Another_version_of_the_same_package_is_not_shared()
+    {
+        using var fixture = StartableFixture(out var services, out var resolver);
+        var shop = await RegisterAsync(fixture, fixture.CreateSourceTree("shop"), "shop");
+        var blog = await RegisterAsync(fixture, fixture.CreateSourceTree("blog"), "blog");
+        resolver.Supplying(shop.Id, Package("acme-web")).Supplying(blog.Id, Package("acme-web"), "2.0.0");
+        services.Declaring(Installed("acme-web"), ServiceRunState.Stopped);
+        services.Declaring(Installed("acme-web") with { Version = "2.0.0" }, ServiceRunState.Stopped);
+        await fixture.Projects.StartAsync(shop.Id);
+        await fixture.Projects.StartAsync(blog.Id);
+
+        var result = await fixture.Projects.StopAsync(shop.Id);
+
+        Assert.Empty(result.Problems);
+        Assert.Equal("1.0.0", Assert.Single(services.Stops).Installation.Version);
+    }
+
+    [Fact]
+    public async Task A_project_that_went_down_since_is_forgotten_when_another_starts()
+    {
+        // Windows was restarted: yesterday's projects are down, and starting one is about that one.
+        using var fixture = StartableFixture(out var services, out var resolver);
+        var (shop, blog) = await SharingAsync(fixture, services, resolver);
+        await fixture.Projects.StartAsync(blog.Id);
+        services.Declaring(Installed("acme-web"), ServiceRunState.Stopped);
+
+        await fixture.Projects.StartAsync(shop.Id);
+
+        Assert.Equal(ProjectStatus.Stopped, (await fixture.Projects.StatusAsync(blog.Id)).Value!.Status);
+        Assert.Empty((await fixture.Projects.StopAsync(shop.Id)).Problems);
+    }
+
+    [Fact]
+    public async Task A_project_that_could_not_be_stopped_is_still_running()
+    {
+        var services = new FakeServiceOperations { Startable = true, StopRefusal = Problem.Error(ProblemCodes.ServiceStopFailed) };
+        var resolver = new FakeProjectServiceResolver();
+        using var fixture = Fixture.Create(services: services, resolver: resolver);
+        var (_, blog) = await SharingAsync(fixture, services, resolver);
+        await fixture.Projects.StartAsync(blog.Id);
+
+        Assert.False((await fixture.Projects.StopAsync(blog.Id)).IsSuccess);
+        Assert.Equal(ProjectStatus.Running, (await fixture.Projects.StatusAsync(blog.Id)).Value!.Status);
     }
 
     [Fact]

@@ -1938,7 +1938,7 @@
     <value>البيئات</value>
   </data>
   <data name="Environments_Description" xml:space="preserve">
-    <value>عرّف الحزم والإصدارات التي يحتاجها مشروع، وتحقّق مما إذا كانت مثبَّتة فعلاً.</value>
+    <value>البيئة هي مجموعة الحزم التي يعمل عليها المشروع. ينشئ DevServer بيئة عندما يحتاجها مشروع، ويمكنك إنشاء بيئتك لاستخدام تركيبة أخرى.</value>
   </data>
   <data name="Environments_Refresh" xml:space="preserve">
     <value>تحديث</value>
@@ -1947,13 +1947,13 @@
     <value>تعذّرت قراءة قائمة البيئات. حاول مرة أخرى.</value>
   </data>
   <data name="Environments_Create_Heading" xml:space="preserve">
-    <value>تعريف بيئة</value>
+    <value>بيئة جديدة</value>
   </data>
   <data name="Environments_Field_Name" xml:space="preserve">
     <value>الاسم</value>
   </data>
   <data name="Environments_Field_Supplies" xml:space="preserve">
-    <value>الحزم التي توفّرها</value>
+    <value>الحزم</value>
   </data>
   <data name="Environments_AddSupply" xml:space="preserve">
     <value>إضافة</value>
@@ -1968,16 +1968,10 @@
     <value>تعذّر إنشاء البيئة.</value>
   </data>
   <data name="Environments_Empty" xml:space="preserve">
-    <value>لا توجد أي بيئة معرَّفة بعد.</value>
-  </data>
-  <data name="Environments_List_Heading" xml:space="preserve">
-    <value>البيئات المعرَّفة</value>
+    <value>لا توجد بيئات بعد. ينشئ DevServer واحدة عندما تضيف مشروعاً، أو يمكنك إنشاء بيئتك.</value>
   </data>
   <data name="Environments_Field_CreatedAt" xml:space="preserve">
     <value>أُنشئت</value>
-  </data>
-  <data name="Environments_Field_Status" xml:space="preserve">
-    <value>الحالة</value>
   </data>
   <data name="EnvironmentStatus_Invalid" xml:space="preserve">
     <value>غير صالحة — الحزمة نفسها موفَّرة أكثر من مرة</value>
@@ -2034,16 +2028,16 @@
     <value>تعذّرت إعادة تشغيل المشروع.</value>
   </data>
   <data name="Environments_Activate" xml:space="preserve">
-    <value>تفعيل</value>
+    <value>تشغيل</value>
   </data>
   <data name="Environments_Deactivate" xml:space="preserve">
-    <value>إلغاء التفعيل</value>
+    <value>إيقاف</value>
   </data>
   <data name="Environments_ActivateFailed" xml:space="preserve">
-    <value>تعذّر تفعيل البيئة.</value>
+    <value>تعذّر تشغيل البيئة.</value>
   </data>
   <data name="Environments_DeactivateFailed" xml:space="preserve">
-    <value>تعذّر إلغاء تفعيل البيئة.</value>
+    <value>تعذّر إيقاف البيئة.</value>
   </data>
   <data name="Operation_Partial" xml:space="preserve">
     <value>لم يكتمل جزء منها — {0}. {1}</value>
@@ -2209,5 +2203,23 @@
   </data>
   <data name="Services_ShowDetails" xml:space="preserve">
     <value>التفاصيل</value>
+  </data>
+  <data name="Problem_ProjectServicesKept" xml:space="preserve">
+    <value>أُوقف المشروع. ما زال {0} يحتاج هذه الخدمات، فتبقى عاملة: {1}.</value>
+  </data>
+  <data name="Environments_Field_Package" xml:space="preserve">
+    <value>الحزمة</value>
+  </data>
+  <data name="Environments_Field_Version" xml:space="preserve">
+    <value>الإصدار</value>
+  </data>
+  <data name="Environments_NoSupplies" xml:space="preserve">
+    <value>أضف حزمة واحدة على الأقل.</value>
+  </data>
+  <data name="Environments_UsedBy" xml:space="preserve">
+    <value>تستخدمها: {0}</value>
+  </data>
+  <data name="Environments_Unused" xml:space="preserve">
+    <value>لا يستخدمها أي مشروع.</value>
   </data>
 </root>

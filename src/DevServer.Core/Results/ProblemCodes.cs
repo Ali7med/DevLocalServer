@@ -991,6 +991,12 @@ public static class ProblemCodes
     /// </remarks>
     public const string ProjectServiceStopFailed = "project.service_stop_failed";
 
+    /// <summary>
+    /// The Project was stopped, and services another running Project needs were left alone (CR-48).
+    /// The component names those Projects and the detail those services.
+    /// </summary>
+    public const string ProjectServicesKept = "project.services_kept";
+
     /// <summary>One of the Project's services was not started, because a dependency failed.</summary>
     /// <remarks>
     /// A warning rather than an error: nothing is wrong with this service. The error is the one
