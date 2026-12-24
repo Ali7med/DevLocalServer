@@ -111,6 +111,35 @@ public sealed class ProblemFixesTests
     }
 
     [Fact]
+    public async Task Stopping_once_the_port_has_moved_still_tells_everything_the_new_one()
+    {
+        var runtime = Install(Runtime, "8", 9000);
+        Install(Web, "1", 80, running: true, data: null, ("runtimeAddress", "127.0.0.1:9000"));
+        using var stop = new CancellationTokenSource();
+        _packages.OnRepair = stop.Cancel;
+
+        var result = await Fixes().ApplyAsync(new ProblemFix.ChangePort(runtime, "Runtime 8", 9000, 9005), cancellationToken: stop.Token);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("127.0.0.1:9005", _planner.Repairs[1].SuppliedValues["runtimeAddress"]);
+        Assert.Contains("restart:web", _services.Operations);
+        Assert.Equal((Runtime, 9000, 9005), _settings.Moved);
+    }
+
+    [Fact]
+    public async Task Stopping_a_repair_that_had_already_worked_does_not_leave_the_server_down()
+    {
+        var store = Install(Store, "1", 3000, running: true);
+        using var stop = new CancellationTokenSource();
+        _packages.OnRepair = stop.Cancel;
+
+        var result = await Fixes().ApplyAsync(new ProblemFix.Repair(store, "Store 1", SettingsOnly: true), cancellationToken: stop.Token);
+
+        Assert.True(result.IsSuccess);
+        Assert.Contains("restart:store", _services.Operations);
+    }
+
+    [Fact]
     public async Task Another_version_on_the_same_data_is_stopped_because_a_second_port_would_not_help()
     {
         var older = Install(Store, "1", 3000, running: false, data: @"D:\data");

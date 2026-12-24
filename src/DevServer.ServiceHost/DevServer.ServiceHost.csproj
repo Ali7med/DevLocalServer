@@ -67,7 +67,7 @@
     <!-- The SCM protocol, and nothing else. This is the one dependency that cannot be
          written out by hand at a reasonable cost: WindowsServiceLifetime is what reports
          Running, answers a stop request and tells the SCM how long to wait for it. -->
-    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
 
     <!-- Already arrives transitively with the package above. It is named explicitly
          because Program binds a type from it (EventLogSettings) to set the event-log
@@ -76,7 +76,7 @@
          platform's own event-log sink — not a logging product, and Serilog (CR-11) is
          deliberately absent: it would be a dependency, a configuration file and a writable
          directory, all in an image whose value is having none of those. -->
-    <PackageReference Include="Microsoft.Extensions.Logging.EventLog" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.EventLog" />
   </ItemGroup>
 
 </Project>

@@ -38,7 +38,23 @@ internal sealed class FakeDatabaseBackups : IDatabaseBackups
     }
 
     public Task<OperationResult> RestoreAsync(DatabaseServer server, DatabaseBackup backup, CancellationToken cancellationToken = default) =>
-        Done($"restore {backup.File} into {server.Version}");
+        RestoreProblem is { } problem
+            ? Task.FromResult(OperationResult.SuccessWithProblems(problem))
+            : Done($"restore {backup.File} into {server.Version}");
+
+    /// <summary>What a restore that succeeds still has to tell.</summary>
+    public Problem? RestoreProblem { get; set; }
+
+    public List<UnfinishedRestore> Unfinished { get; } = [];
+
+    public Task<IReadOnlyList<UnfinishedRestore>> UnfinishedAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<UnfinishedRestore>>([.. Unfinished]);
+
+    public Task<OperationResult> PutBackAsync(DatabaseServer server, UnfinishedRestore unfinished, CancellationToken cancellationToken = default) =>
+        Done($"put {unfinished.Saved} back into {server.Version}");
+
+    public Task ForgetAsync(UnfinishedRestore unfinished, CancellationToken cancellationToken = default) =>
+        Done($"forget {unfinished.Database}");
 
     public Task<OperationResult> DeleteAsync(DatabaseBackup backup, CancellationToken cancellationToken = default)
     {

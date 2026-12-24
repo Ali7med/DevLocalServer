@@ -131,6 +131,16 @@
         <Setter Property="Width" Value="{StaticResource Size.FormFieldNarrow}"/>
     </Style>
 
+    <!-- What a program said, to read and to copy from (CR-88). All of it: the page scrolls, not this. -->
+    <Style x:Key="ReadOnlyLines" TargetType="TextBox" BasedOn="{StaticResource ValueInput}">
+        <Setter Property="IsReadOnly" Value="True"/>
+        <Setter Property="AcceptsReturn" Value="True"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="FontSize" Value="{StaticResource Font.Caption}"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="Margin" Value="{StaticResource Space.StackGap}"/>
+    </Style>
+
     <!--
         Search: type to narrow what is on the screen.
 

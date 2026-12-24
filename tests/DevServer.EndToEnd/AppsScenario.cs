@@ -205,7 +205,7 @@ internal sealed class AppsScenario(RunPaths paths, ProcessGroup processes, Repor
             started is { IsSuccess: true, Problems: [{ Code: ProblemCodes.ProjectProcessFailed, Component: "Broken", Detail: { } reason }] } &&
                 reason.Contains("missing.js", StringComparison.Ordinal) && (await GetAsync(address, cancellationToken)).Status == 200, Describe(started.Problems));
 
-        await projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project, DeleteProjectFiles = false }, cancellationToken);
+        await projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project }, cancellationToken);
         _report.Check($"{name}: removed, nothing of it runs or is remembered",
             !Directory.EnumerateFiles(Path.Combine(_paths.DataDirectory, "services"), $"*{project.Value}*").Any() && Directory.Exists(folder));
     }

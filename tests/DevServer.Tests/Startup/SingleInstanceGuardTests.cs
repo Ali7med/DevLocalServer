@@ -54,6 +54,62 @@ public sealed class SingleInstanceGuardTests
         Assert.True(asked.Wait(TimeSpan.FromSeconds(5)));
     }
 
+    private static readonly TimeSpan Often = TimeSpan.FromMilliseconds(20);
+
+    [Fact]
+    public async Task One_that_says_it_is_busy_is_waited_for_however_long_it_takes()
+    {
+        // The installer asks for the files while a database is being restored.
+        var id = UniqueId();
+        var asked = 0;
+        var first = SingleInstanceGuard.Acquire(id);
+        first.ListenForExit(() =>
+        {
+            Interlocked.Increment(ref asked);
+            first.IsBusy = true;
+        });
+
+        var closing = SingleInstanceGuard.CloseRunningAsync(id, patience: TimeSpan.FromMilliseconds(400), Often);
+        await Task.Delay(1000);
+        Assert.False(closing.IsCompleted);
+        Assert.True(asked > 0);
+
+        first.Dispose();
+        using var alone = await closing.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(alone!.IsPrimary);
+    }
+
+    [Fact]
+    public async Task One_that_stays_open_after_all_is_not_waited_for_or_asked_again()
+    {
+        var id = UniqueId();
+        var asked = 0;
+        using var first = SingleInstanceGuard.Acquire(id);
+        first.ListenForExit(() =>
+        {
+            Interlocked.Increment(ref asked);
+            first.IsBusy = true;
+        });
+
+        var closing = SingleInstanceGuard.CloseRunningAsync(id, patience: TimeSpan.FromMilliseconds(400), Often);
+        await Task.Delay(300);
+        var before = asked;
+        first.IsBusy = false;
+
+        Assert.Null(await closing.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Equal(before, asked);
+    }
+
+    [Fact]
+    public async Task One_that_does_not_answer_is_given_up_on()
+    {
+        var id = UniqueId();
+        using var first = SingleInstanceGuard.Acquire(id);
+
+        Assert.Null(await SingleInstanceGuard.CloseRunningAsync(id, patience: TimeSpan.FromMilliseconds(100), Often));
+        Assert.True((await SingleInstanceGuard.CloseRunningAsync(UniqueId(), TimeSpan.Zero, Often))!.IsPrimary);
+    }
+
     [Fact]
     public void Ownership_is_released_on_dispose()
     {

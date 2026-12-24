@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using DevServer.App.Presentation;
 using DevServer.App.ViewModels;
 
 namespace DevServer.App.Views;
@@ -15,28 +16,19 @@ public partial class PackagesView : UserControl
         // view model's constructor instead would start work before anything could show that
         // it was happening — and would put input/output in a constructor, which
         // 14-SOLUTION_ARCHITECTURE.md §14.2 keeps out of the path that builds the container.
-        //
-        // The command refuses to run a second time while it is running, so a Loaded raised
-        // again by re-parenting re-reads at worst once, which is what the button beside the
-        // list does anyway.
-        Loaded += async (_, _) =>
-        {
-            if (DataContext is not PackagesViewModel viewModel)
+        this.Follow<PackagesViewModel>(
+            shown: async viewModel =>
             {
-                return;
-            }
+                viewModel.Attach();
 
-            viewModel.Attach();
+                if (viewModel.LoadCommand.CanExecute(null))
+                {
+                    await viewModel.LoadCommand.ExecuteAsync(null).ConfigureAwait(true);
+                }
 
-            if (viewModel.LoadCommand.CanExecute(null))
-            {
-                await viewModel.LoadCommand.ExecuteAsync(null).ConfigureAwait(true);
-            }
-
-            // After the list, which is answered from this machine and must not wait for a network.
-            await viewModel.CheckVersionsWhenDueAsync(DateTimeOffset.UtcNow).ConfigureAwait(true);
-        };
-
-        Unloaded += (_, _) => (DataContext as PackagesViewModel)?.Detach();
+                // After the list, which is answered from this machine and must not wait for a network.
+                await viewModel.CheckVersionsWhenDueAsync(DateTimeOffset.UtcNow).ConfigureAwait(true);
+            },
+            left: viewModel => viewModel.Detach());
     }
 }

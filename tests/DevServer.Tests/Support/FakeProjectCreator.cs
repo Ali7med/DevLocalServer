@@ -11,6 +11,9 @@ internal sealed class FakeProjectCreator : IProjectCreator
     /// <summary>What to answer instead of a Project that was made.</summary>
     public OperationResult<NewProject>? Result { get; set; }
 
+    /// <summary>Does it in the test's own time, instead of answering at once.</summary>
+    public Func<NewProjectRequest, IProgress<NewProjectProgress>?, CancellationToken, Task<OperationResult<NewProject>>>? Making { get; set; }
+
     public List<ProjectTypeMarks> Kinds { get; } = [Kind("acme", "Acme"), Kind("other", "Other")];
 
     public Task<IReadOnlyList<ProjectTypeMarks>> KindsAsync(CancellationToken cancellationToken = default) =>
@@ -20,6 +23,11 @@ internal sealed class FakeProjectCreator : IProjectCreator
         NewProjectRequest request, IProgress<NewProjectProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         Asked = request;
+
+        if (Making is { } making)
+        {
+            return making(request, progress, cancellationToken);
+        }
 
         return Task.FromResult(Result ?? OperationResult<NewProject>.Success(new NewProject
         {

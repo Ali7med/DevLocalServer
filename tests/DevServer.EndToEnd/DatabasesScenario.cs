@@ -17,6 +17,8 @@ internal sealed class DatabasesScenario(RunPaths paths, ProcessGroup processes, 
 
     private IDatabaseBackups Backups => _services.GetRequiredService<IDatabaseBackups>();
 
+    private IDatabaseCommands Commands => _services.GetRequiredService<IDatabaseCommands>();
+
     public override async Task ExecuteAsync(CancellationToken cancellationToken)
     {
         await LoadAsync(cancellationToken);
@@ -71,6 +73,19 @@ internal sealed class DatabasesScenario(RunPaths paths, ProcessGroup processes, 
 
         _report.Check($"{package}: what was replaced is kept",
             (await Backups.ListAsync(cancellationToken)).Any(entry => entry.Reason == BackupReason.BeforeRestore && entry.Database == "my_shop"));
+
+        // What the database itself was made with, which the text of a dump does not hold.
+        var odd = (await Databases.CreateAsync(server, "Odd", cancellationToken)).Value!;
+        await SqlAsync(server, odd, "CREATE TABLE plain (id INT);" +
+            (package == "postgresql" ? "" : $" ALTER DATABASE {odd} CHARACTER SET latin1 COLLATE latin1_german2_ci;"), cancellationToken);
+        var oddBackup = (await Backups.BackUpAsync(server, odd, cancellationToken)).Value!;
+        var oddRestored = await Backups.RestoreAsync(server, oddBackup, cancellationToken);
+        var oddNote = await Commands.NoteAsync(oddBackup.File, cancellationToken);
+        await ReadAsync(server, odd, cancellationToken);
+        _report.Check($"{package}: a restore keeps the database's own character set and sort order",
+            oddRestored is { IsSuccess: true, Problems.Count: 0 } && oddNote is not null &&
+                oddNote == await Commands.NoteAsync(Path.Combine(_paths.DataDirectory, "read.sql.gz"), cancellationToken), oddNote ?? "nothing was kept");
+        await Databases.RemoveAsync(server, odd, cancellationToken);
 
         // One that ends early, and one whose text the server refuses.
         var cut = Copy(backup.Value!, "2020-01-01 000000Z asked.sql.gz", bytes => bytes[..(bytes.Length / 2)]);

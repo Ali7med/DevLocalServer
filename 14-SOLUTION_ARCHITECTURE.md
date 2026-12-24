@@ -4704,6 +4704,35 @@ back saw a page that knew nothing of it, and could begin the same install twice.
 **Known:** a paused download, like a running one, is lost when DevServer is closed. One that breaks off by itself still fails and begins again. A removal
 without steps of its own cannot be stopped, as before.
 
+## CR-88 — A project that is being made says so, and the Projects page shows one thing at a time
+
+Built 2026-12-24. The owner's first Laravel for Rust project would not start: its program said that there was no Laravel application there. Nothing was
+wrong with it. It was still being made, for 13 minutes, and was on the list from the first second. The page had been left and opened again, knew
+nothing of the making, called the project stopped and offered to start it.
+
+- **What is done with a project is said in one place** (`IProjectActivity`), whoever asked: making, setting up from a file, importing, starting,
+  stopping. `LiveProjects` tells the pages, at each step and every second. Every page shows how far it is, and any of them can stop it.
+- **A project that is not finished is not started.** The Project Manager refuses it, so this holds for the AI tools too. That it is unfinished is
+  written down before its first file and taken back after its last, because DevServer can end in between. One that was left that way says so, and
+  is made again or removed. Its files go to the Recycle Bin, as with every project.
+- **The Projects page shows one thing at a time:** the list, one project, or one of the forms. A project's page begins with what it is, whether it
+  runs and the next thing to do with it; then what has to be known now; then its address and folder, what runs with it and what it runs on. Removing it
+  comes last. With no projects yet, the page is the three ways to begin.
+- **A form that is at work outlives its page.** The next one takes it over with what was typed. A failure shows the last lines of the program
+  that failed, which used to be in the log only. One project is made at a time; asking for another shows the first and says why.
+- **The page looks again every five seconds** while it is on the screen. A failure that is no longer true goes, what others started or removed is
+  followed, and nothing that is being typed is touched.
+- **A page that was left stops listening** (`PageLife`). None ever did: when WPF tells a page that it was left, its data context is gone already, and
+  every page asked for it only then. So each visit left a page at work behind it, and what an operation came to never reached the next Packages page (CR-87).
+- **Closing while a project is made** is `Leaving`'s question like any other work: wait, stop or stay. Stopped, DevServer closes when what was half made is
+  gone. When Windows ends it first, the project is known to be unfinished.
+- **What makes a project gives way to everything else.** A compiler takes every processor, and starting a web server beside it took 15 seconds.
+- **Two false alarms are gone.** A web server that is started again to read its sites was called crashed by whoever looked in that second. One that
+  serves only programs of their own was said to lack PHP, every few seconds.
+
+**Known:** Laravel for Rust compiles all of itself before it is ready, and its installer cannot be told not to: 10 to 15 minutes the first time. When
+DevServer is ended while it makes a database, that database stays and can be removed on the Databases page.
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -5267,6 +5296,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-85** | **Everything that is downloaded, on one page.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-86** | **What is on the computer already, and a tray icon that answers.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-87** | **What is running is seen everywhere, and a download can be paused.** The owner's instruction. **BUILT 2026-12-24** | No | — |
+| **CR-88** | **A project that is being made says so, and the Projects page shows one thing at a time.** The owner's instruction. **BUILT 2026-12-24** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |

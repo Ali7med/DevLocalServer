@@ -291,6 +291,12 @@ public sealed partial class DatabasesViewModel : ObservableObject
         OperationResult? result = null;
         await DoAsync(doing, async () => result = await work().ConfigureAwait(true)).ConfigureAwait(true);
 
+        // Whoever stopped it knows.
+        if (result is { IsCancelled: true })
+        {
+            return;
+        }
+
         var row = Servers.SelectMany(server => server.Databases).FirstOrDefault(candidate => KeyOf(candidate) == KeyOf(item));
 
         if (result is not { IsSuccess: true })
@@ -308,7 +314,7 @@ public sealed partial class DatabasesViewModel : ObservableObject
         }
         else if (row is not null)
         {
-            row.Notice = done;
+            row.Notice = string.Join(' ', result.Problems.Select(ProblemText.Describe).Prepend(done));
         }
     }
 

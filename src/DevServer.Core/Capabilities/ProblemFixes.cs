@@ -155,7 +155,7 @@ public sealed class ProblemFixes : IProblemFixes
                 return repaired.IsSuccess && ran
                     ? ServiceOutcome.Started(
                         await _services.RestartAsync(
-                            new ServiceStartRequest { Subject = repair.Service, RequestedBy = ServiceRequester.Person }, cancellationToken).ConfigureAwait(false),
+                            new ServiceStartRequest { Subject = repair.Service, RequestedBy = ServiceRequester.Person }, CancellationToken.None).ConfigureAwait(false),
                         ProblemCodes.ServiceStartFailed, Component)
                     : repaired;
 
@@ -299,6 +299,9 @@ public sealed class ProblemFixes : IProblemFixes
         {
             return changed;
         }
+
+        // The port has moved. Stopped here, half of what used it would still be told the old one.
+        cancellationToken = CancellationToken.None;
 
         // Everything that was told the old address, or the site behind it would answer "bad gateway".
         var problems = new List<Problem>();

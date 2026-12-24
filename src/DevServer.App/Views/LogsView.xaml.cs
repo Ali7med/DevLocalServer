@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using DevServer.App.Presentation;
 using DevServer.App.ViewModels;
 
 namespace DevServer.App.Views;
@@ -36,27 +37,18 @@ public partial class LogsView : UserControl
             }
         };
 
-        Loaded += (_, _) =>
-        {
-            if (DataContext is not LogsViewModel viewModel)
+        this.Follow<LogsViewModel>(
+            shown: viewModel =>
             {
-                return;
-            }
-
-            viewModel.PropertyChanged += OnViewModelChanged;
-            viewModel.LoadCommand.Execute(null);
-            _timer.Start();
-        };
-
-        Unloaded += (_, _) =>
-        {
-            _timer.Stop();
-
-            if (DataContext is LogsViewModel viewModel)
+                viewModel.PropertyChanged += OnViewModelChanged;
+                viewModel.LoadCommand.Execute(null);
+                _timer.Start();
+            },
+            left: viewModel =>
             {
+                _timer.Stop();
                 viewModel.PropertyChanged -= OnViewModelChanged;
-            }
-        };
+            });
 
         LinesList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnScrolled));
     }

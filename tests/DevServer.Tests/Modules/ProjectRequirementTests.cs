@@ -1,3 +1,4 @@
+using DevServer.Core.Capabilities;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager.Workflow;
 using DevServer.Core.Modules.PackageManager;
@@ -144,13 +145,14 @@ public sealed class ProjectRequirementTests
                 new FileSystemProjectInspector(NullLogger<FileSystemProjectInspector>.Instance),
                 new FakeProjectTypes(),
                 new FakeProjectSites(),
-                new FileProjectFileRemover(NullLogger<FileProjectFileRemover>.Instance),
+                new FileProjectFileRemover(new FakeRecycleBin(), NullLogger<FileProjectFileRemover>.Instance),
                 packages,
                 environments,
                 new FakeServiceOperations(),
                 new FakeProjectServiceResolver(),
                 new FakeDeclaredDependencySource(),
                 new FakeProjectProcesses(),
+                new ProjectActivity(),
                 FakeApprovalService.Approving(),
                 new TestClock(),
                 NullLogger<ProjectManagerModule>.Instance);

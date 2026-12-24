@@ -50,16 +50,6 @@ internal sealed class SqliteInstalledPackageStore : IInstalledPackageStore
     private const string Component = "InstalledPackageStore";
 
     /// <summary>
-    /// ISO-8601, always UTC, always seven fractional digits.
-    /// </summary>
-    /// <remarks>
-    /// The same fixed width the Operation History uses, so both tables sort the same way
-    /// and a report that interleaves them stays in one chronology. A format that dropped
-    /// trailing zeros would sort "…:00.1Z" after "…:00.05Z".
-    /// </remarks>
-    private const string TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'";
-
-    /// <summary>
     /// One row per created path, joined onto its record.
     /// </summary>
     /// <remarks>
@@ -153,7 +143,7 @@ internal sealed class SqliteInstalledPackageStore : IInstalledPackageStore
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var command = connection.CreateCommand();
 
             var sql = SelectRecords;
@@ -238,7 +228,7 @@ internal sealed class SqliteInstalledPackageStore : IInstalledPackageStore
             reader.GetString(2),
             reader.IsDBNull(3) ? null : reader.GetString(3),
             reader.GetString(4),
-            FromStorage(reader.GetString(5)));
+            StoredTime.Parse(reader.GetString(5)));
     }
 
     /// <summary>
@@ -259,7 +249,7 @@ internal sealed class SqliteInstalledPackageStore : IInstalledPackageStore
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var transaction = connection.BeginTransaction();
 
             if (Exists(connection, transaction, record.PackageId, record.Version))
@@ -348,7 +338,7 @@ internal sealed class SqliteInstalledPackageStore : IInstalledPackageStore
         command.Parameters.AddWithValue("$InstallRoot", record.InstallRoot);
         command.Parameters.AddWithValue("$DataDirectory", OrNull(record.DataDirectory));
         command.Parameters.AddWithValue("$DeclarationRevision", record.DeclarationRevision);
-        command.Parameters.AddWithValue("$InstalledAt", ToStorage(record.InstalledAt));
+        command.Parameters.AddWithValue("$InstalledAt", StoredTime.Format(record.InstalledAt));
 
         command.ExecuteNonQuery();
     }
@@ -424,10 +414,10 @@ internal sealed class SqliteInstalledPackageStore : IInstalledPackageStore
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var command = connection.CreateCommand();
 
-            // The path rows go with it through ON DELETE CASCADE, which is why Open()
+            // The path rows go with it through ON DELETE CASCADE, which is why OperationalConnection.Open
             // turns foreign keys on: without the pragma the parent row would go and its
             // paths would stay, and the next installation of that version would collide
             // with rows describing a copy that no longer exists.
@@ -465,33 +455,6 @@ internal sealed class SqliteInstalledPackageStore : IInstalledPackageStore
         }
     }
 
-    private SqliteConnection Open()
-    {
-        // ReadWrite, not ReadWriteCreate: the schema is the migrator's to create. Opening
-        // with Create would silently produce an empty database beside a store that failed
-        // to open, and every subsequent write would report a missing table instead of the
-        // real fault.
-        var connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = _paths.OperationalStoreFile,
-            Mode = SqliteOpenMode.ReadWrite,
-            Cache = SqliteCacheMode.Default,
-        }.ToString();
-
-        var connection = new SqliteConnection(connectionString);
-        connection.Open();
-
-        // Foreign keys are OFF by default in SQLite and the setting is per connection,
-        // so it has to be reapplied here rather than inherited from the bootstrap.
-        using (var command = connection.CreateCommand())
-        {
-            command.CommandText = "PRAGMA foreign_keys = ON;";
-            command.ExecuteNonQuery();
-        }
-
-        return connection;
-    }
-
     private static Problem Unavailable(string code) =>
         Problem.Error(
             code,
@@ -505,26 +468,6 @@ internal sealed class SqliteInstalledPackageStore : IInstalledPackageStore
     /// resolves to the process's current directory rather than to nothing.
     /// </remarks>
     private static object OrNull(string? value) => value ?? (object)DBNull.Value;
-
-    /// <summary>Converts to the stored form: UTC, always.</summary>
-    /// <remarks>
-    /// The offset is discarded deliberately. Two installations recorded either side of a
-    /// daylight-saving change must still order by when they happened, and an offset kept
-    /// in the text would make the sort depend on where the machine was.
-    /// </remarks>
-    private static string ToStorage(DateTimeOffset value) =>
-        value.ToUniversalTime().ToString(TimestampFormat, CultureInfo.InvariantCulture);
-
-    private static DateTimeOffset FromStorage(string value)
-    {
-        var utc = DateTime.ParseExact(
-            value,
-            TimestampFormat,
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
-
-        return new DateTimeOffset(utc, TimeSpan.Zero);
-    }
 
     /// <summary>One record, before its created paths have been gathered.</summary>
     /// <remarks>

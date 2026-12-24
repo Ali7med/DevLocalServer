@@ -1,3 +1,5 @@
+using DevServer.App.Presentation;
+
 namespace DevServer.App.Services;
 
 /// <summary>
@@ -21,6 +23,9 @@ public interface IDialogService
 {
     void ShowError(string title, string message);
 
+    /// <summary>Tells the user something that did not go wrong.</summary>
+    void ShowMessage(string title, string message);
+
     /// <summary>
     /// Asks the user to confirm an action, returning true only on an explicit yes.
     /// </summary>
@@ -30,6 +35,21 @@ public interface IDialogService
     /// is a refusal and never a default.
     /// </remarks>
     bool Confirm(string title, string message);
+
+    /// <summary>Asks a question that has up to three answers, each in its own words.</summary>
+    /// <param name="alternativeLabel">The second way to act, or null when there is only one.</param>
+    /// <param name="declineLabel">The answer that changes nothing.</param>
+    DialogAnswer Choose(string title, string message, string confirmLabel, string? alternativeLabel, string declineLabel);
+
+    /// <summary>
+    /// Asks one question with two ways to say yes. The further one does more than the other, and is drawn
+    /// as the one that takes something away.
+    /// </summary>
+    /// <remarks>As with <see cref="Confirm"/>, silence is a refusal.</remarks>
+    DialogAnswer Choose(string title, string message, string confirmLabel, string furtherLabel);
+
+    /// <summary>The same, with buttons that say what each of them does.</summary>
+    bool Confirm(string title, string message, string accept, string decline) => Confirm(title, message);
 
     /// <summary>
     /// Asks the user to choose a folder, returning its path or <see langword="null"/> if

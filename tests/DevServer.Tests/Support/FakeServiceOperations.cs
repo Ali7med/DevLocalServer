@@ -148,6 +148,12 @@ internal sealed class FakeServiceOperations : IServiceOperations
                 "Nothing starts a service except a user asking for it (CR-16). A screen reached this.");
         }
 
+        // The real one asks for the port and prepares the sites with this token.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<ServiceReport>(cancellationToken);
+        }
+
         _starts.Add(request);
 
         return Task.FromResult(Settle(request.Subject, "start", running: true));
@@ -166,7 +172,9 @@ internal sealed class FakeServiceOperations : IServiceOperations
 
     public Task<ServiceReport> RestartAsync(
         ServiceStartRequest request,
-        CancellationToken cancellationToken = default) => Startable
+        CancellationToken cancellationToken = default) => cancellationToken.IsCancellationRequested
+        ? Task.FromCanceled<ServiceReport>(cancellationToken)
+        : Startable
         ? Task.FromResult(Settle(request.Subject, "restart", running: true))
         : throw new NotSupportedException(
             "Nothing restarts a service except a user asking for it (CR-16). A screen reached this.");

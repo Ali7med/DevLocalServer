@@ -52,12 +52,21 @@ public static class PresentationServiceRegistration
         services.TryAddSingleton<IBackupScheduler, BackupScheduler>();
         services.TryAddSingleton<ITrayIconService, TrayIconService>();
 
+        // One, because it is the application that closes and not one of its windows.
+        services.TryAddSingleton<Leaving>();
+        services.TryAddSingleton<UnfinishedRestores>();
+
         // One, because what is running is the same for every page, and goes on between them (CR-87).
         services.TryAddSingleton(provider => new LiveWork(
             provider.GetRequiredService<IDownloads>(),
             provider.GetRequiredService<IPackageActivity>(),
             provider.GetRequiredService<IPackageIndexSource>(),
             provider.GetRequiredService<INavigationService>(),
+            new DispatcherSynchronizationContext(provider.GetRequiredService<Dispatcher>())));
+
+        // One for the same reason, about Projects (CR-88).
+        services.TryAddSingleton(provider => new LiveProjects(
+            provider.GetRequiredService<IProjectActivity>(),
             new DispatcherSynchronizationContext(provider.GetRequiredService<Dispatcher>())));
 
         // Per view. The shell is resolved again whenever the language changes and the

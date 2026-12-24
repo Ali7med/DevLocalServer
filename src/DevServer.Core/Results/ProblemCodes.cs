@@ -898,21 +898,17 @@ public static class ProblemCodes
     /// </remarks>
     public const string ProjectConfigurationWriteFailed = "project.configuration_write_failed";
 
-    /// <summary>Deleting the project's files was requested and the user did not approve it.</summary>
-    /// <remarks>
-    /// An outcome, not an error (`14` §17.2 class 1). Slice 3.10 requires approval before any
-    /// deletion; declining it is the contract working. The registration is still removed and
-    /// every file is left exactly where it was, which is the ordinary removal `04` describes.
-    /// </remarks>
-    public const string ProjectFilesDeletionNotApproved = "project.files_deletion_not_approved";
+    /// <summary>
+    /// The project's folder did not go to the Recycle Bin, most often because a program uses it. The
+    /// Project stays registered, so that removing it can be tried again.
+    /// </summary>
+    public const string ProjectFilesNotRecycled = "project.files_not_recycled";
 
-    /// <summary>The project's files were approved for deletion and something survived.</summary>
-    /// <remarks>
-    /// Rule 13: what completed and what did not are both named. A user whose Project has gone
-    /// from the list but whose folder is still on disk has to be told which half happened, or
-    /// they will delete the remainder by hand without knowing what it was.
-    /// </remarks>
-    public const string ProjectFilesNotDeleted = "project.files_not_deleted";
+    /// <summary>
+    /// The Recycle Bin does not take the project's folder and Windows would delete it for good, so it was
+    /// left alone, and the Project with it.
+    /// </summary>
+    public const string ProjectFilesCannotBeRecycled = "project.files_cannot_be_recycled";
 
     /// <summary>The location is not something this application will delete recursively.</summary>
     /// <remarks>
@@ -1007,6 +1003,15 @@ public static class ProblemCodes
 
     /// <summary>A command that runs with a Project ended at once, or did not start (CR-78).</summary>
     public const string ProjectProcessFailed = "project.process_failed";
+
+    /// <summary>The Project is being made at this moment, so there is nothing to start (CR-88).</summary>
+    public const string ProjectBeingMade = "project.being_made";
+
+    /// <summary>
+    /// The Project was never finished: DevServer ended while it was made (CR-88). Also said by the program an
+    /// AI tool talks to, which cannot see that DevServer is still making it.
+    /// </summary>
+    public const string ProjectUnfinished = "project.unfinished";
 
     /// <summary>The web server of a Project cannot pass on to a program of its own (CR-79).</summary>
     public const string SiteAppNotServed = "site.app_not_served";
@@ -1809,6 +1814,9 @@ public static class ProblemCodes
     /// </remarks>
     public const string ServiceNotRegistered = "service.not_registered";
 
+    /// <summary>The service was not started, because a repair or a settings save has its files.</summary>
+    public const string ServiceBeingRepaired = "service.being_repaired";
+
     /// <summary>An entry already exists under the name this installation would use.</summary>
     /// <remarks>
     /// The name is derived from identity and version (CR-34 consequence 2), so this is not a
@@ -1942,6 +1950,9 @@ public static class ProblemCodes
 
     public const string DatabaseBackupNotDeleted = "database.backup_not_deleted";
 
+    /// <summary>The server refused the character set or sort order the database had, or what was kept of them cannot be used, so it has the server's own. The detail names them.</summary>
+    public const string DatabaseOptionsNotKept = "database.options_not_kept";
+
     /// <summary>The other tool's database server is running, so its files cannot be copied as one.</summary>
     public const string ImportToolRunning = "import.tool_running";
 
@@ -1988,6 +1999,12 @@ public static class ProblemCodes
 
     /// <summary>A Project without a web server has no site to share (CR-73).</summary>
     public const string ShareNoSite = "share.no_site";
+
+    /// <summary>
+    /// The web server does not serve the site under its public name, or would show that name its own first
+    /// page. Nothing stays open then (CR-73).
+    /// </summary>
+    public const string ShareNotServed = "share.not_served";
 
     /// <summary>No installed web server can serve this page.</summary>
     public const string WebToolServerMissing = "web_tool.server_missing";

@@ -587,7 +587,8 @@ internal sealed class HttpArtifactSource : IArtifactSource
                 progress?.Report(new RetrievalProgress { BytesReceived = received, TotalBytes = total });
             }
 
-            await target.FlushAsync(cancellationToken).ConfigureAwait(false);
+            // To the disk, not only to Windows: it is checked and given its lasting name next.
+            target.Flush(flushToDisk: true);
 
             return OperationResult.Success();
         }

@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Storage;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.Infrastructure.Configuration;
@@ -113,8 +114,6 @@ internal sealed class JsonFileStore : IJsonFileStore
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(value);
 
-        var temporaryPath = path + ".tmp";
-
         try
         {
             var directory = Path.GetDirectoryName(path);
@@ -123,32 +122,24 @@ internal sealed class JsonFileStore : IJsonFileStore
                 Directory.CreateDirectory(directory);
             }
 
-            await using (var stream = new FileStream(
-                             temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None,
-                             bufferSize: 4096, useAsync: true))
+            await WholeFile.WriteAsync(path, async stream =>
             {
                 await JsonSerializer
                     .SerializeAsync(stream, value, Options, cancellationToken)
                     .ConfigureAwait(false);
 
-                // Force the bytes out before the move, so the replacement cannot expose
-                // a truncated file if the process dies immediately afterwards.
-                await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
-            }
-
-            File.Move(temporaryPath, path, overwrite: true);
+                return true;
+            }).ConfigureAwait(false);
 
             _log.LogDebug("Configuration file {Path} written", path);
             return OperationResult.Success();
         }
         catch (OperationCanceledException)
         {
-            TryDeleteTemporary(temporaryPath);
             return OperationResult.Cancelled();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            TryDeleteTemporary(temporaryPath);
             _log.LogError(ex, "Configuration file {Path} could not be written", path);
 
             return OperationResult.Failure(Problem.Error(
@@ -177,21 +168,6 @@ internal sealed class JsonFileStore : IJsonFileStore
             // second failure on top of the one being reported — but it is never silent.
             _log.LogWarning(ex, "Could not preserve corrupt configuration file {Path}", path);
             return null;
-        }
-    }
-
-    private void TryDeleteTemporary(string temporaryPath)
-    {
-        try
-        {
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _log.LogWarning(ex, "Temporary file {Path} could not be removed", temporaryPath);
         }
     }
 }

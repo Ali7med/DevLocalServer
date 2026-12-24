@@ -108,6 +108,7 @@ internal sealed class JsonProjectConfigurationStore : IProjectConfigurationStore
             Processes = read.Value?.Processes ?? [],
             AppPort = read.Value?.AppPort,
             AppIsOnIpv6 = read.Value?.AppIsOnIpv6 ?? false,
+            IsUnfinished = read.Value?.IsUnfinished ?? false,
         });
     }
 
@@ -133,6 +134,7 @@ internal sealed class JsonProjectConfigurationStore : IProjectConfigurationStore
                     Processes = [.. configuration.Processes],
                     AppPort = configuration.AppPort,
                     AppIsOnIpv6 = configuration.AppIsOnIpv6,
+                    IsUnfinished = configuration.IsUnfinished,
                 },
                 cancellationToken)
             .ConfigureAwait(false);
@@ -227,5 +229,7 @@ internal sealed class JsonProjectConfigurationStore : IProjectConfigurationStore
         public int? AppPort { get; set; }
 
         public bool AppIsOnIpv6 { get; set; }
+
+        public bool IsUnfinished { get; set; }
     }
 }

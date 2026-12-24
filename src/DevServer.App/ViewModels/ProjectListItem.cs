@@ -1,6 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevServer.App.Presentation;
+using DevServer.App.Resources;
 using DevServer.App.Services;
+using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.ProjectManager;
 
@@ -23,6 +25,7 @@ public sealed partial class ProjectListItem : ObservableObject
         Location = project.Location;
         Type = project.Type.Value;
         Origin = project.Origin;
+        kindName = Type;
     }
 
     public ProjectId Id { get; }
@@ -34,7 +37,39 @@ public sealed partial class ProjectListItem : ObservableObject
 
     public string Type { get; }
 
+    /// <summary>Which mark stands for it.</summary>
+    public string IconKey => Type;
+
+    /// <summary>What people call <see cref="Type"/>.</summary>
+    [ObservableProperty]
+    private string kindName;
+
     public ProjectOrigin Origin { get; }
+
+    /// <summary>How far the making of it is, or null when nobody is making it (CR-88).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMaking))]
+    [NotifyPropertyChangedFor(nameof(IsReady))]
+    [NotifyPropertyChangedFor(nameof(CanBeStarted))]
+    private ProjectMakingItem? making;
+
+    public bool IsMaking => Making is not null;
+
+    /// <summary>Whether DevServer was closed before it was finished. It is there, and parts of it are not.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsReady))]
+    [NotifyPropertyChangedFor(nameof(CanBeStarted))]
+    private bool isUnfinished;
+
+    /// <summary>Whether all of it is there, so that it can be started, shared and changed.</summary>
+    public bool IsReady => !IsMaking && !IsUnfinished;
+
+    /// <summary>Whether somebody is starting or stopping it at this moment.</summary>
+    [ObservableProperty]
+    private bool isAtWork;
+
+    /// <summary>Whether a button that starts it belongs here.</summary>
+    public bool CanBeStarted => IsReady && !IsRunning;
 
     /// <summary>What it is doing, or what is being done to it right now.</summary>
     [ObservableProperty]
@@ -42,6 +77,7 @@ public sealed partial class ProjectListItem : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRunning))]
+    [NotifyPropertyChangedFor(nameof(CanBeStarted))]
     private ServiceIndicator indicator;
 
     public bool IsRunning => Indicator is ServiceIndicator.Running;
@@ -52,6 +88,13 @@ public sealed partial class ProjectListItem : ObservableObject
     /// </summary>
     [ObservableProperty]
     private string failure = string.Empty;
+
+    /// <summary>The command <see cref="Failure"/> is about, or empty. What it said is in its log.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLog))]
+    private string failedProcess = string.Empty;
+
+    public bool HasLog => FailedProcess.Length > 0;
 
     /// <summary>What can be done about <see cref="Failure"/>, or null.</summary>
     [ObservableProperty]
@@ -111,14 +154,71 @@ public sealed partial class ProjectListItem : ObservableObject
         ArgumentNullException.ThrowIfNull(report);
 
         Status = ProjectText.Status(report.Status);
-        Indicator = report.Status switch
-        {
-            ProjectStatus.Running => ServiceIndicator.Running,
-            ProjectStatus.Stopped => ServiceIndicator.Stopped,
-            ProjectStatus.Failed => ServiceIndicator.Terminated,
-            _ => ServiceIndicator.Unestablished,
-        };
+        Indicator = IndicatorOf(report);
     }
+
+    private static ServiceIndicator IndicatorOf(ProjectReport report) => report.Status switch
+    {
+        ProjectStatus.Running => ServiceIndicator.Running,
+        ProjectStatus.Stopped => ServiceIndicator.Stopped,
+        ProjectStatus.Failed => ServiceIndicator.Terminated,
+        _ => ServiceIndicator.Unestablished,
+    };
+
+    /// <summary>Said after its state, which only knows that nothing of it runs.</summary>
+    internal void ApplyUnfinished(bool isLeft)
+    {
+        IsUnfinished = isLeft;
+
+        if (isLeft)
+        {
+            (Status, Indicator) = (Strings.Projects_Unfinished_Status, ServiceIndicator.NotRegistered);
+        }
+    }
+
+    /// <summary>Whether a report says something else than this row does.</summary>
+    internal bool IsNews(ProjectReport report) => IndicatorOf(report) != Indicator;
+
+    /// <summary>Says what is being done with it, whichever page began that. True when that changes what can be done here.</summary>
+    internal bool Show(ProjectJob? job, DateTimeOffset now, bool takesLong)
+    {
+        var before = (IsReady, IsAtWork, Making?.CanStop);
+
+        if (job is { IsMaking: true })
+        {
+            if (Making?.JobId != job.Id)
+            {
+                Making = new ProjectMakingItem(job, takesLong);
+            }
+
+            IsUnfinished = IsAtWork = false;
+            Making!.Show(job, now);
+            (Status, Indicator) = (Making.Status, ServiceIndicator.Settling);
+        }
+        else
+        {
+            Making = null;
+            IsAtWork = job is not null;
+
+            // The page that began it says so itself, and knows what the row said before.
+            if (job is not null && _showing == 0)
+            {
+                (Status, Indicator) = (
+                    job.Kind switch
+                    {
+                        ProjectJobKind.Stop => Strings.Services_Stopping,
+                        ProjectJobKind.Restart => Strings.Services_Restarting,
+                        _ => Strings.Services_Starting,
+                    },
+                    ServiceIndicator.Settling);
+            }
+        }
+
+        return before != (IsReady, IsAtWork, Making?.CanStop);
+    }
+
+    /// <summary>How many activities of this page are shown on it.</summary>
+    private int _showing;
 
     /// <summary>
     /// Says on the row what is being done until the result is disposed, which puts back what it said
@@ -127,8 +227,13 @@ public sealed partial class ProjectListItem : ObservableObject
     internal IDisposable Showing(string activity)
     {
         var before = (Status, Indicator);
+        _showing++;
         (Status, Indicator) = (activity, ServiceIndicator.Settling);
-        return new Activity(() => (Status, Indicator) = before);
+        return new Activity(() =>
+        {
+            _showing--;
+            (Status, Indicator) = before;
+        });
     }
 
     private sealed class Activity(Action end) : IDisposable

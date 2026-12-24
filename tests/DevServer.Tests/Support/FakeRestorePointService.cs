@@ -63,6 +63,12 @@ internal sealed class FakeRestorePointService : IRestorePointService
 
         var record = request.InstallationRecord;
 
+        // As the real one answers it: a result, and never a half-taken point.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult(OperationResult<RestorePoint>.Cancelled());
+        }
+
         if (FailCapture)
         {
             return Task.FromResult(OperationResult<RestorePoint>.Failure(Problem.Error(
@@ -94,6 +100,19 @@ internal sealed class FakeRestorePointService : IRestorePointService
         CancellationToken cancellationToken = default)
     {
         _restoreAttempts.Add(pointId);
+
+        // The real one cannot even read the point with a cancelled token, and puts nothing back.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult(new RestoreReport
+            {
+                PointId = pointId,
+                PackageId = packageId,
+                Status = OperationStatus.Cancelled,
+                Restored = [],
+                NotRestored = [],
+            });
+        }
 
         var held = _points.FirstOrDefault(h => h.Point.Id == pointId && h.Point.PackageId == packageId);
 

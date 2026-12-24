@@ -36,10 +36,6 @@ public sealed partial class ProjectProcessesViewModel : ObservableObject
 
     public ObservableCollection<ProjectProcessItem> Items { get; } = [];
 
-    /// <summary>Whether the list is open: when something runs with the Project it is worth seeing.</summary>
-    [ObservableProperty]
-    private bool isOpen;
-
     /// <summary>The port of the Project's own program, or empty when it has none.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PortChanged))]
@@ -72,7 +68,8 @@ public sealed partial class ProjectProcessesViewModel : ObservableObject
     internal Task Working { get; private set; } = Task.CompletedTask;
 
     /// <summary>Shows what runs with this Project, or nothing.</summary>
-    public async Task ShowAsync(ProjectId? project, bool runs)
+    /// <param name="keepTyped">Leaves what the user is changing as it is, because nobody asked for this look.</param>
+    public async Task ShowAsync(ProjectId? project, bool runs, bool keepTyped = false)
     {
         var generation = ++_generation;
         IReadOnlyList<ProjectProcess> listed = [];
@@ -99,20 +96,58 @@ public sealed partial class ProjectProcessesViewModel : ObservableObject
         if (project != _project)
         {
             Message = NewName = NewCommand = string.Empty;
-            IsOpen = listed.Any(process => process.IsOn);
         }
+
+        var typed = keepTyped && project == _project ? Items.Where(item => item.IsEditing).ToDictionary(item => item.Id, item => item.Text) : [];
+        var typedPort = keepTyped && project == _project && PortChanged ? Port : null;
 
         _project = project;
         _projectRuns = runs;
         _port = found;
         HasPort = found is not null && listed.Any(process => process.IsApp);
-        Port = Text(found);
+        Port = typedPort ?? Text(found);
         OnPropertyChanged(nameof(PortChanged));
         Items.Clear();
 
         foreach (var process in listed)
         {
-            Items.Add(new ProjectProcessItem(process, runs, (item, on) => Working = DoAsync(id => _processes.SwitchAsync(id, item.Id, on))));
+            var item = new ProjectProcessItem(process, runs, (item, on) => Working = DoAsync(id => _processes.SwitchAsync(id, item.Id, on)));
+
+            if (typed.TryGetValue(item.Id, out var text))
+            {
+                (item.IsEditing, item.Text) = (true, text);
+            }
+
+            Items.Add(item);
+        }
+    }
+
+    /// <summary>
+    /// Looks whether something that runs with the Project ended or began, and shows it (CR-88). Not while the
+    /// user is changing something here: the rows are made anew, and what was typed would be gone.
+    /// </summary>
+    internal async Task LookAgainAsync(bool runs)
+    {
+        bool IsBeingChanged() => IsBusy || PortChanged || Items.Any(item => item.IsEditing);
+
+        if (_project is not { } project || IsBeingChanged())
+        {
+            return;
+        }
+
+        var generation = _generation;
+        var listed = await Task.Run(() => _processes.ListAsync(project)).ConfigureAwait(true);
+
+        if (generation != _generation || IsBeingChanged())
+        {
+            return;
+        }
+
+        static (string, string, bool, string, string) What(ProjectProcessItem item) => (item.Id, item.Command, item.IsOn, item.State, item.Reason);
+
+        if (!listed.Select(process => What(new ProjectProcessItem(process, runs, static (_, _) => { }))).SequenceEqual(Items.Select(What)))
+        {
+            await ShowAsync(project, runs).ConfigureAwait(true);
         }
     }
 
@@ -148,6 +183,10 @@ public sealed partial class ProjectProcessesViewModel : ObservableObject
     [RelayCommand]
     private Task SavePortAsync() => DoAsync(id => _processes.UsePortAsync(
         id, int.TryParse(Port.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var wanted) ? wanted : 0));
+
+    /// <summary>Opens the log of the one that was reported by this name.</summary>
+    internal void OpenLogOf(string reported) =>
+        OpenLog(Items.FirstOrDefault(item => item.Id == reported || item.Name == reported));
 
     [RelayCommand]
     private void OpenLog(ProjectProcessItem? item)

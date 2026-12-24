@@ -1,7 +1,9 @@
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
+using DevServer.App.Services;
 using DevServer.App.ViewModels;
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Modules.PackageManager;
@@ -54,7 +56,9 @@ public sealed class ProjectsViewModelTests
         FakeSiteNames? names = null,
         FakeSharedSites? sharing = null,
         FakeProjectProcesses? processes = null,
-        FakeProjectImporter? importer = null) =>
+        FakeProjectImporter? importer = null,
+        LiveProjects? live = null,
+        FakePackageIndexSource? packages = null) =>
         new(
             projects,
             environments ?? new FakeEnvironmentOperations(),
@@ -70,6 +74,7 @@ public sealed class ProjectsViewModelTests
             fixes ?? new FakeFixes(), blueprints ?? new FakeProjectBlueprints(), names ?? new FakeSiteNames(), sharing ?? new FakeSharedSites(),
             new ProjectProcessesViewModel(
                 processes ?? new FakeProjectProcesses(), new FakeProjectProcesses.Logs(), dialogs ?? new FakeDialogService(), NullLogger<ProjectProcessesViewModel>.Instance),
+            live ?? new LiveProjects(new ProjectActivity()), new FakeProjectTypes(), packages ?? new FakePackageIndexSource(),
             NullLogger<ProjectsViewModel>.Instance);
 
     [Fact]
@@ -483,6 +488,56 @@ public sealed class ProjectsViewModelTests
 
         Assert.Single(projects.Registered);
         Assert.Single(screen.Projects);
+        Assert.True(Assert.Single(projects.Removals).AsksUser);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Removing_a_shared_project_ends_its_public_address_once_the_user_agreed(bool agreed)
+    {
+        // Its row goes, and with it the only button that could end it.
+        var project = SampleProject();
+        var sharing = new FakeSharedSites();
+        var screen = Screen(new FakeProjectOperations { RemoveCancelled = !agreed }.With(project), sharing: sharing);
+        await sharing.ShareAsync(project.Id);
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.Selected = screen.Projects[0];
+
+        await screen.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Equal(!agreed, sharing.Shared.ContainsKey(project.Id));
+        Assert.Equal(agreed ? 0 : 1, screen.Projects.Count);
+        Assert.Equal(string.Empty, screen.StatusMessage);
+    }
+
+    [Fact]
+    public async Task A_removal_windows_refused_is_said_on_the_row_which_reads_as_it_is_now()
+    {
+        var refusal = Problem.Error(ProblemCodes.ProjectFilesNotRecycled, detail: @"D:\work\shop");
+        var screen = Screen(new FakeProjectOperations { RemoveRefusal = refusal }.With(SampleProject()));
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.Selected = screen.Projects[0];
+        await screen.StartCommand.ExecuteAsync(null);
+
+        await screen.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Equal(ProblemText.Describe(refusal), Assert.Single(screen.Projects).Failure);
+        Assert.False(screen.Projects[0].IsRunning);
+    }
+
+    [Fact]
+    public async Task What_did_not_end_with_a_removed_project_is_said_on_the_page()
+    {
+        var left = Problem.Error(ProblemCodes.ProjectServiceStopFailed, detail: "mariadb");
+        var screen = Screen(new FakeProjectOperations { RemoveNotice = left }.With(SampleProject()));
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.Selected = screen.Projects[0];
+
+        await screen.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Empty(screen.Projects);
+        Assert.Equal(ProblemText.Describe(left), screen.PageStatus);
     }
 
     // ---- Type identification (T-303; `04`, CR-26) ----
@@ -964,21 +1019,21 @@ public sealed class ProjectsViewModelTests
     }
 
     [Fact]
-    public async Task The_form_opens_by_itself_only_when_there_is_nothing_else_here()
+    public async Task No_form_opens_by_itself_and_a_folder_that_was_added_opens_its_page()
     {
+        // With nothing here yet the list offers the ways to begin. One of them is not chosen for the user.
         var empty = Screen(new FakeProjectOperations());
         await empty.LoadCommand.ExecuteAsync(null);
-        Assert.True(empty.IsAdding);
+        Assert.Equal((true, ProjectsMode.List), (empty.IsEmpty, empty.Mode));
 
+        empty.ShowAddingCommand.Execute(null);
         empty.NewProjectName = "shop";
         empty.CancelAddingCommand.Execute(null);
         Assert.Equal((false, string.Empty), (empty.IsAdding, empty.NewProjectName));
-        await empty.LoadCommand.ExecuteAsync(null);
-        Assert.False(empty.IsAdding);
 
         var some = Screen(new FakeProjectOperations().With(SampleProject()));
         await some.LoadCommand.ExecuteAsync(null);
-        Assert.False(some.IsAdding);
+        Assert.False(some.IsEmpty);
 
         some.ShowAddingCommand.Execute(null);
         some.NewProjectLocation = @"D:\work\blog";
@@ -986,20 +1041,7 @@ public sealed class ProjectsViewModelTests
         some.NewProjectType = "sample-type";
         await some.RegisterCommand.ExecuteAsync(null);
         Assert.False(some.IsAdding);
-        Assert.Equal("blog", some.Selected?.Name);
-    }
-
-    [Fact]
-    public async Task Deleting_the_files_is_never_carried_over_to_another_project()
-    {
-        var screen = Screen(new FakeProjectOperations().With(SampleProject()).With(SampleProject("blog")));
-        await screen.LoadCommand.ExecuteAsync(null);
-        screen.Selected = screen.Projects[0];
-        screen.DeleteFilesOnRemove = true;
-
-        screen.Selected = screen.Projects[1];
-
-        Assert.False(screen.DeleteFilesOnRemove);
+        Assert.Equal(("blog", ProjectsMode.Project), (some.Selected?.Name, some.Mode));
     }
 
     [Fact]

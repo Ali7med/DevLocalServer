@@ -12,7 +12,7 @@ namespace DevServer.Tests.Support;
 /// an installation twice would pass here and report
 /// <see cref="ProblemCodes.InstalledPackagesAlreadyRecorded"/> on a real machine, where the
 /// second record would then be the one removal acts on — deleting the paths of a copy that
-/// was never created (C26).
+/// was never created (C26). A cancelled token throws here too, for the same reason.
 /// </remarks>
 internal sealed class FakeInstalledPackageStore : IInstalledPackageStore
 {
@@ -66,12 +66,16 @@ internal sealed class FakeInstalledPackageStore : IInstalledPackageStore
     public Task<IReadOnlyList<InstallationRecord>> GetAsync(
         PackageId packageId,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<InstallationRecord>>(
-            [.. _records.Where(r => r.PackageId == packageId)]);
+        cancellationToken.IsCancellationRequested
+            ? Task.FromCanceled<IReadOnlyList<InstallationRecord>>(cancellationToken)
+            : Task.FromResult<IReadOnlyList<InstallationRecord>>(
+                [.. _records.Where(r => r.PackageId == packageId)]);
 
     public Task<IReadOnlyList<InstallationRecord>> GetAllAsync(
         CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<InstallationRecord>>([.. _records]);
+        cancellationToken.IsCancellationRequested
+            ? Task.FromCanceled<IReadOnlyList<InstallationRecord>>(cancellationToken)
+            : Task.FromResult<IReadOnlyList<InstallationRecord>>([.. _records]);
 
     /// <summary>Records a completed installation, refusing a version already recorded.</summary>
     /// <remarks>
@@ -85,6 +89,11 @@ internal sealed class FakeInstalledPackageStore : IInstalledPackageStore
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(record);
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<OperationResult>(cancellationToken);
+        }
 
         if (Contains(record.PackageId, record.Version))
         {
@@ -103,6 +112,11 @@ internal sealed class FakeInstalledPackageStore : IInstalledPackageStore
         string version,
         CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<OperationResult>(cancellationToken);
+        }
+
         _records.RemoveAll(r =>
             r.PackageId == packageId &&
             string.Equals(r.Version, version, StringComparison.Ordinal));

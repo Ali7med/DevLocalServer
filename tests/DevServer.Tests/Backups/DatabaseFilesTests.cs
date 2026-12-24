@@ -102,6 +102,37 @@ public sealed class DatabaseFilesTests : IDisposable
         Assert.Equal("plain text", File.ReadAllText(copy).Trim());
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("/*M!999999\\- enable the sandbox mode */ \n")]
+    public async Task A_note_stays_with_the_file_and_never_reaches_the_program(string firstLine)
+    {
+        var written = _directory.File("written.txt");
+        File.WriteAllText(written, firstLine + "hello\n");
+        var file = _directory.File("noted.sql.gz");
+        var copy = _directory.File("copy.txt");
+
+        Assert.True((await _commands.SaveAsync(Program($"type \"{written}\"\r\n"), file, "charset=utf8mb4; collation=utf8mb4_bin")).IsSuccess);
+
+        Assert.Equal("charset=utf8mb4; collation=utf8mb4_bin", await _commands.NoteAsync(file));
+        Assert.True(await _files.IsWholeAsync(file));
+        Assert.True((await _commands.LoadAsync(Program($"findstr \"^\" > \"{copy}\"\r\n"), file)).IsSuccess);
+        Assert.Equal("hello", File.ReadAllText(copy).Trim());
+    }
+
+    [Fact]
+    public async Task A_file_without_a_note_has_none()
+    {
+        var file = _directory.File("old.sql.gz");
+        Write(file, "-- dump\nCREATE TABLE a (id INT);\n");
+        Assert.Null(await _commands.NoteAsync(file));
+        Assert.Null(await _commands.NoteAsync(_directory.File("missing.sql.gz")));
+
+        // Nothing but the note is no backup: read into a server it would leave an empty database.
+        Assert.True((await _commands.SaveAsync(Program("exit /b 0\r\n"), file, "charset=utf8mb4")).IsSuccess);
+        Assert.False(await _files.IsWholeAsync(file));
+    }
+
     [Fact]
     public async Task A_program_that_fails_leaves_no_file_and_says_why()
     {
@@ -113,7 +144,7 @@ public sealed class DatabaseFilesTests : IDisposable
         Assert.Equal(ProblemCodes.DatabaseCommandFailed, Assert.Single(result.Problems).Code);
         Assert.Equal("no such database", result.Problems[0].Detail);
         Assert.Equal("the one before", File.ReadAllText(file));
-        Assert.Empty(Directory.GetFiles(_directory.Path, "*.partial"));
+        Assert.Empty(Directory.GetFiles(_directory.Path, "*.tmp"));
     }
 
     [Fact]

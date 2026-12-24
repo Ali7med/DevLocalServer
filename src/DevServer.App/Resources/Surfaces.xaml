@@ -77,6 +77,42 @@
         <Setter Property="SnapsToDevicePixels" Value="True"/>
     </Style>
 
+    <!-- ===================== Banner ===================== -->
+    <!--
+        One thing about this page that must be read before the rest of it: why something did not work, or that
+        it is open to everybody (CR-88). Its tint says how much it matters, and its words say it again.
+    -->
+    <Style x:Key="Banner" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource InfoMutedBrush}"/>
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.M}"/>
+        <Setter Property="Padding" Value="{StaticResource Space.L}"/>
+        <Setter Property="Margin" Value="{StaticResource Space.BlockGap}"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <Style x:Key="DangerBanner" TargetType="Border" BasedOn="{StaticResource Banner}">
+        <Setter Property="Background" Value="{DynamicResource DangerMutedBrush}"/>
+    </Style>
+
+    <Style x:Key="WarningBanner" TargetType="Border" BasedOn="{StaticResource Banner}">
+        <Setter Property="Background" Value="{DynamicResource WarningMutedBrush}"/>
+    </Style>
+
+    <Style x:Key="SuccessBanner" TargetType="Border" BasedOn="{StaticResource Banner}">
+        <Setter Property="Background" Value="{DynamicResource SuccessMutedBrush}"/>
+    </Style>
+
+    <!-- The mark at its head. The colour of what it says, at the size of the first line. -->
+    <Style x:Key="BannerIcon" TargetType="Path">
+        <Setter Property="Width" Value="{StaticResource Size.Icon}"/>
+        <Setter Property="Height" Value="{StaticResource Size.Icon}"/>
+        <Setter Property="Margin" Value="0,2,12,0"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="Stretch" Value="Uniform"/>
+        <Setter Property="Data" Value="{StaticResource Icon.Warning}"/>
+        <Setter Property="Fill" Value="{DynamicResource DangerBrush}"/>
+    </Style>
+
     <!-- ===================== Expander ===================== -->
     <!--
         A section the user can fold away: `1`'s progressive disclosure, given a surface.

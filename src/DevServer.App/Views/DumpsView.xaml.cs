@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using DevServer.App.Presentation;
 using DevServer.App.ViewModels;
 
 namespace DevServer.App.Views;
@@ -10,14 +11,8 @@ public partial class DumpsView : UserControl
     {
         InitializeComponent();
 
-        Loaded += async (_, _) =>
-        {
-            if (DataContext is DumpsViewModel viewModel)
-            {
-                await viewModel.AttachAsync().ConfigureAwait(true);
-            }
-        };
-
-        Unloaded += (_, _) => (DataContext as DumpsViewModel)?.Detach();
+        this.Follow<DumpsViewModel>(
+            shown: async viewModel => await viewModel.AttachAsync().ConfigureAwait(true),
+            left: viewModel => viewModel.Detach());
     }
 }

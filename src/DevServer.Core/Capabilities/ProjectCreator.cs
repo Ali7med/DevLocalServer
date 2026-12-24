@@ -22,7 +22,10 @@ public sealed class ProjectCreator : IProjectCreator
     private readonly IPackageIndexSource _packages;
     private readonly IDatabases _databases;
     private readonly ISuppliedServiceControl _services;
+    private readonly IProjectConfigurationStore _configuration;
+    private readonly IProjectActivity _activity;
     private readonly ILogger<ProjectCreator> _log;
+    private readonly IRunningWork _work;
 
     public ProjectCreator(
         IProjectTypeSource types,
@@ -36,8 +39,12 @@ public sealed class ProjectCreator : IProjectCreator
         IPackageIndexSource packages,
         IDatabases databases,
         ISuppliedServiceControl services,
-        ILogger<ProjectCreator> log)
+        IProjectConfigurationStore configuration,
+        IProjectActivity activity,
+        ILogger<ProjectCreator> log,
+        IRunningWork? work = null)
     {
+        _work = work ?? new RunningWork();
         _types = types;
         _builder = builder;
         _projects = projects;
@@ -49,6 +56,8 @@ public sealed class ProjectCreator : IProjectCreator
         _packages = packages;
         _databases = databases;
         _services = services;
+        _configuration = configuration;
+        _activity = activity;
         _log = log;
     }
 
@@ -68,6 +77,9 @@ public sealed class ProjectCreator : IProjectCreator
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        using var work = _work.Begin(RunningWorkKind.CreateProject, request.Name, cancellationToken: cancellationToken);
+        cancellationToken = work.Token;
+
         var kinds = await KindsAsync(cancellationToken).ConfigureAwait(false);
 
         if (kinds.FirstOrDefault(kind => kind.Type == request.Type) is not { Create: { } recipe } kind)
@@ -80,8 +92,6 @@ public sealed class ProjectCreator : IProjectCreator
             return Failed([Problem.Error(ProblemCodes.ProjectNameMissing)]);
         }
 
-        progress?.Report(new NewProjectProgress(NewProjectStage.Preparing));
-
         // Asked before anything is made, so that a missing Package leaves nothing behind.
         var missing = await MissingAsync([.. kind.Needs, .. recipe.Needs], cancellationToken).ConfigureAwait(false);
 
@@ -90,21 +100,28 @@ public sealed class ProjectCreator : IProjectCreator
             return OperationResult<NewProject>.Success(new NewProject { Missing = missing });
         }
 
-        var claimed = await _builder.ClaimFolderAsync(request.Parent, request.Name, cancellationToken).ConfigureAwait(false);
+        // From here on everybody can see it, and stop it, also when the page that asked for it is gone (CR-88).
+        using var job = _activity.Begin(ProjectJobKind.Make, request.Name.Trim(), cancellationToken: cancellationToken);
+        var telling = new Telling(job, progress);
+        telling.Reaches(NewProjectStage.Preparing);
 
-        if (claimed.Value is not { } folder)
-        {
-            return Failed(claimed.Problems);
-        }
-
-        var made = new Made(folder);
+        Made? made = null;
 
         try
         {
-            var result = await MakeAsync(request, kind, recipe, made, progress, cancellationToken).ConfigureAwait(false);
+            var claimed = await _builder.ClaimFolderAsync(request.Parent, request.Name, job.Token).ConfigureAwait(false);
+
+            if (claimed.Value is not { } folder)
+            {
+                return Failed(claimed.Problems);
+            }
+
+            made = new Made(folder);
+            var result = await MakeAsync(request, kind, recipe, made, telling, job.Token).ConfigureAwait(false);
 
             if (!result.IsSuccess)
             {
+                job.Reaches(ProjectJobStep.TakingAway);
                 await TakeAwayAsync(made).ConfigureAwait(false);
             }
 
@@ -112,7 +129,11 @@ public sealed class ProjectCreator : IProjectCreator
         }
         catch (Exception ex)
         {
-            await TakeAwayAsync(made).ConfigureAwait(false);
+            if (made is not null)
+            {
+                job.Reaches(ProjectJobStep.TakingAway);
+                await TakeAwayAsync(made).ConfigureAwait(false);
+            }
 
             if (ex is OperationCanceledException)
             {
@@ -128,7 +149,7 @@ public sealed class ProjectCreator : IProjectCreator
         ProjectTypeMarks kind,
         ProjectRecipe recipe,
         Made made,
-        IProgress<NewProjectProgress>? progress,
+        Telling telling,
         CancellationToken cancellationToken)
     {
         // Registered first: its Environment decides which versions fill the folder.
@@ -143,6 +164,17 @@ public sealed class ProjectCreator : IProjectCreator
 
         made.Project = project.Id;
 
+        // Said first: whoever reads the list in between must not find one that nobody is making.
+        telling.Concerns(project.Id);
+
+        // Written down, because DevServer can end before this does.
+        var marked = await MarkAsync(project.Id, isUnfinished: true).ConfigureAwait(false);
+
+        if (!marked.IsSuccess)
+        {
+            return Failed(marked.Problems);
+        }
+
         var prepared = await _setup.SetUpAsync(project.Id, cancellationToken).ConfigureAwait(false);
         var tools = await _tools.ForAsync(project.Id, cancellationToken).ConfigureAwait(false);
 
@@ -151,14 +183,14 @@ public sealed class ProjectCreator : IProjectCreator
             return Failed([.. prepared.Problems, .. tools.Problems]);
         }
 
-        var files = await WorkAsync(toolset, recipe.Fetch, NewProjectStage.Files, progress, cancellationToken).ConfigureAwait(false);
+        var files = await WorkAsync(toolset, recipe.Fetch, NewProjectStage.Files, telling, cancellationToken).ConfigureAwait(false);
 
         if (!files.IsSuccess)
         {
             return Ended(files);
         }
 
-        progress?.Report(new NewProjectProgress(NewProjectStage.Database));
+        telling.Reaches(NewProjectStage.Database);
 
         if (kind.Settings is not null)
         {
@@ -182,26 +214,41 @@ public sealed class ProjectCreator : IProjectCreator
         }
 
         var last = recipe.Finish.Where(work => work.IsFor(made.Server?.PackageId)).ToArray();
-        var finished = await WorkAsync(toolset, last, NewProjectStage.Finishing, progress, cancellationToken).ConfigureAwait(false);
+        var finished = await WorkAsync(toolset, last, NewProjectStage.Finishing, telling, cancellationToken).ConfigureAwait(false);
+
+        if (finished.IsSuccess)
+        {
+            finished = await MarkAsync(project.Id, isUnfinished: false).ConfigureAwait(false);
+        }
 
         return finished.IsSuccess
             ? OperationResult<NewProject>.Success(new NewProject { Project = project, Database = made.Database })
             : Ended(finished);
     }
 
+    private async Task<OperationResult> MarkAsync(ProjectId project, bool isUnfinished)
+    {
+        // Not the caller's token: half of this would be worse than either.
+        var read = await _configuration.ReadAsync(project, CancellationToken.None).ConfigureAwait(false);
+
+        return read.Value is { } configuration
+            ? await _configuration.WriteAsync(configuration with { IsUnfinished = isUnfinished }, CancellationToken.None).ConfigureAwait(false)
+            : OperationResult.Failure([.. read.Problems]);
+    }
+
     private async Task<OperationResult> WorkAsync(
         ProjectToolset tools,
         IReadOnlyList<ProjectWork> pieces,
         NewProjectStage stage,
-        IProgress<NewProjectProgress>? progress,
+        Telling telling,
         CancellationToken cancellationToken)
     {
-        progress?.Report(new NewProjectProgress(stage));
+        telling.Reaches(stage);
 
         foreach (var work in pieces)
         {
             var result = await _builder
-                .WorkAsync(tools, work, progress is null ? null : new Activity(stage, progress), cancellationToken)
+                .WorkAsync(tools, work, new Activity(stage, telling), cancellationToken)
                 .ConfigureAwait(false);
 
             if (!result.IsSuccess)
@@ -267,12 +314,13 @@ public sealed class ProjectCreator : IProjectCreator
             }
         }
 
+        await _builder.DiscardAsync(made.Folder).ConfigureAwait(false);
+
+        // Last, so that one whose folder is only half gone when DevServer ends is still on the list as unfinished.
         if (made.Project is { } project)
         {
             await _projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project }, CancellationToken.None).ConfigureAwait(false);
         }
-
-        await _builder.DiscardAsync(made.Folder).ConfigureAwait(false);
     }
 
     private async Task<IReadOnlyList<IReadOnlyList<string>>> MissingAsync(
@@ -320,8 +368,32 @@ public sealed class ProjectCreator : IProjectCreator
     }
 
     /// <summary>Passes on what a program says, with the stage it belongs to.</summary>
-    private sealed class Activity(NewProjectStage stage, IProgress<NewProjectProgress> progress) : IProgress<string>
+    private sealed class Activity(NewProjectStage stage, Telling telling) : IProgress<string>
     {
-        public void Report(string value) => progress.Report(new NewProjectProgress(stage, value));
+        public void Report(string value) => telling.Reaches(stage, value);
+    }
+
+    /// <summary>Says how far it is, to whoever asked for it and to whoever looks.</summary>
+    private sealed class Telling(IProjectJobHandle job, IProgress<NewProjectProgress>? progress)
+    {
+        public void Reaches(NewProjectStage stage, string? detail = null)
+        {
+            job.Reaches(
+                stage switch
+                {
+                    NewProjectStage.Files => ProjectJobStep.Files,
+                    NewProjectStage.Database => ProjectJobStep.Database,
+                    NewProjectStage.Finishing => ProjectJobStep.Finishing,
+                    _ => ProjectJobStep.Preparing,
+                },
+                detail);
+            progress?.Report(new NewProjectProgress(stage, detail));
+        }
+
+        public void Concerns(ProjectId project)
+        {
+            job.Concerns(project);
+            progress?.Report(new NewProjectProgress(NewProjectStage.Preparing, Project: project));
+        }
     }
 }

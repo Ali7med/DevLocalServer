@@ -24,10 +24,19 @@ public interface IDatabases
     /// <summary>Makes an empty database of exactly this name.</summary>
     Task<OperationResult> MakeAsync(DatabaseServer server, string database, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// <see cref="CreateAsync"/> with the character set and sort order <paramref name="file"/> was
+    /// saved with. A server that does not know them makes one with its own, and that is reported.
+    /// </summary>
+    Task<OperationResult<string>> CreateLikeAsync(DatabaseServer server, string wanted, string file, CancellationToken cancellationToken = default);
+
+    /// <summary><see cref="MakeAsync"/>, in the way of <see cref="CreateLikeAsync"/>.</summary>
+    Task<OperationResult> MakeLikeAsync(DatabaseServer server, string database, string file, CancellationToken cancellationToken = default);
+
     /// <summary>Removes one. For what this application made itself, or has saved first.</summary>
     Task<OperationResult> RemoveAsync(DatabaseServer server, string database, CancellationToken cancellationToken = default);
 
-    /// <summary>Writes one database to a compressed file.</summary>
+    /// <summary>Writes one database to a compressed file, with what the database itself was made with.</summary>
     Task<OperationResult> SaveAsync(DatabaseServer server, string database, string file, CancellationToken cancellationToken = default);
 
     /// <summary>Reads a file into an existing database.</summary>

@@ -29,7 +29,8 @@ public interface IProjectBuilder
 
     /// <summary>Copies everything in one folder into another, and changes nothing in the first (CR-67).</summary>
     /// <param name="activity">Told how much is copied.</param>
-    Task<OperationResult> CopyAsync(
+    /// <returns>What was not copied. A folder that cannot be opened and a link do not stop the rest.</returns>
+    Task<OperationResult<LeftOutOfCopy>> CopyAsync(
         string source,
         string folder,
         IProgress<string>? activity = null,

@@ -7,6 +7,7 @@ using DevServer.App.Resources;
 using DevServer.App.Services;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
+using DevServer.Core.Results;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.App.ViewModels;
@@ -39,8 +40,20 @@ public sealed partial class NewProjectViewModel : ObservableObject
         _log = log;
     }
 
+    /// <summary>
+    /// Raised when the Project is on the list, though not much of it is there yet. From then on it is shown
+    /// there how far it is, and this form is out of the way (CR-88).
+    /// </summary>
+    public event EventHandler<ProjectId>? Began;
+
     /// <summary>Raised on the user interface's thread once a Project is complete.</summary>
     public event EventHandler<NewProject>? Created;
+
+    /// <summary>Raised with the reason when it could not be made after <see cref="Began"/>.</summary>
+    public event EventHandler<string>? Failed;
+
+    /// <summary>The Project that is being made or was made last, or null until it is on the list.</summary>
+    public ProjectId? Begun { get; private set; }
 
     public ObservableCollection<ProjectKindItem> Kinds { get; } = [];
 
@@ -77,6 +90,10 @@ public sealed partial class NewProjectViewModel : ObservableObject
     [ObservableProperty]
     private string failure = string.Empty;
 
+    /// <summary>What the program that failed said last, or empty. The reason is in there more often than not (CR-88).</summary>
+    [ObservableProperty]
+    private string failureDetail = string.Empty;
+
     /// <summary>What can be done about <see cref="Failure"/>, or null (CR-68).</summary>
     [ObservableProperty]
     private FixItem? fix;
@@ -112,12 +129,25 @@ public sealed partial class NewProjectViewModel : ObservableObject
         ? last
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), DefaultFolder);
 
+    /// <summary>Makes one with answers that are known already. The form stays open when the kind is no longer one of them.</summary>
+    internal async Task MakeAsync(ProjectType type, string name, string parent)
+    {
+        await OpenAsync().ConfigureAwait(true);
+        Choose(Kinds.FirstOrDefault(known => known.Type == type));
+        (Name, Parent) = (name, parent);
+
+        if (CreateCommand.CanExecute(null))
+        {
+            await CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private void Close()
     {
         IsOpen = false;
         Name = string.Empty;
-        Failure = string.Empty;
+        Failure = FailureDetail = string.Empty;
         Fix = null;
     }
 
@@ -150,12 +180,15 @@ public sealed partial class NewProjectViewModel : ObservableObject
         }
 
         IsWorking = true;
-        Failure = string.Empty;
+        Failure = FailureDetail = string.Empty;
         Fix = null;
         Activity = Strings.NewProject_Stage_Preparing;
         ActivityDetail = string.Empty;
+        Begun = null;
 
         NewProject? made = null;
+        var isStopped = false;
+        var reason = string.Empty;
 
         try
         {
@@ -174,15 +207,24 @@ public sealed partial class NewProjectViewModel : ObservableObject
             {
                 made = complete;
             }
-            else if (!result.IsCancelled)
+            else if (result.IsCancelled)
             {
-                Failure = OperationText.Describe(result, Strings.NewProject_Failed);
+                isStopped = true;
+            }
+            else
+            {
+                Failure = reason = OperationText.Describe(result, Strings.NewProject_Failed);
+
+                if (result.Problems.FirstOrDefault(problem => problem.Code == ProblemCodes.ProjectWorkFailed)?.Detail is { Length: > 0 } said)
+                {
+                    (Failure, FailureDetail) = (Strings.NewProject_ProgramFailed, said);
+                }
             }
         }
         catch (Exception ex)
         {
             _log.LogError(ex, "A new {Kind} project could not be made", chosen.Type.Value);
-            Failure = Strings.NewProject_Failed;
+            Failure = reason = Strings.NewProject_Failed;
         }
         finally
         {
@@ -199,6 +241,15 @@ public sealed partial class NewProjectViewModel : ObservableObject
             Close();
             Created?.Invoke(this, made);
         }
+        else if (Begun is not null && isStopped)
+        {
+            // Stopped where it was shown, which was not here.
+            Close();
+        }
+        else if (Begun is not null)
+        {
+            Failed?.Invoke(this, reason);
+        }
     }
 
     /// <summary>Installs what is missing, and goes on.</summary>
@@ -210,7 +261,7 @@ public sealed partial class NewProjectViewModel : ObservableObject
         }
 
         IsWorking = true;
-        Failure = string.Empty;
+        Failure = FailureDetail = string.Empty;
         Activity = chosen.Doing;
         string? reason;
 
@@ -243,6 +294,14 @@ public sealed partial class NewProjectViewModel : ObservableObject
             return;
         }
 
+        if (progress.Project is { } project)
+        {
+            Begun = project;
+            IsOpen = false;
+            Began?.Invoke(this, project);
+            return;
+        }
+
         Activity = progress.Stage switch
         {
             NewProjectStage.Files => Strings.NewProject_Stage_Files,
@@ -261,6 +320,12 @@ public sealed partial class ProjectKindItem(ProjectType type, string name, bool 
     public ProjectType Type { get; } = type;
 
     public string Name { get; } = name;
+
+    /// <summary>Which mark stands for it.</summary>
+    public string IconKey { get; } = type.Value;
+
+    /// <summary>One line about it, or empty for a kind nobody wrote one for.</summary>
+    public string Description { get; } = ProjectText.KindDescription(type);
 
     /// <summary>Whether making one is said to take minutes before it is begun.</summary>
     public bool TakesLong { get; } = takesLong;

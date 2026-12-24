@@ -6,38 +6,23 @@ using Microsoft.Extensions.Logging;
 namespace DevServer.Infrastructure.Projects;
 
 /// <summary>
-/// Deletes a Project's own directory, when the user has asked for it and approved it.
+/// Moves a Project's own directory to the Recycle Bin, when the user has asked for it.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The one capability in the Project Manager's graph that can destroy something this
-/// application did not create. `04` permits it — "unless explicitly requested by the user" —
-/// and slice 3.10 puts an approval in front of it. Whether it was requested and whether it
-/// was approved are the module's decisions; this type carries them out and decides nothing
-/// (`14` §5.7).
+/// The one capability in the Project Manager's graph that can take away something this
+/// application did not create. Whether it was requested and approved are the module's
+/// decisions; this type carries them out and decides nothing (`14` §5.7).
 /// </para>
 /// <para>
 /// <b>What it does own is the refusal.</b> A drive root, or a path with no parent, is
-/// refused outright. `04`'s permission is to delete a Project's files; a Project registered
-/// at the root of a drive would turn that permission into the deletion of a machine, and the
-/// check has to live next to the deletion because that is the only code that could get it
-/// wrong. This is the same reasoning
-/// <see cref="Packages.FileInstallationRemover"/> uses when it re-checks a containment it
-/// derived itself: a recursive delete that trusts its argument is one refactor away from
-/// being handed something else.
+/// refused outright: a Project registered at the root of a drive would turn the permission to
+/// remove a Project's files into the removal of a machine, and the check has to live next to
+/// the only code that could get it wrong.
 /// </para>
 /// <para>
-/// <b>Recursive, and it has to be.</b> A project directory is the user's, so nothing here
-/// has a record of what is inside it — unlike an installation, whose created paths are
-/// known. Deleting only what was recorded is not an option, because nothing was recorded.
-/// What makes this safe is that the directory is not chosen here: it is the location the
-/// user registered, that they asked to delete, and that they were shown in the approval.
-/// </para>
-/// <para>
-/// A locked file is reported, never thrown (`14` §17.2 class 1): the user has an editor open
-/// on their own project, and the answer is to close it and try again. The outcome says
-/// plainly whether anything is left, because "removed" and "mostly removed" send them to two
-/// different places (Rule 13).
+/// What stops it is reported, never thrown (`14` §17.2 class 1): the user has an editor open
+/// on their own project, and the answer is to close it and try again.
 /// </para>
 /// </remarks>
 internal sealed class FileProjectFileRemover : IProjectFileRemover
@@ -45,25 +30,20 @@ internal sealed class FileProjectFileRemover : IProjectFileRemover
     /// <summary>Names this component in a <see cref="Problem"/>.</summary>
     private const string Component = "ProjectFileRemover";
 
+    private readonly IRecycleBin _bin;
     private readonly ILogger<FileProjectFileRemover> _log;
 
-    public FileProjectFileRemover(ILogger<FileProjectFileRemover> log)
+    public FileProjectFileRemover(IRecycleBin bin, ILogger<FileProjectFileRemover> log)
     {
+        _bin = bin;
         _log = log;
     }
 
     /// <inheritdoc />
-    public Task<ProjectFileRemovalOutcome> DeleteAsync(
-        string location,
-        CancellationToken cancellationToken = default)
+    public async Task<ProjectFileRemovalOutcome> RecycleAsync(string location, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(location);
 
-        return Task.Run(() => Delete(location), cancellationToken);
-    }
-
-    private ProjectFileRemovalOutcome Delete(string location)
-    {
         string fullPath;
 
         try
@@ -83,41 +63,42 @@ internal sealed class FileProjectFileRemover : IProjectFileRemover
             // Refused before anything is enumerated. A Project whose location is a drive
             // root is either a mistake or an attack, and the difference does not matter:
             // neither one is a directory this application will remove.
-            _log.LogError("Refusing to delete {Location}: it is a filesystem root", fullPath);
+            _log.LogError("Refusing to remove {Location}: it is a filesystem root", fullPath);
 
             return Refused(ProblemCodes.ProjectLocationRefusedForDeletion, fullPath, detail: null);
         }
 
         if (!Directory.Exists(fullPath))
         {
-            // Already gone. The postcondition the caller asked for holds, and a removal that
-            // failed because something was already absent is a removal that cannot be
-            // retried (Rule 12).
             return new ProjectFileRemovalOutcome { IsComplete = true };
         }
 
         try
         {
-            Directory.Delete(fullPath, recursive: true);
-
-            _log.LogInformation("Project directory {Location} was deleted at the user's request", fullPath);
-
-            // Confirmed rather than assumed. A recursive delete can return having left a
-            // handle-locked file behind on Windows, and reporting a completion that did not
-            // happen is what would let the user believe their project was gone.
-            return Directory.Exists(fullPath)
-                ? Refused(ProblemCodes.ProjectFilesNotDeleted, fullPath, detail: null)
-                : new ProjectFileRemovalOutcome { IsComplete = true };
+            await Task.Run(() => ReadOnlyFiles.Release(fullPath), cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Part of the tree may already be gone, and that is exactly why this is reported
-            // rather than thrown: the user needs to know that a deletion started, so they do
-            // not assume their project is intact.
-            _log.LogWarning(ex, "Project directory {Location} could not be fully deleted", fullPath);
-
-            return Refused(ProblemCodes.ProjectFilesNotDeleted, fullPath, ex.Message);
+            // Windows may still take it, and says so if not.
+            _log.LogWarning(ex, "Not every file in {Location} could be made writable", fullPath);
         }
+
+        var outcome = await _bin.MoveAsync(fullPath, cancellationToken).ConfigureAwait(false);
+
+        // Looked at rather than believed: what is reported as gone and is not would not be removed again.
+        if (outcome == RecycleOutcome.Moved && !Directory.Exists(fullPath))
+        {
+            _log.LogInformation("Project directory {Location} was moved to the Recycle Bin at the user's request", fullPath);
+
+            return new ProjectFileRemovalOutcome { IsComplete = true };
+        }
+
+        _log.LogWarning("Project directory {Location} was not moved to the Recycle Bin: {Outcome}", fullPath, outcome);
+
+        return Refused(
+            outcome == RecycleOutcome.Impossible ? ProblemCodes.ProjectFilesCannotBeRecycled : ProblemCodes.ProjectFilesNotRecycled,
+            fullPath,
+            detail: null);
     }
 
     /// <summary>Whether a path is a filesystem root, with nothing above it.</summary>

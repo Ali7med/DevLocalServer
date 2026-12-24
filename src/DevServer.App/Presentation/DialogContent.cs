@@ -1,7 +1,7 @@
 namespace DevServer.App.Presentation;
 
 /// <summary>
-/// What a dialog says and what its two answers are called.
+/// What a dialog says and what its answers are called.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -25,9 +25,33 @@ namespace DevServer.App.Presentation;
 /// drawn as the primary action or as the destructive one — outlined and in the danger
 /// colour, so it is legible as destructive without being the loudest thing on screen.
 /// </param>
+/// <param name="AlternativeLabel">The word on a second button that acts in another way, or null for none.</param>
+/// <param name="FurtherLabel">
+/// The word on a third button that does what the confirming one does and more, or null for none. It is
+/// the destructive one then.
+/// </param>
 public sealed record DialogContent(
     string Title,
     string Message,
     string ConfirmLabel,
     string? DeclineLabel,
-    bool IsDestructive);
+    bool IsDestructive,
+    string? AlternativeLabel = null,
+    string? FurtherLabel = null);
+
+/// <summary>What the user answered.</summary>
+public enum DialogAnswer
+{
+    /// <summary>The dialog was closed, by the user or because DevServer closes. Nothing changes.</summary>
+    None,
+
+    /// <summary>The user chose the answer that changes nothing.</summary>
+    Declined,
+
+    Confirmed,
+
+    Alternative,
+
+    /// <summary>What the confirming answer does, and more.</summary>
+    Further,
+}

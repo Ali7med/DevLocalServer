@@ -20,11 +20,11 @@ public sealed class ProjectSitesTests
     private readonly FakeWebTools _tools = new();
     private readonly FakeApplicationSettingsService _application = new();
     private readonly FakeHostNames _names = new();
-    private readonly PublicNames _public = new();
+    private readonly FakePublicNames _public = new();
 
     private ProjectSites Sites() => new(
         _projects, _settings, _environments, _installed, _configuration,
-        new WebServerDeclares(), new PortValueIsTheEndpoint(), _publisher, _publisher, _tools, _tools, _application, _names, _public);
+        new WebServerDeclares(), new PortValueIsTheEndpoint(), _publisher, _publisher, _tools, _tools, _application, _names, _public, _projects);
 
     [Fact]
     public async Task Projects_on_one_web_server_each_get_the_runtime_of_their_environment()
@@ -42,6 +42,22 @@ public sealed class ProjectSitesTests
         Assert.Equal(
             [("blog.localhost", "127.0.0.1:9002"), ("shop.localhost", "127.0.0.1:9001")],
             _publisher.Sites.Select(site => (site.Host, site.RuntimeAddress)));
+    }
+
+    [Fact]
+    public async Task Whether_strangers_are_refused_is_asked_of_the_projects_own_web_server()
+    {
+        await InstallAsync("web", "1.0", "80");
+        _environments.With("site", "Site", ("web", "1.0"));
+        _environments.With("none", "None");
+        var shop = await AddAsync("shop", "site");
+        var script = await AddAsync("script", "none");
+
+        Assert.False(await Sites().RefusesUnknownNamesAsync(shop.Id));
+
+        _publisher.RefusesUnknownNames = true;
+        Assert.True(await Sites().RefusesUnknownNamesAsync(shop.Id));
+        Assert.False(await Sites().RefusesUnknownNamesAsync(script.Id));
     }
 
     [Fact]
@@ -118,6 +134,31 @@ public sealed class ProjectSitesTests
 
         Assert.Equal("served", Assert.Single(_publisher.Sites).ProjectName);
     }
+
+    [Fact]
+    public async Task A_web_server_needs_a_runtime_only_for_a_started_project_that_has_one()
+    {
+        PackageId[] runtime = [Id("runtime"), Id("other")];
+        _environments.With("code", "Code", ("web", "1.0"), ("runtime", "8.5"));
+        _environments.With("own", "Own", ("web", "1.0"), ("compiler", "1.0"));
+        _environments.With("elsewhere", "Elsewhere", ("web", "2.0"), ("runtime", "8.5"));
+        var code = await AddAsync("shop", "code");
+        var own = await AddAsync("app", "own");
+        var elsewhere = await AddAsync("blog", "elsewhere");
+        Task<bool> NeedsAsync() => Sites().NeedsAsync(Id("web"), "1.0", runtime);
+
+        // Started for itself: all there is to go by is what it is declared to need.
+        await _projects.SetStartedAsync(elsewhere.Id, true);
+        Assert.True(await NeedsAsync());
+
+        await _projects.SetStartedAsync(own.Id, true);
+        Assert.False(await NeedsAsync());
+
+        await _projects.SetStartedAsync(code.Id, true);
+        Assert.True(await NeedsAsync());
+    }
+
+    private static PackageId Id(string value) => PackageId.TryCreate(value, out var id) ? id.Value : default;
 
     [Fact]
     public async Task An_environment_without_a_runtime_uses_what_the_web_server_was_installed_with()
@@ -337,6 +378,11 @@ public sealed class ProjectSitesTests
             Asked = site;
             return Task.FromResult(false);
         }
+
+        public bool RefusesUnknownNames { get; set; }
+
+        public Task<bool> RefusesUnknownNamesAsync(DeclaredSites declared, CancellationToken cancellationToken = default) =>
+            Task.FromResult(RefusesUnknownNames);
 
         public bool ServesFolders(DeclaredSites declared) => false;
 

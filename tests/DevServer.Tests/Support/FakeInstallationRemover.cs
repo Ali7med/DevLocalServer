@@ -24,11 +24,21 @@ internal sealed class FakeInstallationRemover : IInstallationRemover
     /// <summary>When set, the deletion reports this problem and deletes nothing.</summary>
     public Problem? Fails { get; set; }
 
+    /// <summary>Runs once the files are gone, for arranging a Stop at that moment.</summary>
+    public Action? OnDeleted { get; set; }
+
     public Task<RemovalOutcome> DeleteAsync(
         InstallationRecord record,
         CancellationToken cancellationToken = default)
     {
+        // The real one looks at it before each path the record lists.
+        if (record.CreatedPaths.Count > 0 && cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<RemovalOutcome>(cancellationToken);
+        }
+
         Deleted.Add(record);
+        OnDeleted?.Invoke();
 
         return Task.FromResult(new RemovalOutcome
         {

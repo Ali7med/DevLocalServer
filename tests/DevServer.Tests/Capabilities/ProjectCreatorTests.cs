@@ -27,7 +27,10 @@ public sealed class ProjectCreatorTests
     private readonly FakePackageConfigurationStore _configuration = new();
     private readonly List<PackageId> _installed = [Runtime, Maker, Store, Mail];
     private FakeProjectBuilder _builder = new();
+    private readonly FakeProjectConfigurationStore _written = new();
+    private readonly ProjectActivity _activity = new();
     private ProjectSettings? _made;
+    private readonly RunningWork _work = new();
 
     private ProjectSettings Settings() => _made!;
 
@@ -75,7 +78,7 @@ public sealed class ProjectCreatorTests
         return new ProjectCreator(
             types, _builder, _projects, new Assigning(_projects, environment.Id), new FakeProjectTools(), _made, _environments,
             versions, new FakePackageIndexSource { Packages = [FakePackageIndexSource.Summary("maker", PackageType.DevelopmentTool, "1") with { Name = "The Maker" }] },
-            _databases, _services, NullLogger<ProjectCreator>.Instance);
+            _databases, _services, _written, _activity, NullLogger<ProjectCreator>.Instance, _work);
     }
 
     private static NewProjectRequest Request(string name = "My Shop") => new() { Name = name, Parent = @"D:\sites", Type = Kind };
@@ -179,6 +182,94 @@ public sealed class ProjectCreatorTests
         Assert.True(result.IsCancelled);
         Assert.Contains("remove my_shop", _databases.Operations);
         Assert.Empty(_projects.Registered);
+    }
+
+    [Fact]
+    public async Task Stopped_from_the_list_of_running_work_it_is_over_only_when_everything_is_taken_away()
+    {
+        RunningWorkItem? seen = null;
+        var left = -1;
+        _builder = new FakeProjectBuilder { During = program =>
+        {
+            if (program == "runtime")
+            {
+                seen = _work.Current.Single();
+                _work.Stop(seen.Id);
+            }
+        } };
+        _work.Changed += (_, _) => left = _work.Current.Count == 0 ? _projects.Registered.Count : -1;
+
+        var result = await Creator().CreateAsync(Request());
+
+        Assert.True(result.IsCancelled);
+        Assert.Equal((RunningWorkKind.CreateProject, "My Shop"), (seen!.Kind, seen.Name));
+        Assert.Contains("remove my_shop", _databases.Operations);
+        Assert.Equal(0, left);
+    }
+
+    [Fact]
+    public async Task Everybody_sees_how_far_it_is_and_that_it_is_not_finished_yet()
+    {
+        var seen = new List<(string Program, ProjectJobStep Step, bool IsListed, bool IsUnfinished)>();
+        _builder = new FakeProjectBuilder
+        {
+            During = program =>
+            {
+                var job = Assert.Single(_activity.Current);
+                seen.Add((program, job.Steps[^1].Step, job.Project == _projects.Registered.Single().Id, _written.Written[job.Project!.Value].IsUnfinished));
+            },
+        };
+        var told = new List<NewProjectProgress>();
+
+        var result = await Creator().CreateAsync(Request(), new Told(told));
+
+        Assert.Equal(
+            [("maker", ProjectJobStep.Files, true, true), ("with", ProjectJobStep.Finishing, true, true), ("runtime", ProjectJobStep.Finishing, true, true)], seen);
+        Assert.Empty(_activity.Current);
+        Assert.False(_written.Written[result.Value!.Project!.Id].IsUnfinished);
+
+        // The one who asked is told once that it is on the list, before anything is fetched.
+        Assert.Equal(result.Value.Project.Id, Assert.Single(told, progress => progress.Project is not null).Project);
+        Assert.True(told.FindIndex(progress => progress.Project is not null) < told.FindIndex(progress => progress.Stage is NewProjectStage.Files));
+    }
+
+    [Fact]
+    public async Task Whoever_looks_can_stop_it_and_it_is_on_the_list_until_its_folder_is_gone()
+    {
+        var steps = new List<ProjectJobStep>();
+        _builder = new FakeProjectBuilder
+        {
+            During = program => { if (program == "runtime") { _activity.Stop(_activity.Current[0].Id); } },
+            Discarding = () => Assert.True(_written.Written[Assert.Single(_projects.Registered).Id].IsUnfinished),
+        };
+        _activity.Changed += (_, _) => steps.AddRange(_activity.Current.SelectMany(job => job.Steps).Select(step => step.Step).Except(steps).ToArray());
+
+        var result = await Creator().CreateAsync(Request());
+
+        Assert.True(result.IsCancelled);
+        Assert.Equal(
+            [ProjectJobStep.Preparing, ProjectJobStep.Files, ProjectJobStep.Database, ProjectJobStep.Finishing, ProjectJobStep.TakingAway], steps);
+        Assert.Contains("remove my_shop", _databases.Operations);
+        Assert.Equal(@"discard D:\sites\My Shop", _builder.Operations[^1]);
+        Assert.Empty(_projects.Registered);
+        Assert.Empty(_activity.Current);
+    }
+
+    [Fact]
+    public async Task One_that_cannot_be_marked_as_unfinished_is_not_begun()
+    {
+        _written.WriteRefusal = Problem.Error(ProblemCodes.ConfigurationWriteFailed);
+
+        var result = await Creator().CreateAsync(Request());
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(["claim", @"discard D:\sites\My Shop"], _builder.Operations);
+        Assert.Empty(_projects.Registered);
+    }
+
+    private sealed class Told(List<NewProjectProgress> into) : IProgress<NewProjectProgress>
+    {
+        public void Report(NewProjectProgress value) => into.Add(value);
     }
 
     [Fact]

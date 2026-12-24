@@ -68,6 +68,12 @@ internal sealed class FakePackageConfigurationStore : IPackageConfigurationStore
         string versionedRoot,
         CancellationToken cancellationToken = default)
     {
+        // Both halves of the real one answer a cancelled token with a result.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult(OperationResult<PackageConfiguration>.Cancelled());
+        }
+
         if (FailReads)
         {
             return Task.FromResult(OperationResult<PackageConfiguration>.Failure(Problem.Error(
@@ -96,6 +102,11 @@ internal sealed class FakePackageConfigurationStore : IPackageConfigurationStore
         ArgumentNullException.ThrowIfNull(configuration);
 
         _writes.Add(configuration);
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult(OperationResult.Cancelled());
+        }
 
         if (FailWrites)
         {

@@ -106,6 +106,10 @@ internal sealed class ImportScenario(RunPaths paths, ProcessGroup processes, Rep
         _report.Check($"{name}: rows, letters, a view and a procedure came along",
             text.Contains(Words, StringComparison.Ordinal) && text.Contains("cheap", StringComparison.Ordinal) && text.Contains("raise_price", StringComparison.Ordinal) && text.Contains("old_engine", StringComparison.Ordinal));
 
+        _report.Check($"{name}: the event that did not come along is named",
+            result.Value.LeftOut.Any(missing => missing is { Name: "shop-db", Kind: ImportOmissionKind.Events } && missing.Items.SequenceEqual(["nightly"])),
+            string.Join("; ", result.Value.LeftOut.Select(missing => $"{missing.Name} {missing.Kind} {string.Join(", ", missing.Items)}")));
+
         var blog = result.Value.Sites.Single(site => site.Project.Name == "blog");
         _report.Check($"{name}: the blog knows its new database", blog.KnowsDatabase);
 
@@ -190,6 +194,7 @@ internal sealed class ImportScenario(RunPaths paths, ProcessGroup processes, Rep
             INSERT INTO goods VALUES (1, '{Words}', 5), (2, 'it''s', 50);
             CREATE VIEW cheap AS SELECT * FROM goods WHERE price < 10;
             CREATE PROCEDURE raise_price(IN by_how_much INT) UPDATE goods SET price = price + by_how_much;
+            CREATE EVENT nightly ON SCHEDULE EVERY 1 DAY DO DELETE FROM old_engine;
             """, cancellationToken);
 
         // Its settings as they were there: root, no password, the old server.

@@ -48,7 +48,8 @@
                 row mirrors with the shell for Arabic because it is aligned rather than
                 positioned.
             -->
-            <StackPanel Orientation="Horizontal"
+            <StackPanel x:Name="Answers"
+                        Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         Margin="{StaticResource Space.GroupGap}">
 
@@ -58,10 +59,22 @@
                         IsCancel="True"
                         Click="OnDecline"/>
 
+                <Button x:Name="AlternativeButton"
+                        Content="{Binding AlternativeLabel}"
+                        Style="{StaticResource SecondaryButton}"
+                        Margin="{StaticResource Space.InlineGap}"
+                        Click="OnAlternative"/>
+
                 <Button x:Name="ConfirmButton"
                         Content="{Binding ConfirmLabel}"
                         Margin="{StaticResource Space.InlineGap}"
                         Click="OnConfirm"/>
+
+                <Button x:Name="FurtherButton"
+                        Content="{Binding FurtherLabel}"
+                        Style="{StaticResource DangerButton}"
+                        Visibility="Collapsed"
+                        Click="OnFurther"/>
 
             </StackPanel>
         </StackPanel>

@@ -27,6 +27,11 @@ public sealed record SitesDeclaration
     /// <summary>What HTTPS needs once, before every site, or null when it needs nothing.</summary>
     public string? SecureServerTemplate { get; init; }
 
+    /// <summary>Refuses every name that is no site's, written after all of them.</summary>
+    public string? UnknownTemplate { get; init; }
+
+    public string? SecureUnknownTemplate { get; init; }
+
     /// <summary>A page as a folder of the web server's own address, or null when there is none (CR-56).</summary>
     public string? FolderTemplate { get; init; }
 
@@ -85,6 +90,8 @@ public sealed class DeclaredSiteSource : IDeclaredSiteSource
             AppTemplate = sites.AppTemplate,
             SecureAppTemplate = sites.SecureAppTemplate,
             SecureServerTemplate = sites.SecureServerTemplate,
+            UnknownTemplate = sites.UnknownTemplate,
+            SecureUnknownTemplate = sites.SecureUnknownTemplate,
             FolderTemplate = sites.FolderTemplate,
             FoldersFile = sites.FoldersFile is { } folders ? InRoot(record, folders) : null,
             Runtimes = [.. declaration.DependsOn.Select(dependency => dependency.PackageId)],

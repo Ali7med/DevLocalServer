@@ -24,6 +24,9 @@ internal sealed class FakeStepExecutor : IStepExecutor
     /// <summary>Runs after each successful step, for arranging cancellation mid-run.</summary>
     public Action<string>? OnExecuted { get; init; }
 
+    /// <summary>Runs inside each step before it finishes, for arranging a Stop in its middle.</summary>
+    public Action<string>? OnExecuting { get; init; }
+
     /// <summary>The labels executed, in order.</summary>
     public IReadOnlyList<string> Executed => _executed;
 
@@ -32,6 +35,13 @@ internal sealed class FakeStepExecutor : IStepExecutor
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(step);
+
+        OnExecuting?.Invoke(step.Label);
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult(OperationResult.Cancelled());
+        }
 
         if (string.Equals(step.Label, FailAt, StringComparison.Ordinal))
         {

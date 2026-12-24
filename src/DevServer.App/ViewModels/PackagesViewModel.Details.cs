@@ -398,13 +398,15 @@ public sealed partial class PackagesViewModel
                     return PackageOperationOutcome.Refused("Packages_Outcome_Settings_Refused", report.Result.Problems);
                 }
 
+                // Saved, so there is nothing left to stop: only a server that was running and has to
+                // run again.
                 var restarted = wasRunning
-                    ? await StartAsync(SubjectOf(record, values), token).ConfigureAwait(true)
+                    ? await StartAsync(SubjectOf(record, values), CancellationToken.None).ConfigureAwait(true)
                     : null;
 
                 return PackageOperationOutcome.Configured(
                     restarted,
-                    await StillUsingAsync(before, values, token).ConfigureAwait(true));
+                    await StillUsingAsync(before, values, CancellationToken.None).ConfigureAwait(true));
             },
             cancellationToken);
     }
@@ -433,7 +435,7 @@ public sealed partial class PackagesViewModel
 
         var names = new List<string>();
 
-        foreach (var row in Packages.Where(row => row.HasInstalledVersions).ToArray())
+        foreach (var row in InstalledRows.ToArray())
         {
             foreach (var record in await _versions.InstalledAsync(row.PackageId, cancellationToken).ConfigureAwait(true))
             {

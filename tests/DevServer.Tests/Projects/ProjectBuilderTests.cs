@@ -58,6 +58,53 @@ public sealed class ProjectBuilderTests
         Assert.True(Directory.Exists(empty));
     }
 
+    [Fact]
+    public async Task A_folder_that_a_stopped_program_has_not_let_go_of_yet_is_tried_again()
+    {
+        using var directory = new TemporaryDirectory();
+        var builder = Builder();
+        var made = (await builder.ClaimFolderAsync(directory.Path, "New one")).Value!;
+        var held = new FileStream(Path.Combine(made, "held.txt"), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+
+        var discarding = builder.DiscardAsync(made);
+        await Task.Delay(100);
+        Assert.False(discarding.IsCompleted);
+
+        await held.DisposeAsync();
+        await discarding;
+        Assert.False(Directory.Exists(made));
+    }
+
+    [Fact]
+    public async Task What_git_leaves_is_deleted_too_and_what_a_link_leads_to_is_not()
+    {
+        using var directory = new TemporaryDirectory();
+        var builder = Builder();
+        var project = (await builder.ClaimFolderAsync(directory.Path, "shop")).Value!;
+        var objects = Directory.CreateDirectory(Path.Combine(project, ".git", "objects")).FullName;
+        File.WriteAllText(Path.Combine(objects, "pack"), "x");
+        File.SetAttributes(Path.Combine(objects, "pack"), FileAttributes.ReadOnly | FileAttributes.Hidden);
+
+        var elsewhere = Directory.CreateDirectory(Path.Combine(directory.Path, "elsewhere")).FullName;
+        File.WriteAllText(Path.Combine(elsewhere, "mine.txt"), "mine");
+        File.SetAttributes(Path.Combine(elsewhere, "mine.txt"), FileAttributes.ReadOnly);
+        using (var link = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", Path.Combine(project, "link"), elsewhere])
+        {
+            CreateNoWindow = true, RedirectStandardOutput = true,
+        })!)
+        {
+            await link.WaitForExitAsync();
+        }
+
+        Assert.True(File.Exists(Path.Combine(project, "link", "mine.txt")));
+
+        await builder.DiscardAsync(project);
+
+        Assert.False(Directory.Exists(project));
+        Assert.True(File.GetAttributes(Path.Combine(elsewhere, "mine.txt")).HasFlag(FileAttributes.ReadOnly));
+        File.SetAttributes(Path.Combine(elsewhere, "mine.txt"), FileAttributes.Normal);
+    }
+
     [Theory]
     [InlineData("my-shop", "my-shop")]
     [InlineData("shop_2.0", "shop_2-0")]
@@ -195,6 +242,51 @@ public sealed class ProjectBuilderTests
         Assert.True(Directory.Exists(Path.Combine(to, "a", "empty")));
         Assert.Equal("two", File.ReadAllText(Path.Combine(from, "index.php")));
         Assert.Equal(ProblemCodes.ImportCopyFailed, Assert.Single((await Builder().CopyAsync(from, to)).Problems).Code);
+    }
+
+    [Fact]
+    public async Task A_folder_that_cannot_be_opened_and_a_link_are_named_and_the_rest_is_copied()
+    {
+        using var directory = new TemporaryDirectory();
+        var from = Path.Combine(directory.Path, "from");
+        var closed = Path.Combine(from, "storage", "private");
+        Directory.CreateDirectory(closed);
+        File.WriteAllText(Path.Combine(closed, "secret.txt"), "one");
+        File.WriteAllText(Path.Combine(from, "index.php"), "two");
+        Directory.CreateDirectory(Path.Combine(from, "public"));
+
+        // Back to the folder itself: followed, it would never end.
+        using (var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe")
+        {
+            ArgumentList = { "/c", "mklink", "/J", Path.Combine(from, "public", "storage"), from },
+            CreateNoWindow = true, RedirectStandardOutput = true,
+        })!)
+        {
+            await made.WaitForExitAsync();
+        }
+
+        var to = Path.Combine(directory.Path, "to");
+
+        using (new DeniedDirectory(closed))
+        {
+            var left = (await Builder().CopyAsync(from, to)).Value!;
+
+            Assert.Equal([Path.Combine("storage", "private")], left.Folders);
+            Assert.Equal([Path.Combine("public", "storage")], left.Links);
+        }
+
+        Assert.Equal("two", File.ReadAllText(Path.Combine(to, "index.php")));
+        Assert.False(Directory.Exists(Path.Combine(to, "public", "storage")));
+
+        // Of a site that cannot be opened at all, there is nothing to call a copy.
+        using (new DeniedDirectory(from))
+        {
+            Assert.Equal(
+                ProblemCodes.ImportCopyFailed,
+                Assert.Single((await Builder().CopyAsync(from, Path.Combine(directory.Path, "again"))).Problems).Code);
+        }
+
+        Directory.Delete(Path.Combine(from, "public", "storage"));
     }
 
     private static byte[] Zip(params (string Name, string Text)[] files)

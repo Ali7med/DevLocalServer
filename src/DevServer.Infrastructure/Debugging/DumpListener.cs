@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Storage;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.Infrastructure.Debugging;
@@ -107,13 +108,10 @@ internal sealed class DumpListener : IDumpListener
             _announced.Add(hook.Watch);
         }
 
-        // Whole or not at all: a page may be reading it.
-        var temporary = hook.Watch + ".tmp";
-
         try
         {
-            await File.WriteAllTextAsync(temporary, text, cancellationToken).ConfigureAwait(false);
-            File.Move(temporary, hook.Watch, overwrite: true);
+            // Whole or not at all: a page may be reading it.
+            await WholeFile.WriteAsync(hook.Watch, Encoding.UTF8.GetBytes(text), cancellationToken).ConfigureAwait(false);
 
             return OperationResult.Success();
         }

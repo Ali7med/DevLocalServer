@@ -270,6 +270,8 @@ public static class DeclarationParser
                 SecureServerTemplate = GetString(sites, "secureServerTemplate"),
                 AppTemplate = GetString(sites, "appTemplate"),
                 SecureAppTemplate = GetString(sites, "secureAppTemplate"),
+                UnknownTemplate = GetString(sites, "unknownTemplate"),
+                SecureUnknownTemplate = GetString(sites, "secureUnknownTemplate"),
                 FolderTemplate = GetString(sites, "folderTemplate"),
                 FoldersFile = GetString(sites, "foldersFile"),
             }
@@ -322,9 +324,11 @@ public static class DeclarationParser
         }
 
         DatabaseProgram Read(string name) =>
-            databases.TryGetProperty(name, out var program) && program.ValueKind == JsonValueKind.Object
-                ? new DatabaseProgram(GetString(program, "executable") ?? string.Empty, ReadStrings(program, "arguments"))
-                : new DatabaseProgram(string.Empty, []);
+            databases.TryGetProperty(name, out var program) ? ReadOne(program) : new DatabaseProgram(string.Empty, []);
+
+        static DatabaseProgram ReadOne(JsonElement program) => program.ValueKind == JsonValueKind.Object
+            ? new DatabaseProgram(GetString(program, "executable") ?? string.Empty, ReadStrings(program, "arguments"))
+            : new DatabaseProgram(string.Empty, []);
 
         return new DatabasesDeclaration
         {
@@ -333,6 +337,10 @@ public static class DeclarationParser
             Environment = ReadEnvironment(databases),
             List = Read("list"),
             Create = Read("create"),
+            Describe = databases.TryGetProperty("describe", out _) ? Read("describe") : null,
+            CreateAs = databases.TryGetProperty("createAs", out var ways)
+                ? ways.ValueKind == JsonValueKind.Array ? [.. ways.EnumerateArray().Select(ReadOne)] : [ReadOne(ways)]
+                : [],
             Remove = Read("remove"),
             Save = Read("save"),
             Load = Read("load"),

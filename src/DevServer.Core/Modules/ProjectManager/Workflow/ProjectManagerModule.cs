@@ -49,7 +49,7 @@ namespace DevServer.Core.Modules.ProjectManager.Workflow;
 /// <b>The user's source tree is read and never written.</b> Of the contracts injected
 /// here, exactly one can change anything under the Project's own directory
 /// (<see cref="IProjectFileRemover"/>), it is held only by <see cref="ProjectRemover"/>, and
-/// it runs only when the caller explicitly asked and the user approved. `04` states that
+/// it runs only when the user chose it in the question a removal asks. `04` states that
 /// guarantee twice — importing must not modify the project files, removing must not delete
 /// them — and this is what makes it a property of the object graph rather than of everyone's
 /// care.
@@ -72,6 +72,7 @@ public sealed class ProjectManagerModule : IProjectOperations
     private readonly IProjectServiceResolver _resolver;
     private readonly IDeclaredDependencySource _dependencies;
     private readonly IProjectProcesses _processes;
+    private readonly IProjectActivity _activity;
     private readonly ProjectRegistrar _registrar;
     private readonly ProjectRemover _remover;
     private readonly ILogger<ProjectManagerModule> _log;
@@ -102,6 +103,7 @@ public sealed class ProjectManagerModule : IProjectOperations
         IProjectServiceResolver resolver,
         IDeclaredDependencySource dependencies,
         IProjectProcesses processes,
+        IProjectActivity activity,
         IApprovalService approval,
         IClock clock,
         ILogger<ProjectManagerModule> log)
@@ -118,9 +120,10 @@ public sealed class ProjectManagerModule : IProjectOperations
         _resolver = resolver;
         _dependencies = dependencies;
         _processes = processes;
+        _activity = activity;
         _log = log;
         _registrar = new ProjectRegistrar(store, inspector, clock, log);
-        _remover = new ProjectRemover(store, configuration, files, approval, log);
+        _remover = new ProjectRemover(store, configuration, files, processes, approval, StopStartedAsync, log);
     }
 
     /// <inheritdoc />
@@ -444,17 +447,23 @@ public sealed class ProjectManagerModule : IProjectOperations
     }
 
     /// <inheritdoc />
-    public async Task<ProjectRemovalReport> RemoveAsync(
+    public Task<ProjectRemovalReport> RemoveAsync(
         RemoveProjectRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // While its folder and what it runs are still known.
-        await _processes.ForgetAsync(request.ProjectId, cancellationToken).ConfigureAwait(false);
-
-        return await _remover.RemoveAsync(request, cancellationToken).ConfigureAwait(false);
+        return _remover.RemoveAsync(request, cancellationToken);
     }
+
+    /// <summary>
+    /// Stops a Project that was started. One that was not has nothing of its own running, and what its
+    /// Environment supplies may have been started by the user for something else.
+    /// </summary>
+    private async Task<OperationResult> StopStartedAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        (await _started.StartedAsync(cancellationToken).ConfigureAwait(false)).Contains(projectId)
+            ? await StopAsync(projectId, cancellationToken).ConfigureAwait(false)
+            : OperationResult.Success();
 
     /// <inheritdoc />
     public Task<OperationResult<IReadOnlyList<PackageRequirement>>> RequirementsAsync(
@@ -564,6 +573,14 @@ public sealed class ProjectManagerModule : IProjectOperations
         ProjectId projectId,
         CancellationToken cancellationToken = default)
     {
+        if (await NotReadyAsync(projectId, cancellationToken).ConfigureAwait(false) is { } refusal)
+        {
+            return refusal;
+        }
+
+        using var job = await BeginAsync(ProjectJobKind.Start, projectId, cancellationToken).ConfigureAwait(false);
+        cancellationToken = job.Token;
+
         var unmet = await Unmet(projectId, cancellationToken).ConfigureAwait(false);
 
         if (unmet is not null)
@@ -581,8 +598,7 @@ public sealed class ProjectManagerModule : IProjectOperations
         result = await RememberStartedAsync(projectId, result, cancellationToken).ConfigureAwait(false);
         result = await WithProcessesAsync(projectId, result, cancellationToken).ConfigureAwait(false);
 
-        _log.LogInformation(
-            "Project {Project} start: {Outcome}", projectId.Value, result.Status);
+        Log(projectId, "start", result);
 
         return result;
     }
@@ -602,6 +618,9 @@ public sealed class ProjectManagerModule : IProjectOperations
         ProjectId projectId,
         CancellationToken cancellationToken = default)
     {
+        using var job = await BeginAsync(ProjectJobKind.Stop, projectId, cancellationToken).ConfigureAwait(false);
+        cancellationToken = job.Token;
+
         // Before what they work with, or a worker is cut off from its database in the middle of something.
         var ended = await _processes.StopAsync(projectId, cancellationToken).ConfigureAwait(false);
 
@@ -629,8 +648,7 @@ public sealed class ProjectManagerModule : IProjectOperations
                 : result;
         }
 
-        _log.LogInformation(
-            "Project {Project} stop: {Outcome}", projectId.Value, result.Status);
+        Log(projectId, "stop", result);
 
         return result;
     }
@@ -640,6 +658,14 @@ public sealed class ProjectManagerModule : IProjectOperations
         ProjectId projectId,
         CancellationToken cancellationToken = default)
     {
+        if (await NotReadyAsync(projectId, cancellationToken).ConfigureAwait(false) is { } refusal)
+        {
+            return refusal;
+        }
+
+        using var job = await BeginAsync(ProjectJobKind.Restart, projectId, cancellationToken).ConfigureAwait(false);
+        cancellationToken = job.Token;
+
         // Verified before the stop, not between the halves. A restart that stopped everything
         // and then refused to start it again would leave the Project worse off than the
         // request found it, over a fact that was already knowable.
@@ -666,8 +692,7 @@ public sealed class ProjectManagerModule : IProjectOperations
         result = await RememberStartedAsync(projectId, result, cancellationToken).ConfigureAwait(false);
         result = await WithProcessesAsync(projectId, result, cancellationToken).ConfigureAwait(false);
 
-        _log.LogInformation(
-            "Project {Project} restart: {Outcome}", projectId.Value, result.Status);
+        Log(projectId, "restart", result);
 
         return result;
     }
@@ -750,6 +775,49 @@ public sealed class ProjectManagerModule : IProjectOperations
                 detail: projectId.Value),
             .. report.Problems,
         ]);
+    }
+
+    /// <summary>
+    /// Why there is nothing to start yet, or null (CR-88). A Project is on the list from the first second it is
+    /// made, and its own programs would only complain about what is not there.
+    /// </summary>
+    private async Task<OperationResult?> NotReadyAsync(ProjectId projectId, CancellationToken cancellationToken)
+    {
+        var isMade = _activity.Current.Any(job => job.IsMaking && job.Project == projectId);
+
+        // Also when another program of DevServer asks, which cannot see what this one is doing.
+        if (!isMade && (await _configuration.ReadAsync(projectId, cancellationToken).ConfigureAwait(false)).Value is not { IsUnfinished: true })
+        {
+            return null;
+        }
+
+        var refusal = OperationResult.Failure(Problem.Error(
+            isMade ? ProblemCodes.ProjectBeingMade : ProblemCodes.ProjectUnfinished,
+            await NameOfAsync(projectId, cancellationToken).ConfigureAwait(false)));
+        Log(projectId, "start", refusal);
+
+        return refusal;
+    }
+
+    private async Task<IProjectJobHandle> BeginAsync(ProjectJobKind kind, ProjectId projectId, CancellationToken cancellationToken) =>
+        _activity.Begin(kind, await NameOfAsync(projectId, cancellationToken).ConfigureAwait(false), projectId, cancellationToken);
+
+    private async Task<string> NameOfAsync(ProjectId projectId, CancellationToken cancellationToken) =>
+        (await _store.GetAsync(projectId, cancellationToken).ConfigureAwait(false)).Value?.Name ?? projectId.Value;
+
+    /// <summary>What came of it, with what was reported: servers that started are no success for a program that did not.</summary>
+    private void Log(ProjectId projectId, string what, OperationResult result)
+    {
+        if (result.Problems.Count == 0)
+        {
+            _log.LogInformation("Project {Project} {What}: {Outcome}", projectId.Value, what, result.Status);
+        }
+        else
+        {
+            _log.LogWarning(
+                "Project {Project} {What}: {Outcome}, with {Problems}",
+                projectId.Value, what, result.Status, string.Join(", ", result.Problems.Select(problem => problem.Code)));
+        }
     }
 
     /// <summary>What the store reported, or a stand-in when it reported nothing.</summary>

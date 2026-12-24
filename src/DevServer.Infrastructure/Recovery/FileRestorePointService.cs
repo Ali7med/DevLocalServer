@@ -6,6 +6,7 @@ using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.Packages;
+using DevServer.Infrastructure.Storage;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.Infrastructure.Recovery;
@@ -840,27 +841,18 @@ internal sealed class FileRestorePointService : IRestorePointService
     /// capture that is not there, and the move is the only step a reader can observe
     /// (§10.6).
     /// </remarks>
-    private static async Task WriteManifestAsync(
+    private static Task WriteManifestAsync(
         string pointDirectory,
         RestorePointManifest manifest,
-        CancellationToken cancellationToken)
-    {
-        var path = Path.Combine(pointDirectory, ManifestFileName);
-        var temporaryPath = path + ".tmp";
-
-        await using (var stream = new FileStream(
-                         temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None,
-                         bufferSize: 4096, useAsync: true))
+        CancellationToken cancellationToken) =>
+        WholeFile.WriteAsync(Path.Combine(pointDirectory, ManifestFileName), async stream =>
         {
             await JsonSerializer
                 .SerializeAsync(stream, manifest, ManifestOptions, cancellationToken)
                 .ConfigureAwait(false);
 
-            await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        File.Move(temporaryPath, path, overwrite: true);
-    }
+            return true;
+        });
 
     private void TryDeleteDirectory(string directory)
     {

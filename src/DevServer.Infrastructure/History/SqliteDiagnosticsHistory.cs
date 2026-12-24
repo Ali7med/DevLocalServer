@@ -2,6 +2,7 @@ using System.Globalization;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Modules.HealthManager;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 
@@ -32,14 +33,6 @@ internal sealed class SqliteDiagnosticsHistory : IDiagnosticsHistory
 {
     /// <summary>Names this store in a <see cref="Problem"/>; never a file path.</summary>
     private const string Component = "DiagnosticsHistory";
-
-    /// <summary>ISO-8601, always UTC, always seven fractional digits.</summary>
-    /// <remarks>
-    /// Fixed width, so lexicographic order and chronological order are the same thing.
-    /// A format that dropped trailing zeros would sort "…:00.1Z" after "…:00.05Z", and
-    /// pruning oldest-first is an ordering over this text.
-    /// </remarks>
-    private const string TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'";
 
     private readonly IAppPaths _paths;
     private readonly IOperationalStore _store;
@@ -116,7 +109,7 @@ internal sealed class SqliteDiagnosticsHistory : IDiagnosticsHistory
     {
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var transaction = connection.BeginTransaction();
 
             using (var command = connection.CreateCommand())
@@ -129,8 +122,8 @@ internal sealed class SqliteDiagnosticsHistory : IDiagnosticsHistory
                     """;
 
                 command.Parameters.AddWithValue("$runId", run.RunId.ToString("D"));
-                command.Parameters.AddWithValue("$startedAt", Stamp(run.StartedAt));
-                command.Parameters.AddWithValue("$completedAt", Stamp(run.CompletedAt));
+                command.Parameters.AddWithValue("$startedAt", StoredTime.Format(run.StartedAt));
+                command.Parameters.AddWithValue("$completedAt", StoredTime.Format(run.CompletedAt));
                 command.ExecuteNonQuery();
             }
 
@@ -207,7 +200,7 @@ internal sealed class SqliteDiagnosticsHistory : IDiagnosticsHistory
     {
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
 
             var runs = new List<(Guid RunId, DateTimeOffset StartedAt, DateTimeOffset CompletedAt)>();
 
@@ -223,7 +216,7 @@ internal sealed class SqliteDiagnosticsHistory : IDiagnosticsHistory
                     """;
 
                 command.Parameters.AddWithValue(
-                    "$since", query.Since is { } since ? Stamp(since) : DBNull.Value);
+                    "$since", query.Since is { } since ? StoredTime.Format(since) : DBNull.Value);
 
                 // -1 is SQLite's "no limit". Expressed here rather than by composing a
                 // different statement, so there is one query shape to be wrong about.
@@ -235,8 +228,8 @@ internal sealed class SqliteDiagnosticsHistory : IDiagnosticsHistory
                 {
                     runs.Add((
                         Guid.Parse(reader.GetString(0), CultureInfo.InvariantCulture),
-                        Parse(reader.GetString(1)),
-                        Parse(reader.GetString(2))));
+                        StoredTime.Parse(reader.GetString(1)),
+                        StoredTime.Parse(reader.GetString(2))));
                 }
             }
 
@@ -363,7 +356,7 @@ internal sealed class SqliteDiagnosticsHistory : IDiagnosticsHistory
     {
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var command = connection.CreateCommand();
 
             command.CommandText = "SELECT COUNT(*) FROM DiagnosticRun;";
@@ -399,7 +392,7 @@ internal sealed class SqliteDiagnosticsHistory : IDiagnosticsHistory
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var transaction = connection.BeginTransaction();
 
             var removed = 0;
@@ -424,7 +417,7 @@ internal sealed class SqliteDiagnosticsHistory : IDiagnosticsHistory
                     return OperationResult<int>.Success(0);
                 }
 
-                command.Parameters.AddWithValue("$oldest", Stamp(Parse(latest) - age));
+                command.Parameters.AddWithValue("$oldest", StoredTime.Format(StoredTime.Parse(latest) - age));
                 removed += command.ExecuteNonQuery();
             }
 
@@ -465,49 +458,10 @@ internal sealed class SqliteDiagnosticsHistory : IDiagnosticsHistory
         }
     }
 
-    private static string Stamp(DateTimeOffset instant) =>
-        instant.ToUniversalTime().ToString(TimestampFormat, CultureInfo.InvariantCulture);
-
-    private static DateTimeOffset Parse(string text) =>
-        DateTimeOffset.ParseExact(
-            text,
-            TimestampFormat,
-            CultureInfo.InvariantCulture,
-            System.Globalization.DateTimeStyles.AssumeUniversal |
-            System.Globalization.DateTimeStyles.AdjustToUniversal);
-
     private static OperationResult Unavailable() => OperationResult.Failure(UnavailableProblem());
 
     private static Problem UnavailableProblem() => Problem.Warning(
         ProblemCodes.DiagnosticHistoryWriteFailed,
         component: Component,
         detail: "the operational store is not initialized");
-
-    private SqliteConnection Open()
-    {
-        // ReadWrite, not ReadWriteCreate: the schema is the migrator's to create. Opening
-        // with Create would silently produce an empty database beside a store that failed
-        // to open, and every subsequent write would report a missing table instead of the
-        // real fault.
-        var connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = _paths.OperationalStoreFile,
-            Mode = SqliteOpenMode.ReadWrite,
-            Cache = SqliteCacheMode.Default,
-        }.ToString();
-
-        var connection = new SqliteConnection(connectionString);
-        connection.Open();
-
-        // Foreign keys are OFF by default in SQLite and the setting is per connection, so
-        // it is reapplied here. The child rows depend on it: without it the cascade does
-        // not fire and pruning leaves findings behind with no run to explain them.
-        using (var command = connection.CreateCommand())
-        {
-            command.CommandText = "PRAGMA foreign_keys = ON;";
-            command.ExecuteNonQuery();
-        }
-
-        return connection;
-    }
 }

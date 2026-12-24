@@ -27,12 +27,14 @@ public sealed class ProjectImporterTests
     private readonly Reader _reader = new();
     private readonly Settings _settings = new();
     private readonly FakeProjectEnvironmentSetup _setup = new();
+    private readonly RunningWork _work = new();
+    private readonly ProjectActivity _activity = new();
 
     private static PackageId Id(string value) => PackageId.TryCreate(value, out var id) ? id.Value : default;
 
     private ProjectImporter Importer() => new(
         new Known(), _reader, new FakeProjectTypes(), new Inspector(), _builder, _projects, _setup,
-        _settings, _databases, _services, new FakePackageIndexSource());
+        _settings, _databases, _services, new FakePackageIndexSource(), _activity, _work);
 
     private static ImportRequest Request(params string[] databases)
     {
@@ -76,6 +78,39 @@ public sealed class ProjectImporterTests
     }
 
     [Fact]
+    public async Task What_did_not_come_along_is_named()
+    {
+        _databases.Add(Store, "1", running: true);
+        _databases.KeepsOptions = false;
+        _reader.Events["shop"] = ["nightly"];
+        _reader.Events["blog"] = null;
+        _builder.LeftOut = new LeftOutOfCopy(["private"], [@"public\storage"]);
+
+        var report = (await Importer().ImportAsync(Request("shop", "blog"))).Value!;
+
+        Assert.Equal(
+            [
+                ("shop", ImportOmissionKind.Options, ""), ("shop", ImportOmissionKind.Events, "nightly"),
+                ("blog", ImportOmissionKind.Options, ""), ("blog", ImportOmissionKind.EventsUnknown, ""),
+                ("shop", ImportOmissionKind.Folders, "private"), ("shop", ImportOmissionKind.Links, @"public\storage"),
+            ],
+            report.LeftOut.Select(missing => (missing.Name, missing.Kind, string.Join(",", missing.Items))));
+        Assert.Empty(report.Failures);
+    }
+
+    [Fact]
+    public async Task Each_database_is_made_like_the_one_it_comes_from()
+    {
+        _databases.Add(Store, "1", running: true);
+
+        var report = (await Importer().ImportAsync(Request("shop", "blog"))).Value!;
+
+        Assert.Equal(_reader.Files, _databases.MadeLike);
+        Assert.Equal(2, _databases.MadeLike.Count);
+        Assert.Empty(report.LeftOut);
+    }
+
+    [Fact]
     public async Task One_database_that_cannot_be_read_does_not_stop_the_rest()
     {
         _databases.Add(Store, "1", running: true);
@@ -88,6 +123,28 @@ public sealed class ProjectImporterTests
         Assert.Contains("remove shop", _databases.Operations);
         Assert.False(Assert.Single(report.Sites).KnowsDatabase);
         Assert.Null(_settings.Written.Database);
+    }
+
+    [Fact]
+    public async Task Stopped_from_the_list_of_running_work_it_keeps_what_is_complete()
+    {
+        _databases.Add(Store, "1", running: true);
+        RunningWorkItem? seen = null;
+        _databases.Doing = operation =>
+        {
+            if (operation.StartsWith("load shop", StringComparison.Ordinal))
+            {
+                seen = _work.Current.Single();
+                _work.Stop(seen.Id);
+            }
+        };
+
+        var report = (await Importer().ImportAsync(Request("shop", "blog"))).Value!;
+
+        Assert.Equal((RunningWorkKind.Import, "Old", true), (seen!.Kind, seen.Name, seen.CanStop));
+        Assert.Equal(["shop"], report.Databases.Select(database => database.Name));
+        Assert.Empty(_work.Current);
+        Assert.True(_reader.Closed);
     }
 
     [Fact]
@@ -152,6 +209,11 @@ public sealed class ProjectImporterTests
     {
         public List<string> Operations { get; } = [];
 
+        public List<string> Files { get; } = [];
+
+        /// <summary>Null for a database whose events the server does not tell.</summary>
+        public Dictionary<string, IReadOnlyList<string>?> Events { get; } = [];
+
         public Problem? Refusal { get; set; }
 
         public bool Closed { get; private set; }
@@ -171,9 +233,18 @@ public sealed class ProjectImporterTests
 
         public Task<OperationResult> SaveAsync(string database, string file, CancellationToken cancellationToken = default)
         {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return Task.FromResult(OperationResult.Cancelled());
+            }
+
             Operations.Add($"save {database}");
+            Files.Add(Path.GetFileName(file));
             return Task.FromResult(OperationResult.Success());
         }
+
+        public Task<IReadOnlyList<string>?> EventsAsync(string database, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Events.GetValueOrDefault(database, []));
 
         public ValueTask DisposeAsync()
         {

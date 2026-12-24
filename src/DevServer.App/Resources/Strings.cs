@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Resources;
 
 namespace DevServer.App.Resources;
@@ -335,6 +335,7 @@ public static class Strings
     public static string Packages_Terminal_Heading => Get(nameof(Packages_Terminal_Heading));
     public static string Packages_Maintenance_Heading => Get(nameof(Packages_Maintenance_Heading));
     public static string Packages_Maintenance_Note => Get(nameof(Packages_Maintenance_Note));
+    public static string Packages_Outcome_Repaired_NotRestarted => Get(nameof(Packages_Outcome_Repaired_NotRestarted));
     public static string Packages_Outcome_Settings_Saved => Get(nameof(Packages_Outcome_Settings_Saved));
     public static string Packages_Outcome_Settings_Restarted => Get(nameof(Packages_Outcome_Settings_Restarted));
     public static string Packages_Outcome_Settings_NotRestarted => Get(nameof(Packages_Outcome_Settings_NotRestarted));
@@ -414,6 +415,46 @@ public static class Strings
     // The Projects screen (T-301–T-304, T-307, T-310; CR-24). ProjectStatus_* is keyed by
     // a reported value and resolved through Get by DevServer.App.Presentation.ProjectText,
     // the same shape ServiceText and PackageText already use.
+    public static string Projects_Making_Heading => Get(nameof(Projects_Making_Heading));
+    public static string Projects_SettingUp_Heading => Get(nameof(Projects_SettingUp_Heading));
+    public static string Projects_Making_Status => Get(nameof(Projects_Making_Status));
+    public static string Projects_SettingUp_Status => Get(nameof(Projects_SettingUp_Status));
+    public static string Projects_TakingAway => Get(nameof(Projects_TakingAway));
+    public static string Projects_Step_Preparing => Get(nameof(Projects_Step_Preparing));
+    public static string Projects_Step_Installing => Get(nameof(Projects_Step_Installing));
+    public static string Projects_Step_Files => Get(nameof(Projects_Step_Files));
+    public static string Projects_Step_Database => Get(nameof(Projects_Step_Database));
+    public static string Projects_Step_Finishing => Get(nameof(Projects_Step_Finishing));
+    public static string Projects_Making_Hint => Get(nameof(Projects_Making_Hint));
+    public static string Projects_SettingUp_Hint => Get(nameof(Projects_SettingUp_Hint));
+    public static string Projects_Making_Long => Get(nameof(Projects_Making_Long));
+    public static string Projects_Making_Stop => Get(nameof(Projects_Making_Stop));
+    public static string Projects_Making_Stop_Title => Get(nameof(Projects_Making_Stop_Title));
+    public static string Projects_Making_Stop_Message => Get(nameof(Projects_Making_Stop_Message));
+    public static string Projects_Making_Stop_No => Get(nameof(Projects_Making_Stop_No));
+
+    public static string Projects_Making_OneAtATime => Get(nameof(Projects_Making_OneAtATime));
+    public static string Projects_Unfinished_Status => Get(nameof(Projects_Unfinished_Status));
+    public static string Projects_Unfinished_Text => Get(nameof(Projects_Unfinished_Text));
+    public static string Projects_Unfinished_Again => Get(nameof(Projects_Unfinished_Again));
+    public static string Projects_Unfinished_Remove => Get(nameof(Projects_Unfinished_Remove));
+    public static string NewProject_FailedElsewhere => Get(nameof(NewProject_FailedElsewhere));
+
+    public static string NewProject_ProgramFailed => Get(nameof(NewProject_ProgramFailed));
+    public static string Projects_RunsOn => Get(nameof(Projects_RunsOn));
+    public static string Projects_OtherEnvironment => Get(nameof(Projects_OtherEnvironment));
+    public static string Projects_Folder => Get(nameof(Projects_Folder));
+    public static string Projects_ShowLog => Get(nameof(Projects_ShowLog));
+    public static string Projects_AddCommand_Heading => Get(nameof(Projects_AddCommand_Heading));
+    public static string Projects_Choice_New => Get(nameof(Projects_Choice_New));
+    public static string Projects_Choice_Folder => Get(nameof(Projects_Choice_Folder));
+    public static string Projects_Choice_Import => Get(nameof(Projects_Choice_Import));
+    public static string Projects_Shared_Chip => Get(nameof(Projects_Shared_Chip));
+    public static string NewProject_Kind => Get(nameof(NewProject_Kind));
+    public static string Projects_Processes_None => Get(nameof(Projects_Processes_None));
+    public static string Import_Over => Get(nameof(Import_Over));
+    public static string Import_Show => Get(nameof(Import_Show));
+    public static string Projects_Address => Get(nameof(Projects_Address));
     public static string Projects_Title => Get(nameof(Projects_Title));
     public static string Projects_Description => Get(nameof(Projects_Description));
     public static string Projects_Refresh => Get(nameof(Projects_Refresh));
@@ -436,7 +477,7 @@ public static class Strings
     public static string Projects_VerifyFailed => Get(nameof(Projects_VerifyFailed));
     public static string Projects_Requirements_Satisfied => Get(nameof(Projects_Requirements_Satisfied));
     public static string Projects_Remove_Heading => Get(nameof(Projects_Remove_Heading));
-    public static string Projects_DeleteFiles => Get(nameof(Projects_DeleteFiles));
+    public static string Projects_Remove_Hint => Get(nameof(Projects_Remove_Hint));
     public static string Projects_Remove => Get(nameof(Projects_Remove));
     public static string Projects_RemoveFailed => Get(nameof(Projects_RemoveFailed));
     public static string Projects_Identification_ManualRequired =>
@@ -620,6 +661,12 @@ public static class Strings
     public static string Import_DatabaseDone => Get(nameof(Import_DatabaseDone));
     public static string Import_ItemFailed => Get(nameof(Import_ItemFailed));
     public static string Import_Failed => Get(nameof(Import_Failed));
+    public static string Import_LeftOut_Folders => Get(nameof(Import_LeftOut_Folders));
+    public static string Import_LeftOut_Links => Get(nameof(Import_LeftOut_Links));
+    public static string Import_LeftOut_Events => Get(nameof(Import_LeftOut_Events));
+    public static string Import_LeftOut_EventsUnknown => Get(nameof(Import_LeftOut_EventsUnknown));
+    public static string Import_LeftOut_Options => Get(nameof(Import_LeftOut_Options));
+    public static string Import_LeftOut_More => Get(nameof(Import_LeftOut_More));
 
     public static string Fix_ChangePort => Get(nameof(Fix_ChangePort));
     public static string Fix_ChangePort_Doing => Get(nameof(Fix_ChangePort_Doing));
@@ -843,4 +890,35 @@ public static class Strings
     public static string Tray_Quit => Get(nameof(Tray_Quit));
     public static string Packages_Install_Beside_Title => Get(nameof(Packages_Install_Beside_Title));
     public static string Packages_Install_Beside => Get(nameof(Packages_Install_Beside));
+    public static string Running_InstallPackage => Get(nameof(Running_InstallPackage));
+    public static string Running_UpdatePackage => Get(nameof(Running_UpdatePackage));
+    public static string Running_RemovePackage => Get(nameof(Running_RemovePackage));
+    public static string Running_RepairPackage => Get(nameof(Running_RepairPackage));
+    public static string Running_BackUpDatabase => Get(nameof(Running_BackUpDatabase));
+    public static string Running_RestoreDatabase => Get(nameof(Running_RestoreDatabase));
+    public static string Running_Import => Get(nameof(Running_Import));
+    public static string Running_CreateProject => Get(nameof(Running_CreateProject));
+    public static string Running_PrepareProject => Get(nameof(Running_PrepareProject));
+    public static string Running_MoveProjects => Get(nameof(Running_MoveProjects));
+    public static string Leaving_Title => Get(nameof(Leaving_Title));
+    public static string Leaving_Question => Get(nameof(Leaving_Question));
+    public static string Leaving_Question_CannotStop => Get(nameof(Leaving_Question_CannotStop));
+    public static string Leaving_Wait => Get(nameof(Leaving_Wait));
+    public static string Leaving_Stop => Get(nameof(Leaving_Stop));
+    public static string Leaving_Stay => Get(nameof(Leaving_Stay));
+    public static string Leaving_And => Get(nameof(Leaving_And));
+    public static string Leaving_Waiting => Get(nameof(Leaving_Waiting));
+    public static string Leaving_Waiting_CannotStop => Get(nameof(Leaving_Waiting_CannotStop));
+    public static string Leaving_Stopping => Get(nameof(Leaving_Stopping));
+    public static string Leaving_Closing => Get(nameof(Leaving_Closing));
+    public static string Leaving_NotStopped => Get(nameof(Leaving_NotStopped));
+    public static string UnfinishedRestore_Title => Get(nameof(UnfinishedRestore_Title));
+    public static string UnfinishedRestore_Message => Get(nameof(UnfinishedRestore_Message));
+    public static string UnfinishedRestore_NothingSaved => Get(nameof(UnfinishedRestore_NothingSaved));
+    public static string UnfinishedRestore_PutBack => Get(nameof(UnfinishedRestore_PutBack));
+    public static string UnfinishedRestore_Leave => Get(nameof(UnfinishedRestore_Leave));
+    public static string UnfinishedRestore_NoServer => Get(nameof(UnfinishedRestore_NoServer));
+    public static string UnfinishedRestore_Failed => Get(nameof(UnfinishedRestore_Failed));
+    public static string UnfinishedRestore_Done_Title => Get(nameof(UnfinishedRestore_Done_Title));
+    public static string UnfinishedRestore_Done => Get(nameof(UnfinishedRestore_Done));
 }

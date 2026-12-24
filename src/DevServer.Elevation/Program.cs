@@ -38,8 +38,6 @@ namespace DevServer.Elevation;
 /// </remarks>
 internal static class Program
 {
-    private const string Variable = "PATH";
-
     /// <summary>Exit codes. Read by the caller, which owns every user-facing word.</summary>
     internal const int Ok = 0;
     internal const int UnknownVerb = 2;
@@ -100,8 +98,8 @@ internal static class Program
         {
             return args[0] switch
             {
-                "machine-path-add" => WithDirectory(args, Add),
-                "machine-path-remove" => WithDirectory(args, Remove),
+                "machine-path-add" => WithDirectory(args, MachinePath.Add),
+                "machine-path-remove" => WithDirectory(args, MachinePath.Remove),
 
                 // CR-3: registration and deregistration go through this helper and nowhere
                 // else. Closed like the two above — fixed positions, a checked name, a start
@@ -285,7 +283,7 @@ internal static class Program
     /// <remarks>
     /// The containment that makes these two verbs closed rather than general. Duplicated from
     /// <c>ServiceName.Prefix</c> on the unelevated side rather than shared, for the reason
-    /// <see cref="Same"/> is duplicated: this executable references nothing on purpose, and
+    /// <see cref="MachinePath"/> is: this executable references nothing on purpose, and
     /// the alternative to eleven characters of duplication is an elevated image with a
     /// dependency graph.
     /// </remarks>
@@ -383,63 +381,4 @@ internal static class Program
         // The closing quote counts as a following quote for the run that precedes it.
         return quoted.Append('\\', backslashes * 2).Append('"').ToString();
     }
-
-    /// <summary>
-    /// Puts the directory at the front of the machine block.
-    /// </summary>
-    /// <remarks>
-    /// <b>Front, and this is the one place where front actually means first.</b> Windows
-    /// resolves the machine block before the user block, so prepending here is what makes
-    /// the requested version the one a shell runs — which prepending to the user block
-    /// could never do (CR-32).
-    /// </remarks>
-    private static int Add(string directory)
-    {
-        var kept = Entries().Where(entry => !Same(entry, directory));
-
-        Write(new[] { directory }.Concat(kept));
-
-        return Ok;
-    }
-
-    /// <summary>Takes the directory off the machine block, if it is there.</summary>
-    /// <remarks>
-    /// Absent is success. The requested state is the state that holds, and a second removal
-    /// reporting failure would read as a defect.
-    /// </remarks>
-    private static int Remove(string directory)
-    {
-        var entries = Entries();
-        var kept = entries.Where(entry => !Same(entry, directory)).ToArray();
-
-        if (kept.Length != entries.Length)
-        {
-            Write(kept);
-        }
-
-        return Ok;
-    }
-
-    private static string[] Entries() =>
-        (Environment.GetEnvironmentVariable(Variable, EnvironmentVariableTarget.Machine) ?? string.Empty)
-            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-    private static void Write(System.Collections.Generic.IEnumerable<string> entries) =>
-        Environment.SetEnvironmentVariable(
-            Variable,
-            string.Join(Path.PathSeparator, entries),
-            EnvironmentVariableTarget.Machine);
-
-    /// <summary>Whether two entries name the same directory.</summary>
-    /// <remarks>
-    /// Duplicated from the unelevated side rather than shared, because sharing it would mean
-    /// referencing a project — and this executable references nothing on purpose. Eleven
-    /// lines of duplication is the price of an elevated image whose entire dependency set is
-    /// the base library.
-    /// </remarks>
-    private static bool Same(string left, string right) =>
-        string.Equals(
-            left.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-            right.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-            StringComparison.OrdinalIgnoreCase);
 }

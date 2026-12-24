@@ -1,0 +1,15 @@
+<VirtualHost 127.0.0.1:{securePort}>
+    ServerName unknown.invalid
+    ServerAlias *
+
+    SSLEngine on
+    SSLCertificateFile "{certificate}"
+    SSLCertificateKeyFile "{certificateKey}"
+
+    RewriteEngine On
+
+    # The web server's own address is served without HTTPS.
+    RewriteCond %{HTTP:Host} ^(localhost|127[.]0[.]0[.]1)(:[0-9]+)?$ [NC]
+    RewriteRule ^(.*)$ http://localhost:{port}$1 [R=307,L]
+    RewriteRule ^ - [F]
+</VirtualHost>

@@ -18,7 +18,7 @@ In **English and Arabic**, with full right-to-left layout.
 | | |
 |---|---|
 | Install, update, repair and remove | PHP 7.4 to 8.6, nginx, Apache, MariaDB, MySQL, PostgreSQL, MongoDB, Garnet, phpMyAdmin, Adminer, Mailpit, Meilisearch, RustFS, Node.js, Rust with a C compiler, the Laravel CLI, WP-CLI and Composer. Every download is checked against a digest shipped with the application, and MySQL also against Oracle's signature |
-| Run | PHP, the web servers and the databases run under **your own Windows account**. They keep running when the window closes, and end when you stop them or sign out |
+| Run | PHP, the web servers and the databases run under **your own Windows account**. They keep running when the window closes, and end when you stop them or sign out. Closed in the middle of an installation or a restore, DevServer asks first |
 | Your settings | Anything below the dividing line in `php.ini` or `my.ini` survives a repair and an update |
 | Services | Home shows what runs, on which port and for which projects, and starts the last set again with one press. Start and stop each one from there or from the Services page. A start that fails says why, on the service itself |
 | Fix | Beside a failure is a button that says what would fix it: another port, a repair, starting what is missing, or installing it |
@@ -36,7 +36,7 @@ In **English and Arabic**, with full right-to-left layout.
 | Read logs | Errors, requests and starts of every server on one page, with search. New lines appear by themselves |
 | Downloads | One page shows what is being downloaded, with its speed drawn live, and a table of the last 200. Each can be paused, resumed or stopped on its own, and the menu shows how far they are |
 | New versions | Read from each provider (nodejs.org, php.net, nginx.org and so on), checked against the checksum or signature it publishes |
-| New projects | Laravel, WordPress or Laravel for Rust in one step: its files, a database of its own, its settings and its address |
+| New projects | Laravel, WordPress or Laravel for Rust in one step: its files, a database of its own, its settings and its address. Every page shows how far it is, and it opens when it is ready |
 | Move from XAMPP or Laragon | Copies the sites and databases you choose, points Laravel and WordPress at their new database, and changes nothing in the old tool |
 | Share an environment | `devserver.json` in the project says what it runs on. On another computer one press installs it, makes the database and prepares the project |
 | Projects | Choose a folder: Laravel, Laravel for Rust, WordPress, PHP, Node.js, Django, Go and static sites are recognised, and given an environment made of what you have installed. It opens at `http://name.localhost`, or `https://` once you turn that on in Settings, and at `name.test` too if you want. Projects can run at the same time on different PHP and Node.js versions, and each opens a terminal with its own |
@@ -65,7 +65,8 @@ dotnet test
 dotnet run --project src/DevServer.App
 ```
 
-A clean build has **zero warnings**. If the build cannot copy `ServiceHost` files, a service
+A clean build has **zero warnings**. GitHub builds and tests every push and pull request the same way
+(`.github/workflows/build.yml`). If the build cannot copy `ServiceHost` files, a service
 is still running from the last build; stop everything with:
 
 ```powershell

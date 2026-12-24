@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Storage;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.Infrastructure.Repository;
@@ -271,7 +272,6 @@ internal sealed class JsonRepositoryDefinitionStore : IRepositoryDefinitionStore
         }
 
         var path = FilePath;
-        var temporaryPath = path + ".tmp";
 
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
 
@@ -279,34 +279,25 @@ internal sealed class JsonRepositoryDefinitionStore : IRepositoryDefinitionStore
         {
             Directory.CreateDirectory(_paths.ConfigurationDirectory);
 
-            await using (var stream = new FileStream(
-                             temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None,
-                             bufferSize: 4096, useAsync: true))
+            // A crash part-way through leaves the previous definitions intact (§10.6).
+            await WholeFile.WriteAsync(path, async stream =>
             {
                 await JsonSerializer
                     .SerializeAsync(stream, ToDocument(definitions), Options, cancellationToken)
                     .ConfigureAwait(false);
 
-                // Flushed before the move so a process that dies immediately after cannot
-                // leave a truncated file where a complete one used to be.
-                await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
-            }
-
-            // The move is the only step a reader can observe, which is what makes a crash
-            // part-way through a write leave the previous definitions intact (§10.6).
-            File.Move(temporaryPath, path, overwrite: true);
+                return true;
+            }).ConfigureAwait(false);
 
             _log.LogInformation("Stored {Count} repository definition(s)", definitions.Count);
             return OperationResult.Success();
         }
         catch (OperationCanceledException)
         {
-            TryDeleteTemporary(temporaryPath);
             return OperationResult.Cancelled();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            TryDeleteTemporary(temporaryPath);
             _log.LogError(ex, "Repository definitions could not be written");
 
             return OperationResult.Failure(Problem.Error(
@@ -540,26 +531,6 @@ internal sealed class JsonRepositoryDefinitionStore : IRepositoryDefinitionStore
     /// <summary>Names a definition for a report, without inventing one it does not have.</summary>
     private static string Describe(string? id) =>
         string.IsNullOrWhiteSpace(id) ? FileName : id;
-
-    /// <summary>Removes the staging file after a failed write.</summary>
-    /// <remarks>
-    /// Best effort. A leftover temporary is untidy; failing here would replace the real
-    /// reason the write failed with a second, less useful one.
-    /// </remarks>
-    private void TryDeleteTemporary(string temporaryPath)
-    {
-        try
-        {
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _log.LogWarning(ex, "Temporary repository definitions file could not be removed");
-        }
-    }
 }
 
 /// <summary>

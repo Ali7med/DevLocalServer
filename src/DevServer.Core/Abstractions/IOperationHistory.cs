@@ -206,7 +206,7 @@ public enum OperationOutcome
     /// <summary>The attempt did not complete. Nothing was left half-applied.</summary>
     Failed = 2,
 
-    /// <summary>The user was asked to approve and answered no.</summary>
+    /// <summary>The user answered no, or stopped it before it had changed anything.</summary>
     Declined = 3,
 
     /// <summary>The application declined to run the attempt at all.</summary>

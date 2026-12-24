@@ -3,6 +3,7 @@ using System.Text;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Storage;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 
@@ -39,16 +40,6 @@ internal sealed class SqliteOperationHistory : IOperationHistory
     /// that reads as a location invites exactly that.
     /// </remarks>
     private const string Component = "OperationHistory";
-
-    /// <summary>
-    /// ISO-8601, always UTC, always seven fractional digits.
-    /// </summary>
-    /// <remarks>
-    /// Fixed width matters: a format that drops trailing zeros would sort
-    /// "…:00.1Z" after "…:00.05Z", and pruning oldest-first is an ordering over this
-    /// text.
-    /// </remarks>
-    private const string TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'";
 
     /// <summary>
     /// How many identifiers go into one <c>DELETE … IN (…)</c>.
@@ -123,7 +114,7 @@ internal sealed class SqliteOperationHistory : IOperationHistory
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var command = connection.CreateCommand();
 
             command.CommandText =
@@ -139,8 +130,8 @@ internal sealed class SqliteOperationHistory : IOperationHistory
                 """;
 
             command.Parameters.AddWithValue("$OperationId", entry.OperationId.ToString("D"));
-            command.Parameters.AddWithValue("$StartedAt", ToStorage(entry.StartedAt));
-            command.Parameters.AddWithValue("$CompletedAt", ToStorage(entry.CompletedAt));
+            command.Parameters.AddWithValue("$StartedAt", StoredTime.Format(entry.StartedAt));
+            command.Parameters.AddWithValue("$CompletedAt", StoredTime.Format(entry.CompletedAt));
             command.Parameters.AddWithValue("$PackageId", entry.PackageId.Value);
             command.Parameters.AddWithValue("$Version", OrNull(entry.Version));
             command.Parameters.AddWithValue("$Operation", entry.Operation);
@@ -183,7 +174,7 @@ internal sealed class SqliteOperationHistory : IOperationHistory
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var command = connection.CreateCommand();
 
             // "WHERE 1 = 1" so each optional clause appends without needing to know
@@ -247,7 +238,7 @@ internal sealed class SqliteOperationHistory : IOperationHistory
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var command = connection.CreateCommand();
 
             command.CommandText = "SELECT COUNT(*) FROM OperationHistory;";
@@ -276,7 +267,7 @@ internal sealed class SqliteOperationHistory : IOperationHistory
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
 
             var candidates = ReadPruneCandidates(connection);
             var surplus = candidates.Count - Math.Max(0, retention.MaximumEntries);
@@ -485,8 +476,8 @@ internal sealed class SqliteOperationHistory : IOperationHistory
         return new OperationHistoryEntry
         {
             OperationId = Guid.Parse(reader.GetString(0)),
-            StartedAt = FromStorage(reader.GetString(1)),
-            CompletedAt = FromStorage(reader.GetString(2)),
+            StartedAt = StoredTime.Parse(reader.GetString(1)),
+            CompletedAt = StoredTime.Parse(reader.GetString(2)),
             PackageId = packageId.Value,
             Version = reader.IsDBNull(4) ? null : reader.GetString(4),
             Operation = reader.GetString(5),
@@ -497,33 +488,6 @@ internal sealed class SqliteOperationHistory : IOperationHistory
             StepsCompleted = reader.GetInt32(10),
             StepsTotal = reader.GetInt32(11),
         };
-    }
-
-    private SqliteConnection Open()
-    {
-        // ReadWrite, not ReadWriteCreate: the schema is the migrator's to create. Opening
-        // with Create would silently produce an empty database beside a store that failed
-        // to open, and every subsequent write would report a missing table instead of the
-        // real fault.
-        var connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = _paths.OperationalStoreFile,
-            Mode = SqliteOpenMode.ReadWrite,
-            Cache = SqliteCacheMode.Default,
-        }.ToString();
-
-        var connection = new SqliteConnection(connectionString);
-        connection.Open();
-
-        // Foreign keys are OFF by default in SQLite and the setting is per connection,
-        // so it has to be reapplied here rather than inherited from the bootstrap.
-        using (var command = connection.CreateCommand())
-        {
-            command.CommandText = "PRAGMA foreign_keys = ON;";
-            command.ExecuteNonQuery();
-        }
-
-        return connection;
     }
 
     private static Problem Unavailable(string code) =>
@@ -538,26 +502,6 @@ internal sealed class SqliteOperationHistory : IOperationHistory
     /// point named the empty string" are different facts, and only one of them is true.
     /// </remarks>
     private static object OrNull(string? value) => value ?? (object)DBNull.Value;
-
-    /// <summary>Converts to the stored form: UTC, always.</summary>
-    /// <remarks>
-    /// The offset is discarded deliberately. Two entries written either side of a
-    /// daylight-saving change must still order by when they happened, and an offset kept
-    /// in the text would make the sort depend on where the machine was.
-    /// </remarks>
-    private static string ToStorage(DateTimeOffset value) =>
-        value.ToUniversalTime().ToString(TimestampFormat, CultureInfo.InvariantCulture);
-
-    private static DateTimeOffset FromStorage(string value)
-    {
-        var utc = DateTime.ParseExact(
-            value,
-            TimestampFormat,
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
-
-        return new DateTimeOffset(utc, TimeSpan.Zero);
-    }
 
     /// <summary>One entry, reduced to what the retention decision needs.</summary>
     private readonly record struct PruneCandidate(long Sequence, string PackageId, string? RestorePointId);

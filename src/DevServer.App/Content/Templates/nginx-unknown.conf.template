@@ -1,0 +1,14 @@
+# Every other name is refused. A public address that is no site's, or a page elsewhere that leads its own
+# name here, must not reach the folder and the database pages of localhost. Said in this file because it
+# is written at every start, and so also protects servers installed before this was here.
+server {
+    listen       127.0.0.1:{port} default_server;
+    server_name  "";
+
+    # Settings written earlier know localhost only by its name.
+    if ($host = "127.0.0.1") {
+        return 307 http://localhost:{port}$request_uri;
+    }
+
+    return 444;
+}

@@ -258,7 +258,39 @@
             compute.
         -->
         <Border Grid.Column="1" Background="{DynamicResource WindowBrush}">
-            <ContentControl Content="{Binding CurrentViewModel}"/>
+            <DockPanel>
+
+                <!-- Only there between the answer that DevServer may close and the end of what it is doing. -->
+                <Border DockPanel.Dock="Top"
+                        Background="{DynamicResource InfoMutedBrush}"
+                        Padding="{StaticResource Space.L}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Leaving.IsWaiting}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right"
+                                Content="{x:Static res:Strings.Leaving_Stay}"
+                                Command="{Binding Leaving.StayCommand}"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="{StaticResource Space.ColumnGap}"
+                                VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Leaving.Message}"
+                                   Style="{StaticResource BodyText}"
+                                   TextWrapping="Wrap"
+                                   VerticalAlignment="Center"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                    </DockPanel>
+                </Border>
+
+                <ContentControl Content="{Binding CurrentViewModel}"/>
+            </DockPanel>
         </Border>
 
     </Grid>

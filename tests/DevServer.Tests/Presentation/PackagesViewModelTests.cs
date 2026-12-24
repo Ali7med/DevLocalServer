@@ -75,7 +75,7 @@ public sealed class PackagesViewModelTests
         FakeUserPathRegistry? userPath = null,
         FakeMachinePathRegistry? machinePath = null,
         FakeNavigationService? navigation = null,
-        FakeDeclaredRuntimeAddressSource? runtimeAddresses = null,
+        IDeclaredRuntimeAddressSource? runtimeAddresses = null,
         FakeProviderReleases? releases = null,
         FakePortProbe? ports = null,
         FakeWebTools? tools = null,
@@ -2507,6 +2507,128 @@ public sealed class PackagesViewModelTests
         Assert.Contains(Id("php"), runtimeAddresses.LastInstalled!);
     }
 
+    /// <summary>PHP installed on 9090 and nginx beside it, which asks for <paramref name="wants"/>.</summary>
+    private static (PackagesViewModel Screen, FakePackageOperationPlanner Planner, FakePackageOperations Packages) PhpAndNginx(
+        DeclaredValues wants, bool nginxInstalled = false)
+    {
+        var installed = new Dictionary<PackageId, IReadOnlyList<string>> { [Id("php")] = ["8.3.14"] };
+        var records = new Dictionary<PackageId, IReadOnlyList<InstallationRecord>>
+        {
+            [Id("php")] = [FakeVersionManager.Record(Id("php"), "8.3.14")],
+        };
+        var store = InstalledOnPort("9090");
+
+        if (nginxInstalled)
+        {
+            var record = FakeVersionManager.Record(Id("nginx"), "1.0");
+            installed[Id("nginx")] = ["1.0"];
+            records[Id("nginx")] = [record];
+            store.With(
+                new PackageConfiguration
+                {
+                    PackageId = record.PackageId,
+                    Version = record.Version,
+                    Values = new Dictionary<string, string> { ["runtimeAddress"] = "127.0.0.1:9090" },
+                    DeclarationRevision = "1",
+                },
+                record.InstallRoot);
+        }
+
+        var packages = new FakePackageOperations
+        {
+            Installed = installed,
+            Installing = (request, _) => Task.FromResult(new InstallReport
+            {
+                PackageId = request.PackageId,
+                Version = request.Version,
+                Result = OperationResult.Success(),
+            }),
+        };
+        var planner = new FakePackageOperationPlanner { Requires = wants };
+
+        var screen = Screen(
+            new FakeRepositoryOperations
+            {
+                Found = [Found("php"), Found("nginx", "nginx")],
+                Versions = new Dictionary<PackageId, IReadOnlyList<AvailableVersion>>
+                {
+                    [Id("php")] = [Declared("8.3.14")],
+                    [Id("nginx")] = [Declared("1.0")],
+                },
+            },
+            packages,
+            planner,
+            new FakeVersionManager { Installed = records },
+            store,
+            runtimeAddresses: new AddressOfPhp());
+
+        return (screen, planner, packages);
+    }
+
+    /// <summary>Offers PHP's address to whoever says PHP is installed, as the real one does.</summary>
+    private sealed class AddressOfPhp : IDeclaredRuntimeAddressSource
+    {
+        public IReadOnlyDictionary<string, string> Offered(PackageId packageId, IReadOnlyCollection<PackageId> installed) =>
+            installed.Contains(Id("php"))
+                ? new Dictionary<string, string> { ["runtimeAddress"] = "127.0.0.1:9090" }
+                : new Dictionary<string, string>();
+    }
+
+    [Fact]
+    public async Task A_search_that_hides_php_does_not_empty_the_address_a_web_server_needs()
+    {
+        var (screen, _, _) = PhpAndNginx(Suggesting("runtimeAddress", suggestion: null));
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        screen.SearchTerm = "nginx";
+
+        Assert.Equal(Id("nginx"), Assert.Single(screen.Packages).PackageId);
+        Assert.Equal(Id("nginx"), screen.SelectedPackage!.PackageId);
+        Assert.Equal("127.0.0.1:9090", Assert.Single(screen.RequiredValues).Text);
+        Assert.True(screen.InstallCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Reading_the_list_again_keeps_the_address_of_the_web_server_that_is_open()
+    {
+        // The chosen row is put in the list before the others, so for a moment it is the only one.
+        var (screen, _, _) = PhpAndNginx(Suggesting("runtimeAddress", suggestion: null));
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.SelectedPackage = screen.Packages.Single(row => row.PackageId == Id("nginx"));
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal(Id("nginx"), screen.SelectedPackage!.PackageId);
+        Assert.Equal("127.0.0.1:9090", Assert.Single(screen.RequiredValues).Text);
+        Assert.True(screen.InstallCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task The_port_of_a_server_the_search_hides_is_not_given_to_another()
+    {
+        var (screen, planner, _) = PhpAndNginx(Suggesting("port", "9090"));
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.SearchTerm = "nginx";
+
+        await screen.InstallCommand.ExecuteAsync(null);
+
+        Assert.Equal("9091", Assert.Single(planner.Installs).SuppliedValues["port"]);
+    }
+
+    [Fact]
+    public async Task What_still_uses_the_old_port_is_named_even_when_the_search_hides_it()
+    {
+        var (screen, _, _) = PhpAndNginx(Suggesting("port", "9090"), nginxInstalled: true);
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.SearchTerm = "php";
+        Assert.Single(screen.Packages);
+
+        Assert.Single(screen.RequiredValues).Text = "9191";
+        await screen.SaveSettingsCommand.ExecuteAsync(null);
+
+        Assert.Contains(screen.Outcome!.Details, line => line.Contains("nginx 1.0", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task The_runtime_address_field_is_empty_when_the_dependency_offers_nothing()
     {
@@ -2893,6 +3015,38 @@ public sealed class PackagesViewModelTests
         Assert.True(screen.Outcome!.IsCompleted);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_repair_starts_what_was_running_again(bool running)
+    {
+        var (screen, _, packages, services, _) = OnPort("9090", running);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        await screen.RepairCommand.ExecuteAsync(null);
+
+        Assert.Single(packages.Repairs);
+        Assert.Equal(running ? ["9090"] : [], services.Starts.Select(start => start.Subject.ConfigurationValues["port"]));
+        Assert.True(screen.Outcome!.IsCompleted);
+    }
+
+    [Fact]
+    public async Task A_server_that_does_not_start_after_its_repair_is_not_reported_as_done()
+    {
+        var (screen, _, packages, services, _) = OnPort("9090", running: true, startRefusal: Problem.Error(ProblemCodes.ServicePortInUse));
+        packages.OnRepair = () => _ = services.StopAsync(new ServiceSubject
+        {
+            Installation = FakeVersionManager.Record(Id("php"), "8.3.14"),
+            ConfigurationValues = new Dictionary<string, string>(),
+        });
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        await screen.RepairCommand.ExecuteAsync(null);
+
+        Assert.True(screen.Outcome!.IsIncomplete);
+        Assert.Contains(Strings.Packages_Outcome_Repaired_NotRestarted, screen.Outcome.Details);
+    }
+
     [Fact]
     public async Task A_server_that_does_not_start_with_the_new_setting_is_not_reported_as_done()
     {
@@ -2909,6 +3063,52 @@ public sealed class PackagesViewModelTests
 
         Assert.True(screen.Outcome!.IsIncomplete);
         Assert.NotEmpty(screen.Outcome.Details);
+    }
+
+    [Fact]
+    public async Task Stop_pressed_when_the_settings_were_already_saved_does_not_leave_the_server_down()
+    {
+        var (screen, _, packages, services, _) = OnPort("9090", running: true);
+        await screen.LoadCommand.ExecuteAsync(null);
+        packages.OnRepair = () => screen.CancelOperationCommand.Execute(null);
+
+        Assert.Single(screen.RequiredValues).Text = "9191";
+        await screen.SaveSettingsCommand.ExecuteAsync(null);
+
+        Assert.Equal("9191", Assert.Single(services.Starts).Subject.ConfigurationValues["port"]);
+        Assert.True(screen.Outcome!.IsCompleted);
+    }
+
+    [Fact]
+    public async Task A_removal_that_was_finished_after_stop_was_pressed_is_not_still_listed_as_installed()
+    {
+        var (repositories, packages, versions) = Installed();
+        var installed = new Dictionary<PackageId, IReadOnlyList<string>>(packages.Installed);
+        PackagesViewModel? screen = null;
+        var removing = new FakePackageOperations
+        {
+            Installed = installed,
+            Removing = (request, _) =>
+            {
+                screen!.CancelOperationCommand.Execute(null);
+                installed.Clear();
+                return Task.FromResult(new RemovalReport
+                {
+                    PackageId = request.InstallationRecord.PackageId,
+                    Version = request.InstallationRecord.Version,
+                    Result = OperationResult.Success(),
+                    Retained = [],
+                    Dependants = [],
+                });
+            },
+        };
+        screen = Screen(repositories, removing, versions: versions);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        await screen.RemoveCommand.ExecuteAsync(null);
+
+        Assert.True(screen.Outcome!.IsCompleted);
+        Assert.False(Assert.Single(screen.Packages).HasInstalledVersions);
     }
 
     [Fact]

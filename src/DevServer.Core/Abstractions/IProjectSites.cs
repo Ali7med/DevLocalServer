@@ -29,6 +29,12 @@ public interface IProjectSites
     /// </summary>
     Task<bool> IsServedAsync(ProjectId projectId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Whether the Project's web server refuses names it does not know. One that was last started by an
+    /// earlier version of this application does not. False for a Project without a web server.
+    /// </summary>
+    Task<bool> RefusesUnknownNamesAsync(ProjectId projectId, CancellationToken cancellationToken = default);
+
     /// <summary>Where each Project is served. A Project without a site is absent.</summary>
     Task<IReadOnlyDictionary<ProjectId, Uri>> AddressesAsync(CancellationToken cancellationToken = default);
 
@@ -37,4 +43,11 @@ public interface IProjectSites
     /// the server's own address: which site answers there depends on the name that is asked for.
     /// </summary>
     Task<Uri?> OriginAsync(ProjectId projectId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether what a server serves now needs one of these Packages (CR-88). It does not when every Project
+    /// that was started on it runs on something else, such as a program of its own.
+    /// </summary>
+    Task<bool> NeedsAsync(
+        PackageId server, string version, IReadOnlyCollection<PackageId> packages, CancellationToken cancellationToken = default);
 }

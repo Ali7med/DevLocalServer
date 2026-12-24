@@ -76,6 +76,18 @@ public sealed class UserServiceRegistryTests : IDisposable
     }
 
     [Fact]
+    public async Task Registering_again_replaces_what_the_service_is_started_with()
+    {
+        await Register(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c", "exit 3");
+        Assert.False((await Registry().StartAsync(_name)).IsSuccess);
+
+        await Register(Waits, "/T", "600", "DevServerTest" + Guid.NewGuid().ToString("N"));
+
+        var started = await Registry().StartAsync(_name);
+        Assert.True(started.IsSuccess, Describe(started));
+    }
+
+    [Fact]
     public async Task Everything_running_can_be_stopped_at_once_before_an_update()
     {
         await Register(Waits, "/T", "600", "DevServerTest" + Guid.NewGuid().ToString("N"));
@@ -194,7 +206,7 @@ public sealed class UserServiceRegistryTests : IDisposable
         string.Join("; ", result.Problems.Select(problem => $"{problem.Code} {problem.Component} {problem.Detail}"));
 
     /// <summary>The built host, found the way a Release or Debug run of the suite needs it.</summary>
-    private static string Host()
+    internal static string Host()
     {
         var built = new DirectoryInfo(AppContext.BaseDirectory);
         var root = built;

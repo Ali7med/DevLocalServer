@@ -28,12 +28,16 @@ public interface ISharedSites
     Task StopAsync(ProjectId project, CancellationToken cancellationToken = default);
 }
 
-/// <summary>The names shared sites answer to now. Never written down: they end with the connection.</summary>
+/// <summary>
+/// The names shared sites answer to now. Every process of this application sees the same ones, because
+/// each of them writes the web server's settings. A name ends with the process that set it.
+/// </summary>
 public interface IPublicNames
 {
     string? NameOf(ProjectId project);
 
-    void Set(ProjectId project, string name);
+    /// <summary>False when the other processes could not be told. The site must not be shared then.</summary>
+    bool Set(ProjectId project, string name);
 
     void Remove(ProjectId project);
 }

@@ -114,7 +114,30 @@ internal sealed class RepairWorkflow
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        IDisposable? held = null;
+
+        try
+        {
+            return await RunAsync(
+                request, () => held = _services.Hold(request.InstallationRecord), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Before the caller hears of it: it may start the server again.
+            held?.Dispose();
+        }
+    }
+
+    /// <param name="hold">Called when the repair takes the service's files in hand.</param>
+    private async Task<RepairReport> RunAsync(
+        RepairRequest request,
+        Action hold,
+        CancellationToken cancellationToken)
+    {
         var record = request.InstallationRecord;
+
+        // What the service was before the repair touched it, or null when it never did.
+        ServiceRegistryEntry? before = null;
 
         var result = await _pipeline.ExecuteAsync(
             new PackageOperationRequest
@@ -137,11 +160,35 @@ internal sealed class RepairWorkflow
                 ServiceDefinition = request.ServiceDefinition,
                 DeclarationRevision = record.DeclarationRevision,
             },
-            // Always, not only when there is a plan. Preparation is also where the root is
-            // loosened before the file steps run (CR-36), and a repair carrying already-resolved
-            // steps — the Repair Manager's — needs that loosen just as much as a planned one,
-            // because its steps write into the same tightened root.
-            prepare: token => PrepareAsync(request, token),
+            // Always, not only when there is a plan. Preparation is also where the service is
+            // stopped before the file steps run (CR-36), and a repair carrying already-resolved
+            // steps — the Repair Manager's — needs that just as much as a planned one, because its
+            // steps write over the same files.
+            prepare: async token =>
+            {
+                var prepared = await PrepareAsync(request, token).ConfigureAwait(false);
+
+                if (!prepared.IsSuccess)
+                {
+                    return prepared;
+                }
+
+                if (token.IsCancellationRequested)
+                {
+                    return OperationResult<IReadOnlyList<ResolvedStep>>.Cancelled();
+                }
+
+                // Last, so that a repair which cannot even obtain its steps has not disturbed a
+                // working service. Reported as a preparation failure, which stops the repair before
+                // its first step rather than letting a write meet a file that is in use.
+                before = _services.Entry(record);
+                hold();
+                var loosened = await _services.LoosenForRepairAsync(record).ConfigureAwait(false);
+
+                return loosened.Count > 0
+                    ? OperationResult<IReadOnlyList<ResolvedStep>>.Failure([.. loosened])
+                    : prepared;
+            },
             additionalEffects: RetrievalEffects(request),
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
@@ -150,11 +197,9 @@ internal sealed class RepairWorkflow
         // list of what is still missing is exactly what they need in order to decide
         // differently next time — withholding it because the operation "did not run" would
         // answer a question nobody asked.
-        // The service entry, re-established if it is gone. `17` §4.2 gives repeating
-        // `defineService` in a repair its purpose — a service definition that was lost — and
-        // with CR-3 the thing that can be lost is a registration: deleted by hand, or never
-        // created because the elevation prompt was declined at install. Idempotent by query,
-        // so a repair of an intact service raises no consent prompt and does nothing.
+        // The service entry, written again with the values now in force, or for the first time if
+        // it is gone. `17` §4.2 gives repeating `defineService` in a repair its purpose — a service
+        // definition that was lost — and with CR-3 the thing that can be lost is a registration.
         //
         // After the steps, because the entry points at files the steps have just replaced;
         // and reported alongside the result rather than folded into it, because a repair that
@@ -163,11 +208,8 @@ internal sealed class RepairWorkflow
         {
             IReadOnlyList<Problem> after =
             [
-                .. await SaveConfigurationAsync(record, request.ConfigurationValues, cancellationToken)
-                    .ConfigureAwait(false),
-                .. await _services
-                    .EnsureAsync(record, request.ConfigurationValues, cancellationToken)
-                    .ConfigureAwait(false),
+                .. await SaveConfigurationAsync(record, request.ConfigurationValues).ConfigureAwait(false),
+                .. await RegisterAsync(record, request.ConfigurationValues).ConfigureAwait(false),
             ];
 
             if (after.Count > 0)
@@ -175,8 +217,24 @@ internal sealed class RepairWorkflow
                 result = OperationResult.SuccessWithProblems([.. result.Problems, .. after]);
             }
         }
+        else if (before is not null)
+        {
+            // Failed or stopped: the restore point has put the files back, and this does the same for
+            // the service. Whoever asked for one setting to change did not ask for the server to stay
+            // down because it could not be.
+            var problems = await _services
+                .PutBackAsync(record, before, await ValuesAsync(record).ConfigureAwait(false))
+                .ConfigureAwait(false);
 
-        var missing = await _verifier.MissingPathsAsync(record, cancellationToken).ConfigureAwait(false);
+            if (problems.Count > 0)
+            {
+                result = result.IsPartial
+                    ? OperationResult.Partial(result.CompletedSteps, result.IncompleteSteps, [.. result.Problems, .. problems])
+                    : OperationResult.Failure([.. result.Problems, .. problems]);
+            }
+        }
+
+        var missing = await _verifier.MissingPathsAsync(record, CancellationToken.None).ConfigureAwait(false);
 
         if (missing.Count > 0)
         {
@@ -203,8 +261,7 @@ internal sealed class RepairWorkflow
     /// </remarks>
     private async Task<IReadOnlyList<Problem>> SaveConfigurationAsync(
         InstallationRecord record,
-        IReadOnlyDictionary<string, string> applied,
-        CancellationToken cancellationToken)
+        IReadOnlyDictionary<string, string> applied)
     {
         if (applied.Count == 0)
         {
@@ -212,7 +269,7 @@ internal sealed class RepairWorkflow
         }
 
         var read = await _configuration
-            .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
+            .ReadAsync(record.PackageId, record.Version, record.InstallRoot, CancellationToken.None)
             .ConfigureAwait(false);
 
         if (read.Value is null && read.Problems.All(problem => problem.Code != ProblemCodes.PackageConfigurationMissing))
@@ -237,14 +294,41 @@ internal sealed class RepairWorkflow
                 DeclarationRevision = read.Value?.DeclarationRevision ?? record.DeclarationRevision,
             },
             record.InstallRoot,
-            cancellationToken).ConfigureAwait(false);
+            CancellationToken.None).ConfigureAwait(false);
 
         return written.Problems;
     }
 
+    /// <summary>Makes the entry describe the service as the repair has left it.</summary>
+    private async Task<IReadOnlyList<Problem>> RegisterAsync(
+        InstallationRecord record,
+        IReadOnlyDictionary<string, string> applied)
+    {
+        var values = await ValuesAsync(record).ConfigureAwait(false);
+
+        // Over the saved ones, and not only the saved ones: the files hold these even when saving failed.
+        foreach (var (name, value) in applied)
+        {
+            values[name] = value;
+        }
+
+        // With nothing known, an entry that is there knows more than this does.
+        return await _services.EnsureAsync(record, values, replace: values.Count > 0).ConfigureAwait(false);
+    }
+
+    /// <summary>The settings this installation has saved, or none when they cannot be read.</summary>
+    private async Task<Dictionary<string, string>> ValuesAsync(InstallationRecord record)
+    {
+        var read = await _configuration
+            .ReadAsync(record.PackageId, record.Version, record.InstallRoot, CancellationToken.None)
+            .ConfigureAwait(false);
+
+        return new Dictionary<string, string>(
+            read.Value?.Values ?? new Dictionary<string, string>(), StringComparer.Ordinal);
+    }
+
     /// <summary>
-    /// Retrieves what the repair needs, resolves the plan against it, then loosens the root so
-    /// the file steps can run (CR-36).
+    /// Retrieves what the repair needs and resolves the plan against it.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -262,18 +346,6 @@ internal sealed class RepairWorkflow
     /// is actually deficient — unlike the planning-time refusal CR-28 removed, which the
     /// user could do nothing about.
     /// </para>
-    /// <para>
-    /// <b>The loosen is last here, and that ordering is deliberate (CR-36).</b> A repair of a
-    /// service-bearing Package writes <c>extractArchive</c>/<c>renderTemplate</c> — unelevated
-    /// — into a root registration tightened against exactly those writes, so the service is
-    /// deregistered first (which loosens the root through the elevated helper) and re-registered
-    /// as the terminal step (which re-tightens), mirroring removal. It comes <em>after</em>
-    /// retrieval and resolution so that a repair which cannot even obtain its steps has changed
-    /// nothing — a download that refused has not deregistered a working service — and it fails
-    /// the preparation, stopping the repair before its first file step, rather than leaving a
-    /// write to meet the ACL part-way through. A repair whose installation has no registered
-    /// service loosens nothing and prompts for nothing.
-    /// </para>
     /// </remarks>
     private async Task<OperationResult<IReadOnlyList<ResolvedStep>>> PrepareAsync(
         RepairRequest request,
@@ -283,8 +355,7 @@ internal sealed class RepairWorkflow
 
         // Resolve the steps first — retrieving the artifact when the declared steps need one.
         // A caller holding already-resolved steps (the Repair Manager) has no plan and nothing
-        // to retrieve; the loosen below still applies to it, because its steps write into the
-        // same root.
+        // to retrieve.
         IReadOnlyList<ResolvedStep> steps;
 
         if (request.Plan is null)
@@ -348,22 +419,6 @@ internal sealed class RepairWorkflow
             }
 
             steps = resolved.Value;
-        }
-
-        // CR-36: loosen the installed root before the unelevated file steps run. If this
-        // installation has a registered service, registration tightened its root against the
-        // image swap a LocalSystem service is exposed to — and that same tightening blocks the
-        // repair's own extractArchive/renderTemplate writes, because an ACL cannot tell the two
-        // apart. Deregistering here loosens the root through the elevated helper; the terminal
-        // EnsureAsync re-registers it and re-tightens, mirroring removal. Query-driven, so a
-        // repair of a Package that never registered a service loosens nothing and prompts for
-        // nothing. Reported as a preparation failure, which stops the repair before its first
-        // step rather than letting a write meet the ACL.
-        var loosened = await _services.LoosenForRepairAsync(record, cancellationToken).ConfigureAwait(false);
-
-        if (loosened.Count > 0)
-        {
-            return OperationResult<IReadOnlyList<ResolvedStep>>.Failure([.. loosened]);
         }
 
         return OperationResult<IReadOnlyList<ResolvedStep>>.Success(steps);

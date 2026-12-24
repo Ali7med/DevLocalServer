@@ -8,6 +8,7 @@ public sealed class PackageActivity : IPackageActivity
 {
     private readonly Lock _gate = new();
     private readonly List<Handle> _current = [];
+    private readonly List<Held> _held = [];
 
     /// <inheritdoc />
     public event EventHandler? Changed;
@@ -55,6 +56,28 @@ public sealed class PackageActivity : IPackageActivity
         }
     }
 
+    /// <inheritdoc />
+    public IDisposable Hold(ServiceName service)
+    {
+        var held = new Held(this, service);
+
+        lock (_gate)
+        {
+            _held.Add(held);
+        }
+
+        return held;
+    }
+
+    /// <inheritdoc />
+    public bool IsHeld(ServiceName service)
+    {
+        lock (_gate)
+        {
+            return _held.Exists(held => held.Service == service);
+        }
+    }
+
     private void End(Handle handle)
     {
         bool removed;
@@ -67,6 +90,19 @@ public sealed class PackageActivity : IPackageActivity
         if (removed)
         {
             Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private sealed class Held(PackageActivity owner, ServiceName service) : IDisposable
+    {
+        public ServiceName Service { get; } = service;
+
+        public void Dispose()
+        {
+            lock (owner._gate)
+            {
+                owner._held.Remove(this);
+            }
         }
     }
 

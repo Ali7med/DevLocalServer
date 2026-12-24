@@ -19,6 +19,10 @@ public sealed record DatabasesDeclaration
 
     public required DatabaseProgram Create { get; init; }
 
+    public DatabaseProgram? Describe { get; init; }
+
+    public IReadOnlyList<DatabaseProgram> CreateAs { get; init; } = [];
+
     public required DatabaseProgram Remove { get; init; }
 
     public required DatabaseProgram Save { get; init; }
@@ -26,11 +30,13 @@ public sealed record DatabasesDeclaration
     public required DatabaseProgram Load { get; init; }
 
     /// <summary>Those that work on one database, and so have to say where its name goes.</summary>
-    internal IReadOnlyList<DatabaseProgram> OfOne => [Create, Remove, Save, Load];
+    internal IReadOnlyList<DatabaseProgram> OfOne => [Create, Remove, Save, Load, .. CreateAs, .. Describe is { } describe ? [describe] : Array.Empty<DatabaseProgram>()];
 }
 
 /// <param name="Executable">Relative to the installation.</param>
-/// <param name="Arguments">With <c>{port}</c> and <c>{database}</c>.</param>
+/// <param name="Arguments">
+/// With <c>{port}</c> and <c>{database}</c>, and in <c>createAs</c> the names <c>describe</c> writes.
+/// </param>
 public sealed record DatabaseProgram(string Executable, IReadOnlyList<string> Arguments);
 
 /// <summary>Turns the declared programs into ones that can be run.</summary>
@@ -78,6 +84,8 @@ public sealed class DeclaredDatabaseSource : IDeclaredDatabaseSource
             Environment = databases.Environment,
             List = Resolve(databases.List),
             Create = Resolve(databases.Create),
+            Describe = databases.Describe is { } describe ? Resolve(describe) : null,
+            CreateAs = [.. databases.CreateAs.Select(Resolve)],
             Remove = Resolve(databases.Remove),
             Save = Resolve(databases.Save),
             Load = Resolve(databases.Load),

@@ -32,17 +32,24 @@ namespace DevServer.Core.Modules.PackageManager.Workflow;
 /// Package is the kind that has one — which is the branch on tool identity Rule 3 forbids,
 /// arriving as an <c>if</c> in a workflow.
 /// </para>
+/// <para>
+/// <b>None of them can be stopped.</b> Each is short and bounded, and each is half of something:
+/// a server that has been told to stop, or files whose entry does not describe them yet.
+/// </para>
 /// </remarks>
 internal sealed class ServiceRegistrar
 {
     private readonly IDeclaredServiceSource _declared;
     private readonly IServiceRegistry _registry;
+    private readonly IPackageActivity _activity;
     private readonly ILogger _log;
 
-    public ServiceRegistrar(IDeclaredServiceSource declared, IServiceRegistry registry, ILogger log)
+    public ServiceRegistrar(
+        IDeclaredServiceSource declared, IServiceRegistry registry, IPackageActivity activity, ILogger log)
     {
         _declared = declared;
         _registry = registry;
+        _activity = activity;
         _log = log;
     }
 
@@ -66,6 +73,10 @@ internal sealed class ServiceRegistrar
     /// what lets a repair re-declare a service (`17` §4.2) without a second consent dialog.
     /// </para>
     /// <para>
+    /// <paramref name="replace"/> is for the one caller that knows better: settings that were just
+    /// saved may be on the command line the entry holds.
+    /// </para>
+    /// <para>
     /// <b>A failed registration is undone before this returns</b> (Rule 13, CR-3(b)). The
     /// helper takes back what it created inside the elevated process, because it is the only
     /// party that can: deleting a service entry is itself privileged, and by the time this
@@ -81,7 +92,7 @@ internal sealed class ServiceRegistrar
     public async Task<IReadOnlyList<Problem>> EnsureAsync(
         InstallationRecord record,
         IReadOnlyDictionary<string, string> values,
-        CancellationToken cancellationToken)
+        bool replace = false)
     {
         var service = _declared.Service(record, values);
 
@@ -93,7 +104,7 @@ internal sealed class ServiceRegistrar
         var name = ServiceName.Derive(record.PackageId, record.Version);
         var entry = _registry.Query(name);
 
-        if (entry.IsRegistered)
+        if (entry.IsRegistered && !replace)
         {
             return [];
         }
@@ -124,7 +135,7 @@ internal sealed class ServiceRegistrar
                 // it there — which is a failure that looks like a corrupt installation.
                 WorkingDirectory = service.WorkingDirectory ?? record.InstallRoot,
             },
-            cancellationToken).ConfigureAwait(false);
+            CancellationToken.None).ConfigureAwait(false);
 
         if (registered.IsSuccess)
         {
@@ -149,7 +160,7 @@ internal sealed class ServiceRegistrar
         // how that entry survives.
         var problems = new List<Problem>(registered.Problems);
 
-        if (_registry.Query(name) is { IsRegistered: true })
+        if (!entry.IsRegistered && _registry.Query(name) is { IsRegistered: true })
         {
             problems.Add(Problem.Error(ProblemCodes.ServiceRegistrationRolledBack, name.Value));
         }
@@ -176,11 +187,9 @@ internal sealed class ServiceRegistrar
     /// needs cleaning up.
     /// </para>
     /// </remarks>
-    public async Task<IReadOnlyList<Problem>> RemoveAsync(
-        InstallationRecord record,
-        CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Problem>> RemoveAsync(InstallationRecord record)
     {
-        var problems = await StopAndDeregisterAsync(record, cancellationToken).ConfigureAwait(false);
+        var problems = await StopAsync(record, deregister: true).ConfigureAwait(false);
 
         if (problems.Count > 0)
         {
@@ -195,47 +204,43 @@ internal sealed class ServiceRegistrar
     }
 
     /// <summary>
-    /// Loosens the installed root ahead of a repair's file steps, the way a removal loosens it
-    /// ahead of its deletion.
+    /// Keeps the service from being started, and from being reported as one that ended by itself,
+    /// while a repair has its files. Its entry stays, so nothing else would say so.
+    /// </summary>
+    public IDisposable Hold(InstallationRecord record) =>
+        _activity.Hold(ServiceName.Derive(record.PackageId, record.Version));
+
+    /// <summary>
+    /// Lets go of the installed root ahead of a repair's file steps: the service is stopped, and
+    /// its entry stays.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// <b>CR-36, the repair half.</b> Registration denies the interactive user write to the
-    /// root so a <c>LocalSystem</c> service's image cannot be swapped. A repair then re-runs
-    /// <c>extractArchive</c> and <c>renderTemplate</c> as <em>unelevated</em> writes into that
-    /// same root — and an ACL cannot tell a legitimate repair-write from the swap it guards
-    /// against, because they are the same write. So the root is loosened first, through the
-    /// elevated helper, exactly as a removal loosens it: the service is deregistered, which is
-    /// what carries the root to the helper's loosen, and <see cref="EnsureAsync"/> re-registers
-    /// it as the repair's terminal step, which re-tightens. Mirroring removal, the
-    /// deregistration is elevated and precedes the unelevated writes.
+    /// <b>The entry stays because a repair may fail.</b> It used to go, and came back only when
+    /// everything had worked, so one setting that could not be saved left a server that could not be
+    /// started at all. What can fail in between is no reason to forget how it is started, and nor is
+    /// this program being closed half-way.
     /// </para>
     /// <para>
-    /// <b>Query-driven, so only a repair of an installation that actually has a registered
-    /// service raises a prompt.</b> A repair of a Package that never registered one finds no
-    /// entry, loosens nothing and asks the user for nothing — the same restraint
-    /// <see cref="RemoveAsync"/> keeps, and for the same reason (Rule 3: no branch on tool
-    /// identity, arriving as an <c>if</c> in a workflow).
+    /// <b>CR-36, the repair half.</b> A registry whose registration denies the user write to the
+    /// root (<see cref="IServiceRegistry.LocksInstallRoot"/>) is the exception. Only a
+    /// deregistration loosens that, so there the entry does go first, and
+    /// <see cref="EnsureAsync"/> or <see cref="PutBackAsync"/> writes it again.
     /// </para>
     /// <para>
-    /// <b>A failure here stops the repair before its first file step</b>, so a root that could
-    /// not be loosened is reported rather than met as a write failure mid-operation. If a
-    /// repair instead fails <em>after</em> this loosens — in a later step — the root is left
-    /// loose and the service deregistered: that is the pre-CR-36 state, not a new regression;
-    /// the restore point puts the files back (CR-23), and the next successful registration
-    /// re-tightens. Nothing here re-tightens on that path, by decision.
+    /// <b>A failure here stops the repair before its first file step</b>, so a root that is still in
+    /// use is reported rather than met as a write failure mid-operation. A Package that never
+    /// registered a service has nothing to stop (Rule 3: no branch on tool identity).
     /// </para>
     /// </remarks>
-    public async Task<IReadOnlyList<Problem>> LoosenForRepairAsync(
-        InstallationRecord record,
-        CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Problem>> LoosenForRepairAsync(InstallationRecord record)
     {
-        var problems = await StopAndDeregisterAsync(record, cancellationToken).ConfigureAwait(false);
+        var problems = await StopAsync(record, _registry.LocksInstallRoot).ConfigureAwait(false);
 
         if (problems.Count > 0)
         {
             _log.LogWarning(
-                "Repair of {Package} {Version} could not loosen its root; {Service} did not deregister",
+                "Repair of {Package} {Version} could not let go of its root; {Service} is still there",
                 record.PackageId.Value,
                 record.Version,
                 ServiceName.Derive(record.PackageId, record.Version).Value);
@@ -245,21 +250,45 @@ internal sealed class ServiceRegistrar
     }
 
     /// <summary>
-    /// Stops the service if it is running and takes its entry off the machine, handing the
-    /// elevated helper the install root so registration's access-tightening is loosened
-    /// (CR-36).
+    /// Leaves the service as it was before a repair that did not succeed: registered with its old
+    /// values, and running if it was running.
+    /// </summary>
+    /// <param name="record">The installation the repair was about.</param>
+    /// <param name="before">What the machine held before <see cref="LoosenForRepairAsync"/>.</param>
+    /// <param name="values">The settings in force again, now that the restore point has put them back.</param>
+    public async Task<IReadOnlyList<Problem>> PutBackAsync(
+        InstallationRecord record,
+        ServiceRegistryEntry before,
+        IReadOnlyDictionary<string, string> values)
+    {
+        if (!before.IsRegistered)
+        {
+            return [];
+        }
+
+        var problems = new List<Problem>(await EnsureAsync(record, values).ConfigureAwait(false));
+        var name = ServiceName.Derive(record.PackageId, record.Version);
+
+        if (IsUp(before) && _registry.Query(name) is { IsRegistered: true } now && !IsUp(now))
+        {
+            problems.AddRange((await _registry.StartAsync(name, CancellationToken.None).ConfigureAwait(false)).Problems);
+        }
+
+        return problems;
+    }
+
+    private static bool IsUp(ServiceRegistryEntry entry) =>
+        entry.State is not (ServiceRunState.Stopped or ServiceRunState.NotRegistered);
+
+    /// <summary>
+    /// Stops the service if it is running and, when asked to, takes its entry off the machine,
+    /// handing over the install root so registration's access-tightening is loosened (CR-36).
     /// </summary>
     /// <remarks>
     /// Shared by removal — which deletes the root next — and by a repair, which overwrites
-    /// files inside it next. Both need the root writable and unlocked first, and both reach it
-    /// the same way: deregistration is the only verb that loosens, so a caller that must write
-    /// into a tightened root deregisters through it and re-registers afterwards if it still
-    /// wants the service. One implementation, so the two cannot drift on the ordering CR-36
-    /// depends on.
+    /// files inside it next. Both need the root unlocked first.
     /// </remarks>
-    private async Task<IReadOnlyList<Problem>> StopAndDeregisterAsync(
-        InstallationRecord record,
-        CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<Problem>> StopAsync(InstallationRecord record, bool deregister)
     {
         var name = ServiceName.Derive(record.PackageId, record.Version);
         var entry = _registry.Query(name);
@@ -274,9 +303,9 @@ internal sealed class ServiceRegistrar
         // own files open, so deleting or overwriting the root while it runs would touch some
         // of it and fail on the rest. Unelevated, because the registration granted control to
         // the account that asked for it.
-        if (entry.State is not (ServiceRunState.Stopped or ServiceRunState.NotRegistered))
+        if (IsUp(entry))
         {
-            var stopped = await _registry.StopAsync(name, cancellationToken).ConfigureAwait(false);
+            var stopped = await _registry.StopAsync(name, CancellationToken.None).ConfigureAwait(false);
 
             if (!stopped.IsSuccess)
             {
@@ -288,10 +317,15 @@ internal sealed class ServiceRegistrar
             }
         }
 
+        if (!deregister)
+        {
+            return [];
+        }
+
         // The install root goes with the name so the elevated helper restores the write access
         // registration removed (CR-36) before the caller's own writes run against the root.
         var deregistered = await _registry
-            .DeregisterAsync(name, record.InstallRoot, cancellationToken)
+            .DeregisterAsync(name, record.InstallRoot, CancellationToken.None)
             .ConfigureAwait(false);
 
         return deregistered.IsSuccess
@@ -305,6 +339,9 @@ internal sealed class ServiceRegistrar
     /// than of the declaration for the reason <see cref="RemoveAsync"/> is: what matters is
     /// what is there, not what the current catalog says should be.
     /// </remarks>
-    public bool IsRegistered(InstallationRecord record) =>
-        _registry.Query(ServiceName.Derive(record.PackageId, record.Version)).IsRegistered;
+    public bool IsRegistered(InstallationRecord record) => Entry(record).IsRegistered;
+
+    /// <summary>What the machine holds for this installation now.</summary>
+    public ServiceRegistryEntry Entry(InstallationRecord record) =>
+        _registry.Query(ServiceName.Derive(record.PackageId, record.Version));
 }

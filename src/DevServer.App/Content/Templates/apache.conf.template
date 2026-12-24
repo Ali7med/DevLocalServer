@@ -118,10 +118,11 @@ ServerTokens Prod
 ServerSignature Off
 TraceEnable Off
 
-# One site per project, written each time this server starts (CR-53). The first host answers
-# every other name, so the folder above keeps doing that.
+# One site per project, written each time this server starts (CR-53). The folder above answers to
+# these two names only: any other is a project's, or refused at the end of sites.conf.
 <VirtualHost 127.0.0.1:{port}>
     ServerName localhost
+    ServerAlias 127.0.0.1
 
     # Pages with a folder here, such as a database manager. Written each time this server starts.
     IncludeOptional "{root}/conf/folders.conf"

@@ -293,7 +293,9 @@ public sealed class PackageOperationOutcome
     /// with one fewer reason to suspect this application. The paths are named because the
     /// contract states they are relative to the versioned root and never absolute.
     /// </remarks>
-    public static PackageOperationOutcome Repaired(RepairReport report)
+    /// <param name="report">What the repair came to.</param>
+    /// <param name="restarted">The server after its restart, or null when it was not running.</param>
+    public static PackageOperationOutcome Repaired(RepairReport report, ServiceReport? restarted = null)
     {
         ArgumentNullException.ThrowIfNull(report);
 
@@ -302,18 +304,22 @@ public sealed class PackageOperationOutcome
             return Stopped("Packages_Outcome_Repair_Refused", report.Result);
         }
 
+        IReadOnlyList<string> down = restarted is { IsRunning: false }
+            ? [Strings.Packages_Outcome_Repaired_NotRestarted, .. Describe(restarted.Problems)]
+            : [];
+
         if (report.IsVerified)
         {
             return new PackageOperationOutcome(
-                PackageOperationGrade.Completed,
+                down.Count > 0 ? PackageOperationGrade.Incomplete : PackageOperationGrade.Completed,
                 Strings.Format("Packages_Outcome_Repaired", report.Version),
-                []);
+                down);
         }
 
         return new PackageOperationOutcome(
             PackageOperationGrade.Incomplete,
             Strings.Format("Packages_Outcome_Repaired_Unverified", report.Version),
-            [Strings.Format("Packages_Outcome_StillMissing", Join(report.StillMissing))]);
+            [Strings.Format("Packages_Outcome_StillMissing", Join(report.StillMissing)), .. down]);
     }
 
     /// <summary>What applying settings came to (CR-59).</summary>

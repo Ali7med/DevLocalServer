@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Text;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Storage;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.Infrastructure.Databases;
@@ -15,9 +16,10 @@ namespace DevServer.Infrastructure.Databases;
 /// </remarks>
 internal sealed class DatabaseCommands : IDatabaseCommands
 {
-    private const string PartialSuffix = ".partial";
-
     private const int ErrorLimit = 4096;
+
+    /// <summary>Enough for every line that is not for the program, however the file was packed.</summary>
+    private const int StartLength = 8192;
 
     /// <summary>For a question or a single statement. Saving and loading take as long as they take.</summary>
     private static readonly TimeSpan AnswerLimit = TimeSpan.FromMinutes(1);
@@ -51,40 +53,66 @@ internal sealed class DatabaseCommands : IDatabaseCommands
     public async Task<OperationResult> SaveAsync(
         DatabaseCommandRequest request,
         string file,
+        string? note = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
 
-        var partial = file + PartialSuffix;
-
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
 
-            OperationResult result;
+            var result = OperationResult.Cancelled();
 
-            await using (var stored = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None))
-            await using (var packed = new GZipStream(stored, CompressionLevel.Fastest))
+            await WholeFile.WriteAsync(file, async stored =>
             {
-                result = await ExecuteAsync(request, input: null, packed, cancellationToken, cancellationToken).ConfigureAwait(false);
-            }
+                await using (var packed = new GZipStream(stored, CompressionLevel.Fastest, leaveOpen: true))
+                {
+                    if (note is not null)
+                    {
+                        await packed.WriteAsync(DatabaseFileNote.Bytes(note), cancellationToken).ConfigureAwait(false);
+                    }
 
-            if (result.IsSuccess)
-            {
-                File.Move(partial, file, overwrite: true);
-            }
+                    result = await ExecuteAsync(request, input: null, packed, cancellationToken, cancellationToken).ConfigureAwait(false);
+                }
+
+                return result.IsSuccess;
+            }).ConfigureAwait(false);
 
             return result;
+        }
+        catch (OperationCanceledException)
+        {
+            return OperationResult.Cancelled();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             _log.LogError(ex, "{File} could not be written", file);
             return OperationResult.Failure(Problem.Error(ProblemCodes.DatabaseFileUnwritable, detail: ex.Message));
         }
-        finally
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> NoteAsync(string file, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(file);
+
+        try
         {
-            TryDelete(partial);
+            await using var stored = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+            await using Stream text = IsCompressed(stored) ? new GZipStream(stored, CompressionMode.Decompress) : stored;
+
+            var start = new byte[StartLength];
+            var count = await text.ReadAtLeastAsync(start, start.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
+
+            return DatabaseFileNote.Read(start.AsSpan(0, count));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or NotSupportedException)
+        {
+            // Reading the file into the server comes next, and says what is wrong with it.
+            _log.LogWarning(ex, "The start of {File} could not be read", file);
+            return null;
         }
     }
 
@@ -203,13 +231,11 @@ internal sealed class DatabaseCommands : IDatabaseCommands
             {
                 // Read apart from the writing: a damaged file must not pass for a program that stopped.
                 var buffer = new byte[81920];
-                var first = true;
+                var count = await input.ReadAtLeastAsync(buffer, StartLength, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
+                var from = LengthOfOurs(buffer.AsSpan(0, count));
 
-                while (await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false) is > 0 and var count)
+                for (; count > 0; count = await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false), from = 0)
                 {
-                    var from = first ? LengthOfSafetyLine(buffer.AsSpan(0, count)) : 0;
-                    first = false;
-
                     try
                     {
                         await process.StandardInput.BaseStream.WriteAsync(buffer.AsMemory(from, count - from), cancellationToken).ConfigureAwait(false);
@@ -232,6 +258,13 @@ internal sealed class DatabaseCommands : IDatabaseCommands
                 // It has ended.
             }
         }
+    }
+
+    /// <summary>What at the start of a file is not for the program: our own note, and the line after it.</summary>
+    private static int LengthOfOurs(ReadOnlySpan<byte> start)
+    {
+        var note = DatabaseFileNote.LengthIn(start);
+        return note + LengthOfSafetyLine(start[note..]);
     }
 
     /// <summary>
@@ -268,18 +301,6 @@ internal sealed class DatabaseCommands : IDatabaseCommands
         catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
         {
             // Already gone.
-        }
-    }
-
-    private void TryDelete(string file)
-    {
-        try
-        {
-            File.Delete(file);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _log.LogWarning(ex, "{File} could not be deleted", file);
         }
     }
 }

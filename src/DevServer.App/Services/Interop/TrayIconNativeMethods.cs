@@ -33,11 +33,7 @@ internal static class TrayIconNativeMethods
     public const int NIF_ICON = 0x00000002;
     public const int NIF_TIP = 0x00000004;
 
-    /// <summary>
-    /// The callback message the shell would post back for clicks. Nothing here handles it —
-    /// this task asks for a live icon and a tooltip, not a context menu — but
-    /// <see cref="NIF_MESSAGE"/> requires a value to be present.
-    /// </summary>
+    /// <summary>The message the shell sends for a click on the icon.</summary>
     public const int WM_TRAYICON_CALLBACK = 0x8000 + 1;
 
     /// <summary>What the callback carries: the mouse message, in the low half of its second value.</summary>

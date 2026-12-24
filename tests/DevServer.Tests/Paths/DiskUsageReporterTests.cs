@@ -1,5 +1,3 @@
-using System.Security.AccessControl;
-using System.Security.Principal;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.Paths;
@@ -158,33 +156,4 @@ public sealed class DiskUsageReporterTests
     /// a test that skipped this would leave one behind on every run.
     /// </remarks>
     private static IDisposable Deny(string path) => new DeniedDirectory(path);
-
-    private sealed class DeniedDirectory : IDisposable
-    {
-        private readonly DirectoryInfo _directory;
-        private readonly FileSystemAccessRule _rule;
-
-        public DeniedDirectory(string path)
-        {
-            _directory = new DirectoryInfo(path);
-
-            _rule = new FileSystemAccessRule(
-                WindowsIdentity.GetCurrent().User!,
-                FileSystemRights.ListDirectory | FileSystemRights.ReadData,
-                InheritanceFlags.None,
-                PropagationFlags.None,
-                AccessControlType.Deny);
-
-            var security = _directory.GetAccessControl();
-            security.AddAccessRule(_rule);
-            _directory.SetAccessControl(security);
-        }
-
-        public void Dispose()
-        {
-            var security = _directory.GetAccessControl();
-            security.RemoveAccessRule(_rule);
-            _directory.SetAccessControl(security);
-        }
-    }
 }

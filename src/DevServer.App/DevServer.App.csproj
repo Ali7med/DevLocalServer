@@ -160,8 +160,8 @@
   </Target>
 
   <!--
-    The program AI tools start (CR-74), in a folder of its own: it carries newer hosting assemblies than
-    this application, and two versions of one file cannot lie beside each other. Copied after a build and
+    The program AI tools start (CR-74), in a folder of its own: it carries hosting assemblies
+    this application has no use for, and is published with its own runtime. Copied after a build and
     published after a publish, for the reasons given for the service host above.
   -->
   <Target Name="CopyMcp" AfterTargets="Build">
@@ -186,11 +186,11 @@
   <ItemGroup>
     <!-- MVVM is mandated by 10-TECHNOLOGY_STACK.md. Source-generated observable
          properties and commands; no runtime reflection, no magic strings. -->
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
 
     <!-- DI container. Rule 2 requires modules to communicate through interfaces;
          constructor injection with a container is how that is realized. -->
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
   </ItemGroup>
 
 </Project>

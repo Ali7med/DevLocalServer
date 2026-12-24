@@ -50,8 +50,14 @@ public enum ApprovalDecision
     /// <summary>Not approved. The operation must not modify anything.</summary>
     Declined = 0,
 
-    /// <summary>Approved. The operation may proceed, within the scope it described.</summary>
+    /// <summary>
+    /// Approved. The operation may proceed, within the scope it described and without
+    /// <see cref="ApprovalRequest.Optional"/>.
+    /// </summary>
     Approved = 1,
+
+    /// <summary>Approved together with everything in <see cref="ApprovalRequest.Optional"/>.</summary>
+    ApprovedWithOptional = 2,
 }
 
 /// <summary>
@@ -76,6 +82,12 @@ public sealed record ApprovalRequest
     /// user reading it, and by a test.
     /// </remarks>
     public required IReadOnlyList<ApprovalEffect> Effects { get; init; }
+
+    /// <summary>
+    /// What is done as well when the user chooses that. It has an answer of its own, so one question
+    /// covers both, and plain approval never includes it.
+    /// </summary>
+    public IReadOnlyList<ApprovalEffect> Optional { get; init; } = [];
 }
 
 /// <summary>One intended change.</summary>
@@ -207,4 +219,7 @@ public enum ApprovalEffectKind
     /// would not have told the user that something machine-wide is being undone.
     /// </remarks>
     DeregisterService = 10,
+
+    /// <summary>A folder will be moved to the Recycle Bin, where the user can bring it back from.</summary>
+    Recycle = 11,
 }

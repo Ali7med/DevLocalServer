@@ -19,9 +19,10 @@ namespace DevServer.Infrastructure.Storage;
 /// </remarks>
 internal static class SqliteSchemaMigrator
 {
-    public static int ReadVersion(SqliteConnection connection)
+    public static int ReadVersion(SqliteConnection connection, SqliteTransaction? transaction = null)
     {
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = "PRAGMA user_version;";
         return Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
     }
@@ -45,6 +46,15 @@ internal static class SqliteSchemaMigrator
             }
 
             using var transaction = connection.BeginTransaction();
+
+            // Asked again now that nobody else can write. The window and the program that AI tools use both do this
+            // at their start, and the other one may have been first while this one waited for the lock.
+            current = ReadVersion(connection, transaction);
+
+            if (migration.Version <= current)
+            {
+                continue;
+            }
 
             using (var step = connection.CreateCommand())
             {

@@ -249,6 +249,45 @@ public sealed class SitePublisherTests : IDisposable
         Assert.True(_publisher.ServesFolders(declared));
     }
 
+    [Fact]
+    public async Task Every_name_that_is_no_sites_is_refused_after_all_of_them()
+    {
+        var declared = _declared with { UnknownTemplate = "unknown.template", SecureUnknownTemplate = "secureUnknown.template" };
+        Assert.False(await _publisher.RefusesUnknownNamesAsync(declared));
+
+        // Also with nothing to serve: the folder of the web server's own address is there all the same.
+        Assert.True((await _publisher.PublishAsync(declared, [], running: false)).Value);
+        Assert.EndsWith("refuse 80\n", Written(), StringComparison.Ordinal);
+        Assert.True(await _publisher.RefusesUnknownNamesAsync(declared));
+
+        await _publisher.PublishAsync(declared, [Site(Folder("shop"))], running: false);
+        Assert.EndsWith("refuse 80\n", Written(), StringComparison.Ordinal);
+        Assert.DoesNotContain("refuse secure", Written(), StringComparison.Ordinal);
+
+        _https.IsOn = true;
+        await _publisher.PublishAsync(declared, [Site(Folder("shop"))], running: false);
+        Assert.Matches(@"(?s)shop\.localhost\|80.*secure shop\.localhost 443.*refuse 80\n\nrefuse secure 443 \S+/sites\.crt \S+/sites\.key\n$", Written());
+        Assert.True(await _publisher.RefusesUnknownNamesAsync(declared));
+    }
+
+    [Fact]
+    public async Task A_server_that_does_not_read_what_refuses_them_does_not_refuse_them()
+    {
+        var declared = _declared with { UnknownTemplate = "unknown.template" };
+        await _publisher.PublishAsync(declared, [], running: false);
+        Assert.True(await _publisher.RefusesUnknownNamesAsync(declared));
+
+        // Written by an earlier version of this application, for another port, or for a server without it.
+        Assert.False(await _publisher.RefusesUnknownNamesAsync(declared with { Port = 81 }));
+        Assert.False(await _publisher.RefusesUnknownNamesAsync(_declared));
+        await _publisher.PublishAsync(_declared, [], running: false);
+        Assert.False(await _publisher.RefusesUnknownNamesAsync(declared));
+
+        await _publisher.PublishAsync(declared, [], running: false);
+        File.WriteAllText(_declared.IncludedBy, "nothing about sites");
+        Assert.False(await _publisher.RefusesUnknownNamesAsync(declared));
+    }
+
     private SitePublisher Publisher(FakePortProbe? ports = null) =>
         new(new OneTemplate(), _https, ports ?? new FakePortProbe(), NullLogger<SitePublisher>.Instance);
 
@@ -277,6 +316,8 @@ public sealed class SitePublisherTests : IDisposable
                 "app.template" => "app {host} {appHost}:{appPort}\n",
                 "secureApp.template" => "secureApp {host} {appHost}:{appPort} {certificate}\n",
                 "once.template" => "once {securePort}\n",
+                "unknown.template" => "refuse {port}\n",
+                "secureUnknown.template" => "refuse secure {securePort} {certificate} {certificateKey}\n",
                 _ => "{host}|{port}|{documentRoot}|{runtimeAddress}\n",
             });
 

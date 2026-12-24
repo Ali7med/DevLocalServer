@@ -57,6 +57,9 @@ public sealed class ElevatedServiceRegistry : IServiceRegistry
     /// </remarks>
     internal const string ServiceHostName = @"ServiceHost\DevServer.ServiceHost.exe";
 
+    /// <inheritdoc />
+    public bool LocksInstallRoot => true;
+
     /// <summary>The token the helper reads as "grant control to nobody".</summary>
     private const string NoController = "-";
 

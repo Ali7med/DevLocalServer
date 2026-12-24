@@ -32,6 +32,15 @@ public sealed record DeclaredDatabaseServer
 
     public required DatabaseCommand Create { get; init; }
 
+    /// <summary>Writes what a database was made with as <c>name=value</c> lines, or null when the Package does not say how.</summary>
+    public DatabaseCommand? Describe { get; init; }
+
+    /// <summary>
+    /// Ways to make a database with what <see cref="Describe"/> wrote, where <c>{name}</c> stands for a
+    /// value. The first whose values are all known is the one to use.
+    /// </summary>
+    public IReadOnlyList<DatabaseCommand> CreateAs { get; init; } = [];
+
     public required DatabaseCommand Remove { get; init; }
 
     /// <summary>Writes everything in one database as text.</summary>
@@ -43,6 +52,7 @@ public sealed record DeclaredDatabaseServer
 
 /// <param name="Executable">The full path.</param>
 /// <param name="Arguments">
-/// Complete, apart from <see cref="DeclaredDatabaseServer.DatabasePlaceholder"/>.
+/// Complete, apart from <see cref="DeclaredDatabaseServer.DatabasePlaceholder"/> and the values of
+/// <see cref="DeclaredDatabaseServer.CreateAs"/>.
 /// </param>
 public sealed record DatabaseCommand(string Executable, IReadOnlyList<string> Arguments);

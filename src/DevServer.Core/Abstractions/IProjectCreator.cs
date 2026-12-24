@@ -41,7 +41,8 @@ public sealed record NewProject
 }
 
 /// <param name="Detail">What the program at work last said.</param>
-public sealed record NewProjectProgress(NewProjectStage Stage, string? Detail = null);
+/// <param name="Project">Given once, when the Project is on the list. What is still to do, it is shown on.</param>
+public sealed record NewProjectProgress(NewProjectStage Stage, string? Detail = null, ProjectId? Project = null);
 
 public enum NewProjectStage
 {

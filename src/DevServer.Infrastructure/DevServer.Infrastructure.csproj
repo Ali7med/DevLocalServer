@@ -24,23 +24,23 @@
   <ItemGroup>
     <!-- Operational storage. 10-TECHNOLOGY_STACK.md mandates SQLite; this is the
          official ADO.NET provider. -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
     <!-- Pinned ABOVE the version Microsoft.Data.Sqlite pulls transitively: 2.1.11
          carries GHSA-2m69-gcr7-jv3q (high severity). 11-NON_FUNCTIONAL_REQUIREMENTS.md
          (Security) makes shipping a known-vulnerable dependency unacceptable. -->
-    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
 
     <!-- Structured logging sink (approved: CR-11 = Serilog).
          Only this project and the composition root know the logging product. -->
-    <PackageReference Include="Serilog" Version="4.3.0" />
-    <PackageReference Include="Serilog.Extensions.Logging" Version="9.0.2" />
-    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageReference Include="Serilog" />
+    <PackageReference Include="Serilog.Extensions.Logging" />
+    <PackageReference Include="Serilog.Sinks.File" />
 
     <!-- DI and logging plumbing, for the per-project registration group only.
          DependencyInjection.Abstractions is not referenced here: it ships inside the
          net11.0 shared framework now, and an explicit reference only pins a stale
          version that NuGet prunes back out (NU1510). -->
-    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
   </ItemGroup>
 
 </Project>

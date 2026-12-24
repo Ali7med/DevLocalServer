@@ -70,10 +70,17 @@ public partial class App : Application
     /// </summary>
     private static readonly TimeSpan ShutdownStageTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// How long work may take to end while Windows is signing out. Windows calls a program that does not answer for
+    /// five seconds hung, and then ends it.
+    /// </summary>
+    private static readonly TimeSpan SessionEndLimit = TimeSpan.FromSeconds(4);
+
     private ServiceProvider? _services;
     private IApplicationSettingsService? _settings;
     private AppLanguage _appliedLanguage;
     private SingleInstanceGuard? _instance;
+    private Leaving? _leaving;
     private bool _shutdownRan;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -128,7 +135,7 @@ public partial class App : Application
         _instance.ListenForActivation(
             () => Dispatcher.InvokeAsync(BringToFront));
         _instance.ListenForExit(
-            () => Dispatcher.InvokeAsync(() => Shutdown()));
+            () => Dispatcher.InvokeAsync(CloseForInstaller));
 
         try
         {
@@ -159,6 +166,48 @@ public partial class App : Application
         }
 
         TrayIconService.ShowWindow(window);
+    }
+
+    /// <summary>
+    /// The installer, or an update of this application, wants the files. What runs is stopped or waited for first,
+    /// and nobody is asked: whoever started that has already decided.
+    /// </summary>
+    private void CloseForInstaller()
+    {
+        if (_leaving is { } leaving)
+        {
+            _ = leaving.DemandAsync();
+        }
+        else
+        {
+            // Nothing can be running before the window is there.
+            Shutdown();
+        }
+    }
+
+    /// <summary>Follows whether the application is about to close, until it does.</summary>
+    private void Watch(Leaving leaving)
+    {
+        leaving.Ready += (_, _) => Shutdown();
+
+        leaving.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(Leaving.IsWaiting) && _instance is { } instance)
+            {
+                instance.IsBusy = leaving.IsWaiting;
+            }
+
+            if (change.PropertyName == nameof(Leaving.IsStopping) && leaving.IsStopping)
+            {
+                // Work that waits for an answer would never end. Closing a question answers it with no.
+                foreach (var question in Windows.OfType<DialogWindow>().ToArray())
+                {
+                    question.Close();
+                }
+            }
+        };
+
+        _leaving = leaving;
     }
 
     /// <summary>Removes the local HTTPS certificate and its key. True also when there was none.</summary>
@@ -206,20 +255,14 @@ public partial class App : Application
 
         try
         {
-            _instance = SingleInstanceGuard.Acquire(InstanceId);
+            _instance = await SingleInstanceGuard
+                .CloseRunningAsync(InstanceId, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(200))
+                .ConfigureAwait(true);
 
-            for (var attempt = 0; !_instance.IsPrimary; attempt++)
+            if (_instance is null)
             {
-                if (attempt == 75)
-                {
-                    Log.Warning("The running DevServer window did not close");
-                    return false;
-                }
-
-                _instance.RequestExit();
-                _instance.Dispose();
-                await Task.Delay(TimeSpan.FromMilliseconds(200)).ConfigureAwait(true);
-                _instance = SingleInstanceGuard.Acquire(InstanceId);
+                Log.Warning("The running DevServer window did not close");
+                return false;
             }
 
             // Held until this process ends, so nothing is started again behind the installer.
@@ -381,14 +424,14 @@ public partial class App : Application
         log.LogInformation("Catalog loaded with {Count} package(s)", catalog.Count);
 
         // Stage 11 — show the shell.
+        Watch(_services.GetRequiredService<Leaving>());
         ShowShell();
 
         // Stage 11a — the tray icon and the live health watcher behind it (task #33).
-        // After the shell, deliberately: the tray icon's window handle comes from the main
-        // window (WindowInteropHelper.EnsureHandle), so it needs one to exist first. Not
-        // fatal on failure — Shell_NotifyIcon can decline (no explorer.exe shell, a locked
-        // down session) and an application that could not put an icon in a notification
-        // area nobody may even have is not an application that failed to start.
+        // After the shell, which gets the same icon. Not fatal on failure — Shell_NotifyIcon
+        // can decline (no explorer.exe shell, a locked down session) and an application that
+        // could not put an icon in a notification area nobody may even have is not an
+        // application that failed to start.
         _services.GetRequiredService<ITrayIconService>().Start();
 
         // CR-66. Backups that are due, now and then.
@@ -397,9 +440,11 @@ public partial class App : Application
         // CR-72. Goes on catching what pages show, if it did the last time.
         await _services.GetRequiredService<IDumps>().RestoreAsync().ConfigureAwait(true);
 
-        // Stage 12 — deferred load. Nothing to load yet: registered Projects and installed
-        // Packages arrive in Phases 2 and 3.
+        // Stage 12 — deferred load. Each screen reads what it shows when it is opened.
         log.LogInformation("DevServer started");
+
+        // Last, because it asks the user something and can take as long as a restore does.
+        await _services.GetRequiredService<UnfinishedRestores>().OfferAsync().ConfigureAwait(true);
     }
 
     /// <summary>Reads the shipped declarations and builds the catalog from them.</summary>
@@ -463,12 +508,15 @@ public partial class App : Application
 
         var window = _services!.GetRequiredService<ShellWindow>();
         MainWindow = window;
+
+        KeepWhileWorking(window, _services!.GetRequiredService<Leaving>(), () => MainWindow);
         window.Show();
 
         // Replace only after the new window exists, so the application is never
         // momentarily without one — which would end the session under the default
         // shutdown mode.
         previous?.Close();
+        _services!.GetRequiredService<ITrayIconService>().Refresh();
 
         // Never awaited: it runs for as long as this window does, and reports nothing.
         if (window.DataContext is ShellViewModel shell)
@@ -477,6 +525,27 @@ public partial class App : Application
             _ = shell.Update.WatchAsync();
         }
     }
+
+    /// <summary>
+    /// Lets the window close only when nothing is cut off by it, whichever way it is closed. Otherwise the user is asked.
+    /// </summary>
+    /// <param name="current">The main window. Another one means that this one was replaced.</param>
+    internal static void KeepWhileWorking(Window window, Leaving leaving, Func<Window?> current) => window.Closing += (_, closing) =>
+    {
+        if (!leaving.Holds(isReplaced: current() != window))
+        {
+            return;
+        }
+
+        closing.Cancel = true;
+
+        // Afterwards, because a window that is just closing can neither own a question nor be closed again.
+        window.Dispatcher.BeginInvoke(() =>
+        {
+            TrayIconService.ShowWindow(window);
+            leaving.Ask();
+        });
+    };
 
     /// <summary>
     /// Applies a settings change to the running shell, on the thread that owns it.
@@ -611,26 +680,34 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Removes the tray icon before a Windows sign-off or shutdown ends the process outside
-    /// <see cref="OnExit"/>'s own path.
+    /// Ends what is running as far as the time allows, and removes the tray icon, before a Windows
+    /// sign-off or shutdown ends the process outside <see cref="OnExit"/>'s own path.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// Nobody is asked: Windows would not wait for the answer. A restore of a database that needs longer
+    /// than this is cut off, and the next start says so and offers to put back what was there.
+    /// </para>
+    /// <para>
     /// A user closing the last window still reaches <see cref="OnExit"/>; a Windows session
     /// ending while this application is still running does not necessarily wait for it, so
     /// the same <c>NIM_DELETE</c> the task asked for at "OnExit/OnSessionEnding" is repeated
     /// here. <see cref="TrayIconService.Stop"/> is idempotent about its own state, so running
     /// it twice on an ordinary exit costs nothing.
+    /// </para>
     /// </remarks>
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
         try
         {
-            _services?.GetService<ITrayIconService>()?.Stop();
+            _leaving?.EndSession(SessionEndLimit);
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, "The tray icon could not be removed while the session was ending");
+            Log.Warning(ex, "The work in progress could not be ended while the session was ending");
         }
+
+        StopTrayIcon();
 
         base.OnSessionEnding(e);
     }
@@ -665,18 +742,13 @@ public partial class App : Application
         {
             Log.Information("DevServer exiting with code {ExitCode}", e.ApplicationExitCode);
 
-            // Stage 2 — in-progress operations. Nothing to cancel yet: workflows arrive
-            // with the Rule 6 pipeline in Phase 2, and each one is cancellable by design
-            // (§7.2 rule 7), which is what will make an orderly stop possible here.
-
-            // Stage 3 — consult the user if state is at risk. Reached only when stage 2
-            // finds an operation that cannot be safely interrupted, which cannot happen
-            // before stage 2 has operations to find.
+            // Stages 2 and 3 — work in progress, and the user who may have to decide about it —
+            // are over by now. The window does not close, and the installer does not get the
+            // files, before Leaving says that nothing is running.
 
             // Stage 4 — services. Left running on purpose (CR-4 revision 2, CR-49): closing a
             // window is not a request to take somebody's database down, and the next run finds
-            // them again. The stage stays so the absence does not read as an oversight.
-            RunBounded("services", static () => { });
+            // them again.
 
             // Stage 5 — presentation. Unhooking before disposal, so nothing arrives at a
             // handler whose owner has already gone.
@@ -690,7 +762,8 @@ public partial class App : Application
             // area overflow — one that outlives this process and only clears on the next
             // explorer.exe restart — if NIM_DELETE is never sent, so this runs on every
             // path out of the process, not only the graceful ones (see OnSessionEnding).
-            RunBounded("tray-icon", () => _services?.GetService<ITrayIconService>()?.Stop());
+            // Here and not on another thread: the icon's window belongs to this one.
+            StopTrayIcon();
 
             DispatcherUnhandledException -= OnDispatcherUnhandledException;
 
@@ -700,8 +773,8 @@ public partial class App : Application
             // to be flushed at exit, which is stronger than flushing here — state written
             // at the point of change also survives a crash, and a shutdown flush does not.
             //
-            // Phase 2 introduces Operation History and the installation record; both are
-            // written transactionally as their operations complete, for the same reason.
+            // Operation History and the installation record are written transactionally as
+            // their operations complete, for the same reason.
             // If a future subsystem ever holds unwritten state, it is written here, before
             // the container that owns the writer is disposed (§15.3 rule 2).
 
@@ -721,6 +794,18 @@ public partial class App : Application
             // Stage 9 — logging flushed and closed, last.
             LoggingBootstrapper.Shutdown();
             base.OnExit(e);
+        }
+    }
+
+    private void StopTrayIcon()
+    {
+        try
+        {
+            _services?.GetService<ITrayIconService>()?.Stop();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "The tray icon could not be removed");
         }
     }
 

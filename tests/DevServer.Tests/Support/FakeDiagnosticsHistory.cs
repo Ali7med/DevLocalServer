@@ -40,6 +40,12 @@ internal sealed class FakeDiagnosticsHistory : IDiagnosticsHistory
     {
         ArgumentNullException.ThrowIfNull(run);
 
+        // As the real one: the write is handed over with this token.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<OperationResult>(cancellationToken);
+        }
+
         if (FailWrites || _runs.Any(r => r.RunId == run.RunId))
         {
             return Task.FromResult(OperationResult.Failure(Problem.Warning(

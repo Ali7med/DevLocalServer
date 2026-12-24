@@ -4791,3 +4791,21 @@ with two installs running, in both languages and themes.
 **Found on the way:** with both marks beside it the word Downloads did not fit in the menu, so the marks are narrower.
 
 **Not proven:** all of it in the running window, and a pause with a provider's own server.
+---
+
+# 2026-12-24 — a project that is still being made, and the Projects page
+
+**Decision:** CR-88 · **Suite:** 2890/2890, 0 warnings
+
+**Proven** with the real PHP and nginx, by the new `--making` run of `tests/DevServer.EndToEnd` (23 checks, 25 seconds): a project was refused while its
+program was at work, also by a second DevServer over the same data, and answered once it was finished. One that was stopped from outside left no
+folder, no row and no process. nginx was looked at 283 times while two sites were added, 93 of them while it was away, and was called crashed in none.
+The six old faults were put back in a copy, and the tests noticed each. The page was drawn in all its states, in both languages and themes, also at 960 wide.
+
+The real window was then driven off the screen over the real programs: a project was made, the page left and opened again, the project started and opened once
+by itself, its web server stopped by somebody else, and a second project stopped from its page.
+
+**Found on the way:** that run showed that no page of DevServer ever stopped listening after it was left. All eight do now. Deleting a project's files failed where Git had left read-only ones. The owner's project had been finished by then, and was
+running behind the message that it would not start.
+
+**Not proven:** the page under a real mouse, and a new Laravel for Rust project from the beginning with it.

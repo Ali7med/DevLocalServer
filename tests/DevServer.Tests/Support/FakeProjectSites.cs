@@ -19,6 +19,18 @@ internal sealed class FakeProjectSites : IProjectSites
 
     public Task<Uri?> OriginAsync(ProjectId projectId, CancellationToken cancellationToken = default) => Task.FromResult(Origin);
 
+    /// <summary>Asked each time, so that a test can let a start change it.</summary>
+    public Func<bool> RefusesUnknownNames { get; set; } = () => true;
+
+    public Task<bool> RefusesUnknownNamesAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(RefusesUnknownNames());
+
+    /// <summary>Whether what a server serves needs what it is declared to need.</summary>
+    public bool Needs { get; set; } = true;
+
+    public Task<bool> NeedsAsync(
+        PackageId server, string version, IReadOnlyCollection<PackageId> packages, CancellationToken cancellationToken = default) => Task.FromResult(Needs);
+
     public Task<bool> IsServedAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
         Task.FromResult(IsServed);
 

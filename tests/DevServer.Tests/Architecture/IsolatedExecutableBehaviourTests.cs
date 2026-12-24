@@ -283,6 +283,67 @@ public sealed class IsolatedExecutableBehaviourTests
     private const string ServiceHost = "DevServer.ServiceHost";
     private const string Elevation = "DevServer.Elevation";
 
+    // ---- the elevated helper changes one entry of the machine's search path, and no other ----
+
+    private static string Path_(string method, string stored, string directory) =>
+        (string)MachinePath.GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [stored, directory])!;
+
+    private static Type MachinePath => Assembly(Elevation).GetType("DevServer.Elevation.MachinePath", throwOnError: true)!;
+
+    [Fact]
+    public void The_helper_leaves_the_entries_of_others_exactly_as_they_were_written()
+    {
+        const string Others = @"%SystemRoot%\system32;%JAVA_HOME%\bin;%NOT_SET_NOW%\x;C:\Tools\";
+
+        var added = Path_("With", Others, @"C:\DevServer\php");
+
+        Assert.Equal(@"C:\DevServer\php;" + Others, added);
+        Assert.Equal(added, Path_("With", added, @"C:\DevServer\php\").Replace(@"php\;", "php;"));
+        Assert.Equal(Others, Path_("Without", added, @"c:\devserver\PHP"));
+
+        // Nothing to take away changes nothing, not even an empty entry somebody left.
+        Assert.Equal(Others + ";;", Path_("Without", Others + ";;", @"C:\DevServer\php"));
+    }
+
+    [Fact]
+    public void The_helper_knows_an_entry_that_is_written_with_a_variable()
+    {
+        var system = Environment.ExpandEnvironmentVariables(@"%SystemRoot%\system32");
+
+        Assert.Equal("C:\\Tools", Path_("Without", @"%SystemRoot%\system32;C:\Tools", system));
+        Assert.Equal(system + @";C:\Tools", Path_("With", @"C:\Tools;%SystemRoot%\system32", system));
+    }
+
+    [Fact]
+    public void The_helper_writes_the_kind_of_value_in_which_windows_replaces_variables()
+    {
+        // A registry in a file of this test's own. Nothing of it is in the machine's, or in that of whoever runs this.
+        using var directory = new Support.TemporaryDirectory();
+        Assert.Equal(0, RegLoadAppKey(directory.File("registry"), out var opened, AllAccess, options: 0, reserved: 0));
+
+        using (var key = Microsoft.Win32.RegistryKey.FromHandle(opened))
+        {
+            key.SetValue("Path", @"%SystemRoot%\system32", Microsoft.Win32.RegistryValueKind.String);
+
+            var rewrite = MachinePath.GetMethod("Rewrite", BindingFlags.NonPublic | BindingFlags.Static)!;
+            Func<string, string> add = stored => Path_("With", stored, @"C:\DevServer\php");
+
+            Assert.True((bool)rewrite.Invoke(null, [key, add])!);
+            Assert.False((bool)rewrite.Invoke(null, [key, add])!);
+
+            Assert.Equal(
+                @"C:\DevServer\php;%SystemRoot%\system32",
+                key.GetValue("Path", null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames));
+            Assert.Equal(Microsoft.Win32.RegistryValueKind.ExpandString, key.GetValueKind("Path"));
+        }
+    }
+
+    private const int AllAccess = 0xF003F;
+
+    [System.Runtime.InteropServices.DllImport("advapi32.dll", EntryPoint = "RegLoadAppKeyW", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int RegLoadAppKey(
+        string file, out Microsoft.Win32.SafeHandles.SafeRegistryHandle key, int access, int options, int reserved);
+
     // ---- CR-70: the elevated helper writes names under .test into the hosts file, and nothing else ----
 
     private static T Hosts<T>(string method, params object[] arguments) =>

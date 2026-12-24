@@ -53,6 +53,12 @@ public sealed record OtherToolDatabases
 
     /// <summary>The Packages that can take them over, the best first.</summary>
     public required IReadOnlyList<PackageId> Into { get; init; }
+
+    /// <summary>The question that answers what a database was made with, as <c>name=value</c> lines.</summary>
+    public string? Describe { get; init; }
+
+    /// <summary>Questions for the names of a database's scheduled events. The first that is answered counts.</summary>
+    public IReadOnlyList<string> Events { get; init; } = [];
 }
 
 /// <summary>Reads what another tool has. It never writes to it.</summary>
@@ -77,7 +83,14 @@ public interface IOtherToolServer : IAsyncDisposable
     /// <summary>Holds the copy, and goes with it. A place for files that are needed only meanwhile.</summary>
     string Folder { get; }
 
+    /// <summary>Writes one database to a file, with what the database itself was made with.</summary>
     Task<OperationResult> SaveAsync(string database, string file, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The scheduled events of a database, which <see cref="SaveAsync"/> does not bring along, or null
+    /// when the server does not say.
+    /// </summary>
+    Task<IReadOnlyList<string>?> EventsAsync(string database, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Another tool, found on this computer.</summary>
@@ -110,4 +123,10 @@ public sealed record FoundDatabases
     public required IReadOnlyList<string> Names { get; init; }
 
     public required IReadOnlyList<PackageId> Into { get; init; }
+
+    /// <summary>See <see cref="OtherToolDatabases.Describe"/>.</summary>
+    public string? Describe { get; init; }
+
+    /// <summary>See <see cref="OtherToolDatabases.Events"/>.</summary>
+    public IReadOnlyList<string> Events { get; init; } = [];
 }

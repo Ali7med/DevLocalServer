@@ -211,16 +211,20 @@ internal sealed class InstallationWorkflow
                 // from preparation and checks them against what it described.
                 Plan = request.Plan,
                 DeclarationRevision = request.DeclarationRevision,
+                Overwrites = request.Placement == PackagePlacement.Shared && existing.Count > 0,
             },
-            derivedWork: async token =>
+            derivedWork: async _ =>
             {
+                // Not stopped any more, here or below: the files are in place, and an installation
+                // nobody recorded is one that cannot be used, repaired or removed.
+                //
                 // After the steps, not before: configuration seeded into a root the steps
                 // failed to create would be a settings file describing an installation
                 // that is not there.
-                var written = await SeedConfigurationAsync(request, root, token).ConfigureAwait(false);
+                var written = await SeedConfigurationAsync(request, root).ConfigureAwait(false);
 
                 return written.IsSuccess
-                    ? await RecordAsync(request, root, token).ConfigureAwait(false)
+                    ? await RecordAsync(request, root).ConfigureAwait(false)
                     : written;
             },
             prepare: async token =>
@@ -283,16 +287,16 @@ internal sealed class InstallationWorkflow
         {
             if (request.Placement == PackagePlacement.Shared)
             {
-                result = await CompleteSharedAsync(request, root, result, cancellationToken).ConfigureAwait(false);
+                result = await CompleteSharedAsync(request, root, result).ConfigureAwait(false);
             }
-            else if (request.OnPath && await _versions.DefaultVersionAsync(request.PackageId, cancellationToken).ConfigureAwait(false) is null)
+            else if (request.OnPath && await _versions.DefaultVersionAsync(request.PackageId, CancellationToken.None).ConfigureAwait(false) is null)
             {
                 // Installed and working either way, so this is reported and never fails it.
-                var made = await _versions.MakeDefaultAsync(request.PackageId, request.Version, cancellationToken).ConfigureAwait(false);
+                var made = await _versions.MakeDefaultAsync(request.PackageId, request.Version, CancellationToken.None).ConfigureAwait(false);
                 result = made.Problems.Count == 0 ? result : OperationResult.SuccessWithProblems([.. result.Problems, .. made.Problems]);
             }
 
-            result = await CompleteServiceAsync(request, root, result, cancellationToken).ConfigureAwait(false);
+            result = await CompleteServiceAsync(request, root, result).ConfigureAwait(false);
         }
 
         return new InstallReport
@@ -327,8 +331,7 @@ internal sealed class InstallationWorkflow
     private async Task<OperationResult> CompleteSharedAsync(
         InstallRequest request,
         string root,
-        OperationResult result,
-        CancellationToken cancellationToken)
+        OperationResult result)
     {
         var problems = new List<Problem>(result.Problems);
 
@@ -339,12 +342,12 @@ internal sealed class InstallationWorkflow
             problems.AddRange(registered.Problems);
         }
 
-        problems.AddRange(await ReachDependenciesAsync(request.PackageId, cancellationToken).ConfigureAwait(false));
+        problems.AddRange(await ReachDependenciesAsync(request.PackageId).ConfigureAwait(false));
 
         // Exactly one version of a shared Package exists, so any other record is describing
         // a directory this installation has just overwritten. Left in place it would offer
         // the user a removal or a repair of something that is no longer there.
-        var superseded = await _installed.GetAsync(request.PackageId, cancellationToken).ConfigureAwait(false);
+        var superseded = await _installed.GetAsync(request.PackageId, CancellationToken.None).ConfigureAwait(false);
 
         foreach (var record in superseded)
         {
@@ -354,7 +357,7 @@ internal sealed class InstallationWorkflow
             }
 
             var forgotten = await _installed
-                .RemoveAsync(request.PackageId, record.Version, cancellationToken)
+                .RemoveAsync(request.PackageId, record.Version, CancellationToken.None)
                 .ConfigureAwait(false);
 
             if (!forgotten.IsSuccess)
@@ -384,9 +387,7 @@ internal sealed class InstallationWorkflow
     /// which one runs is not something an installation of another Package may do.
     /// </para>
     /// </remarks>
-    private async Task<IReadOnlyList<Problem>> ReachDependenciesAsync(
-        PackageId packageId,
-        CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<Problem>> ReachDependenciesAsync(PackageId packageId)
     {
         var declared = _dependencies.Own(packageId);
 
@@ -400,7 +401,7 @@ internal sealed class InstallationWorkflow
         foreach (var requirement in dependencies.Requires)
         {
             var current = await _versions
-                .DefaultVersionAsync(requirement.PackageId, cancellationToken)
+                .DefaultVersionAsync(requirement.PackageId, CancellationToken.None)
                 .ConfigureAwait(false);
 
             if (current is not null)
@@ -409,7 +410,7 @@ internal sealed class InstallationWorkflow
             }
 
             var installed = await _versions
-                .InstalledAsync(requirement.PackageId, cancellationToken)
+                .InstalledAsync(requirement.PackageId, CancellationToken.None)
                 .ConfigureAwait(false);
 
             // Newest first, which is the order the Version Manager answers in.
@@ -422,7 +423,7 @@ internal sealed class InstallationWorkflow
             }
 
             var made = await _versions
-                .MakeDefaultAsync(requirement.PackageId, chosen.Version, cancellationToken)
+                .MakeDefaultAsync(requirement.PackageId, chosen.Version, CancellationToken.None)
                 .ConfigureAwait(false);
 
             problems.AddRange(made.Problems);
@@ -490,11 +491,10 @@ internal sealed class InstallationWorkflow
     private async Task<OperationResult> CompleteServiceAsync(
         InstallRequest request,
         string root,
-        OperationResult result,
-        CancellationToken cancellationToken)
+        OperationResult result)
     {
         var problems = await _services
-            .EnsureAsync(BuildRecord(request, root), request.ConfigurationDefaults, cancellationToken)
+            .EnsureAsync(BuildRecord(request, root), request.ConfigurationDefaults)
             .ConfigureAwait(false);
 
         return problems.Count == 0
@@ -504,8 +504,7 @@ internal sealed class InstallationWorkflow
 
     private async Task<OperationResult> SeedConfigurationAsync(
         InstallRequest request,
-        string root,
-        CancellationToken cancellationToken) =>
+        string root) =>
         await _configuration.WriteAsync(
             new PackageConfiguration
             {
@@ -515,13 +514,12 @@ internal sealed class InstallationWorkflow
                 DeclarationRevision = request.DeclarationRevision,
             },
             root,
-            cancellationToken).ConfigureAwait(false);
+            CancellationToken.None).ConfigureAwait(false);
 
     private async Task<OperationResult> RecordAsync(
         InstallRequest request,
-        string root,
-        CancellationToken cancellationToken) =>
-        await _installed.AddAsync(BuildRecord(request, root), cancellationToken).ConfigureAwait(false);
+        string root) =>
+        await _installed.AddAsync(BuildRecord(request, root), CancellationToken.None).ConfigureAwait(false);
 
     /// <summary>
     /// Builds the record of what this installation did.

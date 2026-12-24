@@ -1,4 +1,6 @@
+using DevServer.Core.Capabilities;
 using DevServer.Core.Domain;
+using DevServer.Core.Results;
 using DevServer.Infrastructure.Packages.Steps;
 using DevServer.Packages.Declarations;
 using DevServer.Tests.Support;
@@ -50,6 +52,40 @@ public sealed class ShippedCatalogTests
 
         // Named codes rather than a count, so a failure says which rule was broken.
         Assert.Empty(catalog.Problems.Select(p => $"{p.Component}: {p.Code} {p.Detail}"));
+    }
+
+    [Theory]
+    [InlineData("mysql", "charset=utf8mb4\ncollation=utf8mb4_bin", "CREATE DATABASE `{database}` CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_bin'")]
+    [InlineData("mariadb", "charset=latin1\ncollation=latin1_swedish_ci", "CREATE DATABASE `{database}` CHARACTER SET 'latin1' COLLATE 'latin1_swedish_ci'")]
+    [InlineData("postgresql", "encoding=UTF8\ncollate=C\nctype=C\nicu=und", "LOCALE_PROVIDER icu ICU_LOCALE 'und' LC_COLLATE 'C'")]
+    [InlineData("postgresql", "encoding=UTF8\ncollate=C\nctype=C\nbuiltin=C.UTF-8", "LOCALE_PROVIDER builtin BUILTIN_LOCALE 'C.UTF-8'")]
+    [InlineData("postgresql", "encoding=WIN1256\ncollate=Arabic_Iraq.1256\nctype=Arabic_Iraq.1256\nprovider=libc", "ENCODING 'WIN1256' LOCALE_PROVIDER libc LC_COLLATE 'Arabic_Iraq.1256'")]
+    public void A_database_server_makes_a_database_as_it_described_one(string package, string said, string statement)
+    {
+        Assert.True(PackageId.TryCreate(package, out var id));
+        var databases = PackageCatalog.Load(ShippedDocuments()).Find(id.Value).Value!.Databases!;
+        var options = DatabaseOptions.Read(said);
+
+        var arguments = databases.CreateAs
+            .Select(way => way.Arguments.Select(argument => DatabaseOptions.Fill(argument.Replace("{port}", "1", StringComparison.Ordinal), options)).ToList())
+            .First(way => !way.Contains(null));
+
+        Assert.Contains(statement, arguments[^1]);
+        Assert.NotNull(databases.Describe);
+    }
+
+    [Theory]
+    [InlineData("\"describe\"", "\"described\"")]
+    [InlineData("\"createAs\"", "\"createdAs\"")]
+    [InlineData("{collation}", "{order}")]
+    public void A_server_that_describes_what_it_cannot_make_is_refused(string from, string to)
+    {
+        var documents = ShippedDocuments().ToDictionary(StringComparer.Ordinal);
+        documents["mysql.json"] = documents["mysql.json"].Replace(from, to, StringComparison.Ordinal);
+
+        Assert.Contains(
+            PackageCatalog.Load(documents).Problems,
+            problem => problem is { Code: ProblemCodes.DeclarationDatabasesInvalid, Detail: "createAs" });
     }
 
     [Fact]
@@ -204,6 +240,18 @@ public sealed class ShippedCatalogTests
                 File.Exists(Path.Combine(templates, template)),
                 $"Template {template} is referenced by a declaration but was not shipped");
         }
+    }
+
+    [Fact]
+    public void A_web_server_with_https_refuses_unknown_names_there_too_or_not_at_all()
+    {
+        // Half of it would look finished: refused without HTTPS and answered with it.
+        var documents = ShippedDocuments().ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal);
+        documents["nginx.json"] = documents["nginx.json"].Replace("\"secureUnknownTemplate\"", "\"misspelled\"", StringComparison.Ordinal);
+
+        var problem = Assert.Single(PackageCatalog.Load(documents).Problems);
+
+        Assert.Equal((ProblemCodes.DeclarationSitesInvalid, "unknownTemplate"), (problem.Code, problem.Detail));
     }
 
     [Fact]

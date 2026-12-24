@@ -1,5 +1,6 @@
 using System.Text;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Storage;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.Infrastructure.Packages.Steps;
@@ -129,19 +130,13 @@ internal static class TemplateRenderer
             return Problem.Error(ProblemCodes.StepParameterInvalid, label, $"{target}: no parent directory");
         }
 
-        var temporary = Path.Combine(
-            directory,
-            Path.GetFileName(target) + ".devserver-" + Guid.NewGuid().ToString("N") + ".tmp");
-
         try
         {
             Directory.CreateDirectory(directory);
 
-            await File.WriteAllBytesAsync(
-                temporary, [.. NoByteOrderMark.GetBytes(content), .. userSection ?? []], cancellationToken)
+            await WholeFile.WriteAsync(
+                target, (byte[])[.. NoByteOrderMark.GetBytes(content), .. userSection ?? []], cancellationToken)
                 .ConfigureAwait(false);
-
-            File.Move(temporary, target, overwrite: true);
 
             log.LogInformation("Rendered {Target} for step {Step}", target, label);
             return null;
@@ -149,35 +144,11 @@ internal static class TemplateRenderer
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             log.LogError(ex, "Could not write {Target} for step {Step}", target, label);
-            Discard(temporary);
 
             return Problem.Error(
                 ProblemCodes.StepTemplateWriteFailed,
                 label,
                 $"{target}: {ex.GetType().Name}");
-        }
-        catch (OperationCanceledException)
-        {
-            Discard(temporary);
-            throw;
-        }
-    }
-
-    /// <summary>Removes an abandoned temporary file, best effort.</summary>
-    /// <param name="path">The temporary file that never reached its target.</param>
-    private static void Discard(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Leaving a stray temporary file behind is untidy; failing the step over it
-            // would report a failure for an operation whose only fault is litter.
         }
     }
 

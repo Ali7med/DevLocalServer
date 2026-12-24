@@ -1,5 +1,6 @@
 using System.Windows.Controls;
 using System.Windows.Threading;
+using DevServer.App.Presentation;
 using DevServer.App.ViewModels;
 
 namespace DevServer.App.Views;
@@ -14,19 +15,16 @@ public partial class DownloadsView : UserControl
         InitializeComponent();
         _everySecond.Tick += (_, _) => (DataContext as DownloadsViewModel)?.Look();
 
-        Loaded += async (_, _) =>
-        {
-            if (DataContext is DownloadsViewModel viewModel)
+        this.Follow<DownloadsViewModel>(
+            shown: async viewModel =>
             {
                 _everySecond.Start();
                 await viewModel.AttachAsync().ConfigureAwait(true);
-            }
-        };
-
-        Unloaded += (_, _) =>
-        {
-            _everySecond.Stop();
-            (DataContext as DownloadsViewModel)?.Detach();
-        };
+            },
+            left: viewModel =>
+            {
+                _everySecond.Stop();
+                viewModel.Detach();
+            });
     }
 }

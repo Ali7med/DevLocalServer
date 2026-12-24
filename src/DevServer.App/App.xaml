@@ -41,6 +41,7 @@
                 <ResourceDictionary Source="Resources/PackageIcons.xaml"/>
                 <ResourceDictionary Source="Resources/StatusIcons.xaml"/>
                 <ResourceDictionary Source="Resources/Services.xaml"/>
+                <ResourceDictionary Source="Resources/Projects.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

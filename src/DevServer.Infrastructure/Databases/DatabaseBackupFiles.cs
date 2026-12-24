@@ -129,14 +129,17 @@ internal sealed class DatabaseBackupFiles : IDatabaseBackupFiles
 
             await using var text = new GZipStream(stored, CompressionMode.Decompress);
             var buffer = new byte[81920];
-            var length = 0u;
+            var length = (uint)await text.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
+
+            // A file with nothing but our own note in it holds no database.
+            var hasContent = length > DatabaseFileNote.LengthIn(buffer.AsSpan(0, (int)length));
 
             while (await text.ReadAsync(buffer, cancellationToken).ConfigureAwait(false) is > 0 and var count)
             {
                 length += (uint)count;
             }
 
-            return length > 0 && length == BinaryPrimitives.ReadUInt32LittleEndian(end);
+            return hasContent && length == BinaryPrimitives.ReadUInt32LittleEndian(end);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {

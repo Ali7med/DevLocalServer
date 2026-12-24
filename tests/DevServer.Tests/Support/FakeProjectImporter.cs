@@ -14,6 +14,9 @@ internal sealed class FakeProjectImporter : IProjectImporter
 
     public ImportRequest? Asked { get; private set; }
 
+    /// <summary>Goes on for as long as the test wants, instead of answering at once.</summary>
+    public Task<OperationResult<ImportReport>>? Importing { get; set; }
+
     public Task<IReadOnlyList<ImportSource>> FindAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<ImportSource>>([.. Found]);
 
@@ -23,6 +26,6 @@ internal sealed class FakeProjectImporter : IProjectImporter
         ImportRequest request, IProgress<ImportProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         Asked = request;
-        return Task.FromResult(Result);
+        return Importing ?? Task.FromResult(Result);
     }
 }

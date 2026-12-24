@@ -14,7 +14,7 @@ public sealed class SharedSitesTests
 {
     private const string Name = "quiet-river.trycloudflare.com";
 
-    private readonly PublicNames _names = new();
+    private readonly FakePublicNames _names = new();
     private readonly FakeProjectSites _sites = new();
     private readonly Outside _outside = new();
     private readonly Project _project = new()
@@ -116,6 +116,59 @@ public sealed class SharedSitesTests
             Assert.Equal(ProblemCodes.ShareNoSite, Assert.Single((await shared.ShareAsync(_project.Id)).Problems).Code);
             Assert.Equal(opened, _outside.Opened);
         }
+    }
+
+    [Fact]
+    public async Task A_site_that_is_not_served_under_its_public_name_is_not_shared()
+    {
+        // Its folder is gone, for one. The server starts all the same and only warns.
+        _sites.IsServed = false;
+        using var shared = Shared(new FakeProjectOperations());
+
+        var result = await shared.ShareAsync(_project.Id);
+
+        Assert.Equal(ProblemCodes.ShareNotServed, Assert.Single(result.Problems).Code);
+        Assert.Empty(shared.Shared);
+        Assert.True(_outside.Last!.HasEnded);
+        Assert.Null(_names.NameOf(_project.Id));
+    }
+
+    [Fact]
+    public async Task A_name_the_other_processes_cannot_be_told_is_not_used()
+    {
+        _names.Refuses = true;
+        var projects = new FakeProjectOperations();
+        using var shared = Shared(projects);
+
+        Assert.Equal(ProblemCodes.ShareNotServed, Assert.Single((await shared.ShareAsync(_project.Id)).Problems).Code);
+
+        Assert.True(_outside.Last!.HasEnded);
+        Assert.Empty(projects.Operations);
+    }
+
+    [Fact]
+    public async Task A_server_that_answers_every_name_is_started_again_before_there_is_an_address()
+    {
+        var projects = new FakeProjectOperations();
+        _sites.RefusesUnknownNames = () => projects.Operations.Count > 0;
+        using var shared = Shared(projects);
+        var openedAfter = -1;
+        _outside.OnOpen = () => openedAfter = projects.Operations.Count;
+
+        Assert.True((await shared.ShareAsync(_project.Id)).IsSuccess);
+
+        Assert.Equal(1, openedAfter);
+        Assert.Equal(2, projects.Operations.Count);
+    }
+
+    [Fact]
+    public async Task A_server_that_goes_on_answering_every_name_shares_nothing()
+    {
+        _sites.RefusesUnknownNames = () => false;
+        using var shared = Shared(new FakeProjectOperations());
+
+        Assert.Equal(ProblemCodes.ShareNotServed, Assert.Single((await shared.ShareAsync(_project.Id)).Problems).Code);
+        Assert.Equal(0, _outside.Opened);
     }
 
     [Fact]

@@ -24,8 +24,8 @@
 
   <ItemGroup>
     <!-- The protocol, from the people who write its specification. -->
-    <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
+    <PackageReference Include="ModelContextProtocol" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
 
     <!-- The application's own words for what went wrong, in English: a program reads them. -->
     <EmbeddedResource Include="..\DevServer.App\Resources\Strings.resx" Link="Strings.resx" LogicalName="DevServer.Mcp.Strings.resources" WithCulture="false" />

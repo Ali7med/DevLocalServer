@@ -52,7 +52,9 @@ http {
         # local development environment (Rule 7): a server reachable from the network is a
         # capability nothing in `01` asks for and a risk the developer did not choose.
         listen       127.0.0.1:{port};
-        server_name  localhost;
+
+        # These two names only. Any other is a project's, or refused at the end of sites.conf.
+        server_name  localhost 127.0.0.1;
 
         # The directory the developer publishes. Supplied, because it is their work and this
         # application has no business inventing where it lives.

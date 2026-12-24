@@ -137,4 +137,10 @@ public sealed record ProjectConfiguration
     /// the other, and a web server that asks at the wrong one waits before it asks at the right one.
     /// </summary>
     public bool AppIsOnIpv6 { get; init; }
+
+    /// <summary>
+    /// Whether the Project is still being made, or never was finished because DevServer ended first (CR-88).
+    /// Kept here, because what is left then looks like any other Project and does not start.
+    /// </summary>
+    public bool IsUnfinished { get; init; }
 }

@@ -74,11 +74,20 @@ public sealed class ServiceManagerModule : IServiceOperations
 
     /// <summary>What a web server has to be told before it starts (CR-53). A capability, not an edge.</summary>
     private readonly IProjectSites _sites;
+
+    /// <summary>Says which servers an operation has stopped for its own work. A capability, not an edge.</summary>
+    private readonly IPackageActivity? _activity;
     private readonly IClock _clock;
     private readonly ILogger<ServiceManagerModule> _log;
 
+    /// <summary>How many stops of each service are on their way.</summary>
+    private readonly ConcurrentDictionary<string, int> _stopping = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The starts whose unexpected end is in the log already.</summary>
     private readonly ConcurrentDictionary<string, DateTimeOffset> _saidGone = new(StringComparer.Ordinal);
+
+    /// <summary>The services whose missing requirement is in the log already.</summary>
+    private readonly ConcurrentDictionary<string, bool> _saidLacking = new(StringComparer.Ordinal);
 
     /// <summary>What this session started, keyed by the derived service name.</summary>
     private readonly ConcurrentDictionary<string, StartedService> _started =
@@ -91,8 +100,10 @@ public sealed class ServiceManagerModule : IServiceOperations
         IPortProbe ports,
         IProjectSites sites,
         IClock clock,
-        ILogger<ServiceManagerModule> log)
+        ILogger<ServiceManagerModule> log,
+        IPackageActivity? activity = null)
     {
+        _activity = activity;
         _declared = declared;
         _requirements = requirements;
         _registry = registry;
@@ -111,7 +122,7 @@ public sealed class ServiceManagerModule : IServiceOperations
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ServiceReport>> StatusAsync(
+    public async Task<IReadOnlyList<ServiceReport>> StatusAsync(
         IReadOnlyList<ServiceSubject> subjects,
         CancellationToken cancellationToken = default)
     {
@@ -124,9 +135,7 @@ public sealed class ServiceManagerModule : IServiceOperations
 
         // And the one thing only this overload can establish, because it is the only one
         // holding more than one installation at a time.
-        IReadOnlyList<ServiceReport> reports = WithUnmetRequirements(observed);
-
-        return Task.FromResult(reports);
+        return await WithUnmetRequirementsAsync(observed, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -164,7 +173,7 @@ public sealed class ServiceManagerModule : IServiceOperations
         {
             // It read its settings when it started. Without this a new Project would be started,
             // reported as running and answered by another one's folder.
-            var stopped = await _registry.StopAsync(name, cancellationToken).ConfigureAwait(false);
+            var stopped = await StopAsync(name, cancellationToken).ConfigureAwait(false);
 
             if (!stopped.IsSuccess)
             {
@@ -265,17 +274,35 @@ public sealed class ServiceManagerModule : IServiceOperations
                 [Problem.Warning(ProblemCodes.ServiceNotRegistered, name.Value)]);
         }
 
-        var stopped = await _registry.StopAsync(name, cancellationToken).ConfigureAwait(false);
-
-        if (stopped.IsSuccess)
-        {
-            // Forgotten on a successful stop, and only then. The record's whole job is to
-            // distinguish "we stopped it" from "it stopped"; keeping it after a stop the user
-            // asked for would report the next observation as an unexpected termination.
-            _started.TryRemove(name.Value, out _);
-        }
+        var stopped = await StopAsync(name, cancellationToken).ConfigureAwait(false);
 
         return Observe(subject, service, name, [.. stopped.Problems]);
+    }
+
+    private async Task<OperationResult> StopAsync(ServiceName name, CancellationToken cancellationToken)
+    {
+        // Whoever looks meanwhile sees a service that is gone, and must not take that for a crash.
+        _stopping.AddOrUpdate(name.Value, 1, (_, stops) => stops + 1);
+
+        try
+        {
+            var stopped = await _registry.StopAsync(name, cancellationToken).ConfigureAwait(false);
+
+            if (stopped.IsSuccess)
+            {
+                // Forgotten on a successful stop, and only then. The record's whole job is to
+                // distinguish "we stopped it" from "it stopped"; keeping it after a stop the user
+                // asked for would report the next observation as an unexpected termination. The same
+                // goes for a web server that is only started again to read its sites (CR-88).
+                _started.TryRemove(name.Value, out _);
+            }
+
+            return stopped;
+        }
+        finally
+        {
+            _stopping.AddOrUpdate(name.Value, 0, (_, stops) => stops - 1);
+        }
     }
 
     /// <inheritdoc />
@@ -326,12 +353,15 @@ public sealed class ServiceManagerModule : IServiceOperations
         var record = _started.TryGetValue(name.Value, out var started) ? started : null;
 
         // Crash detection, and the only place it can happen: this application asked for a
-        // start, the machine says the service is not running, and nothing asked it to stop.
+        // start, the machine says the service is not running, and nothing asked it to stop — a
+        // repair does, through the registry, and starts it again or leaves that to who asked.
         // Neither half of that sentence is knowable from the other side alone.
         var terminated =
             record is not null &&
+            _stopping.GetValueOrDefault(name.Value) == 0 &&
             entry.IsRegistered &&
-            entry.State is ServiceRunState.Stopped;
+            entry.State is ServiceRunState.Stopped &&
+            !IsHeld(name);
 
         // Once: a page that is open looks every few seconds.
         if (terminated && (!_saidGone.TryGetValue(name.Value, out var said) || said != record!.At))
@@ -400,8 +430,14 @@ public sealed class ServiceManagerModule : IServiceOperations
     /// the relationship, and a notice raised on a guess would send a user to start something
     /// that was never needed.
     /// </para>
+    /// <para>
+    /// <b>Silent as well where nothing served needs it</b> (CR-88). A web server names the runtime it can pass
+    /// pages to, and a Project that is answered by a program of its own has none for it: the user of such
+    /// Projects only was told for as long as they ran that something was missing.
+    /// </para>
     /// </remarks>
-    private ServiceReport[] WithUnmetRequirements(ServiceReport[] observed)
+    private async Task<IReadOnlyList<ServiceReport>> WithUnmetRequirementsAsync(
+        ServiceReport[] observed, CancellationToken cancellationToken)
     {
         if (observed.Length == 0 || !_requirements.CanReadDeclarations)
         {
@@ -426,28 +462,35 @@ public sealed class ServiceManagerModule : IServiceOperations
         }
 
         var lacking = idle
-            .SelectMany(candidate => _requirements.Dependants(candidate, present))
-            .ToHashSet();
+            .SelectMany(candidate => _requirements.Dependants(candidate, present).Select(dependant => (Dependant: dependant, Missing: candidate)))
+            .ToLookup(entry => entry.Dependant, entry => entry.Missing);
+        var reports = new List<ServiceReport>(observed.Length);
 
-        if (lacking.Count == 0)
+        foreach (var report in observed)
         {
-            return observed;
-        }
-
-        return [.. observed.Select(report =>
-        {
-            if (!report.IsRunning || !lacking.Contains(report.PackageId))
+            if (!report.IsRunning)
             {
-                return report;
+                _saidLacking.TryRemove(report.Name.Value, out _);
             }
 
-            _log.LogInformation(
-                "Service {Service} for {Package} {Version} is running and something it requires is not",
-                report.Name.Value,
-                report.PackageId.Value,
-                report.Version);
+            if (!report.IsRunning || !lacking.Contains(report.PackageId) ||
+                !await _sites.NeedsAsync(report.PackageId, report.Version, [.. lacking[report.PackageId]], cancellationToken).ConfigureAwait(false))
+            {
+                reports.Add(report);
+                continue;
+            }
 
-            return report with
+            // Once for as long as it runs: somebody looks every few seconds.
+            if (_saidLacking.TryAdd(report.Name.Value, true))
+            {
+                _log.LogInformation(
+                    "Service {Service} for {Package} {Version} is running and something it requires is not",
+                    report.Name.Value,
+                    report.PackageId.Value,
+                    report.Version);
+            }
+
+            reports.Add(report with
             {
                 RequirementNotRunning = true,
                 Problems =
@@ -455,8 +498,10 @@ public sealed class ServiceManagerModule : IServiceOperations
                     .. report.Problems,
                     Problem.Warning(ProblemCodes.ServiceRequirementNotRunning, report.Name.Value),
                 ],
-            };
-        })];
+            });
+        }
+
+        return reports;
     }
 
     /// <summary>The answer for a Package that exposes nothing controllable.</summary>
@@ -478,7 +523,7 @@ public sealed class ServiceManagerModule : IServiceOperations
 
     /// <summary>Why a start must not be attempted, or nothing.</summary>
     /// <remarks>
-    /// Both conditions are states the user can act on and neither is a fault. A service that
+    /// All are states the user can act on and none is a fault. A service that
     /// is not registered needs registering — which is an installation's act, not this
     /// module's. A disabled one was disabled by somebody, and the start type belongs to the
     /// user (CR-4 revision 2): asking the Service Control Manager anyway would produce an
@@ -497,6 +542,12 @@ public sealed class ServiceManagerModule : IServiceOperations
                 service,
                 name,
                 [Problem.Warning(ProblemCodes.ServiceNotRegistered, name.Value)]);
+        }
+
+        // Its entry is there, and its files are only half there.
+        if (IsHeld(name))
+        {
+            return Observe(subject, service, name, [Problem.Warning(ProblemCodes.ServiceBeingRepaired, name.Value)]);
         }
 
         return entry.StartType == ServiceStartType.Disabled
@@ -573,6 +624,8 @@ public sealed class ServiceManagerModule : IServiceOperations
 
         return [Problem.Warning(ProblemCodes.ServiceNotReady, name.Value)];
     }
+
+    private bool IsHeld(ServiceName name) => _activity?.IsHeld(name) == true;
 
     private static ServiceName NameOf(ServiceSubject subject) =>
         ServiceName.Derive(subject.Installation.PackageId, subject.Installation.Version);

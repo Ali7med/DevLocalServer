@@ -8,18 +8,6 @@ using Microsoft.Extensions.Logging;
 
 namespace DevServer.Core.Capabilities;
 
-/// <inheritdoc cref="IPublicNames"/>
-public sealed class PublicNames : IPublicNames
-{
-    private readonly ConcurrentDictionary<ProjectId, string> _names = new();
-
-    public string? NameOf(ProjectId project) => _names.GetValueOrDefault(project);
-
-    public void Set(ProjectId project, string name) => _names[project] = name;
-
-    public void Remove(ProjectId project) => _names.TryRemove(project, out _);
-}
-
 /// <inheritdoc cref="ISharedSites"/>
 public sealed class SharedSites : ISharedSites, IDisposable
 {
@@ -140,6 +128,23 @@ public sealed class SharedSites : ISharedSites, IDisposable
             return OperationResult<Uri>.Failure(Problem.Error(ProblemCodes.ShareNoSite, Component));
         }
 
+        // A web server that was last started by an earlier version shows every unknown name its own first
+        // page, and the database pages under it. The address must not exist before that has ended.
+        if (!await _sites.RefusesUnknownNamesAsync(project, cancellationToken).ConfigureAwait(false))
+        {
+            var prepared = await _projects.StartAsync(project, cancellationToken).ConfigureAwait(false);
+
+            if (!prepared.IsSuccess)
+            {
+                return prepared.IsCancelled ? OperationResult<Uri>.Cancelled() : OperationResult<Uri>.Failure([.. prepared.Problems]);
+            }
+
+            if (!await _sites.RefusesUnknownNamesAsync(project, cancellationToken).ConfigureAwait(false))
+            {
+                return OperationResult<Uri>.Failure([Problem.Error(ProblemCodes.ShareNotServed, Component), .. prepared.Problems]);
+            }
+        }
+
         var opened = await _tunnels.OpenAsync(declared, origin, cancellationToken).ConfigureAwait(false);
 
         if (opened.Value is not { } tunnel)
@@ -152,12 +157,22 @@ public sealed class SharedSites : ISharedSites, IDisposable
         try
         {
             // The start writes the site again, now with the public name in it.
-            _names.Set(project, tunnel.Name);
+            if (!_names.Set(project, tunnel.Name))
+            {
+                return OperationResult<Uri>.Failure(Problem.Error(ProblemCodes.ShareNotServed, Component));
+            }
+
             var started = await _projects.StartAsync(project, cancellationToken).ConfigureAwait(false);
 
             if (!started.IsSuccess)
             {
                 return started.IsCancelled ? OperationResult<Uri>.Cancelled() : OperationResult<Uri>.Failure([.. started.Problems]);
+            }
+
+            // A Project whose folder cannot be used starts all the same, and its name then leads nowhere.
+            if (!await _sites.IsServedAsync(project, cancellationToken).ConfigureAwait(false))
+            {
+                return OperationResult<Uri>.Failure([Problem.Error(ProblemCodes.ShareNotServed, Component), .. started.Problems]);
             }
 
             var ready = await tunnel.ReadyAsync(cancellationToken).ConfigureAwait(false);

@@ -87,13 +87,21 @@
 
                     <Border Style="{StaticResource ServiceDot}" Margin="{StaticResource Space.InlineGapEnd}"/>
 
+                    <!-- Its name leads to its own page (CR-88). -->
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Name, Mode=OneTime}"
-                                   Style="{StaticResource BodyText}"
-                                   FontWeight="SemiBold"
-                                   TextTrimming="CharacterEllipsis"
-                                   TextWrapping="NoWrap"
-                                   ToolTip="{Binding Location, Mode=OneTime}"/>
+                        <Button Command="{Binding DataContext.OpenProjectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource LinkButton}"
+                                Padding="0"
+                                HorizontalAlignment="Left"
+                                ToolTip="{Binding Location, Mode=OneTime}"
+                                AutomationProperties.Name="{Binding Name, Mode=OneTime}">
+                            <TextBlock Text="{Binding Name, Mode=OneTime}"
+                                       Style="{StaticResource BodyText}"
+                                       FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis"
+                                       TextWrapping="NoWrap"/>
+                        </Button>
                         <TextBlock Text="{Binding Status}"
                                    Style="{StaticResource ServiceStateText}"
                                    Margin="{StaticResource Space.TightGap}"/>
@@ -110,7 +118,7 @@
                                 pres:Glyph.Data="{StaticResource Icon.Play}"
                                 Command="{Binding DataContext.ProjectList.StartCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                 CommandParameter="{Binding}"
-                                Style="{StaticResource StartServiceButton}"/>
+                                Style="{StaticResource StartProjectButton}"/>
                         <Button Content="{x:Static res:Strings.Projects_Stop}"
                                 pres:Glyph.Data="{StaticResource Icon.Stop}"
                                 Command="{Binding DataContext.ProjectList.StopCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -119,6 +127,17 @@
                     </StackPanel>
 
                     <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2">
+                        <ContentControl Content="{Binding Making}" ContentTemplate="{StaticResource MakingLine}" Focusable="False">
+                            <ContentControl.Style>
+                                <Style TargetType="ContentControl">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Making}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ContentControl.Style>
+                        </ContentControl>
                         <TextBlock Text="{Binding Failure}" Style="{StaticResource ServiceFailure}"/>
                         <Button Style="{StaticResource FixButton}"
                                 Command="{Binding DataContext.ProjectList.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>

@@ -23,6 +23,7 @@ public sealed class ProjectUpdates : IProjectUpdates
     private readonly IPackageIndexSource _packages;
     private readonly ISuppliedServiceControl _services;
     private readonly ILogger<ProjectUpdates> _log;
+    private readonly IRunningWork _work;
 
     public ProjectUpdates(
         IProjectOperations projects,
@@ -30,8 +31,10 @@ public sealed class ProjectUpdates : IProjectUpdates
         IVersionManager versions,
         IPackageIndexSource packages,
         ISuppliedServiceControl services,
-        ILogger<ProjectUpdates> log)
+        ILogger<ProjectUpdates> log,
+        IRunningWork? work = null)
     {
+        _work = work ?? new RunningWork();
         _projects = projects;
         _environments = environments;
         _versions = versions;
@@ -57,6 +60,10 @@ public sealed class ProjectUpdates : IProjectUpdates
         string to,
         CancellationToken cancellationToken = default)
     {
+        // Never stopped half way: the version they were on may be gone already.
+        var known = (await _packages.ReadAsync(cancellationToken).ConfigureAwait(false)).Value?.FirstOrDefault(package => package.PackageId == packageId);
+        using var work = _work.Begin(RunningWorkKind.MoveProjects, known?.Name ?? packageId.Value, canStop: false, cancellationToken);
+
         var (environments, projects) = await UsingAsync(packageId, from, cancellationToken).ConfigureAwait(false);
         var names = Names(projects);
 

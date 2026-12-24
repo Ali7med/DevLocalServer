@@ -1,4 +1,5 @@
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.ServiceManager;
 using DevServer.Core.Modules.ServiceManager.Workflow;
@@ -46,7 +47,8 @@ public sealed class ServiceManagerTests
         FakeServiceRegistry? registry = null,
         FakePortProbe? ports = null,
         FakeDeclaredRequirementSource? requirements = null,
-        FakeProjectSites? sites = null)
+        FakeProjectSites? sites = null,
+        IPackageActivity? activity = null)
     {
         registry ??= new FakeServiceRegistry();
 
@@ -59,7 +61,8 @@ public sealed class ServiceManagerTests
             ports ?? new FakePortProbe(),
             sites ?? new FakeProjectSites(),
             new TestClock(),
-            NullLogger<ServiceManagerModule>.Instance);
+            NullLogger<ServiceManagerModule>.Instance,
+            activity);
 
         return (module, registry);
     }
@@ -202,6 +205,27 @@ public sealed class ServiceManagerTests
         Assert.DoesNotContain(
             reports[0].Problems,
             problem => problem.Code == ProblemCodes.ServiceRequirementNotRunning);
+    }
+
+    [Fact]
+    public async Task Nothing_is_said_where_no_project_that_is_served_needs_it()
+    {
+        // A web server in front of a program of the Project's own, with a runtime installed that nobody
+        // uses: the user was told every few seconds that something was missing (CR-88).
+        var declared = new FakeDeclaredServiceSource()
+            .Declaring(Id("runtime"))
+            .Declaring(Id("server"));
+        var registry = new FakeServiceRegistry();
+        registry.Seed(ServiceName.Derive(Id("runtime"), "1.0"), ServiceRunState.Stopped);
+        registry.Seed(ServiceName.Derive(Id("server"), "1.0"), ServiceRunState.Running);
+        var sites = new FakeProjectSites { Needs = false };
+        var (services, _) = Build(declared, registry, requirements: Requiring("runtime", "server"), sites: sites);
+        ServiceSubject[] both = [Subject(Record("runtime")), Subject(Record("server"))];
+
+        Assert.All(await services.StatusAsync(both), report => Assert.False(report.RequirementNotRunning));
+
+        sites.Needs = true;
+        Assert.True((await services.StatusAsync(both))[1].RequirementNotRunning);
     }
 
     [Fact]
@@ -607,6 +631,33 @@ public sealed class ServiceManagerTests
     }
 
     [Fact]
+    public async Task A_service_a_repair_has_stopped_did_not_end_by_itself_and_is_not_started_meanwhile()
+    {
+        // Its entry stays while its files are replaced, so the entry does not say it any more.
+        var name = ServiceName.Derive(Id("sample"), "1.0");
+        var registry = new FakeServiceRegistry();
+        registry.Seed(name, ServiceRunState.Stopped);
+        var activity = new PackageActivity();
+        var (services, _) = Build(registry: registry, activity: activity);
+        var start = new ServiceStartRequest { Subject = Subject(), RequestedBy = ServiceRequester.Person };
+        await services.StartAsync(start);
+
+        using (activity.Hold(name))
+        {
+            await registry.StopAsync(name);
+
+            Assert.False((await services.StatusAsync(Subject())).TerminatedUnexpectedly);
+
+            var refused = await services.StartAsync(start);
+            Assert.False(refused.IsRunning);
+            Assert.Contains(refused.Problems, problem => problem.Code == ProblemCodes.ServiceBeingRepaired);
+            Assert.Single(registry.Starts);
+        }
+
+        Assert.True((await services.StartAsync(start)).IsRunning);
+    }
+
+    [Fact]
     public async Task A_service_this_session_never_started_is_not_reported_as_having_died()
     {
         // The claim requires both halves. A stopped service nobody started is an ordinary
@@ -645,6 +696,33 @@ public sealed class ServiceManagerTests
 
         Assert.Empty(services.StartedInThisSession());
         Assert.False((await services.StatusAsync(Subject())).TerminatedUnexpectedly);
+    }
+
+    [Fact]
+    public async Task A_web_server_that_is_started_again_for_its_sites_has_not_crashed()
+    {
+        // Whoever looks in the moment between the two finds a service this session started, that is not
+        // running. The user was told of a crash each time a Project was made (CR-88).
+        var name = ServiceName.Derive(Id("sample"), "1.0");
+        var registry = new FakeServiceRegistry();
+        registry.Seed(name, ServiceRunState.Stopped);
+        var sites = new FakeProjectSites();
+        var (services, _) = Build(registry: registry, sites: sites);
+        await services.StartAsync(StartSample());
+
+        var seen = new List<ServiceReport>();
+        registry.WhileStopping = () => seen.Add(services.StatusAsync(Subject()).GetAwaiter().GetResult());
+        sites.Prepared = OperationResult<bool>.Success(true);
+        await services.StartAsync(StartSample());
+        await services.StopAsync(Subject());
+
+        Assert.Equal(2, seen.Count);
+        Assert.All(seen, report => Assert.Equal((false, false), (report.IsRunning, report.TerminatedUnexpectedly)));
+
+        // One that ends by itself afterwards has.
+        await services.StartAsync(StartSample());
+        registry.Crash(name);
+        Assert.True((await services.StatusAsync(Subject())).TerminatedUnexpectedly);
     }
 
     // ---- stopping and restarting ----

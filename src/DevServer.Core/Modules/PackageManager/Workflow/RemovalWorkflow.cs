@@ -98,11 +98,18 @@ internal sealed class RemovalWorkflow
             },
             derivedWork: async token =>
             {
+                // The last moment it can still be stopped. From here on it is finished whatever the
+                // user presses: half a program with its record gone, or the reverse, helps nobody.
+                if (token.IsCancellationRequested)
+                {
+                    return OperationResult.Cancelled();
+                }
+
                 // CR-3(a), and first: the entry has to go before the files it points at do.
                 // The reverse order is the defect being prevented — Windows would be left
                 // starting an image that is no longer on disk, at every boot, with nothing on
                 // screen having said so.
-                var deregistered = await _services.RemoveAsync(record, token).ConfigureAwait(false);
+                var deregistered = await _services.RemoveAsync(record).ConfigureAwait(false);
 
                 if (deregistered.Count > 0)
                 {
@@ -113,7 +120,7 @@ internal sealed class RemovalWorkflow
                     return OperationResult.Failure([.. deregistered]);
                 }
 
-                deletion = await _remover.DeleteAsync(record, token).ConfigureAwait(false);
+                deletion = await _remover.DeleteAsync(record, CancellationToken.None).ConfigureAwait(false);
 
                 if (deletion.Problems.Count > 0)
                 {
@@ -147,7 +154,7 @@ internal sealed class RemovalWorkflow
                         record.InstallRoot);
                 }
 
-                var forgotten = await _versions.ForgetAsync(record.PackageId, record.Version, token)
+                var forgotten = await _versions.ForgetAsync(record.PackageId, record.Version, CancellationToken.None)
                     .ConfigureAwait(false);
 
                 return forgotten.IsSuccess && !unregistered.IsSuccess

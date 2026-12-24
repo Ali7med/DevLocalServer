@@ -14,6 +14,9 @@ namespace DevServer.App.ViewModels;
 /// <remarks>A part of the Projects page, like the one that makes a new Project.</remarks>
 public sealed partial class ImportViewModel : ObservableObject
 {
+    /// <summary>One site can have thousands of links. The log names them all.</summary>
+    private const int MostNames = 5;
+
     private readonly IProjectImporter _importer;
     private readonly IApplicationSettingsService _settings;
     private readonly IDialogService _dialogs;
@@ -281,12 +284,35 @@ public sealed partial class ImportViewModel : ObservableObject
             Results.Add(Strings.Format(nameof(Strings.Import_DatabaseDone), database.Original, database.Name, report.Server ?? string.Empty));
         }
 
+        foreach (var missing in report.LeftOut)
+        {
+            Results.Add(Strings.Format(
+                missing.Kind switch
+                {
+                    ImportOmissionKind.Folders => nameof(Strings.Import_LeftOut_Folders),
+                    ImportOmissionKind.Links => nameof(Strings.Import_LeftOut_Links),
+                    ImportOmissionKind.Events => nameof(Strings.Import_LeftOut_Events),
+                    ImportOmissionKind.EventsUnknown => nameof(Strings.Import_LeftOut_EventsUnknown),
+                    _ => nameof(Strings.Import_LeftOut_Options),
+                },
+                missing.Name, missing.Items.Count, Names(missing.Items)));
+        }
+
         foreach (var failure in report.Failures)
         {
             Results.Add(Strings.Format(
                 nameof(Strings.Import_ItemFailed), failure.Name,
                 failure.Problems.Count > 0 ? ProblemText.Describe(failure.Problems[0]) : Strings.Import_Failed));
         }
+    }
+
+    private static string Names(IReadOnlyList<string> items)
+    {
+        var first = string.Join(", ", items.Take(MostNames));
+
+        return items.Count > MostNames
+            ? Strings.Format(nameof(Strings.Import_LeftOut_More), first, items.Count - MostNames)
+            : first;
     }
 
     /// <summary>Installs what is missing, and goes on.</summary>

@@ -1,0 +1,291 @@
+<UserControl x:Class="DevServer.App.Views.ProjectListView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pres="clr-namespace:DevServer.App.Presentation"
+             xmlns:res="clr-namespace:DevServer.App.Resources"
+             xmlns:vm="clr-namespace:DevServer.App.ViewModels"
+             xmlns:views="clr-namespace:DevServer.App.Views">
+
+    <!--
+        Every project as a card that opens its page (CR-88). A card says what the project is, whether it runs,
+        where it answers, and offers the one or two things done with it all day.
+    -->
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Shown"/>
+
+        <DataTemplate x:Key="ProjectCard" DataType="{x:Type vm:ProjectListItem}">
+            <Button Style="{StaticResource CardButton}"
+                    Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                    CommandParameter="{Binding}"
+                    Margin="{StaticResource Space.RowGap}"
+                    AutomationProperties.Name="{Binding Name, Mode=OneTime}"
+                    AutomationProperties.HelpText="{Binding Status}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Style="{StaticResource ProjectTile}">
+                        <Path Style="{StaticResource ProjectIcon}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <WrapPanel>
+                            <TextBlock Text="{Binding Name, Mode=OneTime}"
+                                       Style="{StaticResource BodyText}"
+                                       FontWeight="SemiBold"
+                                       Margin="{StaticResource Space.InlineGapEnd}"/>
+                            <TextBlock Text="{Binding KindName}"
+                                       Style="{StaticResource CaptionText}"
+                                       VerticalAlignment="Center"/>
+                        </WrapPanel>
+                        <WrapPanel Margin="{StaticResource Space.TightGap}">
+                            <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.InlineGapWideEnd}">
+                                <Border Style="{StaticResource ServiceDot}" Margin="{StaticResource Space.InlineGapEnd}"/>
+                                <TextBlock Text="{Binding Status}" Style="{StaticResource ServiceStateText}"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding AddressText}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource PathText}">
+                                        <Style.Triggers>
+                                            <!-- Nothing answers there before it is finished. -->
+                                            <DataTrigger Binding="{Binding IsReady}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </WrapPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="{x:Static res:Strings.Projects_OpenSite}"
+                                pres:Glyph.Data="{StaticResource Icon.Open}"
+                                Command="{Binding DataContext.OpenSiteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource StopProjectButton}"/>
+                        <Button Content="{x:Static res:Strings.Projects_Start}"
+                                pres:Glyph.Data="{StaticResource Icon.Play}"
+                                Command="{Binding DataContext.StartCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource StartProjectButton}"/>
+                        <Button Content="{x:Static res:Strings.Projects_Stop}"
+                                pres:Glyph.Data="{StaticResource Icon.Stop}"
+                                Command="{Binding DataContext.StopCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource StopProjectButton}"/>
+                    </StackPanel>
+
+                    <Path Grid.Column="3"
+                          Width="12" Height="12"
+                          Stretch="Uniform"
+                          Data="{StaticResource Icon.ChevronRight}"
+                          Fill="{DynamicResource TextTertiaryBrush}"
+                          VerticalAlignment="Center"
+                          Margin="{StaticResource Space.InlineGapWide}"/>
+
+                    <!-- What there is to say about it now. Each line is there only while it has something to say. -->
+                    <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2">
+                        <ContentControl Content="{Binding Making}" ContentTemplate="{StaticResource MakingLine}" Focusable="False">
+                            <ContentControl.Style>
+                                <Style TargetType="ContentControl">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Making}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ContentControl.Style>
+                        </ContentControl>
+                        <TextBlock Text="{Binding Failure}" Style="{StaticResource ServiceFailure}"/>
+                        <Button Style="{StaticResource FixButton}"/>
+                        <TextBlock Text="{Binding Notice}"
+                                   Style="{StaticResource ServiceNote}"
+                                   Foreground="{DynamicResource SuccessBrush}"
+                                   Margin="{StaticResource Space.TightGap}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                        <TextBlock Text="{x:Static res:Strings.Projects_Shared_Chip}"
+                                   Visibility="{Binding IsShared, Converter={StaticResource Shown}}"
+                                   Style="{StaticResource CaptionText}"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   Margin="{StaticResource Space.TightGap}"/>
+                    </StackPanel>
+                </Grid>
+            </Button>
+        </DataTemplate>
+
+        <!-- One of the ways to begin, for whoever has no project here yet. -->
+        <Style x:Key="BeginText" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Setter Property="Margin" Value="{StaticResource Space.TightGap}"/>
+        </Style>
+        <Style x:Key="BeginIcon" TargetType="Path">
+            <Setter Property="Width" Value="20"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Stretch" Value="Uniform"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+            <Setter Property="Fill" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style x:Key="BeginCard" TargetType="Button" BasedOn="{StaticResource CardButton}">
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel Style="{StaticResource PageStack}">
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}"/>
+
+                <!-- With nothing here yet these are the page itself, and stand below. -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <Button Content="{x:Static res:Strings.Import_Open}"
+                            pres:Glyph.Data="{StaticResource Icon.Import}"
+                            Command="{Binding ShowImportCommand}"
+                            Style="{StaticResource SubtleButton}"/>
+                    <Button Content="{x:Static res:Strings.Projects_Register}"
+                            pres:Glyph.Data="{StaticResource Icon.Folder}"
+                            Command="{Binding ShowAddingCommand}"
+                            Style="{StaticResource SecondaryButton}"
+                            Margin="{StaticResource Space.InlineGap}"/>
+                    <Button Content="{x:Static res:Strings.NewProject_Open}"
+                            pres:Glyph.Data="{StaticResource Icon.Add}"
+                            Command="{Binding ShowNewCommand}"
+                            Style="{StaticResource PrimaryButton}"
+                            Margin="{StaticResource Space.InlineGap}"/>
+                </StackPanel>
+            </Grid>
+            <TextBlock Text="{Binding Description}" Style="{StaticResource PageDescription}"/>
+
+            <!-- What is about no project on the list. Everything else is said on its card. -->
+            <TextBlock Text="{Binding PageStatus}"
+                       Style="{StaticResource StatusLine}"
+                       Foreground="{DynamicResource WarningBrush}"/>
+            <TextBlock Text="{Binding PageNotice}"
+                       Style="{StaticResource StatusLine}"
+                       Foreground="{DynamicResource SuccessBrush}"/>
+
+            <!-- Projects that are still being brought over, or what came of it, after the user went back here. -->
+            <Border Visibility="{Binding IsImportAside, Converter={StaticResource Shown}}" Style="{StaticResource Banner}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock>
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                    <Setter Property="Text" Value="{x:Static res:Strings.Import_Over}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Import.IsWorking}" Value="True">
+                                            <Setter Property="Text" Value="{Binding Import.Activity}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ProgressBar Style="{StaticResource OperationProgress}"
+                                     IsIndeterminate="{Binding Import.IsWorking, Mode=OneWay}"
+                                     Visibility="{Binding Import.IsWorking, Converter={StaticResource Shown}}"
+                                     Margin="{StaticResource Space.StackGap}"
+                                     AutomationProperties.Name="{Binding Import.Activity}"/>
+                    </StackPanel>
+                    <Button Grid.Column="1"
+                            Content="{x:Static res:Strings.Import_Show}"
+                            Command="{Binding ShowImportAgainCommand}"
+                            Style="{StaticResource SecondaryButton}"
+                            VerticalAlignment="Center"
+                            Margin="{StaticResource Space.InlineGapWide}"/>
+                </Grid>
+            </Border>
+
+            <!-- ===== Nothing here yet: the three ways to begin ===== -->
+            <StackPanel Visibility="{Binding IsEmpty, Converter={StaticResource Shown}}">
+                <UniformGrid Columns="3" Margin="{StaticResource Space.GroupGap}">
+                    <Button Style="{StaticResource BeginCard}"
+                            Command="{Binding ShowNewCommand}"
+                            Margin="0,0,8,0"
+                            AutomationProperties.Name="{x:Static res:Strings.NewProject_Open}"
+                            AutomationProperties.HelpText="{x:Static res:Strings.Projects_Choice_New}">
+                        <StackPanel>
+                            <Path Style="{StaticResource BeginIcon}" Data="{StaticResource Icon.Add}"/>
+                            <TextBlock Text="{x:Static res:Strings.NewProject_Open}" Style="{StaticResource CardHeading}"/>
+                            <TextBlock Text="{x:Static res:Strings.Projects_Choice_New}" Style="{StaticResource BeginText}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource BeginCard}"
+                            Command="{Binding ShowAddingCommand}"
+                            Margin="4,0,4,0"
+                            AutomationProperties.Name="{x:Static res:Strings.Projects_Register}"
+                            AutomationProperties.HelpText="{x:Static res:Strings.Projects_Choice_Folder}">
+                        <StackPanel>
+                            <Path Style="{StaticResource BeginIcon}" Data="{StaticResource Icon.Folder}"/>
+                            <TextBlock Text="{x:Static res:Strings.Projects_Register}" Style="{StaticResource CardHeading}"/>
+                            <TextBlock Text="{x:Static res:Strings.Projects_Choice_Folder}" Style="{StaticResource BeginText}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource BeginCard}"
+                            Command="{Binding ShowImportCommand}"
+                            Margin="8,0,0,0"
+                            AutomationProperties.Name="{x:Static res:Strings.Import_Open}"
+                            AutomationProperties.HelpText="{x:Static res:Strings.Projects_Choice_Import}">
+                        <StackPanel>
+                            <Path Style="{StaticResource BeginIcon}" Data="{StaticResource Icon.Import}"/>
+                            <TextBlock Text="{x:Static res:Strings.Import_Open}" Style="{StaticResource CardHeading}"/>
+                            <TextBlock Text="{x:Static res:Strings.Projects_Choice_Import}" Style="{StaticResource BeginText}"/>
+                        </StackPanel>
+                    </Button>
+                </UniformGrid>
+            </StackPanel>
+
+            <!-- ===== The projects ===== -->
+            <Grid Margin="{StaticResource Space.GroupGap}">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Summary}" Value="">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <TextBlock Text="{Binding Summary}" Style="{StaticResource SecondaryText}" VerticalAlignment="Center"/>
+                <Button HorizontalAlignment="Right"
+                        Command="{Binding LoadCommand}"
+                        pres:Glyph.Data="{StaticResource Icon.Refresh}"
+                        Style="{StaticResource IconButton}"
+                        ToolTip="{x:Static res:Strings.Projects_Refresh}"
+                        AutomationProperties.Name="{x:Static res:Strings.Projects_Refresh}"/>
+            </Grid>
+
+            <ItemsControl ItemsSource="{Binding Projects}"
+                          ItemTemplate="{StaticResource ProjectCard}"
+                          Focusable="False"
+                          Margin="{StaticResource Space.StackGap}"
+                          AutomationProperties.Name="{Binding Title}"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

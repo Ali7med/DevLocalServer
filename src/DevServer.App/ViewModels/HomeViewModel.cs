@@ -226,6 +226,18 @@ public sealed partial class HomeViewModel : ObservableObject
         }
     }
 
+    /// <summary>Opens a Project's own page.</summary>
+    [RelayCommand]
+    private void OpenProject(ProjectListItem? item)
+    {
+        OpenProjects();
+
+        if (item is not null && _navigation.Current is ProjectsViewModel page)
+        {
+            page.OpenWhenListed(item.Id);
+        }
+    }
+
     /// <summary>While the page is on the screen: a shared site can stop being shared by itself.</summary>
     public void Attach()
     {
@@ -271,11 +283,12 @@ public sealed partial class HomeViewModel : ObservableObject
     {
         var all = ProjectList.Projects;
 
-        if (Projects.Any(shown => !all.Contains(shown)) || Projects.Count < Math.Min(all.Count, MostProjects))
+        if (Projects.Any(shown => !all.Contains(shown)) || Projects.Count < Math.Min(all.Count, MostProjects) ||
+            all.Any(project => project.IsMaking && !Projects.Contains(project)))
         {
             Projects.Clear();
 
-            foreach (var project in all.OrderByDescending(project => project.IsRunning).Take(MostProjects))
+            foreach (var project in all.OrderByDescending(project => project.IsMaking).ThenByDescending(project => project.IsRunning).Take(MostProjects))
             {
                 Projects.Add(project);
             }
@@ -293,6 +306,11 @@ public sealed partial class HomeViewModel : ObservableObject
         if (e.PropertyName == nameof(ProjectsViewModel.IsBusy) && !ProjectList.IsBusy && IsIdle && HasLoaded)
         {
             _ = FollowProjectsAsync();
+        }
+        else if (e.PropertyName == nameof(ProjectsViewModel.IsLoading) && !ProjectList.IsLoading && HasLoaded)
+        {
+            // Read again by itself, because one was made, started or removed without this page (CR-88).
+            ShowProjects();
         }
     }
 

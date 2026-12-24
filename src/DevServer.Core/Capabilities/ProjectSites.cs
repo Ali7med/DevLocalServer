@@ -31,6 +31,7 @@ public sealed class ProjectSites : IProjectSites
     private readonly IApplicationSettingsService _settings;
     private readonly IHostNames _names;
     private readonly IPublicNames _public;
+    private readonly IStartedProjects _started;
 
     public ProjectSites(
         IProjectStore projects,
@@ -46,7 +47,8 @@ public sealed class ProjectSites : IProjectSites
         IWebToolSites toolSites,
         IApplicationSettingsService settings,
         IHostNames names,
-        IPublicNames publicNames)
+        IPublicNames publicNames,
+        IStartedProjects started)
     {
         _projects = projects;
         _projectConfiguration = projectConfiguration;
@@ -62,6 +64,7 @@ public sealed class ProjectSites : IProjectSites
         _settings = settings;
         _names = names;
         _public = publicNames;
+        _started = started;
     }
 
     public async Task<OperationResult<bool>> PrepareAsync(
@@ -180,7 +183,18 @@ public sealed class ProjectSites : IProjectSites
     }
 
     /// <inheritdoc />
-    public async Task<Uri?> OriginAsync(ProjectId projectId, CancellationToken cancellationToken = default)
+    public async Task<bool> RefusesUnknownNamesAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
+        await WebServerAsync(projectId, cancellationToken).ConfigureAwait(false) is { } declared &&
+        await _reader.RefusesUnknownNamesAsync(declared, cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public async Task<Uri?> OriginAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
+        await WebServerAsync(projectId, cancellationToken).ConfigureAwait(false) is { } declared
+            ? new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", declared.Port).Uri
+            : null;
+
+    /// <summary>The web server of the Project's Environment, or null when it has none.</summary>
+    private async Task<DeclaredSites?> WebServerAsync(ProjectId projectId, CancellationToken cancellationToken)
     {
         var environments = await EnvironmentsAsync(cancellationToken).ConfigureAwait(false);
 
@@ -189,11 +203,40 @@ public sealed class ProjectSites : IProjectSites
             if (await InstalledAsync(supplied, cancellationToken).ConfigureAwait(false) is { } found &&
                 _declared.Sites(found.Record, found.Values) is { } declared)
             {
-                return new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", declared.Port).Uri;
+                return declared;
             }
         }
 
         return null;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> NeedsAsync(
+        PackageId server, string version, IReadOnlyCollection<PackageId> packages, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(packages);
+
+        var environments = await EnvironmentsAsync(cancellationToken).ConfigureAwait(false);
+        var served = 0;
+
+        foreach (var project in await _started.StartedAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (await EnvironmentOfAsync(project, environments, cancellationToken).ConfigureAwait(false) is not { } environment ||
+                !environment.Supplies.Any(supplied => supplied.PackageId == server && supplied.Version == version))
+            {
+                continue;
+            }
+
+            served++;
+
+            if (environment.Supplies.Any(supplied => packages.Contains(supplied.PackageId)))
+            {
+                return true;
+            }
+        }
+
+        // Started for itself and for no Project: what it is declared to need is all there is to go by.
+        return served == 0;
     }
 
     /// <summary>The Project as its web server should know it, or null when its runtime is not usable.</summary>

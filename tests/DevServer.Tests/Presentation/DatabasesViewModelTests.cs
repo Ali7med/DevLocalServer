@@ -93,6 +93,24 @@ public sealed class DatabasesViewModelTests
     }
 
     [Fact]
+    public async Task What_a_restore_could_not_keep_is_said_beside_its_success()
+    {
+        _databases.Add(Acme, "1", running: true, "shop");
+        _backups.Backups.Add(Backup("shop"));
+        _backups.RestoreProblem = Problem.Warning(ProblemCodes.DatabaseOptionsNotKept);
+        var page = Page();
+        await page.LoadCommand.ExecuteAsync(null);
+        var backup = page.Servers[0].Databases[0].Backups[0];
+
+        await page.RestoreCommand.ExecuteAsync(backup);
+
+        var row = page.Servers[0].Databases[0];
+        Assert.Equal(
+            $"{Strings.Format(nameof(Strings.Databases_RestoreDone), backup.TakenAt)} {Strings.Get("Problem_DatabaseOptionsNotKept")}", row.Notice);
+        Assert.Empty(row.Failure);
+    }
+
+    [Fact]
     public async Task Restoring_and_deleting_ask_first()
     {
         _databases.Add(Acme, "1", running: true, "shop");

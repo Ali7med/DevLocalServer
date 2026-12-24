@@ -17,7 +17,16 @@ internal sealed class FakeDatabases : IDatabases
     /// <summary>Operations that fail, by the start of their text.</summary>
     public HashSet<string> Failing { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The files whose character set and sort order a database was made with.</summary>
+    public List<string> MadeLike { get; } = [];
+
+    /// <summary>Whether the server knows them.</summary>
+    public bool KeepsOptions { get; set; } = true;
+
     public Action<string>? Saving { get; set; }
+
+    /// <summary>Called at the moment something is done, for a test that looks at what is so then.</summary>
+    public Action<string>? Doing { get; set; }
 
     public DatabaseServer Add(PackageId package, string version, bool running, params string[] databases)
     {
@@ -77,6 +86,26 @@ internal sealed class FakeDatabases : IDatabases
         return Task.FromResult(Done($"make {database}"));
     }
 
+    public async Task<OperationResult<string>> CreateLikeAsync(
+        DatabaseServer server, string wanted, string file, CancellationToken cancellationToken = default)
+    {
+        MadeLike.Add(Path.GetFileName(file));
+        var created = await CreateAsync(server, wanted, cancellationToken);
+
+        return created.Value is { } name && !KeepsOptions ? OperationResult<string>.SuccessWithProblems(name, NotKept) : created;
+    }
+
+    public async Task<OperationResult> MakeLikeAsync(
+        DatabaseServer server, string database, string file, CancellationToken cancellationToken = default)
+    {
+        MadeLike.Add(Path.GetFileName(file));
+        var made = await MakeAsync(server, database, cancellationToken);
+
+        return made.IsSuccess && !KeepsOptions ? OperationResult.SuccessWithProblems(NotKept) : made;
+    }
+
+    private static Problem NotKept => Problem.Warning(ProblemCodes.DatabaseOptionsNotKept);
+
     public Task<OperationResult> RemoveAsync(DatabaseServer server, string database, CancellationToken cancellationToken = default)
     {
         Content[Key(server)].Remove(database);
@@ -101,6 +130,7 @@ internal sealed class FakeDatabases : IDatabases
     private OperationResult Done(string operation)
     {
         Operations.Add(operation);
+        Doing?.Invoke(operation);
         return Failing.Any(start => operation.StartsWith(start, StringComparison.Ordinal))
             ? OperationResult.Failure(Refusal)
             : OperationResult.Success();

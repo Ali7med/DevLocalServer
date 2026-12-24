@@ -1,3 +1,4 @@
+using DevServer.App.Presentation;
 using DevServer.App.Services;
 
 namespace DevServer.Tests.Support;
@@ -21,7 +22,44 @@ internal sealed class FakeDialogService : IDialogService
 
     public void ShowError(string title, string message) => _errors.Add((title, message));
 
-    public bool Confirm(string title, string message) => ConfirmResult;
+    public bool Confirm(string title, string message)
+    {
+        Questions.Add($"{title} {message}");
+
+        return ConfirmResult;
+    }
+
+    /// <summary>What was asked, in order.</summary>
+    public List<string> Questions { get; } = [];
+
+    public DialogAnswer Choice { get; set; } = DialogAnswer.Declined;
+
+    /// <summary>The last question with two ways to say yes, as it was shown.</summary>
+    public (string Title, string Message, string Confirm, string Further) ChosenFurther { get; private set; }
+
+    public DialogAnswer Choose(string title, string message, string confirmLabel, string furtherLabel)
+    {
+        ChosenFurther = (title, message, confirmLabel, furtherLabel);
+
+        return Choice;
+    }
+
+    public List<(string Title, string Message)> Messages { get; } = [];
+
+    public void ShowMessage(string title, string message) => Messages.Add((title, message));
+
+    /// <summary>What <see cref="Choose"/> was asked, with the answers that were offered.</summary>
+    public List<(string Message, string Confirm, string? Alternative, string Decline)> Choices { get; } = [];
+
+    /// <summary>What <see cref="Choose"/> returns, asked while its question is on the screen.</summary>
+    public Func<DialogAnswer> Chosen { get; set; } = () => DialogAnswer.Declined;
+
+    public DialogAnswer Choose(string title, string message, string confirmLabel, string? alternativeLabel, string declineLabel)
+    {
+        Choices.Add((message, confirmLabel, alternativeLabel, declineLabel));
+
+        return Chosen();
+    }
 
     public string? PickFolder(string title, string? initialDirectory = null) => PickedFolder;
 

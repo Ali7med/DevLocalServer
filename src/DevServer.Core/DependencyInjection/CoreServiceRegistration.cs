@@ -181,7 +181,8 @@ public static class CoreServiceRegistration
         // CR-85. What is downloaded, whoever does it.
         services.TryAddSingleton<IDownloads, Downloads>();
         services.TryAddSingleton<IPackageActivity, PackageActivity>();
-        services.TryAddSingleton<IPublicNames, PublicNames>();
+        services.TryAddSingleton<IRunningWork, RunningWork>();
+        services.TryAddSingleton<IProjectActivity>(_ => new ProjectActivity());
         services.TryAddSingleton<ISharedSites, SharedSites>();
         services.TryAddSingleton<IProjectCreator, ProjectCreator>();
 

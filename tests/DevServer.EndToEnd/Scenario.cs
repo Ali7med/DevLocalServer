@@ -156,7 +156,7 @@ internal class Scenario : IAsyncDisposable
     }
 
     /// <summary>The application's composition. Only the approval prompt and PATH are replaced.</summary>
-    private static ServiceProvider Compose(IAppPaths paths, Action<IServiceCollection>? replace)
+    protected static ServiceProvider Compose(IAppPaths paths, Action<IServiceCollection>? replace)
     {
         var services = new ServiceCollection();
 
@@ -181,14 +181,20 @@ internal class Scenario : IAsyncDisposable
     /// <summary>What the application does at startup before its first screen.</summary>
     protected async Task LoadAsync(CancellationToken cancellationToken)
     {
-        await _services.GetRequiredService<IApplicationSettingsService>().LoadAsync(cancellationToken);
-        await _services.GetRequiredService<IOperationalStore>().InitializeAsync(cancellationToken);
-
-        var documents = await _services.GetRequiredService<IDeclarationSource>().ReadAllAsync(cancellationToken);
-        var catalog = PackageCatalog.Load(documents);
-        _services.GetRequiredService<PackageCatalogProvider>().Set(catalog);
-
+        var catalog = await LoadAsync(_services, cancellationToken);
         Require(_report.Check("the shipped catalogue loads", catalog.Problems.Count == 0, Describe(catalog.Problems)));
+    }
+
+    /// <summary>What a process of this application does before anything else.</summary>
+    protected static async Task<PackageCatalog> LoadAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        await services.GetRequiredService<IApplicationSettingsService>().LoadAsync(cancellationToken);
+        await services.GetRequiredService<IOperationalStore>().InitializeAsync(cancellationToken);
+
+        var catalog = PackageCatalog.Load(await services.GetRequiredService<IDeclarationSource>().ReadAllAsync(cancellationToken));
+        services.GetRequiredService<PackageCatalogProvider>().Set(catalog);
+
+        return catalog;
     }
 
     /// <summary>Installs the newest version, or the newest one that starts with <paramref name="branch"/>.</summary>

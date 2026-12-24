@@ -93,7 +93,10 @@ internal sealed class OperationPipeline
     /// deletion. An approval listing only the declared steps would ask the user to approve
     /// a removal without mentioning that anything is deleted.
     /// </param>
-    /// <param name="cancellationToken">Cancellation.</param>
+    /// <param name="cancellationToken">
+    /// Stops the preparation and the steps. What follows them — the undo, the restore point and the
+    /// history row — runs whatever it says.
+    /// </param>
     /// <param name="prepare">
     /// Work that must happen after the user approves and before the first declared step,
     /// and the steps it produced.
@@ -156,8 +159,8 @@ internal sealed class OperationPipeline
                 completed: 0,
                 stepsTotal,
                 point: null,
-                OperationResult.Failure(Problem.Error(ProblemCodes.OperationHasNoSteps, component, request.Operation)),
-                cancellationToken).ConfigureAwait(false);
+                OperationResult.Failure(Problem.Error(ProblemCodes.OperationHasNoSteps, component, request.Operation)))
+                .ConfigureAwait(false);
         }
 
         // Stage 2 — the restore point, before anything is touched.
@@ -183,8 +186,8 @@ internal sealed class OperationPipeline
                     completed: 0,
                     stepsTotal,
                     point: null,
-                    OperationResult.Failure(Problem.Error(ProblemCodes.OperationRecordMissing, component, request.Operation)),
-                    cancellationToken).ConfigureAwait(false);
+                    OperationResult.Failure(Problem.Error(ProblemCodes.OperationRecordMissing, component, request.Operation)))
+                    .ConfigureAwait(false);
             }
 
             var capture = await _restorePoints.CaptureAsync(
@@ -196,6 +199,18 @@ internal sealed class OperationPipeline
                     ServiceDefinition = request.ServiceDefinition,
                 },
                 cancellationToken).ConfigureAwait(false);
+
+            if (capture.IsCancelled)
+            {
+                return await FinishAsync(
+                    request,
+                    started,
+                    OperationOutcome.Declined,
+                    completed: 0,
+                    stepsTotal,
+                    point: null,
+                    OperationResult.Cancelled()).ConfigureAwait(false);
+            }
 
             if (!capture.IsSuccess || capture.Value is null)
             {
@@ -211,8 +226,7 @@ internal sealed class OperationPipeline
                     completed: 0,
                     stepsTotal,
                     point: null,
-                    OperationResult.Failure([.. Explain(capture.Problems, component)]),
-                    cancellationToken).ConfigureAwait(false);
+                    OperationResult.Failure([.. Explain(capture.Problems, component)])).ConfigureAwait(false);
             }
 
             point = capture.Value;
@@ -250,7 +264,7 @@ internal sealed class OperationPipeline
                 // Released rather than kept. Nothing changed, so there is nothing to go
                 // back to, and keeping it would spend one of the five a Package is allowed
                 // on an operation that never ran.
-                await ReleaseAsync(request, point, cancellationToken).ConfigureAwait(false);
+                await ReleaseAsync(request, point).ConfigureAwait(false);
 
                 return await FinishAsync(
                     request,
@@ -259,8 +273,7 @@ internal sealed class OperationPipeline
                     completed: 0,
                     stepsTotal,
                     point: null,
-                    OperationResult.Cancelled(),
-                    cancellationToken).ConfigureAwait(false);
+                    OperationResult.Cancelled()).ConfigureAwait(false);
             }
         }
 
@@ -269,7 +282,18 @@ internal sealed class OperationPipeline
         // the environment is exactly as it was.
         if (prepare is not null)
         {
-            var prepared = await prepare(cancellationToken).ConfigureAwait(false);
+            OperationResult<IReadOnlyList<ResolvedStep>> prepared;
+
+            try
+            {
+                prepared = await prepare(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // The same answer said the other way. It has to end below as well, or the restore
+                // point is kept and the history never hears of the attempt.
+                prepared = OperationResult<IReadOnlyList<ResolvedStep>>.Cancelled();
+            }
 
             if (!prepared.IsSuccess)
             {
@@ -280,7 +304,7 @@ internal sealed class OperationPipeline
                     request.Operation,
                     component);
 
-                await ReleaseAsync(request, point, cancellationToken).ConfigureAwait(false);
+                await ReleaseAsync(request, point).ConfigureAwait(false);
 
                 return await FinishAsync(
                     request,
@@ -289,8 +313,8 @@ internal sealed class OperationPipeline
                     completed: 0,
                     stepsTotal,
                     point: null,
-                    prepared.IsCancelled ? OperationResult.Cancelled() : OperationResult.Failure([.. prepared.Problems]),
-                    cancellationToken).ConfigureAwait(false);
+                    prepared.IsCancelled ? OperationResult.Cancelled() : OperationResult.Failure([.. prepared.Problems]))
+                    .ConfigureAwait(false);
             }
 
             if (prepared.Value is { } resolved)
@@ -314,7 +338,7 @@ internal sealed class OperationPipeline
                 request.Operation,
                 component);
 
-            await ReleaseAsync(request, point, cancellationToken).ConfigureAwait(false);
+            await ReleaseAsync(request, point).ConfigureAwait(false);
 
             return await FinishAsync(
                 request,
@@ -324,37 +348,39 @@ internal sealed class OperationPipeline
                 stepsTotal,
                 point: null,
                 OperationResult.Failure(Problem.Error(
-                    ProblemCodes.PlanStepsNotAsApproved, component, request.Operation)),
-                cancellationToken).ConfigureAwait(false);
+                    ProblemCodes.PlanStepsNotAsApproved, component, request.Operation))).ConfigureAwait(false);
         }
 
         // Stage 4 — execute in order, stopping at the first failure.
         var (result, completedCount) = await RunAsync(
             request, steps, derivedWork, component, started, cancellationToken).ConfigureAwait(false);
 
-        // Stage 5 — settle the restore point according to what actually happened.
+        // Stage 5 — settle the restore point according to what actually happened. Nothing from here
+        // on takes the user's token: Stop ends the work, and putting back and writing down what was
+        // done is not the work.
         if (result.IsSuccess)
         {
-            await ReleaseAsync(request, point, cancellationToken).ConfigureAwait(false);
+            await ReleaseAsync(request, point).ConfigureAwait(false);
 
             return await FinishAsync(
                 request, started, OperationOutcome.Succeeded, completedCount, stepsTotal,
-                point: null, result, cancellationToken).ConfigureAwait(false);
+                point: null, result).ConfigureAwait(false);
         }
 
-        var rolledBack = await RollBackAsync(request, point, result, cancellationToken).ConfigureAwait(false);
+        var rolledBack = await RollBackAsync(request, point, result).ConfigureAwait(false);
 
         return await FinishAsync(
             request,
             started,
-            rolledBack.Result.IsPartial ? OperationOutcome.PartiallyCompleted : OperationOutcome.Failed,
+            rolledBack.Result.IsPartial ? OperationOutcome.PartiallyCompleted
+                : rolledBack.Result.IsCancelled ? OperationOutcome.Declined
+                : OperationOutcome.Failed,
             completedCount,
             stepsTotal,
             // Referenced only when the restore failed and the point was kept, so a second
             // attempt is possible and the entry that explains it survives pruning.
             rolledBack.Kept ? point : null,
-            rolledBack.Result,
-            cancellationToken).ConfigureAwait(false);
+            rolledBack.Result).ConfigureAwait(false);
     }
 
     // ---- stages ----
@@ -383,6 +409,19 @@ internal sealed class OperationPipeline
 
             var result = await _executor.ExecuteAsync(step, cancellationToken).ConfigureAwait(false);
 
+            if (result.IsCancelled)
+            {
+                // Stopped inside the step. What it had already overwritten in an existing
+                // installation has to be said; a new root that was never finished is no loss, and a
+                // template is written in one move or not at all.
+                var interrupted = (Protected.ContainsKey(request.Operation) || request.Overwrites) &&
+                    step.ModifiesEnvironment && step.Kind != "renderTemplate";
+
+                return (
+                    Stop(request, steps, completed, index, OperationStatus.Cancelled, component, null, interrupted),
+                    completed.Count);
+            }
+
             if (!result.IsSuccess)
             {
                 _log.LogError(
@@ -403,6 +442,19 @@ internal sealed class OperationPipeline
         if (derivedWork is not null)
         {
             var derived = await derivedWork(cancellationToken).ConfigureAwait(false);
+
+            if (derived.IsCancelled)
+            {
+                // Before it began: work that has begun is finished.
+                return (
+                    completed.Count == 0
+                        ? OperationResult.Cancelled()
+                        : OperationResult.Partial(
+                            completed,
+                            [DerivedLabel],
+                            Problem.Error(ProblemCodes.OperationStoppedPartway, component, request.Operation)),
+                    completed.Count);
+            }
 
             if (!derived.IsSuccess)
             {
@@ -432,20 +484,20 @@ internal sealed class OperationPipeline
     /// <remarks>
     /// CR-23: a failed restore is fatal and reported, never logged and carried past. The
     /// alternative leaves a Package the application believes it repaired. The point is then
-    /// kept rather than released, so a second attempt is still possible.
+    /// kept rather than released, so a second attempt is still possible. Never cancelled: an
+    /// operation that was stopped needs its undo as much as one that failed.
     /// </remarks>
     private async Task<(OperationResult Result, bool Kept)> RollBackAsync(
         PackageOperationRequest request,
         RestorePoint? point,
-        OperationResult failure,
-        CancellationToken cancellationToken)
+        OperationResult failure)
     {
         if (point is null)
         {
             return (failure, false);
         }
 
-        var report = await _restorePoints.RestoreAsync(request.PackageId, point.Id, cancellationToken)
+        var report = await _restorePoints.RestoreAsync(request.PackageId, point.Id, CancellationToken.None)
             .ConfigureAwait(false);
 
         if (report.IsSuccess)
@@ -455,7 +507,7 @@ internal sealed class OperationPipeline
                 request.PackageId.Value,
                 request.Operation);
 
-            await ReleaseAsync(request, point, cancellationToken).ConfigureAwait(false);
+            await ReleaseAsync(request, point).ConfigureAwait(false);
             return (failure, false);
         }
 
@@ -502,8 +554,7 @@ internal sealed class OperationPipeline
         int completed,
         int stepsTotal,
         RestorePoint? point,
-        OperationResult result,
-        CancellationToken cancellationToken)
+        OperationResult result)
     {
         var entry = new OperationHistoryEntry
         {
@@ -521,7 +572,7 @@ internal sealed class OperationPipeline
             StepsTotal = stepsTotal,
         };
 
-        var recorded = await _history.RecordAsync(entry, cancellationToken).ConfigureAwait(false);
+        var recorded = await _history.RecordAsync(entry, CancellationToken.None).ConfigureAwait(false);
 
         if (recorded.IsSuccess)
         {
@@ -546,15 +597,14 @@ internal sealed class OperationPipeline
 
     private async Task ReleaseAsync(
         PackageOperationRequest request,
-        RestorePoint? point,
-        CancellationToken cancellationToken)
+        RestorePoint? point)
     {
         if (point is null)
         {
             return;
         }
 
-        var released = await _restorePoints.ReleaseAsync(request.PackageId, point.Id, cancellationToken)
+        var released = await _restorePoints.ReleaseAsync(request.PackageId, point.Id, CancellationToken.None)
             .ConfigureAwait(false);
 
         if (!released.IsSuccess)
@@ -682,14 +732,15 @@ internal sealed class OperationPipeline
         int failedIndex,
         OperationStatus status,
         string component,
-        IReadOnlyList<Problem>? problems)
+        IReadOnlyList<Problem>? problems,
+        bool interrupted = false)
     {
         var incomplete = steps
             .Skip(failedIndex)
             .Select(step => step.Label)
             .ToArray();
 
-        if (completed.Count == 0)
+        if (completed.Count == 0 && !interrupted)
         {
             // Nothing ran, so nothing was left behind. This is a clean failure and saying
             // "partial" would send the user looking for changes that do not exist.

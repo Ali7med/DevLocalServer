@@ -41,7 +41,16 @@ public sealed record DeclaredSites
     /// <summary>The same over HTTPS.</summary>
     public string? SecureAppTemplate { get; init; }
 
-    /// <summary>The file those are written to.</summary>
+    /// <summary>
+    /// Refuses every name that is no site's, written after all of them, or null when this server answers
+    /// any name with its own first page.
+    /// </summary>
+    public string? UnknownTemplate { get; init; }
+
+    /// <summary>The same over HTTPS.</summary>
+    public string? SecureUnknownTemplate { get; init; }
+
+    /// <summary>The file the folders are written to.</summary>
     public string? FoldersFile { get; init; }
 
     /// <summary>

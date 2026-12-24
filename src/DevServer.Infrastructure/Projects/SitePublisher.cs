@@ -110,6 +110,17 @@ internal sealed class SitePublisher : ISitePublisher, ISiteReader
                 }
             }
 
+            // Last, because some servers take the first one whose name fits.
+            foreach (var name in new[] { declared.UnknownTemplate, certified.Value is null ? null : declared.SecureUnknownTemplate }.OfType<string>())
+            {
+                if (await UnknownAsync(declared, name, cancellationToken).ConfigureAwait(false) is not { } refusal)
+                {
+                    return OperationResult<bool>.Failure(Problem.Error(ProblemCodes.SitesNotWritten, name));
+                }
+
+                content.Append('\n').Append(refusal);
+            }
+
             var text = content.ToString();
             var changed = certified.Value == true || !File.Exists(declared.File) ||
                 await File.ReadAllTextAsync(declared.File, cancellationToken).ConfigureAwait(false) != text;
@@ -229,6 +240,33 @@ internal sealed class SitePublisher : ISitePublisher, ISiteReader
     }
 
     /// <inheritdoc />
+    public async Task<bool> RefusesUnknownNamesAsync(DeclaredSites declared, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(declared);
+
+        try
+        {
+            return declared.UnknownTemplate is { } name &&
+                File.Exists(declared.File) &&
+                await IsIncludedAsync(declared, cancellationToken).ConfigureAwait(false) &&
+                await UnknownAsync(declared, name, cancellationToken).ConfigureAwait(false) is { } refusal &&
+                (await File.ReadAllTextAsync(declared.File, cancellationToken).ConfigureAwait(false))
+                    .Contains(refusal, StringComparison.Ordinal);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>What refuses every other name, or null when it cannot be written.</summary>
+    private async Task<string?> UnknownAsync(DeclaredSites declared, string name, CancellationToken cancellationToken) =>
+        await _templates.ReadTemplateAsync(name, cancellationToken).ConfigureAwait(false) is { } template &&
+        TemplateRenderer.TryRender(template, Values(declared), out var rendered, out _)
+            ? rendered
+            : null;
+
+    /// <inheritdoc />
     public bool ServesSecurely(DeclaredSites declared)
     {
         ArgumentNullException.ThrowIfNull(declared);
@@ -278,13 +316,8 @@ internal sealed class SitePublisher : ISitePublisher, ISiteReader
     }
 
     private static Dictionary<string, string> Values(DeclaredSites declared, ProjectSite site, string folder) =>
-        new(StringComparer.Ordinal)
+        new(Values(declared), StringComparer.Ordinal)
         {
-            ["root"] = Forward(declared.InstallRoot),
-            ["port"] = declared.Port.ToString(CultureInfo.InvariantCulture),
-            ["securePort"] = declared.SecurePort?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
-            ["certificate"] = Forward(CertificateOf(declared)),
-            ["certificateKey"] = Forward(KeyOf(declared)),
             ["host"] = site.Host,
             ["hosts"] = string.Join(' ', site.Aliases.Prepend(site.Host)),
             ["path"] = site.Path ?? string.Empty,
@@ -292,6 +325,17 @@ internal sealed class SitePublisher : ISitePublisher, ISiteReader
             ["runtimeAddress"] = site.RuntimeAddress,
             ["appHost"] = site.AppIsOnIpv6 ? "[::1]" : "127.0.0.1",
             ["appPort"] = site.AppPort?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+        };
+
+    /// <summary>What is the same for every site.</summary>
+    private static Dictionary<string, string> Values(DeclaredSites declared) =>
+        new(StringComparer.Ordinal)
+        {
+            ["root"] = Forward(declared.InstallRoot),
+            ["port"] = declared.Port.ToString(CultureInfo.InvariantCulture),
+            ["securePort"] = declared.SecurePort?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+            ["certificate"] = Forward(CertificateOf(declared)),
+            ["certificateKey"] = Forward(KeyOf(declared)),
         };
 
     private static string CertificateOf(DeclaredSites declared) => Path.ChangeExtension(declared.File, ".crt");

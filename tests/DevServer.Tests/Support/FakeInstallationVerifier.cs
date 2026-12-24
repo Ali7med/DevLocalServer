@@ -22,6 +22,11 @@ internal sealed class FakeInstallationVerifier : IInstallationVerifier
         InstallationRecord record,
         CancellationToken cancellationToken = default)
     {
+        if (record.CreatedPaths.Count > 0 && cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<IReadOnlyList<string>>(cancellationToken);
+        }
+
         Verified.Add(record);
 
         return Task.FromResult(Missing);

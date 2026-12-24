@@ -16,4 +16,13 @@ internal static class ProjectText
             ? Strings.Get("Problem_Unknown")
             : text;
     }
+
+    /// <summary>What a kind of Project is, in one line, or empty.</summary>
+    public static string KindDescription(ProjectType type)
+    {
+        var key = "ProjectKind_" + string.Concat(type.Value.Split('-').Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
+        var text = Strings.Get(key);
+
+        return string.Equals(text, key, StringComparison.Ordinal) ? string.Empty : text;
+    }
 }

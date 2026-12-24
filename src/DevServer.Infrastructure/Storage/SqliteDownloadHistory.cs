@@ -1,4 +1,3 @@
-using System.Globalization;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
@@ -35,7 +34,7 @@ internal sealed class SqliteDownloadHistory(IAppPaths paths, IOperationalStore s
             command.Parameters.AddWithValue("$Version", (object?)record.Subject.Version ?? DBNull.Value);
             command.Parameters.AddWithValue("$PackageId", (object?)record.Subject.Package?.Value ?? DBNull.Value);
             command.Parameters.AddWithValue("$Address", (object?)record.Address?.AbsoluteUri ?? DBNull.Value);
-            command.Parameters.AddWithValue("$StartedAt", record.StartedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+            command.Parameters.AddWithValue("$StartedAt", StoredTime.FormatDownload(record.StartedAt));
             command.Parameters.AddWithValue("$Took", (long)record.Took.TotalMilliseconds);
             command.Parameters.AddWithValue("$BytesReceived", record.BytesReceived);
             command.Parameters.AddWithValue("$TotalBytes", (object?)record.TotalBytes ?? DBNull.Value);
@@ -90,7 +89,7 @@ internal sealed class SqliteDownloadHistory(IAppPaths paths, IOperationalStore s
             Text(reader, 2),
             Text(reader, 3) is { } name && PackageId.TryCreate(name, out var package) ? package : null),
         Address = Text(reader, 4) is { } address ? new Uri(address) : null,
-        StartedAt = DateTimeOffset.ParseExact(reader.GetString(5), "O", CultureInfo.InvariantCulture),
+        StartedAt = StoredTime.ParseDownload(reader.GetString(5)),
         Took = TimeSpan.FromMilliseconds(reader.GetInt64(6)),
         BytesReceived = reader.GetInt64(7),
         TotalBytes = reader.IsDBNull(8) ? null : reader.GetInt64(8),
@@ -109,12 +108,7 @@ internal sealed class SqliteDownloadHistory(IAppPaths paths, IOperationalStore s
 
         try
         {
-            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
-            {
-                DataSource = paths.OperationalStoreFile,
-                Mode = SqliteOpenMode.ReadWrite,
-            }.ToString());
-            connection.Open();
+            using var connection = OperationalConnection.Open(paths);
             work(connection);
 
             return OperationResult.Success();

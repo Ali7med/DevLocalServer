@@ -104,6 +104,44 @@ public sealed class SqliteSchemaMigratorTests
     }
 
     [Fact]
+    public void A_step_another_program_took_meanwhile_is_not_taken_again()
+    {
+        // The window and the program that AI tools use start at the same time after an update. Both have read the
+        // old version when one of them is first.
+        using var directory = new TemporaryDirectory();
+        using var window = OpenConnection(directory);
+        using var tools = OpenConnection(directory);
+
+        SchemaMigration[] migrations =
+        [
+            new(1, "CREATE TABLE Example (Id INTEGER PRIMARY KEY);"),
+            new(2, "CREATE TABLE Another (Id INTEGER PRIMARY KEY);"),
+        ];
+
+        var version = SqliteSchemaMigrator.Apply(
+            window, new ReadAfter(migrations, () => SqliteSchemaMigrator.Apply(tools, [migrations[0]])));
+
+        Assert.Equal(2, version);
+        Assert.Equal(2, SqliteSchemaMigrator.ReadVersion(tools));
+    }
+
+    /// <summary>Steps that are looked at only after something else happened, which is after the version was read.</summary>
+    private sealed class ReadAfter(IReadOnlyList<SchemaMigration> steps, Action before) : IReadOnlyList<SchemaMigration>
+    {
+        public int Count => steps.Count;
+
+        public SchemaMigration this[int index] => steps[index];
+
+        public IEnumerator<SchemaMigration> GetEnumerator()
+        {
+            before();
+            return steps.GetEnumerator();
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    [Fact]
     public void Steps_supplied_out_of_order_are_still_applied_in_order()
     {
         using var directory = new TemporaryDirectory();

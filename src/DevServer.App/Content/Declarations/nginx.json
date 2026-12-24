@@ -4,7 +4,7 @@
   "type": "WebServer",
   "placement": "Managed",
   "descriptionCode": "PackageDescription_Nginx",
-  "revision": "3",
+  "revision": "4",
 
   "versions": [
     {
@@ -66,6 +66,8 @@
     "secureTemplate": "nginx-site-secure.conf.template",
     "appTemplate": "nginx-app.conf.template",
     "secureAppTemplate": "nginx-app-secure.conf.template",
+    "unknownTemplate": "nginx-unknown.conf.template",
+    "secureUnknownTemplate": "nginx-unknown-secure.conf.template",
     "folderTemplate": "nginx-folder.conf.template",
     "foldersFile": "{root}/conf/folders.conf"
   },

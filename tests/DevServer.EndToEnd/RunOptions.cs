@@ -1,7 +1,7 @@
 namespace DevServer.EndToEnd;
 
 /// <summary>What the command line asked for.</summary>
-internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases, string? Import, bool Fixes, bool Blueprint, bool Data, bool Dumps, bool Share, bool Mcp, bool Update, string? Php, bool Apps, string? Rust, bool Storage)
+internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Sites, string? NewProjects, bool Databases, string? Import, bool Fixes, bool Blueprint, bool Data, bool Dumps, bool Share, bool Mcp, bool Update, string? Php, bool Apps, string? Rust, bool Storage, bool Making)
 {
     public const string Usage =
         """
@@ -29,6 +29,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
           --update       Update what a running site stands on instead.
           --apps         Run what is not PHP: Node.js in two versions, each project on its own.
           --fixes        Break things and mend them with what is offered instead.
+          --making       Look at projects while they are being made, and use them too early, instead.
           --import <dir> Bring sites and databases from this XAMPP folder instead. It is copied
                          first and never changed.
         """;
@@ -54,6 +55,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
         var apps = false;
         string? rust = null;
         var storage = false;
+        var making = false;
         error = string.Empty;
 
         for (var index = 0; index < args.Length; index++)
@@ -112,6 +114,10 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
                     fixes = true;
                     break;
 
+                case "--making":
+                    making = true;
+                    break;
+
                 case "--import":
                     import = Path.GetFullPath(args[++index]);
                     break;
@@ -151,7 +157,7 @@ internal sealed record RunOptions(string Root, string? Cache, bool Keep, bool Si
             return null;
         }
 
-        return new RunOptions(root, cache, keep, sites, newProjects, databases, import, fixes, blueprint, data, dumps, share, mcp, update, php, apps, rust, storage);
+        return new RunOptions(root, cache, keep, sites, newProjects, databases, import, fixes, blueprint, data, dumps, share, mcp, update, php, apps, rust, storage, making);
     }
 
     private static bool IsInside(string path, string folder)

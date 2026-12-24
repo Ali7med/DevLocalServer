@@ -93,6 +93,21 @@ public sealed class RepairManagerTests
         ConfigurationFiles = ["php.ini"],
     };
 
+    [Fact]
+    public async Task A_repair_that_is_stopped_and_fails_is_still_put_back_and_recorded()
+    {
+        using var stop = new CancellationTokenSource();
+        var packages = new FakePackageOperations { Fails = Problem.Error(ProblemCodes.OperationStoppedPartway), OnRepair = stop.Cancel };
+        var points = new FakeRestorePointService();
+        var history = new FakeDiagnosticsHistory();
+
+        var outcome = await Build(packages: packages, points: points, history: history).RepairAsync(Command(), stop.Token);
+
+        Assert.True(outcome.RolledBack);
+        Assert.Single(points.RestoreAttempts);
+        Assert.Single(history.Runs);
+    }
+
     // ---------------------------------------------------------------------------------
     // Property 1 — approval, before anything is touched.
     // ---------------------------------------------------------------------------------

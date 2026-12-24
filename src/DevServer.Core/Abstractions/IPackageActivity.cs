@@ -19,6 +19,16 @@ public interface IPackageActivity
 
     /// <summary>Stops the work on one Package. Nothing happens when there is none.</summary>
     void Stop(PackageId package);
+
+    /// <summary>
+    /// Says that an operation has the files of a service in its hands, until what is returned is disposed.
+    /// It stopped the service for that: the service did not end by itself, and may not be started on files
+    /// that are half written.
+    /// </summary>
+    IDisposable Hold(ServiceName service);
+
+    /// <summary>Whether an operation has the files of this service in its hands now.</summary>
+    bool IsHeld(ServiceName service);
 }
 
 /// <summary>Held by whoever does the work, until it is over.</summary>

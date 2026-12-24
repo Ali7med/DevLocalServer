@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using DevServer.App.Presentation;
 using DevServer.App.ViewModels;
 
 namespace DevServer.App.Views;
@@ -15,24 +16,16 @@ public partial class PackageBrowserView : UserControl
         // constructor instead would start work before anything could show that it was
         // happening — and would put input/output in the path that builds the container,
         // which 14-SOLUTION_ARCHITECTURE.md §14.2 keeps it out of.
-        //
-        // The command refuses to run a second time while it is running, so a Loaded raised
-        // again by re-parenting re-reads at worst once.
-        Loaded += (_, _) =>
-        {
-            if (DataContext is not PackageBrowserViewModel viewModel)
+        this.Follow<PackageBrowserViewModel>(
+            shown: viewModel =>
             {
-                return;
-            }
+                viewModel.Attach();
 
-            viewModel.Attach();
-
-            if (viewModel.LoadCommand.CanExecute(null))
-            {
-                viewModel.LoadCommand.Execute(null);
-            }
-        };
-
-        Unloaded += (_, _) => (DataContext as PackageBrowserViewModel)?.Detach();
+                if (viewModel.LoadCommand.CanExecute(null))
+                {
+                    viewModel.LoadCommand.Execute(null);
+                }
+            },
+            left: viewModel => viewModel.Detach());
     }
 }

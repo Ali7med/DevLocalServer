@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Modules.EnvironmentManager.Workflow;
@@ -121,8 +122,10 @@ public sealed class ProjectTests
             IEnvironmentOperations environments,
             FakeEnvironmentStore environmentStore,
             FakeServiceOperations services,
-            FakeProjectServiceResolver resolver)
+            FakeProjectServiceResolver resolver,
+            IProjectConfigurationStore configuration)
         {
+            Configuration = configuration;
             _application = application;
             _sources = sources;
             Projects = projects;
@@ -143,6 +146,9 @@ public sealed class ProjectTests
 
         public IProjectOperations Projects { get; }
 
+        /// <summary>The files this application keeps about each Project.</summary>
+        public IProjectConfigurationStore Configuration { get; }
+
         /// <summary>The second edge §6.11 permits (CR-24), behind an in-memory store a test
         /// can seed directly with <c>EnvironmentStore.With(...)</c>.</summary>
         public IEnvironmentOperations Environments { get; }
@@ -152,6 +158,8 @@ public sealed class ProjectTests
         public FakeProjectStore Store { get; }
 
         public FakeApprovalService Approval { get; }
+
+        public required FakeRecycleBin Bin { get; init; }
 
         /// <summary>The Package Manager behind the one module edge this build declares.</summary>
         public FakePackageOperations Packages { get; }
@@ -168,7 +176,8 @@ public sealed class ProjectTests
             FakeProjectServiceResolver? resolver = null,
             FakeDeclaredDependencySource? dependencies = null,
             FakeProjectSites? sites = null,
-            FakeProjectProcesses? processes = null)
+            FakeProjectProcesses? processes = null,
+            IProjectActivity? activity = null)
         {
             var application = new TemporaryDirectory();
             var sources = new TemporaryDirectory();
@@ -214,6 +223,7 @@ public sealed class ProjectTests
                 new JsonFileStore(NullLogger<JsonFileStore>.Instance, new TestClock()),
                 NullLogger<JsonProjectConfigurationStore>.Instance);
 
+            var bin = new FakeRecycleBin();
             var module = new ProjectManagerModule(
                 store,
                 store,
@@ -221,13 +231,14 @@ public sealed class ProjectTests
                 new FileSystemProjectInspector(NullLogger<FileSystemProjectInspector>.Instance),
                 new FakeProjectTypes(),
                 sites ?? new FakeProjectSites(),
-                new FileProjectFileRemover(NullLogger<FileProjectFileRemover>.Instance),
+                new FileProjectFileRemover(bin, NullLogger<FileProjectFileRemover>.Instance),
                 packages,
                 environments,
                 services,
                 resolver,
                 dependencies,
                 processes ?? new FakeProjectProcesses(),
+                activity ?? new ProjectActivity(),
                 approval,
                 new TestClock(),
                 NullLogger<ProjectManagerModule>.Instance);
@@ -242,7 +253,11 @@ public sealed class ProjectTests
                 environments,
                 environmentStore,
                 services,
-                resolver);
+                resolver,
+                configuration)
+            {
+                Bin = bin,
+            };
         }
 
         /// <summary>Creates a directory of files standing in for a user's project.</summary>
@@ -1045,11 +1060,10 @@ public sealed class ProjectTests
     }
 
     [Fact]
-    public async Task An_ordinary_removal_asks_the_user_for_nothing()
+    public async Task Taking_back_a_project_that_was_just_made_asks_nobody()
     {
-        // Approval belongs to deletion, not to removal. A confirmation for an operation that
-        // destroys nothing is how a user learns to dismiss confirmations without reading
-        // them — after which the one that matters is dismissed too.
+        // The application does this itself when making a Project fails half way. The user
+        // pressed nothing, so there is nothing to ask about, and the files stay.
         using var fixture = Fixture.Create();
         var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
 
@@ -1087,72 +1101,220 @@ public sealed class ProjectTests
     }
 
     [Fact]
-    public async Task An_explicit_deletion_is_approved_before_anything_goes()
+    public async Task Everything_is_asked_in_one_question_that_names_the_project_and_its_folder()
     {
-        // Explicit is not the same as approved (slice 3.10). The approval names the
-        // directory, because `07` requires effects to be enumerated rather than summarized —
-        // and here there is exactly one thing for the user to check, which is which folder.
-        using var fixture = Fixture.Create();
+        using var fixture = Fixture.Create(approval: FakeApprovalService.Approving());
         var location = fixture.CreateSourceTree();
-        var project = await RegisterAsync(fixture, location);
-
-        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest
-        {
-            ProjectId = project.Id,
-            DeleteProjectFiles = true,
-        });
-
-        Assert.Equal(1, fixture.Approval.RequestCount);
-
-        var effect = Assert.Single(fixture.Approval.LastRequest!.Effects);
-
-        Assert.Equal(ApprovalEffectKind.Delete, effect.Kind);
-        Assert.Equal(location, effect.Target);
-
-        Assert.True(report.Result.IsSuccess);
-        Assert.True(report.ProjectFilesDeleted);
-        Assert.False(Directory.Exists(location));
-    }
-
-    [Fact]
-    public async Task A_declined_deletion_removes_the_registration_and_leaves_every_file()
-    {
-        // The path that is easiest to get wrong and hardest to notice. Declining is the
-        // approval contract working (`14` §17.2 class 1), not an error — and every byte the
-        // user wrote stays exactly where it was.
-        using var fixture = Fixture.Create(approval: FakeApprovalService.Refusing());
-        var location = fixture.CreateSourceTree();
-        var project = await RegisterAsync(fixture, location);
-
+        var project = await RegisterAsync(fixture, location, "Ali's shop");
         var before = Snapshot(location);
 
-        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest
-        {
-            ProjectId = project.Id,
-            DeleteProjectFiles = true,
-        });
+        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project.Id, AsksUser = true });
 
+        Assert.Equal(1, fixture.Approval.RequestCount);
+        Assert.Equal("Ali's shop", fixture.Approval.LastRequest!.Component);
+
+        // The files are the user's choice and never part of the plain yes.
+        Assert.Empty(fixture.Approval.LastRequest.Effects);
+        var offered = Assert.Single(fixture.Approval.LastRequest.Optional);
+        Assert.Equal((ApprovalEffectKind.Recycle, location), (offered.Kind, offered.Target));
+
+        Assert.True(report.Result.IsSuccess);
         Assert.False(report.ProjectFilesDeleted);
+        Assert.Empty(fixture.Bin.Asked);
         Assert.Equal(before, Snapshot(location));
-
-        // Partial rather than success or failure: the registration went and the deletion did
-        // not, and Rule 13 requires both halves to be named. Reporting success would leave
-        // the user believing a directory had gone.
-        Assert.True(report.Result.IsPartial);
-        Assert.Contains(report.Result.Problems, p => p.Code == ProblemCodes.ProjectFilesDeletionNotApproved);
-        Assert.Contains("registration", report.Result.CompletedSteps);
-        Assert.Contains("project_files", report.Result.IncompleteSteps);
-
         Assert.Empty(await fixture.Projects.ListAsync());
     }
 
     [Fact]
-    public async Task A_removal_the_store_refuses_deletes_nothing_at_all()
+    public async Task The_files_go_to_the_recycle_bin_only_when_the_user_chose_it()
     {
-        // The registration goes first, and this is why. If the row cannot be removed nothing
-        // is deleted, and the user still has both their Project and their files — a state
-        // they can retry from. Deleting first would make the bad case a Project entry
-        // pointing at a directory that no longer exists.
+        using var fixture = Fixture.Create(approval: FakeApprovalService.ApprovingEverything());
+        var location = fixture.CreateSourceTree();
+        var project = await RegisterAsync(fixture, location);
+
+        // As Git leaves them, and Windows does not take away what is read only.
+        var stored = Path.Combine(Directory.CreateDirectory(Path.Combine(location, ".git", "objects", "0a")).FullName, "1b2c");
+        File.WriteAllText(stored, "blob");
+        File.SetAttributes(stored, FileAttributes.ReadOnly);
+
+        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project.Id, AsksUser = true });
+
+        Assert.True(report.Result.IsSuccess);
+        Assert.True(report.ProjectFilesDeleted);
+        Assert.Equal([location], fixture.Bin.Asked);
+        Assert.False(Directory.Exists(location));
+        Assert.Empty(await fixture.Projects.ListAsync());
+    }
+
+    [Fact]
+    public async Task Cancel_leaves_the_project_its_settings_its_commands_and_its_files_as_they_were()
+    {
+        var services = new FakeServiceOperations { Startable = true };
+        var resolver = new FakeProjectServiceResolver();
+        var dependencies = new FakeDeclaredDependencySource();
+        var processes = new FakeProjectProcesses();
+        using var fixture = Fixture.Create(
+            approval: FakeApprovalService.Refusing(), services: services, resolver: resolver, dependencies: dependencies, processes: processes);
+        var project = await Chained(fixture, services, resolver, dependencies);
+        await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest
+        {
+            ProjectId = project.Id,
+            Values = new Dictionary<string, string> { ["port"] = "8080" },
+        });
+        await fixture.Projects.StartAsync(project.Id);
+        var before = Snapshot(project.Location);
+        var asked = processes.Operations.Count;
+        var ended = false;
+
+        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest
+        {
+            ProjectId = project.Id,
+            AsksUser = true,
+            EndFirst = _ =>
+            {
+                ended = true;
+                return Task.CompletedTask;
+            },
+        });
+
+        Assert.True(report.Result.IsCancelled);
+        Assert.False(report.ProjectFilesDeleted);
+        Assert.False(ended);
+        Assert.Empty(services.Stops);
+        Assert.Equal(asked, processes.Operations.Count);
+        Assert.Empty(fixture.Bin.Asked);
+        Assert.Equal(before, Snapshot(project.Location));
+        Assert.Equal(project.Id, Assert.Single(await fixture.Projects.ListAsync()).Id);
+        Assert.Equal("8080", (await fixture.Projects.GetConfigurationAsync(project.Id)).Value!.Values["port"]);
+        Assert.Equal(ProjectStatus.Running, (await fixture.Projects.StatusAsync(project.Id)).Value!.Status);
+    }
+
+    [Fact]
+    public async Task What_runs_ends_before_the_project_goes_and_what_others_need_stays_on()
+    {
+        var services = new FakeServiceOperations { Startable = true };
+        var resolver = new FakeProjectServiceResolver();
+        var processes = new FakeProjectProcesses();
+        using var fixture = Fixture.Create(
+            approval: FakeApprovalService.ApprovingEverything(), services: services, resolver: resolver, processes: processes);
+        var (shop, blog) = await SharingAsync(fixture, services, resolver);
+        await fixture.Projects.StartAsync(shop.Id);
+        await fixture.Projects.StartAsync(blog.Id);
+        processes.Operations.Clear();
+        var stoppedBefore = -1;
+
+        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest
+        {
+            ProjectId = shop.Id,
+            AsksUser = true,
+            EndFirst = _ =>
+            {
+                stoppedBefore = services.Stops.Count;
+                return Task.CompletedTask;
+            },
+        });
+
+        Assert.True(report.Result.IsSuccess);
+        Assert.Equal(0, stoppedBefore);
+        Assert.Equal(["stop:acme-database"], services.Operations.Where(operation => operation.StartsWith("stop", StringComparison.Ordinal)));
+        Assert.Equal(["stop", "forget"], processes.Operations);
+        Assert.Equal(ProjectStatus.Running, (await fixture.Projects.StatusAsync(blog.Id)).Value!.Status);
+        Assert.Equal(blog.Id, Assert.Single(await fixture.Projects.ListAsync()).Id);
+    }
+
+    [Fact]
+    public async Task Removing_a_project_nobody_started_stops_nothing()
+    {
+        // The user may have started the same servers for something else.
+        using var fixture = StartableFixture(out var services, out var resolver);
+        var (shop, _) = await SharingAsync(fixture, services, resolver);
+        services.Declaring(Installed("acme-web"), ServiceRunState.Running);
+
+        Assert.True((await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = shop.Id, AsksUser = true })).Result.IsSuccess);
+
+        Assert.Empty(services.Stops);
+    }
+
+    [Fact]
+    public async Task A_service_that_will_not_stop_is_said_and_does_not_hold_the_project()
+    {
+        var services = new FakeServiceOperations { Startable = true, StopRefusal = Problem.Error(ProblemCodes.ServiceStopFailed) };
+        var resolver = new FakeProjectServiceResolver();
+        using var fixture = Fixture.Create(services: services, resolver: resolver);
+        var (_, blog) = await SharingAsync(fixture, services, resolver);
+        await fixture.Projects.StartAsync(blog.Id);
+
+        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = blog.Id, AsksUser = true });
+
+        Assert.True(report.Result.IsPartial);
+        Assert.Contains(report.Result.Problems, problem => problem.Code == ProblemCodes.ProjectServiceStopFailed);
+        Assert.Contains("registration", report.Result.CompletedSteps);
+        Assert.Equal(["stop"], report.Result.IncompleteSteps);
+        Assert.DoesNotContain(await fixture.Projects.ListAsync(), project => project.Id == blog.Id);
+    }
+
+    [Theory]
+    [InlineData(RecycleOutcome.Failed, ProblemCodes.ProjectFilesNotRecycled)]
+    [InlineData(RecycleOutcome.Impossible, ProblemCodes.ProjectFilesCannotBeRecycled)]
+    public async Task A_folder_that_stays_keeps_its_project_and_can_be_removed_again(RecycleOutcome outcome, string code)
+    {
+        using var fixture = Fixture.Create(approval: FakeApprovalService.ApprovingEverything());
+        var location = fixture.CreateSourceTree();
+        var project = await RegisterAsync(fixture, location);
+        await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest
+        {
+            ProjectId = project.Id,
+            Values = new Dictionary<string, string> { ["port"] = "8080" },
+        });
+        var before = Snapshot(location);
+        fixture.Bin.Outcome = outcome;
+        var request = new RemoveProjectRequest { ProjectId = project.Id, AsksUser = true };
+
+        var report = await fixture.Projects.RemoveAsync(request);
+
+        Assert.Equal(OperationStatus.Failed, report.Result.Status);
+        Assert.Equal(code, Assert.Single(report.Result.Problems).Code);
+        Assert.False(report.ProjectFilesDeleted);
+        Assert.Equal(before, Snapshot(location));
+        Assert.Single(await fixture.Projects.ListAsync());
+        Assert.Equal("8080", (await fixture.Projects.GetConfigurationAsync(project.Id)).Value!.Values["port"]);
+
+        // The editor is closed, and the same button works.
+        fixture.Bin.Outcome = RecycleOutcome.Moved;
+        Assert.True((await fixture.Projects.RemoveAsync(request)).Result.IsSuccess);
+        Assert.Empty(await fixture.Projects.ListAsync());
+    }
+
+    [Fact]
+    public async Task A_project_whose_files_are_in_the_bin_goes_as_well_when_it_is_stopped_then()
+    {
+        using var stop = new CancellationTokenSource();
+        using var fixture = Fixture.Create(approval: FakeApprovalService.ApprovingEverything());
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+        fixture.Bin.OnMoved = stop.Cancel;
+
+        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project.Id, AsksUser = true }, stop.Token);
+
+        Assert.True(report.Result.IsSuccess);
+        Assert.Empty(await fixture.Projects.ListAsync());
+    }
+
+    [Fact]
+    public async Task A_project_whose_folder_is_already_gone_can_still_be_removed()
+    {
+        using var fixture = Fixture.Create(approval: FakeApprovalService.ApprovingEverything());
+        var location = fixture.CreateSourceTree();
+        var project = await RegisterAsync(fixture, location);
+        Directory.Delete(location, recursive: true);
+
+        Assert.True((await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project.Id, AsksUser = true })).Result.IsSuccess);
+        Assert.Empty(fixture.Bin.Asked);
+        Assert.Empty(await fixture.Projects.ListAsync());
+    }
+
+    [Fact]
+    public async Task A_registration_that_cannot_be_removed_is_a_failure_that_can_be_tried_again()
+    {
         using var fixture = Fixture.Create(new FakeProjectStore { FailWrites = true });
         var location = fixture.CreateSourceTree();
 
@@ -1172,29 +1334,25 @@ public sealed class ProjectTests
 
         var before = Snapshot(location);
 
-        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest
-        {
-            ProjectId = project.Id,
-            DeleteProjectFiles = true,
-        });
+        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project.Id, AsksUser = true });
 
-        Assert.False(report.Result.IsSuccess);
+        Assert.Equal(OperationStatus.Failed, report.Result.Status);
         Assert.False(report.ProjectFilesDeleted);
         Assert.Equal(before, Snapshot(location));
     }
 
     [Fact]
-    public async Task Removing_a_project_that_is_not_registered_is_reported_and_deletes_nothing()
+    public async Task Removing_a_project_that_is_not_registered_is_reported_and_asks_nothing()
     {
         // Not the idempotent case the store handles. Without the row this workflow does not
         // know which directory the request was about, and guessing is the one thing a
-        // deletion may never do.
-        using var fixture = Fixture.Create();
+        // removal may never do.
+        using var fixture = Fixture.Create(approval: FakeApprovalService.ApprovingEverything());
 
         var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest
         {
             ProjectId = ProjectId.New(),
-            DeleteProjectFiles = true,
+            AsksUser = true,
         });
 
         Assert.False(report.Result.IsSuccess);
@@ -1204,23 +1362,24 @@ public sealed class ProjectTests
     }
 
     [Fact]
-    public async Task A_project_registered_at_the_root_of_a_drive_is_never_deleted_recursively()
+    public async Task A_project_registered_at_the_root_of_a_drive_is_never_moved()
     {
-        // `04` permits deleting a Project's files when the user asks. A Project whose
-        // location is a drive root would turn that permission into the deletion of a
-        // machine, so the refusal sits next to the deletion — the only code that could get
+        // `04` permits removing a Project's files when the user asks. A Project whose
+        // location is a drive root would turn that permission into the removal of a
+        // machine, so the refusal sits next to the move — the only code that could get
         // it wrong.
-        var remover = new FileProjectFileRemover(NullLogger<FileProjectFileRemover>.Instance);
+        var bin = new FakeRecycleBin { Outcome = RecycleOutcome.Failed };
+        var remover = new FileProjectFileRemover(bin, NullLogger<FileProjectFileRemover>.Instance);
 
         var root = Path.GetPathRoot(Path.GetTempPath());
 
         Assert.False(string.IsNullOrEmpty(root));
 
-        var outcome = await remover.DeleteAsync(root!);
+        var outcome = await remover.RecycleAsync(root!);
 
         Assert.False(outcome.IsComplete);
         Assert.Contains(outcome.Problems, p => p.Code == ProblemCodes.ProjectLocationRefusedForDeletion);
-        Assert.True(Directory.Exists(root));
+        Assert.Empty(bin.Asked);
     }
 
     // ---- Environment assignment (T-304; CR-24; `14` §6.10) ----
@@ -1437,7 +1596,7 @@ public sealed class ProjectTests
             Name = "Shop", Location = fixture.CreateSourceTree(), Type = SampleType(),
         })).Value!;
 
-        await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project.Id, DeleteProjectFiles = false });
+        await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project.Id });
 
         Assert.Equal(["forget"], processes.Operations);
     }
@@ -1625,6 +1784,68 @@ public sealed class ProjectTests
         Assert.False(result.IsSuccess);
         Assert.DoesNotContain("stop:acme-database", services.Operations);
         Assert.Contains(result.Problems, p => p.Code == ProblemCodes.ProjectServiceStartFailed);
+    }
+
+    [Fact]
+    public async Task A_project_that_is_still_being_made_is_not_started()
+    {
+        // It is on the list from its first second, and its own programs would only complain (CR-88).
+        var activity = new ProjectActivity();
+        var services = new FakeServiceOperations { Startable = true };
+        var resolver = new FakeProjectServiceResolver();
+        var processes = new FakeProjectProcesses();
+        using var fixture = Fixture.Create(services: services, resolver: resolver, processes: processes, activity: activity);
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+        resolver.Supplying(project.Id, Package("acme-database"));
+        services.Declaring(Installed("acme-database"), ServiceRunState.Stopped);
+
+        using (var making = activity.Begin(ProjectJobKind.Make, "shop"))
+        {
+            making.Concerns(project.Id);
+
+            foreach (var refused in new[] { await fixture.Projects.StartAsync(project.Id), await fixture.Projects.RestartAsync(project.Id) })
+            {
+                Assert.False(refused.IsSuccess);
+                Assert.Equal((ProblemCodes.ProjectBeingMade, project.Name), (Assert.Single(refused.Problems).Code, refused.Problems[0].Component));
+            }
+
+            Assert.Single(activity.Current);
+        }
+
+        Assert.Empty(services.Operations);
+        Assert.Empty(processes.Operations);
+
+        // Starting one says so to everybody, and gets in nobody's way.
+        var seen = new List<ProjectJobKind>();
+        activity.Changed += (_, _) => seen.AddRange(activity.Current.Where(job => job.Project == project.Id).Select(job => job.Kind));
+        Assert.True((await fixture.Projects.StartAsync(project.Id)).IsSuccess);
+        Assert.True((await fixture.Projects.RestartAsync(project.Id)).IsSuccess);
+        Assert.True((await fixture.Projects.StopAsync(project.Id)).IsSuccess);
+        Assert.Equal([ProjectJobKind.Start, ProjectJobKind.Restart, ProjectJobKind.Stop], seen);
+        Assert.Empty(activity.Current);
+    }
+
+    [Fact]
+    public async Task A_project_that_was_never_finished_is_not_started_and_can_be_removed()
+    {
+        // Also when it is another program of this application that asks, or the next run of it.
+        var services = new FakeServiceOperations { Startable = true };
+        using var fixture = Fixture.Create(services: services);
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+        var written = (await fixture.Projects.GetConfigurationAsync(project.Id)).Value!;
+        Assert.False(written.IsUnfinished);
+        Assert.True((await fixture.Configuration.WriteAsync(written with { IsUnfinished = true })).IsSuccess);
+
+        Assert.Equal(ProblemCodes.ProjectUnfinished, Assert.Single((await fixture.Projects.StartAsync(project.Id)).Problems).Code);
+        Assert.Empty(services.Operations);
+
+        // Changing something else about it does not finish it.
+        await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest { ProjectId = project.Id, Values = new Dictionary<string, string> { ["one"] = "1" } });
+        Assert.True((await fixture.Projects.GetConfigurationAsync(project.Id)).Value!.IsUnfinished);
+
+        var removed = await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project.Id });
+        Assert.True(removed.Result.IsSuccess);
+        Assert.Empty(await fixture.Projects.ListAsync());
     }
 
     [Fact]

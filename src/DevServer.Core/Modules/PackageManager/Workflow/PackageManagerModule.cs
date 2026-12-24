@@ -69,7 +69,7 @@ public sealed class PackageManagerModule : IPackageOperations
         // CR-3. Two outward capabilities and no module edge: `02` draws none from here to the
         // Service Manager, and registering is an act of an installation and a removal rather
         // than of the module that starts and stops things.
-        var services = new ServiceRegistrar(declaredServices, serviceRegistry, log);
+        var services = new ServiceRegistrar(declaredServices, serviceRegistry, _activity, log);
 
         _removal = new RemovalWorkflow(_pipeline, remover, versions, userPath, services, log);
         // Repair takes the retrieval and resolution contracts installation takes, because

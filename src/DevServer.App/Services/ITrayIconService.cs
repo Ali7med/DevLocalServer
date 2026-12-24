@@ -13,14 +13,19 @@ public interface ITrayIconService
 {
     /// <summary>
     /// Creates the tray icon and starts the health watcher. Called once, after the shell
-    /// window exists — the tray icon needs its window handle.
+    /// window exists, which gets the same icon.
     /// </summary>
     void Start();
 
     /// <summary>
+    /// Shows the present state again, after the shell window was replaced and the language with it.
+    /// </summary>
+    void Refresh();
+
+    /// <summary>
     /// Removes the tray icon. Must run before the process exits: <c>Shell_NotifyIcon</c>
     /// leaves a ghost entry in the notification area overflow until the next explorer.exe
-    /// restart if <c>NIM_DELETE</c> is never sent.
+    /// restart if <c>NIM_DELETE</c> is never sent. On the thread that started it, whose window it takes away.
     /// </summary>
     void Stop();
 }

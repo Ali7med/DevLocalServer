@@ -62,6 +62,8 @@ public sealed class OtherToolReaderTests : IDisposable
         Assert.Equal(["blog", "shop-db"], databases.Names);
         Assert.Equal(Path.Combine(root, "mysql", "data"), databases.Data);
         Assert.Equal("mariadb", databases.Into[0].Value);
+        Assert.Contains("collation=", databases.Describe);
+        Assert.Equal(2, databases.Events.Count);
     }
 
     [Fact]
@@ -109,10 +111,89 @@ public sealed class OtherToolReaderTests : IDisposable
         Assert.Equal("data", File.ReadAllText(Path.Combine(databases.Data, "ibdata1")));
     }
 
+    [Fact]
+    public async Task Data_of_the_server_itself_that_cannot_be_read_is_refused_with_its_name()
+    {
+        var root = Tool("xampp", "xampp-control.exe", "htdocs/", "mysql/bin/mysqld.exe", "mysql/bin/mysqldump.exe", "mysql/bin/mysql.exe",
+            "mysql/data/blog/", "mysql/data/mysql/", "mysql/data/ibdata1=data");
+        var databases = (await _reader.LookAsync(root, Shipped()))!.Databases[0];
+
+        using (new DeniedDirectory(Path.Combine(databases.Data, "mysql")))
+        {
+            var refused = Assert.Single((await _reader.OpenAsync(databases)).Problems);
+
+            Assert.Equal(ProblemCodes.ImportNotReadable, refused.Code);
+            Assert.Contains(Path.Combine(databases.Data, "mysql"), refused.Detail);
+        }
+    }
+
+    [Fact]
+    public async Task A_database_with_a_part_that_cannot_be_read_is_refused_and_the_others_are_saved_with_what_they_were_made_with()
+    {
+        var root = Tool("xampp", "xampp-control.exe", "htdocs/", "mysql/bin/mysqldump.exe", "mysql/bin/mysql.exe", "mysql/bin/mysqld.exe",
+            "mysql/data/blog/posts.ibd=data", "mysql/data/shop/goods.ibd=data", "mysql/data/ibdata1=data");
+        var server = Path.Combine(root, "server.cmd");
+        File.WriteAllText(server, "@echo off\r\necho ready for connections\r\nping -n 60 127.0.0.1 >nul\r\n");
+        var commands = new Commands();
+        var reader = new OtherToolReader(new TestAppPaths(_directory), commands, NullLogger<OtherToolReader>.Instance);
+        var databases = (await reader.LookAsync(root, Shipped()))!.Databases[0] with { Server = server };
+
+        using (new DeniedDirectory(Path.Combine(databases.Data, "blog")))
+        {
+            await using var opened = (await reader.OpenAsync(databases)).Value!;
+
+            var refused = Assert.Single((await opened.SaveAsync("blog", "file")).Problems);
+            Assert.Equal((ProblemCodes.ImportNotReadable, "blog"), (refused.Code, refused.Component));
+            Assert.Empty(commands.Saved);
+
+            Assert.True((await opened.SaveAsync("shop", "file")).IsSuccess);
+            Assert.Equal(["shop charset=latin1; collation=latin1_bin"], commands.Saved);
+
+            // The first question is one this server cannot answer.
+            Assert.Equal(["nightly", "weekly"], await opened.EventsAsync("shop"));
+            commands.KnowsEvents = false;
+            Assert.Null(await opened.EventsAsync("shop"));
+        }
+    }
+
+    /// <summary>Answers as the old server's own programs would.</summary>
+    private sealed class Commands : IDatabaseCommands
+    {
+        public List<string> Saved { get; } = [];
+
+        public bool KnowsEvents { get; set; } = true;
+
+        public Task<OperationResult<string>> RunAsync(DatabaseCommandRequest request, CancellationToken cancellationToken = default)
+        {
+            var question = request.Command.Arguments[^1];
+            var answer = question.Contains("SCHEMATA", StringComparison.Ordinal) ? "charset=latin1\r\ncollation=latin1_bin\r\n"
+                : question.Contains("mysql.event", StringComparison.Ordinal) ? null
+                : !question.Contains("EVENTS", StringComparison.Ordinal) ? "1"
+                : KnowsEvents ? "nightly\r\nweekly\r\n" : null;
+
+            return Task.FromResult(answer is null
+                ? OperationResult<string>.Failure(Problem.Error(ProblemCodes.DatabaseCommandFailed))
+                : OperationResult<string>.Success(answer));
+        }
+
+        public Task<OperationResult> SaveAsync(
+            DatabaseCommandRequest request, string file, string? note = null, CancellationToken cancellationToken = default)
+        {
+            Saved.Add($"{request.Command.Arguments[^1]} {note}");
+            return Task.FromResult(OperationResult.Success());
+        }
+
+        public Task<string?> NoteAsync(string file, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<OperationResult> LoadAsync(DatabaseCommandRequest request, string file, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+
     [Theory]
     [InlineData("not json")]
     [InlineData("""{ "tools": [ { "name": "X", "sites": "www" } ] }""")]
     [InlineData("""{ "tools": [ { "name": "X", "marks": ["a"], "sites": "../www" } ] }""")]
     [InlineData("""{ "tools": [ { "name": "X", "marks": ["a"], "sites": "www", "databases": [ { "programs": "bin", "settings": "my.ini" } ] } ] }""")]
+    [InlineData("""{ "tools": [ { "name": "X", "marks": ["a"], "sites": "www", "databases": [ { "programs": "bin", "settings": "my.ini", "server": ["s"], "dump": ["d"], "client": ["c"], "into": ["x"], "describe": "SELECT 1" } ] } ] }""")]
     public void A_wrong_list_is_refused(string content) => Assert.Null(DeclaredOtherTools.Parse(content));
 }

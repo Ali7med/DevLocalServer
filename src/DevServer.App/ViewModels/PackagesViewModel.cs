@@ -646,6 +646,12 @@ public sealed partial class PackagesViewModel : ObservableObject
     private IReadOnlyList<PackageListItem> _catalog = [];
 
     /// <summary>
+    /// Everything that is installed, whatever is typed in the search. <see cref="Packages"/> is only
+    /// what the list shows, and is never the answer to what this computer has.
+    /// </summary>
+    private IEnumerable<PackageListItem> InstalledRows => _catalog.Where(row => row.HasInstalledVersions);
+
+    /// <summary>
     /// Conditions reported while the list was read, already localized.
     /// </summary>
     /// <remarks>
@@ -1285,7 +1291,8 @@ public sealed partial class PackagesViewModel : ObservableObject
             return Task.CompletedTask;
         }
 
-        var values = RequiredValues.ToArray();
+        var values = SuppliedValues(RequiredValues);
+        var before = _loadedPackageConfiguration?.Values;
         var modules = ModulesToFetch();
 
         return RunAsync(
@@ -1307,7 +1314,7 @@ public sealed partial class PackagesViewModel : ObservableObject
                     // wrote, so it substitutes the same values. The data directory is the
                     // record's, which is why none is passed here: the repair acts on the
                     // installation that exists, not on one derived again today (§10.4).
-                    SuppliedValues = SuppliedValues(values),
+                    SuppliedValues = values,
                     ModulesToFetch = modules,
                 });
 
@@ -1317,9 +1324,23 @@ public sealed partial class PackagesViewModel : ObservableObject
                         "Packages_Outcome_Repair_Refused", planned.Problems);
                 }
 
+                var wasRunning = (await _services
+                    .StatusAsync(SubjectOf(record, before), token)
+                    .ConfigureAwait(true)).IsRunning;
+
                 var report = await _packages.RepairAsync(request, token).ConfigureAwait(true);
 
-                return report.Result.IsCancelled ? null : PackageOperationOutcome.Repaired(report);
+                if (report.Result.IsCancelled)
+                {
+                    return null;
+                }
+
+                // Stopped for the repair, as for saving settings. One that failed has started it itself.
+                var restarted = report.Result.IsSuccess && wasRunning
+                    ? await StartAsync(SubjectOf(record, values), CancellationToken.None).ConfigureAwait(true)
+                    : null;
+
+                return PackageOperationOutcome.Repaired(report, restarted);
             },
             cancellationToken);
     }
@@ -1456,9 +1477,9 @@ public sealed partial class PackagesViewModel : ObservableObject
             if (result is not null && !result.IsRefused && refreshAfter)
             {
                 // What is installed has changed, so what the screen says about it is now the
-                // previous answer. Re-read with the same token: a user who cancels during the
-                // refresh keeps the operation's outcome, which is the part they waited for.
-                await ReadAsync(cancellationToken).ConfigureAwait(true);
+                // previous answer. Re-read whatever was pressed: a removal that was too far along to
+                // stop is a removal, and the list may not go on showing what is gone.
+                await ReadAsync(CancellationToken.None).ConfigureAwait(true);
             }
         }
         catch (OperationCanceledException)
@@ -2015,12 +2036,10 @@ public sealed partial class PackagesViewModel : ObservableObject
             // fills. An installed dependency that declares a service (a web server's PHP)
             // yields 127.0.0.1:{its port}; anything absent yields nothing, so the field stays
             // empty and the CR-29b refusal applies until the developer supplies it. The
-            // installed set is the rows already read — an installed Package is always shown
-            // (CatalogVisibility), so a present dependency is always here to find — and this
-            // stays a projection over declarations plus that set, performing no IO of its own.
-            var offered = _runtimeAddresses.Offered(
-                id,
-                [.. Packages.Where(row => row.HasInstalledVersions).Select(row => row.PackageId)]);
+            // installed set is the rows already read, all of them and not only the listed ones: a
+            // search for the web server hides the PHP it needs (CR-75). This stays a projection
+            // over declarations plus that set, performing no IO of its own.
+            var offered = _runtimeAddresses.Offered(id, [.. InstalledRows.Select(row => row.PackageId)]);
 
             foreach (var operation in Enum.GetValues<PackageOperation>())
             {
@@ -2184,7 +2203,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     {
         var ports = new Dictionary<int, string>();
 
-        foreach (var row in Packages.Where(row => row.HasInstalledVersions).ToArray())
+        foreach (var row in InstalledRows.ToArray())
         {
             foreach (var record in await _versions.InstalledAsync(row.PackageId, cancellationToken).ConfigureAwait(true))
             {

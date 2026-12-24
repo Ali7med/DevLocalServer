@@ -66,15 +66,6 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
     /// </remarks>
     private const string Component = "EnvironmentStore";
 
-    /// <summary>ISO-8601, always UTC, always seven fractional digits.</summary>
-    /// <remarks>
-    /// The same fixed width the Operation History and the installation record use, so
-    /// everything in this database sorts in one chronology and a report that interleaves
-    /// them stays in it. A format that dropped trailing zeros would sort "…:00.1Z" after
-    /// "…:00.05Z".
-    /// </remarks>
-    private const string TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'";
-
     /// <summary>
     /// One row per supplied Package, joined onto its Environment.
     /// </summary>
@@ -245,7 +236,7 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
     /// </remarks>
     private List<DevelopmentEnvironment> Query(EnvironmentId? environmentId)
     {
-        using var connection = Open();
+        using var connection = OperationalConnection.Open(_paths);
         using var command = connection.CreateCommand();
 
         if (environmentId is { } id)
@@ -316,7 +307,7 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
         return new Header(
             environmentId.Value,
             reader.GetString(1),
-            FromStorage(reader.GetString(2)));
+            StoredTime.Parse(reader.GetString(2)));
     }
 
     private static SuppliedPackage ReadSuppliedPackage(SqliteDataReader reader)
@@ -369,7 +360,7 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var transaction = connection.BeginTransaction();
 
             if (Exists(connection, transaction, environment.Id) == isNew)
@@ -479,7 +470,7 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
 
         command.Parameters.AddWithValue("$EnvironmentId", environment.Id.Value);
         command.Parameters.AddWithValue("$Name", environment.Name);
-        command.Parameters.AddWithValue("$CreatedAt", ToStorage(environment.CreatedAt));
+        command.Parameters.AddWithValue("$CreatedAt", StoredTime.Format(environment.CreatedAt));
 
         command.ExecuteNonQuery();
     }
@@ -580,11 +571,11 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var command = connection.CreateCommand();
 
             // The supplied-Package rows go with it through ON DELETE CASCADE, which is why
-            // Open() turns foreign keys on: without the pragma the parent row would go and
+            // OperationalConnection.Open turns foreign keys on: without the pragma the parent row would go and
             // its supplied Packages would stay, and the next Environment minted with a
             // colliding identity would inherit Packages nobody gave it.
             command.CommandText =
@@ -613,58 +604,11 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
         }
     }
 
-    private SqliteConnection Open()
-    {
-        // ReadWrite, not ReadWriteCreate: the schema is the migrator's to create. Opening
-        // with Create would silently produce an empty database beside a store that failed
-        // to open, and every subsequent write would report a missing table instead of the
-        // real fault.
-        var connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = _paths.OperationalStoreFile,
-            Mode = SqliteOpenMode.ReadWrite,
-            Cache = SqliteCacheMode.Default,
-        }.ToString();
-
-        var connection = new SqliteConnection(connectionString);
-        connection.Open();
-
-        // Foreign keys are OFF by default in SQLite and the setting is per connection, so
-        // it has to be reapplied here rather than inherited from the bootstrap.
-        using (var command = connection.CreateCommand())
-        {
-            command.CommandText = "PRAGMA foreign_keys = ON;";
-            command.ExecuteNonQuery();
-        }
-
-        return connection;
-    }
-
     private static Problem Unavailable(string code) =>
         Problem.Error(
             code,
             component: Component,
             detail: $"The operational store is not initialized ({ProblemCodes.EnvironmentUnavailable}).");
-
-    /// <summary>Converts to the stored form: UTC, always.</summary>
-    /// <remarks>
-    /// The offset is discarded deliberately. Two Environments created either side of a
-    /// daylight-saving change must still order by when they happened, and an offset kept in
-    /// the text would make the sort depend on where the machine was.
-    /// </remarks>
-    private static string ToStorage(DateTimeOffset value) =>
-        value.ToUniversalTime().ToString(TimestampFormat, CultureInfo.InvariantCulture);
-
-    private static DateTimeOffset FromStorage(string value)
-    {
-        var utc = DateTime.ParseExact(
-            value,
-            TimestampFormat,
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
-
-        return new DateTimeOffset(utc, TimeSpan.Zero);
-    }
 
     /// <summary>One Environment, before its supplied Packages have been gathered.</summary>
     /// <remarks>

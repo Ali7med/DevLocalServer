@@ -119,6 +119,8 @@ internal sealed partial class OtherToolReader : IOtherToolReader
                     .Where(name => !name.StartsWith('#') && !declared.Own.Contains(name, StringComparer.OrdinalIgnoreCase))
                     .Order(StringComparer.OrdinalIgnoreCase)],
                 Into = declared.Into,
+                Describe = declared.Describe,
+                Events = declared.Events,
             };
         }
     }
@@ -171,7 +173,8 @@ internal sealed partial class OtherToolReader : IOtherToolReader
             }
 
             var copy = Path.Combine(folder, "data");
-            var enough = await Task.Run(() => Copy(databases.Data, copy, cancellationToken), cancellationToken).ConfigureAwait(false);
+            var incomplete = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var enough = await Task.Run(() => Copy(databases, copy, incomplete, cancellationToken), cancellationToken).ConfigureAwait(false);
 
             if (!enough)
             {
@@ -179,7 +182,7 @@ internal sealed partial class OtherToolReader : IOtherToolReader
                 return OperationResult<IOtherToolServer>.Failure(Problem.Error(ProblemCodes.ImportNoSpace, detail: folder));
             }
 
-            var server = new Server(databases, folder, copy, _commands, _log);
+            var server = new Server(databases, folder, copy, incomplete, _commands, _log);
             var ready = await server.StartAsync(cancellationToken).ConfigureAwait(false);
 
             if (ready.IsSuccess)
@@ -228,13 +231,36 @@ internal sealed partial class OtherToolReader : IOtherToolReader
         return false;
     }
 
+    /// <param name="incomplete">
+    /// Told of each database with a part that is not in the copy, and which part. The others can still
+    /// be brought over; read from the copy, this one would look empty.
+    /// </param>
     /// <returns>False when the drive has no room for it.</returns>
-    private static bool Copy(string source, string target, CancellationToken cancellationToken)
+    private static bool Copy(FoundDatabases databases, string target, Dictionary<string, string> incomplete, CancellationToken cancellationToken)
     {
-        var files = new DirectoryInfo(source)
-            .EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
+        var source = databases.Data;
+        var files = FolderWalk.Read(new DirectoryInfo(source), Missing, Missing)
+            .OfType<FileInfo>()
             .Where(file => !IsLeftOut().IsMatch(file.Name))
             .ToList();
+
+        void Missing(FileSystemInfo entry)
+        {
+            if (entry is FileInfo && IsLeftOut().IsMatch(entry.Name))
+            {
+                return;
+            }
+
+            var name = NameOf(Path.GetRelativePath(source, entry.FullName).Split(Path.DirectorySeparatorChar)[0]);
+
+            // What belongs to the server itself is needed for all of them.
+            if (!databases.Names.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                throw new UnauthorizedAccessException($"{entry.FullName} cannot be read, or is a link.");
+            }
+
+            incomplete.TryAdd(name, entry.FullName);
+        }
 
         if (new DriveInfo(Path.GetPathRoot(target)!).AvailableFreeSpace < files.Sum(file => file.Length) + Spare)
         {
@@ -295,7 +321,13 @@ internal sealed partial class OtherToolReader : IOtherToolReader
     /// It asks for no password, because the user's may be lost and the files are the user's anyway.
     /// So it listens on no network, only on a pipe whose name nobody else knows.
     /// </remarks>
-    private sealed class Server(FoundDatabases databases, string folder, string data, IDatabaseCommands commands, ILogger log) : IOtherToolServer
+    private sealed class Server(
+        FoundDatabases databases,
+        string folder,
+        string data,
+        IReadOnlyDictionary<string, string> incomplete,
+        IDatabaseCommands commands,
+        ILogger log) : IOtherToolServer
     {
         private static readonly TimeSpan StartLimit = TimeSpan.FromMinutes(3);
 
@@ -386,13 +418,49 @@ internal sealed partial class OtherToolReader : IOtherToolReader
         }
 
         /// <inheritdoc />
-        public Task<OperationResult> SaveAsync(string database, string file, CancellationToken cancellationToken = default) =>
-            DatabaseName.IsUsable(database)
-                ? commands.SaveAsync(
-                    Request(databases.Dump, "--single-transaction", "--routines", "--triggers", "--hex-blob",
-                        "--default-character-set=utf8mb4", "--loose-set-gtid-purged=OFF", database),
-                    file, cancellationToken)
-                : Task.FromResult(OperationResult.Failure(Problem.Error(ProblemCodes.DatabaseNameUnusable, database)));
+        public async Task<OperationResult> SaveAsync(string database, string file, CancellationToken cancellationToken = default)
+        {
+            if (!DatabaseName.IsUsable(database))
+            {
+                return OperationResult.Failure(Problem.Error(ProblemCodes.DatabaseNameUnusable, database));
+            }
+
+            if (incomplete.TryGetValue(database, out var missing))
+            {
+                log.LogError("The database {Database} is not brought over, because {Path} cannot be read or is a link", database, missing);
+                return OperationResult.Failure(Problem.Error(ProblemCodes.ImportNotReadable, database, missing));
+            }
+
+            var made = databases.Describe is { } question
+                ? (await AskAsync(question, database, cancellationToken).ConfigureAwait(false)).Value
+                : null;
+
+            return await commands.SaveAsync(
+                Request(databases.Dump, "--single-transaction", "--routines", "--triggers", "--hex-blob",
+                    "--default-character-set=utf8mb4", "--loose-set-gtid-purged=OFF", database),
+                file, DatabaseOptions.Write(DatabaseOptions.Read(made)), cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<string>?> EventsAsync(string database, CancellationToken cancellationToken = default)
+        {
+            foreach (var question in DatabaseName.IsUsable(database) ? databases.Events : [])
+            {
+                // Which of them a server can answer without its accounts depends on its version.
+                if ((await AskAsync(question, database, cancellationToken).ConfigureAwait(false)).Value is { } said)
+                {
+                    return said.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                }
+            }
+
+            return null;
+        }
+
+        private Task<OperationResult<string>> AskAsync(string question, string database, CancellationToken cancellationToken) =>
+            commands.RunAsync(
+                Request(databases.Client, "--batch", "--skip-column-names", "--default-character-set=utf8mb4",
+                    $"--execute={question.Replace(DeclaredDatabaseServer.DatabasePlaceholder, database, StringComparison.Ordinal)}"),
+                cancellationToken);
 
         private DatabaseCommandRequest Request(string program, params string[] arguments) => new(
             new DatabaseCommand(program, ["--no-defaults", "--protocol=pipe", $"--socket={_pipe}", "--user=root", .. arguments]),

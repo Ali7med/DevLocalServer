@@ -11,6 +11,9 @@ internal sealed class FakeProjectBuilder : IProjectBuilder
 
     public Action<string>? During { get; init; }
 
+    /// <summary>Told when a folder is taken away again.</summary>
+    public Action? Discarding { get; init; }
+
     public IReadOnlyDictionary<string, string> Written { get; private set; } = new Dictionary<string, string>();
 
     public Task<OperationResult<string>> ClaimFolderAsync(string parent, string name, CancellationToken cancellationToken = default) =>
@@ -23,6 +26,7 @@ internal sealed class FakeProjectBuilder : IProjectBuilder
 
     public Task DiscardAsync(string folder)
     {
+        Discarding?.Invoke();
         Operations.Add($"discard {folder}");
         return Task.CompletedTask;
     }
@@ -37,8 +41,14 @@ internal sealed class FakeProjectBuilder : IProjectBuilder
         return Task.FromResult(cancellationToken.IsCancellationRequested ? OperationResult.Cancelled() : Done(name));
     }
 
-    public Task<OperationResult> CopyAsync(
-        string source, string folder, IProgress<string>? activity = null, CancellationToken cancellationToken = default) => Task.FromResult(Done("copy"));
+    /// <summary>What a copy turns out not to hold.</summary>
+    public LeftOutOfCopy LeftOut { get; set; } = new([], []);
+
+    public Task<OperationResult<LeftOutOfCopy>> CopyAsync(
+        string source, string folder, IProgress<string>? activity = null, CancellationToken cancellationToken = default) => Task.FromResult(
+        Done("copy") is { IsSuccess: false } failed
+            ? OperationResult<LeftOutOfCopy>.Failure([.. failed.Problems])
+            : OperationResult<LeftOutOfCopy>.Success(LeftOut));
 
     public Task<IReadOnlyDictionary<string, string>> ReadSettingsAsync(
         string folder, ProjectSettingsFile file, IReadOnlyList<string> names, CancellationToken cancellationToken = default) =>

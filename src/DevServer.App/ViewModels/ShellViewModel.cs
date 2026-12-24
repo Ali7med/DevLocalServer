@@ -27,8 +27,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private NavigationItem? selectedItem;
 
-    public ShellViewModel(INavigationService navigation, UpdateViewModel update, LiveWork live)
+    public ShellViewModel(INavigationService navigation, UpdateViewModel update, LiveWork live, Leaving? leaving = null)
     {
+        Leaving = leaving;
         _live = live;
         Update = update;
         _navigation = navigation;
@@ -82,6 +83,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>The offer of a newer DevServer, hidden while there is none.</summary>
     public UpdateViewModel Update { get; }
+
+    /// <summary>Whether DevServer closes as soon as its work is done, and what it says about that.</summary>
+    public Leaving? Leaving { get; }
 
     public string Title { get; }
 

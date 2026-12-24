@@ -218,6 +218,8 @@ public sealed class RepairHardeningTests
             _sid = sid;
         }
 
+        public bool LocksInstallRoot => true;
+
         public List<string> Registrations { get; } = [];
 
         public List<string> Deregistrations { get; } = [];

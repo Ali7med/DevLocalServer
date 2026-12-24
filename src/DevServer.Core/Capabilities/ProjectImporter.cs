@@ -20,6 +20,8 @@ public sealed class ProjectImporter : IProjectImporter
     private readonly IDatabases _databases;
     private readonly ISuppliedServiceControl _services;
     private readonly IPackageIndexSource _packages;
+    private readonly IRunningWork _work;
+    private readonly IProjectActivity _activity;
 
     public ProjectImporter(
         IOtherToolSource known,
@@ -32,8 +34,11 @@ public sealed class ProjectImporter : IProjectImporter
         IProjectSettings settings,
         IDatabases databases,
         ISuppliedServiceControl services,
-        IPackageIndexSource packages)
+        IPackageIndexSource packages,
+        IProjectActivity activity,
+        IRunningWork? work = null)
     {
+        _work = work ?? new RunningWork();
         _known = known;
         _reader = reader;
         _types = types;
@@ -45,6 +50,7 @@ public sealed class ProjectImporter : IProjectImporter
         _databases = databases;
         _services = services;
         _packages = packages;
+        _activity = activity;
     }
 
     /// <inheritdoc />
@@ -81,9 +87,16 @@ public sealed class ProjectImporter : IProjectImporter
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        using var work = _work.Begin(RunningWorkKind.Import, request.Source.Tool.Name, cancellationToken: cancellationToken);
+        cancellationToken = work.Token;
+        using var job = _activity.Begin(ProjectJobKind.Import, request.Source.Tool.Name, cancellationToken: cancellationToken);
+        cancellationToken = job.Token;
+        progress = new Telling(job, progress);
+
         var failures = new List<ImportFailure>();
         var moved = new List<ImportedDatabase>();
         var sites = new List<ImportedSite>();
+        var leftOut = new List<ImportOmission>();
         DatabaseServer? server = null;
 
         try
@@ -112,7 +125,7 @@ public sealed class ProjectImporter : IProjectImporter
                 }
 
                 server = chosen;
-                var stopped = await MoveDatabasesAsync(request, server, moved, failures, progress, cancellationToken).ConfigureAwait(false);
+                var stopped = await MoveDatabasesAsync(request, server, moved, failures, leftOut, progress, cancellationToken).ConfigureAwait(false);
 
                 // Before anything was copied, and only the user can change it.
                 if (stopped is { } problem)
@@ -124,7 +137,7 @@ public sealed class ProjectImporter : IProjectImporter
             foreach (var site in request.Sites.Where(site => site.Type is not null))
             {
                 progress?.Report(new ImportProgress(ImportStage.Site, site.Name));
-                var result = await MoveSiteAsync(site, request.Parent, moved, server, progress, cancellationToken).ConfigureAwait(false);
+                var result = await MoveSiteAsync(site, request.Parent, moved, server, leftOut, progress, cancellationToken).ConfigureAwait(false);
 
                 if (result.Value is { } done)
                 {
@@ -152,6 +165,7 @@ public sealed class ProjectImporter : IProjectImporter
                 Sites = sites,
                 Databases = moved,
                 Failures = failures,
+                LeftOut = leftOut,
                 Server = server is null ? null : $"{server.Name} {server.Version}",
             });
     }
@@ -162,6 +176,7 @@ public sealed class ProjectImporter : IProjectImporter
         DatabaseServer server,
         List<ImportedDatabase> moved,
         List<ImportFailure> failures,
+        List<ImportOmission> leftOut,
         IProgress<ImportProgress>? progress,
         CancellationToken cancellationToken)
     {
@@ -202,7 +217,7 @@ public sealed class ProjectImporter : IProjectImporter
                 foreach (var name in wanted)
                 {
                     progress?.Report(new ImportProgress(ImportStage.Database, name));
-                    var result = await MoveDatabaseAsync(source, server, name, cancellationToken).ConfigureAwait(false);
+                    var result = await MoveDatabaseAsync(source, server, name, leftOut, cancellationToken).ConfigureAwait(false);
 
                     if (result.Value is { } now)
                     {
@@ -227,6 +242,7 @@ public sealed class ProjectImporter : IProjectImporter
         IOtherToolServer source,
         DatabaseServer server,
         string name,
+        List<ImportOmission> leftOut,
         CancellationToken cancellationToken)
     {
         var file = Path.Combine(source.Folder, $"{Guid.NewGuid():N}.sql.gz");
@@ -237,7 +253,7 @@ public sealed class ProjectImporter : IProjectImporter
             return Ended(saved);
         }
 
-        var created = await _databases.CreateAsync(server, name, cancellationToken).ConfigureAwait(false);
+        var created = await _databases.CreateLikeAsync(server, name, file, cancellationToken).ConfigureAwait(false);
 
         if (created.Value is not { } now)
         {
@@ -248,6 +264,19 @@ public sealed class ProjectImporter : IProjectImporter
 
         if (loaded.IsSuccess)
         {
+            if (created.Problems.Any(problem => problem.Code == ProblemCodes.DatabaseOptionsNotKept))
+            {
+                leftOut.Add(new ImportOmission(name, ImportOmissionKind.Options, []));
+            }
+
+            // They do not come along, so at least they are named.
+            var events = await source.EventsAsync(name, CancellationToken.None).ConfigureAwait(false);
+
+            if (events is not { Count: 0 })
+            {
+                leftOut.Add(new ImportOmission(name, events is null ? ImportOmissionKind.EventsUnknown : ImportOmissionKind.Events, events ?? []));
+            }
+
             return created;
         }
 
@@ -265,6 +294,7 @@ public sealed class ProjectImporter : IProjectImporter
         string parent,
         List<ImportedDatabase> moved,
         DatabaseServer? server,
+        List<ImportOmission> leftOut,
         IProgress<ImportProgress>? progress,
         CancellationToken cancellationToken)
     {
@@ -295,6 +325,9 @@ public sealed class ProjectImporter : IProjectImporter
             return OperationResult<ImportedSite>.Failure([.. registered.Problems]);
         }
 
+        Note(ImportOmissionKind.Folders, copied.Value?.Folders);
+        Note(ImportOmissionKind.Links, copied.Value?.Links);
+
         // It is there now. What follows makes it easier to start, and can be done later on its row.
         // It runs on the server its data went to, which need not be the one a new Project would get.
         var database = moved.FirstOrDefault(entry => string.Equals(entry.Original, site.Database, StringComparison.OrdinalIgnoreCase));
@@ -317,6 +350,14 @@ public sealed class ProjectImporter : IProjectImporter
             .ConfigureAwait(false);
 
         return OperationResult<ImportedSite>.Success(new ImportedSite(project, own is not null && written.IsSuccess));
+
+        void Note(ImportOmissionKind kind, IReadOnlyList<string>? items)
+        {
+            if (items is { Count: > 0 })
+            {
+                leftOut.Add(new ImportOmission(site.Name, kind, items));
+            }
+        }
     }
 
     private async Task<ImportSource> DescribeAsync(FoundTool tool, CancellationToken cancellationToken)
@@ -361,6 +402,16 @@ public sealed class ProjectImporter : IProjectImporter
         var listed = await _packages.ReadAsync(cancellationToken).ConfigureAwait(false);
 
         return [.. packages.Select(package => listed.Value?.FirstOrDefault(entry => entry.PackageId == package)?.Name ?? package.Value)];
+    }
+
+    /// <summary>Says how far it is, to whoever asked for it and to whoever looks (CR-88).</summary>
+    private sealed class Telling(IProjectJobHandle job, IProgress<ImportProgress>? asked) : IProgress<ImportProgress>
+    {
+        public void Report(ImportProgress value)
+        {
+            job.Reaches(value.Stage is ImportStage.Site ? ProjectJobStep.Files : ProjectJobStep.Database, value.Name);
+            asked?.Report(value);
+        }
     }
 
     private sealed class Activity(string name, IProgress<ImportProgress> progress) : IProgress<string>

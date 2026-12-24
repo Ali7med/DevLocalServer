@@ -42,9 +42,8 @@ namespace DevServer.Core.Modules.ProjectManager;
 /// and it holds here by capability rather than by care. The only contract this module holds
 /// over that directory on the registration, identification, configuration and reporting
 /// paths is <see cref="IProjectInspector"/>, which cannot write; the only contract that can
-/// delete anything, <see cref="IProjectFileRemover"/>, is reachable from
-/// <see cref="RemoveAsync"/> alone, only when the caller explicitly asks, and only after the
-/// user approves.
+/// take anything away, <see cref="IProjectFileRemover"/>, is reachable from
+/// <see cref="RemoveAsync"/> alone, and only after the user chose it there.
 /// </para>
 /// <para>
 /// <b>Three edges out, and all three of the ones §6.11 permits.</b> The Package Manager, for
@@ -204,24 +203,20 @@ public interface IProjectOperations
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Removes a Project from the application — and its files only if explicitly requested
-    /// and approved.
+    /// Removes a Project from the application, and its files only when the user chooses that.
     /// </summary>
     /// <remarks>
     /// <para>
     /// `04`: "Removing a Project from the application shall not delete the project files
-    /// unless explicitly requested by the user." The default of
-    /// <see cref="RemoveProjectRequest.DeleteProjectFiles"/> is <see langword="false"/>, so
-    /// the safe answer is what a caller gets by not thinking about it — and the destructive
-    /// one requires a caller to have said so in a named field.
+    /// unless explicitly requested by the user." With <see cref="RemoveProjectRequest.AsksUser"/>
+    /// the user is asked before anything changes, and one of the answers takes the files along,
+    /// to the Recycle Bin. Any other answer than yes is reported as cancelled, and everything is
+    /// as it was. Without it nobody is asked and the files stay: that is how this application
+    /// takes back a Project it has just made.
     /// </para>
     /// <para>
-    /// Explicit is not the same as approved. Slice 3.10 requires approval before any
-    /// deletion, so a request that asks for the files to go still passes through
-    /// <see cref="IApprovalService"/> with the directory named in the effect, and a declined
-    /// approval removes the registration and leaves every file alone. The two together are
-    /// what `04`'s sentence means once it is code: the user asks, and then the user
-    /// confirms what they are about to lose.
+    /// A Project that was started is stopped first, as <see cref="StopAsync"/> does it. The
+    /// registration goes after the files, so that a removal Windows refused can be tried again.
     /// </para>
     /// </remarks>
     Task<ProjectRemovalReport> RemoveAsync(
@@ -599,15 +594,16 @@ public sealed record RemoveProjectRequest
     public required ProjectId ProjectId { get; init; }
 
     /// <summary>
-    /// Whether the user has explicitly asked for the project's own files to be deleted.
+    /// Whether the user is asked first, and chooses what becomes of the files. Without it nobody is
+    /// asked and the files stay.
     /// </summary>
-    /// <remarks>
-    /// Defaults to <see langword="false"/>, which is `04`'s default in code: a caller who
-    /// does not think about this gets the non-destructive behaviour, and the destructive one
-    /// cannot be reached without naming it. It is still subject to approval — asking is not
-    /// the same as confirming.
-    /// </remarks>
-    public bool DeleteProjectFiles { get; init; }
+    public bool AsksUser { get; init; }
+
+    /// <summary>
+    /// What has to end before the Project does and is not this module's, such as its public address.
+    /// It runs once the user has agreed and before anything else changes.
+    /// </summary>
+    public Func<CancellationToken, Task>? EndFirst { get; init; }
 }
 
 /// <summary>What a removal removed, and what it left alone.</summary>
@@ -617,9 +613,9 @@ public sealed record ProjectRemovalReport
 
     /// <summary>The outcome of the operation as a whole.</summary>
     /// <remarks>
-    /// Partial when the registration went and the files did not, per Rule 13: what completed
-    /// and what did not are both named, because a user whose Project has disappeared from
-    /// the list but whose folder is still on disk needs to know which half happened.
+    /// A failure when the Project is still registered, and it can be removed again. Partial when
+    /// it is gone and something else did not end as it should, per Rule 13: a service that would
+    /// not stop, or this application's own settings file.
     /// </remarks>
     public required OperationResult Result { get; init; }
 
@@ -627,7 +623,7 @@ public sealed record ProjectRemovalReport
     public required string Location { get; init; }
 
     /// <summary>
-    /// True only when the files were requested, approved and actually deleted.
+    /// True only when the user chose to have the files removed and they are in the Recycle Bin.
     /// </summary>
     /// <remarks>
     /// The property that has to be right. False is the answer in every ordinary removal, and

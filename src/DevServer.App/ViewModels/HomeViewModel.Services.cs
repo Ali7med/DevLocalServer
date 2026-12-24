@@ -106,7 +106,14 @@ public sealed partial class HomeViewModel
     /// </summary>
     internal async Task LookAgainAsync()
     {
-        if (!IsIdle || !HasLoaded || ProjectList.IsBusy || Services.Count == 0)
+        if (!IsIdle || !HasLoaded || ProjectList.IsBusy)
+        {
+            return;
+        }
+
+        await ProjectList.LookAgainAsync().ConfigureAwait(true);
+
+        if (!IsIdle || ProjectList.IsBusy || Services.Count == 0)
         {
             return;
         }

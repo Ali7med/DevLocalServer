@@ -1,0 +1,15 @@
+# Every other name is refused. A public address that is no site's, or a page elsewhere that leads its own
+# name here, must not reach the folder and the database pages of localhost. Said in this file because it
+# is written at every start, and so also protects servers installed before this was here. It has to stay
+# last: the first site whose name fits is the one that answers.
+<VirtualHost 127.0.0.1:{port}>
+    ServerName unknown.invalid
+    ServerAlias *
+
+    RewriteEngine On
+
+    # Settings written earlier know localhost only by its name.
+    RewriteCond %{HTTP:Host} ^127[.]0[.]0[.]1(:[0-9]+)?$
+    RewriteRule ^(.*)$ http://localhost:{port}$1 [R=307,L]
+    RewriteRule ^ - [F]
+</VirtualHost>

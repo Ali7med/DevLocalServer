@@ -35,6 +35,9 @@ internal sealed class FakeApprovalService : IApprovalService
 
     public static FakeApprovalService Approving() => new(ApprovalDecision.Approved);
 
+    /// <summary>Chooses what the question offers beside plain approval as well.</summary>
+    public static FakeApprovalService ApprovingEverything() => new(ApprovalDecision.ApprovedWithOptional);
+
     public static FakeApprovalService Refusing() => new(ApprovalDecision.Declined);
 
     public Task<ApprovalDecision> RequestAsync(

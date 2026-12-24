@@ -29,6 +29,10 @@ namespace DevServer.App.Services;
 /// health flip is common (a service restarting, a dependency coming up) and rebuilding a
 /// GDI icon on every tick would be needless work for two images that never change shape.
 /// </para>
+/// <para>
+/// <b>The icon belongs to a window of its own that is never shown.</b> Windows sends the clicks to the window an icon
+/// was added with, and takes the icon away with it. The window the user sees is replaced when the language changes.
+/// </para>
 /// </remarks>
 internal sealed class TrayIconService : ITrayIconService
 {
@@ -51,7 +55,6 @@ internal sealed class TrayIconService : ITrayIconService
     private bool _added;
     private int _taskbarCreated;
     private HwndSource? _source;
-    private ContextMenu? _menu;
 
     /// <summary>What it shows now, to be shown again when Explorer comes back without it.</summary>
     private IntPtr _shownIcon;
@@ -64,6 +67,12 @@ internal sealed class TrayIconService : ITrayIconService
         _log = log;
     }
 
+    /// <summary>The window the user sees at this moment. Asked at each click, because it is replaced now and then.</summary>
+    internal Func<Window?> Shown { get; init; } = () => Application.Current?.MainWindow;
+
+    /// <summary>How that window is brought forward.</summary>
+    internal Action<Window> Show { get; init; } = ShowWindow;
+
     public void Start()
     {
         if (_added)
@@ -71,38 +80,52 @@ internal sealed class TrayIconService : ITrayIconService
             return;
         }
 
-        var window = Application.Current?.MainWindow;
-
-        if (window is null)
+        if (Application.Current is null)
         {
-            // No shell window: nothing to attach the tray entry's owning handle to, and
-            // nowhere to set a taskbar icon. Happens only outside a running application
+            // No resources to draw the icon from. Happens only outside a running application
             // (a test host), never on the path App.xaml.cs actually calls this from.
-            _log.LogWarning("Tray icon was not started: no main window was available");
+            _log.LogWarning("Tray icon was not started: no application was available");
             return;
         }
 
-        _hwnd = new WindowInteropHelper(window).EnsureHandle();
+        Listen();
 
         _okIcon = TrayIconNativeMethods.CreateHIcon(RasterizePremultipliedBgra("Icon.Ok"), IconPixelSize, IconPixelSize);
         _problemIcon = TrayIconNativeMethods.CreateHIcon(RasterizePremultipliedBgra("Icon.Problem"), IconPixelSize, IconPixelSize);
 
-        _taskbarCreated = TrayIconNativeMethods.RegisterWindowMessage("TaskbarCreated");
-        _source = HwndSource.FromHwnd(_hwnd);
-        _source?.AddHook(OnMessage);
         Add(_okIcon, Strings.Tray_Tooltip_Ok);
-
-        window.Icon = (ImageSource)Application.Current!.Resources["Icon.Ok"];
+        SetWindowIcon("Icon.Ok");
 
         _health.HealthChanged += OnHealthChanged;
         _health.Start();
     }
 
+    public void Refresh()
+    {
+        if (_source is not null)
+        {
+            Apply(_health.Current);
+        }
+    }
+
+    /// <summary>Makes the window that the clicks are sent to.</summary>
+    /// <remarks>
+    /// Not one of the kind that only gets messages: Explorer tells every window at the top that the taskbar was made
+    /// again, and those are left out.
+    /// </remarks>
+    internal IntPtr Listen()
+    {
+        _taskbarCreated = TrayIconNativeMethods.RegisterWindowMessage("TaskbarCreated");
+        _source = new HwndSource(new HwndSourceParameters("DevServer tray icon", 0, 0) { WindowStyle = 0 });
+        _source.AddHook(OnMessage);
+        _hwnd = _source.Handle;
+
+        return _hwnd;
+    }
+
     public void Stop()
     {
         _health.HealthChanged -= OnHealthChanged;
-        _source?.RemoveHook(OnMessage);
-        _source = null;
 
         if (_added && !Remove())
         {
@@ -110,6 +133,10 @@ internal sealed class TrayIconService : ITrayIconService
         }
 
         _added = false;
+
+        // After the icon: Windows would take it away with the window, and Explorer would show it until the next look.
+        _source?.Dispose();
+        _source = null;
 
         if (_okIcon != IntPtr.Zero)
         {
@@ -160,8 +187,8 @@ internal sealed class TrayIconService : ITrayIconService
 
             switch (Read(unchecked((int)lParam.ToInt64())))
             {
-                case TrayRequest.Open when Application.Current?.MainWindow is { } main:
-                    ShowWindow(main);
+                case TrayRequest.Open:
+                    Open();
                     break;
 
                 case TrayRequest.Menu:
@@ -180,34 +207,45 @@ internal sealed class TrayIconService : ITrayIconService
         return IntPtr.Zero;
     }
 
+    private void Open()
+    {
+        if (Shown() is { } window)
+        {
+            Show(window);
+        }
+    }
+
     private void OpenMenu()
     {
-        if (_menu is null)
-        {
-            var open = new MenuItem { Header = Strings.Tray_Open, FontWeight = FontWeights.SemiBold };
-            open.Click += (_, _) =>
-            {
-                if (Application.Current?.MainWindow is { } main)
-                {
-                    ShowWindow(main);
-                }
-            };
-
-            // As the cross of the window does it: what runs goes on.
-            var quit = new MenuItem { Header = Strings.Tray_Quit };
-            quit.Click += (_, _) => Application.Current?.MainWindow?.Close();
-
-            _menu = new ContextMenu
-            {
-                Placement = PlacementMode.MousePoint,
-                FlowDirection = System.Globalization.CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
-                Items = { open, new Separator(), quit },
-            };
-        }
-
         // Or a click anywhere else would not close it.
         TrayIconNativeMethods.SetForegroundWindow(_hwnd);
-        _menu.IsOpen = true;
+        Menu().IsOpen = true;
+    }
+
+    /// <summary>Made each time it is opened, so that it is in the language of that moment.</summary>
+    internal ContextMenu Menu()
+    {
+        var open = new MenuItem { Header = Strings.Tray_Open, FontWeight = FontWeights.SemiBold };
+        open.Click += (_, _) => Open();
+
+        // As the cross of the window does it: the servers go on, and work in progress is asked about.
+        var quit = new MenuItem { Header = Strings.Tray_Quit };
+        quit.Click += (_, _) => Shown()?.Close();
+
+        return new ContextMenu
+        {
+            Placement = PlacementMode.MousePoint,
+            FlowDirection = Strings.Display.TextInfo.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            Items = { open, new Separator(), quit },
+        };
+    }
+
+    private void SetWindowIcon(string resourceKey)
+    {
+        if (Shown() is { } window && Application.Current?.Resources[resourceKey] is ImageSource source)
+        {
+            window.Icon = source;
+        }
     }
 
     private bool Remove()
@@ -285,10 +323,7 @@ internal sealed class TrayIconService : ITrayIconService
             }
         }
 
-        if (Application.Current?.MainWindow is { } window && Application.Current.Resources[resourceKey] is ImageSource source)
-        {
-            window.Icon = source;
-        }
+        SetWindowIcon(resourceKey);
 
         _log.LogInformation(
             "Tray icon set to {State} ({Tooltip})",

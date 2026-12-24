@@ -79,7 +79,8 @@ public sealed class Databases : IDatabases
             .RunAsync(new DatabaseCommandRequest(server.Declared.List, server.Declared.Environment), cancellationToken)
             .ConfigureAwait(false);
 
-        return written.Value is { } text
+        return written.IsCancelled ? OperationResult<IReadOnlyList<string>>.Cancelled()
+            : written.Value is { } text
             ? OperationResult<IReadOnlyList<string>>.Success(
                 [.. text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                     .Where(name => !server.Declared.Own.Contains(name, StringComparer.OrdinalIgnoreCase))])
@@ -87,14 +88,34 @@ public sealed class Databases : IDatabases
     }
 
     /// <inheritdoc />
-    public async Task<OperationResult<string>> CreateAsync(
+    public Task<OperationResult<string>> CreateAsync(
         DatabaseServer server,
         string wanted,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        CreateAsync(server, wanted, name => MakeAsync(server, name, CancellationToken.None), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<OperationResult<string>> CreateLikeAsync(
+        DatabaseServer server,
+        string wanted,
+        string file,
+        CancellationToken cancellationToken = default) =>
+        CreateAsync(server, wanted, name => MakeLikeAsync(server, name, file, CancellationToken.None), cancellationToken);
+
+    private async Task<OperationResult<string>> CreateAsync(
+        DatabaseServer server,
+        string wanted,
+        Func<string, Task<OperationResult>> make,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(server);
 
         var there = await ListAsync(server, cancellationToken).ConfigureAwait(false);
+
+        if (there.IsCancelled || cancellationToken.IsCancellationRequested)
+        {
+            return OperationResult<string>.Cancelled();
+        }
 
         if (there.Value is not { } taken)
         {
@@ -111,10 +132,12 @@ public sealed class Databases : IDatabases
             name = string.Create(CultureInfo.InvariantCulture, $"{basis}_{number}");
         }
 
-        var created = await RunAsync(server, server.Declared.Create, name, cancellationToken).ConfigureAwait(false);
+        // Not stopped from here on: it is a moment's work, and the server may have made it already when its program is
+        // ended. Whoever asked could not know its name then, and it would stay.
+        var created = await make(name).ConfigureAwait(false);
 
         return created.IsSuccess
-            ? OperationResult<string>.Success(name)
+            ? OperationResult<string>.SuccessWithProblems(name, [.. created.Problems])
             : OperationResult<string>.Failure([.. created.Problems]);
     }
 
@@ -130,6 +153,50 @@ public sealed class Databases : IDatabases
     }
 
     /// <inheritdoc />
+    public async Task<OperationResult> MakeLikeAsync(
+        DatabaseServer server,
+        string database,
+        string file,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+
+        var note = await _commands.NoteAsync(file, cancellationToken).ConfigureAwait(false);
+
+        if (note is null)
+        {
+            // Saved before this was kept.
+            return await MakeAsync(server, database, cancellationToken).ConfigureAwait(false);
+        }
+
+        var options = DatabaseOptions.Read(note);
+
+        if (server.Declared.CreateAs.Select(command => Filled(command, options)).FirstOrDefault(command => command is not null) is { } suited)
+        {
+            var made = await RunAsync(server, suited, database, cancellationToken).ConfigureAwait(false);
+
+            if (made.IsSuccess || made.IsCancelled)
+            {
+                return made;
+            }
+        }
+
+        // Another version or another server may not know them. Its own are better than no database.
+        var plain = await MakeAsync(server, database, cancellationToken).ConfigureAwait(false);
+
+        return plain.IsSuccess
+            ? OperationResult.SuccessWithProblems(Problem.Warning(ProblemCodes.DatabaseOptionsNotKept, database, DatabaseOptions.Write(options)))
+            : plain;
+    }
+
+    private static DatabaseCommand? Filled(DatabaseCommand command, IReadOnlyDictionary<string, string> options)
+    {
+        var arguments = command.Arguments.Select(argument => DatabaseOptions.Fill(argument, options)).OfType<string>().ToList();
+
+        return arguments.Count == command.Arguments.Count ? command with { Arguments = arguments } : null;
+    }
+
+    /// <inheritdoc />
     public Task<OperationResult> RemoveAsync(
         DatabaseServer server,
         string database,
@@ -141,7 +208,7 @@ public sealed class Databases : IDatabases
     }
 
     /// <inheritdoc />
-    public Task<OperationResult> SaveAsync(
+    public async Task<OperationResult> SaveAsync(
         DatabaseServer server,
         string database,
         string file,
@@ -149,9 +216,19 @@ public sealed class Databases : IDatabases
     {
         ArgumentNullException.ThrowIfNull(server);
 
-        return Request(server, server.Declared.Save, database) is { } request
-            ? _commands.SaveAsync(request, file, cancellationToken)
-            : Task.FromResult(Unusable(database));
+        if (Request(server, server.Declared.Save, database) is not { } request)
+        {
+            return Unusable(database);
+        }
+
+        // Without an answer the backup is made all the same: it holds the data, as it always did.
+        var said = server.Declared.Describe is { } describe && Request(server, describe, database) is { } question
+            ? (await _commands.RunAsync(question, cancellationToken).ConfigureAwait(false)).Value
+            : null;
+
+        return await _commands
+            .SaveAsync(request, file, DatabaseOptions.Write(DatabaseOptions.Read(said)), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />

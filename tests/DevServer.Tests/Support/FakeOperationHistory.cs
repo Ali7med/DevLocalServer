@@ -41,6 +41,13 @@ internal sealed class FakeOperationHistory : IOperationHistory
     {
         ArgumentNullException.ThrowIfNull(entry);
 
+        // The real one hands the write to another thread with this token, so a cancelled one throws
+        // and records nothing.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<OperationResult>(cancellationToken);
+        }
+
         if (FailWrites)
         {
             return Task.FromResult(OperationResult.Failure(

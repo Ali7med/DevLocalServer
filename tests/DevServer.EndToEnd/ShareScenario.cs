@@ -19,6 +19,12 @@ internal sealed class ShareScenario(RunPaths paths, ProcessGroup processes, Repo
 {
     private const string Name = "e2e-quiet-river.trycloudflare.com";
 
+    /// <summary>A public address that is no site's, and what a page elsewhere may lead here.</summary>
+    private const string Unknown = "e2e-other-hill.trycloudflare.com";
+
+    /// <summary>What a visitor gets who is refused before there is a page.</summary>
+    private const string Refused = "(refused)";
+
     /// <summary>Answers as the real program does: first without a name, then with one, then ready.</summary>
     private const string Program =
         """
@@ -61,6 +67,9 @@ internal sealed class ShareScenario(RunPaths paths, ProcessGroup processes, Repo
         StandIn.Declared = new DeclaredTunnel(
             Path.Combine(php.Installation.InstallRoot, "php.exe"), ["-n", "-S", DeclaredTunnel.ControlPlaceholder, program], declared.NamePath, declared.NamePattern, declared.ReadyPath);
 
+        // A page with a folder under localhost, as phpMyAdmin is. It is one small file, and needs no database to be seen.
+        await InstallAsync("adminer", cancellationToken, hasService: false);
+
         foreach (var (server, port) in new[] { ("nginx", ports[1]), ("apache", ports[2]) })
         {
             _port = int.Parse(port);
@@ -92,9 +101,13 @@ internal sealed class ShareScenario(RunPaths paths, ProcessGroup processes, Repo
             visit.Contains($"\"site\":\"{server} shop\"", StringComparison.Ordinal) && visit.Contains("\"https\":\"on\"", StringComparison.Ordinal) && visit.Contains(Name, StringComparison.Ordinal), visit);
         _report.Check($"{server}: at its own address it is as before", (await VisitAsync($"{server}-shop.localhost", cancellationToken, https: false)).Contains("\"https\":\"off\"", StringComparison.Ordinal));
 
+        await CheckStrangersAsync(server, "while it is shared", cancellationToken);
+        await CheckSecondProcessAsync(server, shared, cancellationToken);
+
         await sharing.StopAsync(shared, cancellationToken);
         visit = await VisitAsync(Name, cancellationToken);
-        _report.Check($"{server}: after the end the name leads to no project", !visit.Contains($"{server} shop", StringComparison.Ordinal) && !visit.Contains("secret", StringComparison.Ordinal) && sharing.Shared.Count == 0, visit);
+        _report.Check($"{server}: after the end the name is refused", visit == Refused && await VisitAsync(Name, cancellationToken, path: "adminer/") == Refused && sharing.Shared.Count == 0, visit);
+        await CheckSecondProcessForgetsAsync(server, shared, cancellationToken);
         _report.Check($"{server}: and the site itself still answers", (await VisitAsync($"{server}-shop.localhost", cancellationToken, https: false)).Contains($"{server} shop", StringComparison.Ordinal));
 
         Environment.SetEnvironmentVariable("E2E_STARTED", Now());
@@ -122,7 +135,7 @@ internal sealed class ShareScenario(RunPaths paths, ProcessGroup processes, Repo
             try
             {
                 status = await projects.StatusAsync(blog, cancellationToken);
-                clean = status.Value?.Status == ProjectStatus.Running && !(await VisitAsync(Name, cancellationToken)).Contains("blog", StringComparison.Ordinal);
+                clean = status.Value?.Status == ProjectStatus.Running && await VisitAsync(Name, cancellationToken) == Refused;
             }
             catch (HttpRequestException)
             {
@@ -132,6 +145,46 @@ internal sealed class ShareScenario(RunPaths paths, ProcessGroup processes, Repo
         _report.Check($"{server}: a lost connection is noticed, and the site goes on without the name",
             ended.Task.IsCompleted && sharing.Shared.Count == 0 && clean, $"{Seconds(clock)} {status.Value?.Status}");
         await projects.StopAsync(blog, cancellationToken);
+    }
+
+    /// <summary>The database pages are for this computer, and an unknown name gets no page at all.</summary>
+    private async Task CheckStrangersAsync(string server, string when, CancellationToken cancellationToken)
+    {
+        var (first, folder) = (await VisitAsync(Unknown, cancellationToken), await VisitAsync(Unknown, cancellationToken, path: "adminer/"));
+        _report.Check($"{server}: an unknown name is refused {when}", first == Refused && folder == Refused, $"{first} | {folder}");
+
+        var here = await Task.WhenAll(new[] { "localhost", "127.0.0.1" }.Select(name => VisitAsync(name, cancellationToken, https: false, path: "adminer/")));
+        var visited = await Task.WhenAll(new[] { "adminer/", "phpmyadmin/" }.Select(path => VisitAsync(Name, cancellationToken, path: path)));
+        _report.Check($"{server}: a page with a folder opens here and not under the public name {when}",
+            here.All(page => page.Contains("Adminer", StringComparison.Ordinal)) && visited.All(page => !page.Contains("Adminer", StringComparison.Ordinal) && !page.Contains("\"site\":\"default\"", StringComparison.Ordinal)),
+            $"here {string.Join(", ", here.Select(page => page.Length))}, visitors {string.Join(" | ", visited.Select(page => page[..Math.Min(page.Length, 120)]))}");
+        _report.Check($"{server}: the folder chosen at install answers to this computer's names",
+            (await VisitAsync("localhost", cancellationToken, https: false)).Contains("\"site\":\"default\"", StringComparison.Ordinal) &&
+                (await VisitAsync("127.0.0.1", cancellationToken, https: false)).Contains("\"site\":\"default\"", StringComparison.Ordinal));
+    }
+
+    /// <summary>The program AI tools start is another process, which knows of the sharing only what is written down (CR-74).</summary>
+    private async Task CheckSecondProcessAsync(string server, ProjectId shared, CancellationToken cancellationToken)
+    {
+        await using var other = Compose(_paths, null);
+        await LoadAsync(other, cancellationToken);
+        var projects = other.GetRequiredService<IProjectOperations>();
+        var status = await projects.StatusAsync(shared, cancellationToken);
+        var started = await projects.StartAsync(shared, cancellationToken);
+        var visit = await VisitAsync(Name, cancellationToken);
+        _report.Check($"{server}: another process that starts the project changes nothing for visitors",
+            status.Value?.Status == ProjectStatus.Running && started.IsSuccess && visit.Contains($"\"site\":\"{server} shop\"", StringComparison.Ordinal),
+            $"{status.Value?.Status} {Describe(started.Problems)} {visit}");
+        await CheckStrangersAsync(server, "after that", cancellationToken);
+    }
+
+    private async Task CheckSecondProcessForgetsAsync(string server, ProjectId shared, CancellationToken cancellationToken)
+    {
+        await using var other = Compose(_paths, null);
+        await LoadAsync(other, cancellationToken);
+        await other.GetRequiredService<IProjectOperations>().StartAsync(shared, cancellationToken);
+        var visit = await VisitAsync(Name, cancellationToken);
+        _report.Check($"{server}: another process does not bring the name back", visit == Refused, visit);
     }
 
     private static string Now() => (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0).ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -163,9 +216,9 @@ internal sealed class ShareScenario(RunPaths paths, ProcessGroup processes, Repo
     }
 
     /// <summary>What reaches this computer when somebody opens the public address.</summary>
-    private async Task<string> VisitAsync(string host, CancellationToken cancellationToken, bool https = true)
+    private async Task<string> VisitAsync(string host, CancellationToken cancellationToken, bool https = true, string path = "")
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{_port}/");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{_port}/{path}");
         request.Headers.Host = https ? host : $"{host}:{_port}";
 
         if (https)
@@ -173,8 +226,17 @@ internal sealed class ShareScenario(RunPaths paths, ProcessGroup processes, Repo
             request.Headers.Add("X-Forwarded-Proto", "https");
         }
 
-        using var answer = await _http.SendAsync(request, cancellationToken);
-        return await answer.Content.ReadAsStringAsync(cancellationToken);
+        try
+        {
+            using var answer = await _http.SendAsync(request, cancellationToken);
+
+            return answer.StatusCode == HttpStatusCode.Forbidden ? Refused : await answer.Content.ReadAsStringAsync(cancellationToken);
+        }
+        catch (HttpRequestException ex) when (ex.HttpRequestError == HttpRequestError.ResponseEnded)
+        {
+            // nginx closes the connection without a word. A server that does not run refuses it instead.
+            return Refused;
+        }
     }
 
     private static async Task<string> SayAsync(string program, params string[] arguments)

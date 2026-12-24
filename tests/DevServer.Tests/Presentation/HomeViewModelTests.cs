@@ -90,7 +90,7 @@ public sealed class HomeViewModelTests
         FakePackageOperations? packages = null,
         FakeServiceOperations? services = null,
         FakeUserPathRegistry? userPath = null,
-        FakeNavigationService? navigation = null,
+        INavigationService? navigation = null,
         StartupReport? report = null,
         FakeDiskUsageReporter? diskUsage = null,
         FakeFixes? fixes = null,
@@ -179,6 +179,80 @@ public sealed class HomeViewModelTests
         Assert.True(third.IsRunning);
         Assert.Equal(["site1", "site2", "site3"], screen.Projects.Select(project => project.Name));
         Assert.Same(third, screen.Projects[2]);
+    }
+
+    /// <summary>Leads to a page that is there, as the application's own does.</summary>
+    private sealed class LeadsTo(ProjectsViewModel page) : INavigationService
+    {
+        public CommunityToolkit.Mvvm.ComponentModel.ObservableObject? Current { get; private set; }
+
+        public event EventHandler<CommunityToolkit.Mvvm.ComponentModel.ObservableObject>? Navigated;
+
+        public void NavigateTo(Type viewModelType)
+        {
+            Current = page;
+            Navigated?.Invoke(this, page);
+        }
+    }
+
+    [Fact]
+    public async Task A_projects_name_leads_to_its_own_page()
+    {
+        var (operations, _) = Registered(2);
+        var page = ProjectsViewModelTests.Screen(operations);
+        var screen = Screen(navigation: new LeadsTo(page), projects: ProjectsViewModelTests.Screen(operations));
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        screen.OpenProjectCommand.Execute(screen.Projects[1]);
+
+        // The page is new, and reads its list only now.
+        Assert.Equal(ProjectsMode.List, page.Mode);
+        await page.LoadCommand.ExecuteAsync(null);
+        Assert.Equal((ProjectsMode.Project, "site2"), (page.Mode, page.Selected?.Name));
+
+        page.BackCommand.Execute(null);
+        screen.OpenProjectCommand.Execute(screen.Projects[0]);
+        Assert.Equal("site1", page.Selected?.Name);
+    }
+
+    [Fact]
+    public async Task One_that_is_being_made_comes_first_and_appears_by_itself()
+    {
+        var (operations, all) = Registered(6);
+        await operations.StartAsync(all[5].Id);
+        var activity = new DevServer.Core.Capabilities.ProjectActivity();
+        using var live = new LiveProjects(activity);
+        var screen = Screen(projects: ProjectsViewModelTests.Screen(operations, live: live));
+        screen.Attach();
+        await screen.LoadCommand.ExecuteAsync(null);
+        Assert.Equal("site6", screen.Projects[0].Name);
+
+        var made = AProject("new");
+        var job = activity.Begin(ProjectJobKind.Make, "new");
+        operations.With(made);
+        operations.Unfinished.Add(made.Id);
+        job.Concerns(made.Id);
+        await Until(() => screen.Projects[0].Name == "new");
+
+        Assert.Equal(["new", "site6", "site1", "site2", "site3"], screen.Projects.Select(project => project.Name));
+        Assert.Equal((true, false), (screen.Projects[0].IsMaking, screen.ProjectList.StartCommand.CanExecute(screen.Projects[0])));
+
+        operations.Unfinished.Remove(made.Id);
+        job.Dispose();
+        await Until(() => !screen.Projects[0].IsMaking && screen.ProjectList.IsIdle);
+        Assert.True(screen.ProjectList.StartCommand.CanExecute(screen.Projects.Single(project => project.Name == "new")));
+        screen.Detach();
+    }
+
+    /// <summary>For what a page does without being asked, and so gives nobody to wait for.</summary>
+    private static async Task Until(Func<bool> condition)
+    {
+        for (var i = 0; i < 500 && !condition(); i++)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.True(condition());
     }
 
     [Fact]

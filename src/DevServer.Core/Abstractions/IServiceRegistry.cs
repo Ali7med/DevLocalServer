@@ -33,6 +33,12 @@ namespace DevServer.Core.Abstractions;
 /// </remarks>
 public interface IServiceRegistry
 {
+    /// <summary>
+    /// Whether a registration denies the user write to the installed root until it is taken away
+    /// (CR-36). False for the user's own programs (CR-49), which lock nothing.
+    /// </summary>
+    bool LocksInstallRoot => false;
+
     /// <summary>What the machine currently holds under this name.</summary>
     /// <remarks>
     /// Never prompts. Asked before deregistering, so a removal of a Package that declares
@@ -41,7 +47,10 @@ public interface IServiceRegistry
     /// </remarks>
     ServiceRegistryEntry Query(ServiceName name);
 
-    /// <summary>Registers the generic service host against one installed version.</summary>
+    /// <summary>
+    /// Registers the generic service host against one installed version, in place of an entry that
+    /// is already there when <see cref="LocksInstallRoot"/> is false.
+    /// </summary>
     /// <remarks>
     /// <para>
     /// CR-34: every controllable service in this catalog is registered as <em>one</em> image

@@ -38,15 +38,18 @@ internal sealed class DialogService : IDialogService
             IsDestructive: false));
     }
 
-    public bool Confirm(string title, string message)
-    {
-        return Show(new DialogContent(
-            title,
-            message,
-            Strings.Common_Ok,
-            Strings.Common_Cancel,
-            IsDestructive: true)) == true;
-    }
+    public void ShowMessage(string title, string message) => ShowError(title, message);
+
+    public DialogAnswer Choose(string title, string message, string confirmLabel, string? alternativeLabel, string declineLabel) =>
+        Show(new DialogContent(title, message, confirmLabel, declineLabel, IsDestructive: false, AlternativeLabel: alternativeLabel));
+
+    public bool Confirm(string title, string message) => Confirm(title, message, Strings.Common_Ok, Strings.Common_Cancel);
+
+    public bool Confirm(string title, string message, string accept, string decline) =>
+        Show(new DialogContent(title, message, accept, decline, IsDestructive: true)) == DialogAnswer.Confirmed;
+
+    public DialogAnswer Choose(string title, string message, string confirmLabel, string furtherLabel) =>
+        Show(new DialogContent(title, message, confirmLabel, Strings.Common_Cancel, IsDestructive: false, FurtherLabel: furtherLabel));
 
     public string? PickFolder(string title, string? initialDirectory = null)
     {
@@ -134,7 +137,7 @@ internal sealed class DialogService : IDialogService
         return true;
     }
 
-    private bool? Show(DialogContent content)
+    private DialogAnswer Show(DialogContent content)
     {
         var owner = ActiveOwner();
 
@@ -158,7 +161,9 @@ internal sealed class DialogService : IDialogService
             window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         }
 
-        return window.ShowDialog();
+        window.ShowDialog();
+
+        return window.Answer;
     }
 
     private static Window? ActiveOwner()

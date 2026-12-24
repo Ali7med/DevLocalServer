@@ -104,6 +104,35 @@ public sealed class ImportViewModelTests
     }
 
     [Fact]
+    public async Task What_was_left_out_is_counted_and_named()
+    {
+        _importer.Found.Add(Source("Old", @"C:\old"));
+        _importer.Result = OperationResult<ImportReport>.Success(new ImportReport
+        {
+            Databases = [new ImportedDatabase("shop", "shop")],
+            LeftOut =
+            [
+                new ImportOmission("site", ImportOmissionKind.Folders, ["private"]),
+                new ImportOmission("site", ImportOmissionKind.Links, [.. Enumerable.Range(1, 7).Select(number => $"link{number}")]),
+                new ImportOmission("shop", ImportOmissionKind.Events, ["nightly", "weekly"]),
+                new ImportOmission("blog", ImportOmissionKind.EventsUnknown, []),
+                new ImportOmission("blog", ImportOmissionKind.Options, []),
+            ],
+        });
+        var form = Form();
+        await form.OpenCommand.ExecuteAsync(null);
+
+        await form.ImportCommand.ExecuteAsync(null);
+
+        Assert.Equal(6, form.Results.Count);
+        Assert.Contains("(1): private", form.Results[1]);
+        Assert.Contains("(7): " + Strings.Format(nameof(Strings.Import_LeftOut_More), "link1, link2, link3, link4, link5", 2), form.Results[2]);
+        Assert.Contains("(2): nightly, weekly", form.Results[3]);
+        Assert.Equal(Strings.Format(nameof(Strings.Import_LeftOut_EventsUnknown), "blog"), form.Results[4]);
+        Assert.Equal(Strings.Format(nameof(Strings.Import_LeftOut_Options), "blog"), form.Results[5]);
+    }
+
+    [Fact]
     public async Task A_missing_server_and_a_refusal_are_said()
     {
         _importer.Found.Add(Source("Old", @"C:\old"));

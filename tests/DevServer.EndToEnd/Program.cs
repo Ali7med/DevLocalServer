@@ -65,6 +65,7 @@ try
         { Apps: true } => new AppsScenario(paths, processes, report),
         { Update: true } => new UpdateScenario(paths, processes, report),
         { Fixes: true } => new FixesScenario(paths, processes, report),
+        { Making: true } => new MakingScenario(paths, processes, report),
         { Import: { } original } => new ImportScenario(paths, processes, report, original),
         { Databases: true } => new DatabasesScenario(paths, processes, report),
         { Sites: true } => new SitesScenario(paths, processes, report),

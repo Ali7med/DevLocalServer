@@ -70,14 +70,6 @@ internal sealed class SqliteProjectStore : IProjectStore, IStartedProjects
     /// </remarks>
     private const string Component = "ProjectStore";
 
-    /// <summary>ISO-8601, always UTC, always seven fractional digits.</summary>
-    /// <remarks>
-    /// The same fixed width every other table in this database uses, so everything sorts in
-    /// one chronology and a report that interleaves them stays in it. A format that dropped
-    /// trailing zeros would sort "…:00.1Z" after "…:00.05Z".
-    /// </remarks>
-    private const string TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'";
-
     private const string SelectProjects =
         """
         SELECT ProjectId, Name, Location, ProjectType, Origin, RegisteredAt
@@ -188,7 +180,7 @@ internal sealed class SqliteProjectStore : IProjectStore, IStartedProjects
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT ProjectId FROM RegisteredProject WHERE StartRequested = 1;";
             using var reader = command.ExecuteReader();
@@ -218,7 +210,7 @@ internal sealed class SqliteProjectStore : IProjectStore, IStartedProjects
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var command = connection.CreateCommand();
             command.CommandText = "UPDATE RegisteredProject SET StartRequested = $Started WHERE ProjectId = $ProjectId;";
             command.Parameters.AddWithValue("$ProjectId", projectId.Value);
@@ -255,7 +247,7 @@ internal sealed class SqliteProjectStore : IProjectStore, IStartedProjects
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
 
             if (!Exists(connection, transaction: null, projectId))
             {
@@ -337,7 +329,7 @@ internal sealed class SqliteProjectStore : IProjectStore, IStartedProjects
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var transaction = connection.BeginTransaction();
 
             if (!Exists(connection, transaction, projectId))
@@ -404,7 +396,7 @@ internal sealed class SqliteProjectStore : IProjectStore, IStartedProjects
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var command = connection.CreateCommand();
 
             command.CommandText =
@@ -470,7 +462,7 @@ internal sealed class SqliteProjectStore : IProjectStore, IStartedProjects
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var transaction = connection.BeginTransaction();
 
             if (!Exists(connection, transaction, projectId))
@@ -630,7 +622,7 @@ internal sealed class SqliteProjectStore : IProjectStore, IStartedProjects
     /// </remarks>
     private List<Project> Query(ProjectId? projectId)
     {
-        using var connection = Open();
+        using var connection = OperationalConnection.Open(_paths);
         using var command = connection.CreateCommand();
 
         if (projectId is { } id)
@@ -697,7 +689,7 @@ internal sealed class SqliteProjectStore : IProjectStore, IStartedProjects
             Location = reader.GetString(2),
             Type = projectType.Value,
             Origin = origin,
-            RegisteredAt = FromStorage(reader.GetString(5)),
+            RegisteredAt = StoredTime.Parse(reader.GetString(5)),
         };
     }
 
@@ -723,7 +715,7 @@ internal sealed class SqliteProjectStore : IProjectStore, IStartedProjects
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var transaction = connection.BeginTransaction();
 
             if (Exists(connection, transaction, project.Id))
@@ -808,7 +800,7 @@ internal sealed class SqliteProjectStore : IProjectStore, IStartedProjects
         command.Parameters.AddWithValue("$Location", project.Location);
         command.Parameters.AddWithValue("$ProjectType", project.Type.Value);
         command.Parameters.AddWithValue("$Origin", project.Origin.ToString());
-        command.Parameters.AddWithValue("$RegisteredAt", ToStorage(project.RegisteredAt));
+        command.Parameters.AddWithValue("$RegisteredAt", StoredTime.Format(project.RegisteredAt));
 
         command.ExecuteNonQuery();
     }
@@ -839,7 +831,7 @@ internal sealed class SqliteProjectStore : IProjectStore, IStartedProjects
 
         try
         {
-            using var connection = Open();
+            using var connection = OperationalConnection.Open(_paths);
             using var command = connection.CreateCommand();
 
             command.CommandText =
@@ -868,58 +860,9 @@ internal sealed class SqliteProjectStore : IProjectStore, IStartedProjects
         }
     }
 
-    private SqliteConnection Open()
-    {
-        // ReadWrite, not ReadWriteCreate: the schema is the migrator's to create. Opening
-        // with Create would silently produce an empty database beside a store that failed to
-        // open, and every subsequent write would report a missing table instead of the real
-        // fault.
-        var connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = _paths.OperationalStoreFile,
-            Mode = SqliteOpenMode.ReadWrite,
-            Cache = SqliteCacheMode.Default,
-        }.ToString();
-
-        var connection = new SqliteConnection(connectionString);
-        connection.Open();
-
-        // Foreign keys are OFF by default in SQLite and the setting is per connection. No
-        // table here has one yet; the pragma is applied anyway so that every connection in
-        // this database behaves the same way, and so the first table that does have one is
-        // not relying on whoever opened it.
-        using (var command = connection.CreateCommand())
-        {
-            command.CommandText = "PRAGMA foreign_keys = ON;";
-            command.ExecuteNonQuery();
-        }
-
-        return connection;
-    }
-
     private static Problem Unavailable(string code) =>
         Problem.Error(
             code,
             component: Component,
             detail: $"The operational store is not initialized ({ProblemCodes.ProjectUnavailable}).");
-
-    /// <summary>Converts to the stored form: UTC, always.</summary>
-    /// <remarks>
-    /// The offset is discarded deliberately. Two Projects registered either side of a
-    /// daylight-saving change must still order by when they happened, and an offset kept in
-    /// the text would make the sort depend on where the machine was.
-    /// </remarks>
-    private static string ToStorage(DateTimeOffset value) =>
-        value.ToUniversalTime().ToString(TimestampFormat, CultureInfo.InvariantCulture);
-
-    private static DateTimeOffset FromStorage(string value)
-    {
-        var utc = DateTime.ParseExact(
-            value,
-            TimestampFormat,
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
-
-        return new DateTimeOffset(utc, TimeSpan.Zero);
-    }
 }

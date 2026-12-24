@@ -52,16 +52,20 @@ pwsh installer\build-installer.ps1
 What it does, in order:
 
 1. Reads `<Version>` from `Directory.Build.props` — the single source of the version.
-2. Publishes `src\DevServer.App` self-contained for `win-x64` via the committed
+2. Runs every test in `tests\DevServer.Tests`, and stops when one fails. Nothing is published then.
+3. Publishes `src\DevServer.App` self-contained for `win-x64` via the committed
    profile `src\DevServer.App\Properties\PublishProfiles\win-x64.pubxml`, into
    `artifacts\publish\`.
-3. Verifies the published folder actually contains the three-executable + `ServiceHost\`
+4. Verifies the published folder actually contains the three-executable + `ServiceHost\`
    (self-contained) + `Content\` layout — a missing piece fails here, not on a user's
    machine.
-4. Compiles `DevServer.iss` with `ISCC.exe`, writing the installer to `artifacts\`.
+5. Compiles `DevServer.iss` with `ISCC.exe`, writing the installer to `artifacts\`.
 
-Useful switch: `-SkipPublish` reuses an existing `artifacts\publish\` and goes
-straight to the ISCC compile, for iterating on the `.iss`.
+Two switches:
+
+- `-SkipPublish` reuses an existing `artifacts\publish\` and goes straight to the ISCC compile, for
+  iterating on the `.iss`. No test runs, because nothing new is built.
+- `-SkipTests` publishes without the tests. Use it to try the installer out, never for a release.
 
 Both `artifacts\` and `publish\` are git-ignored; nothing generated enters the repo.
 

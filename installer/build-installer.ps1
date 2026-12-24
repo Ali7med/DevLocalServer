@@ -6,7 +6,8 @@
 .DESCRIPTION
     Two halves, and only the second needs a prerequisite this machine may lack:
 
-      1. PUBLISH (always runnable here). Reads the SemVer from Directory.Build.props
+      1. PUBLISH (always runnable here). Runs every test first and stops when one
+         fails, so that nothing broken is built, signed and shipped. Reads the SemVer from Directory.Build.props
          — the single source — publishes DevServer.App self-contained for win-x64 via
          the committed win-x64.pubxml profile, and verifies by inspection that the
          published folder actually contains the three-executable layout the app
@@ -24,7 +25,11 @@
 
 .PARAMETER SkipPublish
     Reuse an existing publish folder and go straight to the ISCC compile. For
-    iterating on the .iss without republishing ~200 MB each time.
+    iterating on the .iss without republishing ~200 MB each time. The tests are left
+    out too: they would say nothing about a folder that was published earlier.
+
+.PARAMETER SkipTests
+    Publish without running the tests. For trying the installer out, not for a release.
 
 .EXAMPLE
     pwsh installer\build-installer.ps1
@@ -35,7 +40,9 @@ param(
     [ValidateSet('Release', 'Debug')]
     [string]$Configuration = 'Release',
 
-    [switch]$SkipPublish
+    [switch]$SkipPublish,
+
+    [switch]$SkipTests
 )
 
 Set-StrictMode -Version Latest
@@ -46,6 +53,7 @@ $InstallerDir = $PSScriptRoot
 $RepoRoot     = (Resolve-Path (Join-Path $InstallerDir '..')).Path
 $PropsFile    = Join-Path $RepoRoot 'Directory.Build.props'
 $AppProject   = Join-Path $RepoRoot 'src\DevServer.App\DevServer.App.csproj'
+$TestProject  = Join-Path $RepoRoot 'tests\DevServer.Tests\DevServer.Tests.csproj'
 $IssFile      = Join-Path $InstallerDir 'DevServer.iss'
 $ArtifactsDir = Join-Path $RepoRoot 'artifacts'
 $PublishDir   = Join-Path $ArtifactsDir 'publish'
@@ -68,7 +76,7 @@ if ([string]::IsNullOrWhiteSpace($version)) {
 $version = $version.Trim()
 Write-Ok "Version $version"
 
-# --- 2. Publish, self-contained, via the committed profile ----------------------
+# --- 2. Test, then publish, self-contained, via the committed profile -----------
 if ($SkipPublish) {
     Write-Step 'Skipping publish (-SkipPublish); reusing existing publish folder'
     if (-not (Test-Path (Join-Path $PublishDir 'DevServer.exe'))) {
@@ -76,6 +84,16 @@ if ($SkipPublish) {
     }
 }
 else {
+    if ($SkipTests) {
+        Write-Host '    The tests are skipped (-SkipTests). Do not release what this builds.' -ForegroundColor Yellow
+    }
+    else {
+        Write-Step "Running every test ($Configuration)"
+        & dotnet test $TestProject -c $Configuration --nologo
+        if ($LASTEXITCODE -ne 0) { Fail "The tests failed (exit code $LASTEXITCODE). Nothing was published." }
+        Write-Ok 'Every test passed'
+    }
+
     Write-Step "Publishing DevServer.App ($Configuration, $Rid, self-contained)"
 
     if (Test-Path $PublishDir) { Remove-Item $PublishDir -Recurse -Force }

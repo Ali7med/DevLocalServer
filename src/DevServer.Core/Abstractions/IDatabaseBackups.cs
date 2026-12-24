@@ -27,6 +27,21 @@ public interface IDatabaseBackups
         DatabaseBackup backup,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The restores that began and never ended, because the computer or DevServer was ended first, or that could be
+    /// neither finished nor undone. Each of these databases may hold only a part of its data.
+    /// </summary>
+    Task<IReadOnlyList<UnfinishedRestore>> UnfinishedAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Puts back the copy that was made before one of them began.</summary>
+    Task<OperationResult> PutBackAsync(
+        DatabaseServer server,
+        UnfinishedRestore unfinished,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>The user knows of it and leaves the database as it is. The copy stays among the backups.</summary>
+    Task ForgetAsync(UnfinishedRestore unfinished, CancellationToken cancellationToken = default);
+
     Task<OperationResult> DeleteAsync(DatabaseBackup backup, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -54,6 +69,9 @@ public sealed record DatabaseBackup
 
     public required string File { get; init; }
 }
+
+/// <param name="Saved">The copy of what was there before, or null when there was no such database.</param>
+public sealed record UnfinishedRestore(PackageId PackageId, string Version, string Database, string? Saved);
 
 public enum BackupReason
 {

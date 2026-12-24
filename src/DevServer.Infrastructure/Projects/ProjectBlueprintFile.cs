@@ -1,9 +1,11 @@
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Storage;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.Infrastructure.Projects;
@@ -115,7 +117,6 @@ internal sealed class ProjectBlueprintFile : IProjectBlueprintFile
         ArgumentNullException.ThrowIfNull(blueprint);
 
         var path = Path.Combine(folder, Name);
-        var partial = path + ".partial";
 
         try
         {
@@ -130,8 +131,7 @@ internal sealed class ProjectBlueprintFile : IProjectBlueprintFile
                     blueprint.Settings.Count > 0 ? blueprint.Settings : null),
                 Options);
 
-            await File.WriteAllTextAsync(partial, text + Environment.NewLine, cancellationToken).ConfigureAwait(false);
-            File.Move(partial, path, overwrite: true);
+            await WholeFile.WriteAsync(path, Encoding.UTF8.GetBytes(text + Environment.NewLine), cancellationToken).ConfigureAwait(false);
 
             return OperationResult<string>.Success(path);
         }

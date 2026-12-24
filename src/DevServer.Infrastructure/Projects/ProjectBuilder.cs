@@ -10,6 +10,7 @@ using DevServer.Core.Capabilities;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.Repository;
 using DevServer.Infrastructure.Packages.Steps;
+using DevServer.Infrastructure.Storage;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.Infrastructure.Projects;
@@ -27,6 +28,11 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
 
     /// <summary>A program that says nothing for this long is stuck, on a question or on the network.</summary>
     private static readonly TimeSpan SilenceLimit = TimeSpan.FromMinutes(10);
+
+    /// <summary>How often a folder that is still in use is tried again, and how long after.</summary>
+    private const int DiscardAttempts = 10;
+
+    private static readonly TimeSpan DiscardPause = TimeSpan.FromMilliseconds(300);
 
     private readonly HttpClient _http;
     private readonly IDownloads _downloads;
@@ -118,30 +124,31 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
     }, cancellationToken);
 
     /// <inheritdoc />
-    public Task DiscardAsync(string folder) => Task.Run(() =>
+    public Task DiscardAsync(string folder) => Task.Run(async () =>
     {
-        if (!_claimed.TryRemove(folder, out _) || !Directory.Exists(folder))
+        if (!_claimed.TryRemove(folder, out _))
         {
             return;
         }
 
-        try
+        for (var attempt = 1; Directory.Exists(folder); attempt++)
         {
-            // Some tools leave files that are read only, and Windows deletes none of those.
-            foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", new EnumerationOptions
+            try
             {
-                RecurseSubdirectories = true,
-                AttributesToSkip = FileAttributes.ReparsePoint,
-            }).Where(file => file.IsReadOnly))
-            {
-                file.IsReadOnly = false;
+                ReadOnlyFiles.Release(folder);
+                Directory.Delete(folder, recursive: true);
             }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == DiscardAttempts)
+                {
+                    _log.LogWarning(ex, "The unfinished project in {Folder} could not be deleted", folder);
+                    return;
+                }
 
-            Directory.Delete(folder, recursive: true);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _log.LogWarning(ex, "The unfinished project in {Folder} could not be deleted", folder);
+                // A program that was stopped a moment ago has not let go of all its files yet (CR-88).
+                await Task.Delay(DiscardPause).ConfigureAwait(false);
+            }
         }
     });
 
@@ -325,6 +332,8 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
             _log.LogError(ex, "{Program} could not be started", executable);
             return OperationResult.Failure(Problem.Error(ProblemCodes.ProjectWorkFailed, program, ex.Message));
         }
+
+        GiveWay(process);
 
         try
         {
@@ -526,10 +535,10 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(values);
 
-        return Task.Run(() => WriteSettings(folder, file, values), cancellationToken);
+        return Task.Run(() => WriteSettingsAsync(folder, file, values), cancellationToken);
     }
 
-    private OperationResult WriteSettings(string folder, ProjectSettingsFile file, IReadOnlyDictionary<string, string> values)
+    private async Task<OperationResult> WriteSettingsAsync(string folder, ProjectSettingsFile file, IReadOnlyDictionary<string, string> values)
     {
         var target = Path.Combine(folder, file.File);
 
@@ -538,10 +547,8 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
             var source = File.Exists(target) || file.From is null ? target : Path.Combine(folder, file.From);
             var text = File.ReadAllText(source);
             var written = ProjectSettingsText.Write(text, file.Format, values);
-            var partial = target + ".partial";
 
-            File.WriteAllText(partial, written);
-            File.Move(partial, target, overwrite: true);
+            await WholeFile.WriteAsync(target, Encoding.UTF8.GetBytes(written)).ConfigureAwait(false);
 
             return OperationResult.Success();
         }
@@ -553,7 +560,7 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
     }
 
     /// <inheritdoc />
-    public Task<OperationResult> CopyAsync(
+    public Task<OperationResult<LeftOutOfCopy>> CopyAsync(
         string source,
         string folder,
         IProgress<string>? activity = null,
@@ -565,13 +572,13 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
         {
             var copied = 0;
             var from = new DirectoryInfo(source);
+            var links = new List<string>();
+            var refused = new List<string>();
 
-            // A link is left out: what it points to is not in the folder, and may be the folder itself.
-            foreach (var entry in from.EnumerateFileSystemInfos("*", new EnumerationOptions
-            {
-                RecurseSubdirectories = true,
-                AttributesToSkip = FileAttributes.ReparsePoint,
-            }))
+            foreach (var entry in FolderWalk.Read(
+                from,
+                link => links.Add(Path.GetRelativePath(from.FullName, link.FullName)),
+                closed => refused.Add(Path.GetRelativePath(from.FullName, closed.FullName))))
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
@@ -592,16 +599,23 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
                 }
             }
 
-            return OperationResult.Success();
+            if (links.Count + refused.Count > 0)
+            {
+                _log.LogWarning(
+                    "The copy of {Source} is without the folders {Folders} and the links {Links}",
+                    source, string.Join(", ", refused), string.Join(", ", links));
+            }
+
+            return OperationResult<LeftOutOfCopy>.Success(new LeftOutOfCopy(refused, links));
         }
         catch (OperationCanceledException)
         {
-            return OperationResult.Cancelled();
+            return OperationResult<LeftOutOfCopy>.Cancelled();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _log.LogError(ex, "{Source} could not be copied", source);
-            return OperationResult.Failure(Problem.Error(ProblemCodes.ImportCopyFailed, detail: ex.Message));
+            return OperationResult<LeftOutOfCopy>.Failure(Problem.Error(ProblemCodes.ImportCopyFailed, detail: ex.Message));
         }
     }, CancellationToken.None);
 
@@ -629,6 +643,22 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
                 return new Dictionary<string, string>(StringComparer.Ordinal);
             }
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Lets everything else go first. A compiler takes every processor there is for minutes, and the user's
+    /// servers took fifteen seconds to start beside it (CR-88). What it starts itself inherits this.
+    /// </summary>
+    private static void GiveWay(Process process)
+    {
+        try
+        {
+            process.PriorityClass = ProcessPriorityClass.BelowNormal;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+        {
+            // It is over already.
+        }
     }
 
     private static void Stop(Process process)

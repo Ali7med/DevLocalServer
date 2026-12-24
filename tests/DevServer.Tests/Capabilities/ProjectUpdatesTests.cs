@@ -19,6 +19,7 @@ public sealed class ProjectUpdatesTests
     private readonly Dictionary<PackageId, string> _defaults = [];
     private readonly FakeVersionManager _versions;
     private readonly Servers _servers = new();
+    private readonly RunningWork _work = new();
     private FakeEnvironmentOperations _environments = new();
 
     public ProjectUpdatesTests() => _versions = new FakeVersionManager { Installed = _installed, DefaultVersions = _defaults };
@@ -36,7 +37,8 @@ public sealed class ProjectUpdatesTests
             ],
         },
         _servers,
-        NullLogger<ProjectUpdates>.Instance);
+        NullLogger<ProjectUpdates>.Instance,
+        _work);
 
     [Fact]
     public async Task Projects_go_along_and_keep_what_else_they_use()
@@ -57,6 +59,21 @@ public sealed class ProjectUpdatesTests
 
         // Nothing was running, so nothing is started.
         Assert.Empty(_servers.Done);
+    }
+
+    [Fact]
+    public async Task While_the_projects_move_nothing_can_stop_that_half_way()
+    {
+        Install("runtime", "8.5.14", "8.5.9");
+        await AddAsync("Shop", Have("Mine", ("runtime", "8.5.9")));
+        _servers.Running = "8.5.9";
+        RunningWorkItem? seen = null;
+        _servers.Starting = () => seen = _work.Current.Single();
+
+        await MoveAsync("runtime", "8.5.9", "8.5.14");
+
+        Assert.Equal((RunningWorkKind.MoveProjects, false), (seen!.Kind, seen.CanStop));
+        Assert.Empty(_work.Current);
     }
 
     [Fact]

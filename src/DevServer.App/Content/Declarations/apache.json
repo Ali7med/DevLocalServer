@@ -4,7 +4,7 @@
   "type": "WebServer",
   "placement": "Managed",
   "descriptionCode": "PackageDescription_Apache",
-  "revision": "4",
+  "revision": "5",
 
   "versions": [
     {
@@ -61,6 +61,8 @@
     "appTemplate": "apache-app.conf.template",
     "secureAppTemplate": "apache-app-secure.conf.template",
     "secureServerTemplate": "apache-secure.conf.template",
+    "unknownTemplate": "apache-unknown.conf.template",
+    "secureUnknownTemplate": "apache-unknown-secure.conf.template",
     "folderTemplate": "apache-folder.conf.template",
     "foldersFile": "{root}/conf/folders.conf"
   },

@@ -710,6 +710,9 @@
   <data name="Approval_Effects_Heading" xml:space="preserve">
     <value>ستُجرى التغييرات التالية:</value>
   </data>
+  <data name="Approval_Optional_Heading" xml:space="preserve">
+    <value>فقط إن اخترت ذلك:</value>
+  </data>
   <data name="Approval_Question" xml:space="preserve">
     <value>هل تريد المتابعة؟</value>
   </data>
@@ -724,6 +727,9 @@
   </data>
   <data name="Approval_Effect_Delete" xml:space="preserve">
     <value>• حذف: {0}</value>
+  </data>
+  <data name="Approval_Effect_Recycle" xml:space="preserve">
+    <value>• نقل إلى سلة المحذوفات: {0}</value>
   </data>
   <data name="Approval_Effect_StopService" xml:space="preserve">
     <value>• إيقاف: {0}</value>
@@ -756,7 +762,16 @@
     <value>سيؤدي هذا إلى إصلاح بيئة التطوير.</value>
   </data>
   <data name="Approval_Operation_ProjectRemove" xml:space="preserve">
-    <value>سيؤدي هذا إلى إزالة مشروع مسجَّل.</value>
+    <value>سيُزيل DevServer هذا المشروع من قائمته ويحذف إعداداته، بعد أن يوقف عنوانه العام وأوامره وخوادمه. أما الخوادم التي تحتاجها مشاريع أخرى قيد التشغيل فتبقى تعمل.</value>
+  </data>
+  <data name="Approval_Title_ProjectRemove" xml:space="preserve">
+    <value>هل تريد إزالة {0}؟</value>
+  </data>
+  <data name="Approval_Confirm_ProjectRemove" xml:space="preserve">
+    <value>إزالة من DevServer (تبقى الملفات)</value>
+  </data>
+  <data name="Approval_Further_ProjectRemove" xml:space="preserve">
+    <value>إزالة ونقل الملفات إلى سلة المحذوفات</value>
   </data>
   <!--
     موافقات الإصلاح. إصلاح الحزمة له نصّه من الموجة 2 — والإصلاح الذي يوصي به التشخيص هو
@@ -923,14 +938,14 @@
   <data name="Problem_ProjectConfigurationWriteFailed" xml:space="preserve">
     <value>تعذّر حفظ هذه الإعدادات، فما تزال إعدادات المشروع السابقة سارية.</value>
   </data>
-  <data name="Problem_ProjectFilesDeletionNotApproved" xml:space="preserve">
-    <value>أُزيل المشروع من التطبيق وبقيت ملفاته كما هي، لأن الحذف لم يُؤكَّد.</value>
+  <data name="Problem_ProjectFilesCannotBeRecycled" xml:space="preserve">
+    <value>لا يمكن نقل هذا المجلد إلى سلة المحذوفات: فهو كبير جداً، أو مساراته طويلة جداً، أو لا توجد سلة محذوفات على قرصه. وكان Windows سيحذفه نهائياً، لذلك لم يُحذف شيء وما زال المشروع هنا. أزِله من دون ملفاته، ثم احذف المجلد بنفسك إن لم تعد تحتاجه.</value>
   </data>
-  <data name="Problem_ProjectFilesNotDeleted" xml:space="preserve">
-    <value>تعذّر حذف جزء من مجلد المشروع. أغلق ما يستخدم تلك الملفات، ثم احذف ما تبقّى.</value>
+  <data name="Problem_ProjectFilesNotRecycled" xml:space="preserve">
+    <value>لم ينقل Windows مجلد المشروع إلى سلة المحذوفات، لذلك ما زال المشروع هنا. أغلق ما يستخدم المجلد، مثل محرر أو طرفية، ثم أزِل المشروع مرة أخرى.</value>
   </data>
   <data name="Problem_ProjectLocationRefusedForDeletion" xml:space="preserve">
-    <value>هذا المجلد هو جذر قرص، ولن يُحذف. لا يُحذف بهذه الطريقة إلا مجلد المشروع نفسه.</value>
+    <value>هذا المجلد هو جذر قرص، ولن يُزال. ما زال المشروع هنا: أزِله من دون ملفاته.</value>
   </data>
   <data name="Problem_ProjectDuplicateRequirement" xml:space="preserve">
     <value>هذا المشروع يذكر الحزمة نفسها أكثر من مرة. أبقِ مدخلاً واحداً لكل حزمة، مع مدى الإصدارات الذي تحتاجه.</value>
@@ -1246,6 +1261,9 @@
   </data>
   <data name="Packages_Outcome_StillMissing" xml:space="preserve">
     <value>لا يزال مفقوداً من مجلد هذا الإصدار: {0}</value>
+  </data>
+  <data name="Packages_Outcome_Repaired_NotRestarted" xml:space="preserve">
+    <value>كان يعمل قبل الإصلاح، لكنه لم يعمل من جديد.</value>
   </data>
   <data name="Packages_Outcome_Repair_Refused" xml:space="preserve">
     <value>لم يُصلَح شيء، ولم يتغيّر شيء على جهازك.</value>
@@ -1646,6 +1664,9 @@
   <data name="Problem_ServiceNotRegistered" xml:space="preserve">
     <value>لا توجد خدمة مسجَّلة لهذا الإصدار بعد. إصلاح الحزمة يقوم بتسجيلها.</value>
   </data>
+  <data name="Problem_ServiceBeingRepaired" xml:space="preserve">
+    <value>يجري الآن إصلاح هذه الحزمة أو حفظ إعداداتها. شغّلها بعد أن ينتهي ذلك.</value>
+  </data>
   <data name="Problem_ServiceAlreadyRegistered" xml:space="preserve">
     <value>هناك خدمة مسجَّلة بالفعل بالاسم الذي يستخدمه هذا الإصدار، وعلى الأرجح خلَّفتها عملية إزالة لم تكتمل.</value>
   </data>
@@ -1910,8 +1931,8 @@
   <data name="Projects_Remove_Heading" xml:space="preserve">
     <value>إزالة هذا المشروع</value>
   </data>
-  <data name="Projects_DeleteFiles" xml:space="preserve">
-    <value>احذف أيضاً ملفات المشروع نفسها</value>
+  <data name="Projects_Remove_Hint" xml:space="preserve">
+    <value>ستُسأل أولاً، وتختار هل تبقى الملفات.</value>
   </data>
   <data name="Projects_Remove" xml:space="preserve">
     <value>إزالة</value>
@@ -2525,6 +2546,9 @@
   <data name="Problem_DatabaseBackupNotDeleted" xml:space="preserve">
     <value>تعذّر حذف ملف النسخة.</value>
   </data>
+  <data name="Problem_DatabaseOptionsNotKept" xml:space="preserve">
+    <value>تعذّر ضبط مجموعة المحارف وترتيب الفرز كما كانا في قاعدة البيانات هذه، لذلك ستأخذ جداولها الجديدة إعدادات الخادم.</value>
+  </data>
   <data name="Problem_ImportToolRunning" xml:space="preserve">
     <value>خادم قواعد البيانات في البرنامج الآخر ما زال يعمل. أوقف MySQL هناك ثم حاول مجدداً.</value>
   </data>
@@ -2608,6 +2632,24 @@
   </data>
   <data name="Import_Failed" xml:space="preserve">
     <value>لم يكتمل الاستيراد. السبب موجود في سجل DevServer.</value>
+  </data>
+  <data name="Import_LeftOut_Folders" xml:space="preserve">
+    <value>{0} تنقصه مجلدات لم يسمح Windows لبرنامج DevServer بفتحها ({1}): {2}</value>
+  </data>
+  <data name="Import_LeftOut_Links" xml:space="preserve">
+    <value>نُسخ {0} بدون الروابط التي فيه، لأن ما تشير إليه محفوظ في مكان آخر ({1}): {2}</value>
+  </data>
+  <data name="Import_LeftOut_Events" xml:space="preserve">
+    <value>لم تُنقل الأحداث المجدولة في قاعدة البيانات {0} ({1}): {2}. أنشئها من جديد إن كنت تحتاج إليها.</value>
+  </data>
+  <data name="Import_LeftOut_EventsUnknown" xml:space="preserve">
+    <value>لم يتمكن DevServer من معرفة ما إذا كانت في قاعدة البيانات {0} أحداث مجدولة. إن وُجدت فهي لم تُنقل.</value>
+  </data>
+  <data name="Import_LeftOut_Options" xml:space="preserve">
+    <value>تعذّر ضبط مجموعة المحارف وترتيب الفرز لقاعدة البيانات {0} على الخادم الجديد، لذلك ستأخذ جداولها الجديدة إعدادات الخادم.</value>
+  </data>
+  <data name="Import_LeftOut_More" xml:space="preserve">
+    <value>{0} و{1} غيرها</value>
   </data>
   <data name="Problem_PackageVersionNotObtainable" xml:space="preserve">
     <value>لم يُعثر على إصدار مناسب. تحقق من الاتصال بالإنترنت ثم حاول مجدداً.</value>
@@ -2823,6 +2865,9 @@
   </data>
   <data name="Problem_ShareNoSite" xml:space="preserve">
     <value>هذا المشروع بلا خادم ويب، فلا يوجد موقع لمشاركته. اختر بيئة فيها خادم ويب.</value>
+  </data>
+  <data name="Problem_ShareNotServed" xml:space="preserve">
+    <value>لا يقدّم خادم الويب هذا المشروع على عنوان عام، لذلك لم تتم مشاركته. تأكد من وجود مجلده ومن أن موقعه يفتح هنا. فإن كان يفتح، فأصلح خادم الويب من صفحة الحزم وحاول مرة أخرى.</value>
   </data>
   <data name="PackageDescription_Cloudflared" xml:space="preserve">
     <value>يعطي موقع المشروع عنواناً عاماً لفترة، ليتمكن شخص آخر من فتحه. من Cloudflare، بدون حساب.</value>
@@ -3046,7 +3091,7 @@ cloudflare.com/website-terms</value>
     <value>الأمر laravel. ينشئ مشاريع Laravel for Rust ويشغّلها.</value>
   </data>
   <data name="NewProject_TakesLong" xml:space="preserve">
-    <value>يحتاج هذا النوع من 5 إلى 10 دقائق ونحو 2 غيغابايت، لأن مكتباته تُنزَّل وتُترجَم على هذا الجهاز.</value>
+    <value>يحتاج هذا النوع من 10 إلى 15 دقيقة في المرة الأولى ونحو 2 غيغابايت، لأن مكتباته تُنزَّل وتُترجَم على هذا الجهاز. يمكنك متابعة عملك أثناء ذلك.</value>
   </data>
   <data name="Home_Services_Running" xml:space="preserve">
     <value>{0} تعمل</value>
@@ -3306,5 +3351,243 @@ cloudflare.com/website-terms</value>
   </data>
   <data name="Work_ShowDownloads" xml:space="preserve">
     <value>عرض التنزيلات</value>
+  </data>
+  <data name="Running_InstallPackage" xml:space="preserve">
+    <value>تثبيت {0}</value>
+  </data>
+  <data name="Running_UpdatePackage" xml:space="preserve">
+    <value>تحديث {0}</value>
+  </data>
+  <data name="Running_RemovePackage" xml:space="preserve">
+    <value>إزالة {0}</value>
+  </data>
+  <data name="Running_RepairPackage" xml:space="preserve">
+    <value>إصلاح {0}</value>
+  </data>
+  <data name="Running_BackUpDatabase" xml:space="preserve">
+    <value>نسخ قاعدة البيانات {0} احتياطياً</value>
+  </data>
+  <data name="Running_RestoreDatabase" xml:space="preserve">
+    <value>استرجاع قاعدة البيانات {0}</value>
+  </data>
+  <data name="Running_Import" xml:space="preserve">
+    <value>الاستيراد من {0}</value>
+  </data>
+  <data name="Running_CreateProject" xml:space="preserve">
+    <value>إنشاء المشروع {0}</value>
+  </data>
+  <data name="Running_PrepareProject" xml:space="preserve">
+    <value>إعداد المشروع {0}</value>
+  </data>
+  <data name="Running_MoveProjects" xml:space="preserve">
+    <value>نقل مشاريعك إلى الإصدار الجديد من {0}</value>
+  </data>
+  <data name="Leaving_Title" xml:space="preserve">
+    <value>لم يُنهِ DevServer عمله بعد</value>
+  </data>
+  <data name="Leaving_Question" xml:space="preserve">
+    <value>لم ينتهِ هذا بعد:
+
+{0}
+
+إذا أوقفته، يُعيد DevServer ما بدأ بتغييره إلى ما كان عليه، ثم يُغلق. وتبقى خوادمك تعمل في الحالتين.</value>
+  </data>
+  <data name="Leaving_Question_CannotStop" xml:space="preserve">
+    <value>لم ينتهِ هذا بعد:
+
+{0}
+
+لا يمكن إيقافه في منتصفه، فقد تفقد بيانات. يستطيع DevServer أن يُغلق من تلقاء نفسه فور انتهائه، وتبقى خوادمك تعمل.</value>
+  </data>
+  <data name="Leaving_Wait" xml:space="preserve">
+    <value>أغلق عند الانتهاء</value>
+  </data>
+  <data name="Leaving_Stop" xml:space="preserve">
+    <value>أوقفه وأغلق</value>
+  </data>
+  <data name="Leaving_Stay" xml:space="preserve">
+    <value>أبقِه مفتوحاً</value>
+  </data>
+  <data name="Leaving_And" xml:space="preserve">
+    <value>؛ </value>
+  </data>
+  <data name="Leaving_Waiting" xml:space="preserve">
+    <value>يُغلق DevServer عند انتهاء هذا: {0}</value>
+  </data>
+  <data name="Leaving_Waiting_CannotStop" xml:space="preserve">
+    <value>لا يمكن إيقاف هذا في منتصفه، ويُغلق DevServer عند انتهائه: {0}</value>
+  </data>
+  <data name="Leaving_Stopping" xml:space="preserve">
+    <value>جارٍ الإيقاف وإعادة ما تغيّر إلى ما كان عليه، ثم يُغلق DevServer: {0}</value>
+  </data>
+  <data name="Leaving_Closing" xml:space="preserve">
+    <value>جارٍ إغلاق DevServer…</value>
+  </data>
+  <data name="Leaving_NotStopped" xml:space="preserve">
+    <value>لم يتوقف هذا في الوقت المناسب:
+
+{0}
+
+يبقى DevServer مفتوحاً كي لا يُترك شيء ناقصاً. انتظر حتى ينتهي ثم أغلق DevServer مجدداً.</value>
+  </data>
+  <data name="UnfinishedRestore_Title" xml:space="preserve">
+    <value>لم يكتمل استرجاع قاعدة بيانات</value>
+  </data>
+  <data name="UnfinishedRestore_Message" xml:space="preserve">
+    <value>بدأ استرجاع قاعدة البيانات «{0}» ولم يكتمل، فقد لا تحوي إلا جزءاً من بياناتها.
+
+كان DevServer قد أخذ نسخة مما كان فيها قبل ذلك. هل تريد إعادة تلك النسخة؟ إذا تركت قاعدة البيانات كما هي، تبقى النسخة في صفحة قواعد البيانات بعلامة «قبل استرجاع».</value>
+  </data>
+  <data name="UnfinishedRestore_NothingSaved" xml:space="preserve">
+    <value>بدأ استرجاع قاعدة البيانات «{0}» ولم يكتمل، فقد لا تحوي إلا جزءاً من بياناتها. لم تكن هناك قاعدة بيانات بهذا الاسم من قبل، فلا شيء يُعاد. استرجع النسخة مرة أخرى من صفحة قواعد البيانات.</value>
+  </data>
+  <data name="UnfinishedRestore_PutBack" xml:space="preserve">
+    <value>أعد النسخة</value>
+  </data>
+  <data name="UnfinishedRestore_Leave" xml:space="preserve">
+    <value>اتركها كما هي</value>
+  </data>
+  <data name="UnfinishedRestore_NoServer" xml:space="preserve">
+    <value>لم يعد خادم قواعد البيانات الذي كانت عليه مثبَّتاً.</value>
+  </data>
+  <data name="UnfinishedRestore_Failed" xml:space="preserve">
+    <value>تعذّرت إعادة قاعدة البيانات «{0}» كما كانت. {1}
+
+النسخة محفوظة، وسيسألك DevServer مجدداً عند تشغيله التالي.</value>
+  </data>
+  <data name="UnfinishedRestore_Done_Title" xml:space="preserve">
+    <value>عادت قاعدة البيانات</value>
+  </data>
+  <data name="UnfinishedRestore_Done" xml:space="preserve">
+    <value>عادت قاعدة البيانات «{0}» كما كانت قبل بدء الاسترجاع.</value>
+  </data>
+  <data name="Problem_ProjectBeingMade" xml:space="preserve">
+    <value>ما زال هذا المشروع قيد الإنشاء. يمكن تشغيله بعد اكتماله.</value>
+  </data>
+  <data name="Problem_ProjectUnfinished" xml:space="preserve">
+    <value>لم يكتمل هذا المشروع بعد، فلا يوجد ما يُشغَّل. تبيّن صفحة المشاريع ما يمكن فعله.</value>
+  </data>
+  <data name="Projects_Making_Heading" xml:space="preserve">
+    <value>يُنشئ DevServer هذا المشروع</value>
+  </data>
+  <data name="Projects_SettingUp_Heading" xml:space="preserve">
+    <value>يُجهّز DevServer هذا المشروع</value>
+  </data>
+  <data name="Projects_Making_Status" xml:space="preserve">
+    <value>قيد الإنشاء، مضى {0}</value>
+  </data>
+  <data name="Projects_SettingUp_Status" xml:space="preserve">
+    <value>قيد التجهيز، مضى {0}</value>
+  </data>
+  <data name="Projects_TakingAway" xml:space="preserve">
+    <value>تُزال الملفات التي أُنشئت…</value>
+  </data>
+  <data name="Projects_Step_Preparing" xml:space="preserve">
+    <value>اختيار ما يعمل عليه</value>
+  </data>
+  <data name="Projects_Step_Installing" xml:space="preserve">
+    <value>تثبيت ما ينقص</value>
+  </data>
+  <data name="Projects_Step_Files" xml:space="preserve">
+    <value>إحضار ملفاته ومكتباته</value>
+  </data>
+  <data name="Projects_Step_Database" xml:space="preserve">
+    <value>إنشاء قاعدة بياناته</value>
+  </data>
+  <data name="Projects_Step_Finishing" xml:space="preserve">
+    <value>إعداده</value>
+  </data>
+  <data name="Projects_Making_Hint" xml:space="preserve">
+    <value>يمكنك مغادرة هذه الصفحة. يواصل DevServer العمل ويفتح الموقع عندما يجهز.</value>
+  </data>
+  <data name="Projects_SettingUp_Hint" xml:space="preserve">
+    <value>يمكنك مغادرة هذه الصفحة. يواصل DevServer العمل.</value>
+  </data>
+  <data name="Projects_Making_Long" xml:space="preserve">
+    <value>تستغرق المرة الأولى 10 دقائق أو أكثر، لأن مكتباته تُترجَم على هذا الجهاز. قد لا يظهر شيء جديد لعدة دقائق.</value>
+  </data>
+  <data name="Projects_Making_Stop" xml:space="preserve">
+    <value>أوقف الإنشاء</value>
+  </data>
+  <data name="Projects_Making_Stop_Title" xml:space="preserve">
+    <value>هل تريد إيقاف إنشاء {0}؟</value>
+  </data>
+  <data name="Projects_Making_Stop_Message" xml:space="preserve">
+    <value>يُزال كل ما أُنشئ حتى الآن: مجلده وقاعدة بياناته.</value>
+  </data>
+  <data name="Projects_Making_Stop_No" xml:space="preserve">
+    <value>تابع</value>
+  </data>
+  <data name="Projects_Unfinished_Status" xml:space="preserve">
+    <value>غير مكتمل</value>
+  </data>
+  <data name="Projects_Unfinished_Text" xml:space="preserve">
+    <value>أُغلق DevServer أثناء إنشاء هذا المشروع، لذلك تنقصه أجزاء. أنشئه من جديد، أو أزل ما هو موجود.</value>
+  </data>
+  <data name="Projects_Unfinished_Again" xml:space="preserve">
+    <value>أنشئه من جديد</value>
+  </data>
+  <data name="Projects_Unfinished_Remove" xml:space="preserve">
+    <value>أزله</value>
+  </data>
+  <data name="NewProject_FailedElsewhere" xml:space="preserve">
+    <value>تعذّر إنشاء {0}. {1}</value>
+  </data>
+  <data name="Projects_RunsOn" xml:space="preserve">
+    <value>ما يعمل عليه</value>
+  </data>
+  <data name="Projects_OtherEnvironment" xml:space="preserve">
+    <value>استخدم بيئة أخرى</value>
+  </data>
+  <data name="Projects_Folder" xml:space="preserve">
+    <value>المجلد</value>
+  </data>
+  <data name="Projects_ShowLog" xml:space="preserve">
+    <value>اعرض سجله</value>
+  </data>
+  <data name="Projects_AddCommand_Heading" xml:space="preserve">
+    <value>أضف أمراً خاصاً بك</value>
+  </data>
+  <data name="Projects_Choice_New" xml:space="preserve">
+    <value>Laravel أو WordPress، يُنشأ لك مع قاعدة بيانات وعنوان خاص به.</value>
+  </data>
+  <data name="Projects_Choice_Folder" xml:space="preserve">
+    <value>مشروع موجود على هذا الجهاز. تبقى ملفاته في مكانها.</value>
+  </data>
+  <data name="Projects_Choice_Import" xml:space="preserve">
+    <value>مواقع وقواعد بيانات من XAMPP أو Laragon. لا يتغير شيء هناك.</value>
+  </data>
+  <data name="Projects_Shared_Chip" xml:space="preserve">
+    <value>مشارَك على الإنترنت</value>
+  </data>
+  <data name="NewProject_Kind" xml:space="preserve">
+    <value>ماذا تريد أن يكون؟</value>
+  </data>
+  <data name="ProjectKind_Laravel" xml:space="preserve">
+    <value>إطار عمل PHP، مع صفحة أولى يمكنك تعديلها فوراً.</value>
+  </data>
+  <data name="ProjectKind_LaravelRust" xml:space="preserve">
+    <value>Laravel بلغة Rust. سريع في الاستخدام، وبطيء عند إنشائه أول مرة.</value>
+  </data>
+  <data name="ProjectKind_Wordpress" xml:space="preserve">
+    <value>موقع أو متجر تملأ محتواه من المتصفح.</value>
+  </data>
+  <data name="Projects_Processes_None" xml:space="preserve">
+    <value>لا يعمل شيء آخر مع هذا المشروع. يمكن إضافة عامل خلفية أو مراقب أدناه.</value>
+  </data>
+  <data name="Import_Over" xml:space="preserve">
+    <value>انتهى الاستيراد.</value>
+  </data>
+  <data name="Import_Show" xml:space="preserve">
+    <value>اعرض</value>
+  </data>
+  <data name="Projects_Address" xml:space="preserve">
+    <value>العنوان</value>
+  </data>
+  <data name="Projects_Making_OneAtATime" xml:space="preserve">
+    <value>يُنشأ مشروع واحد في كل مرة. يمكن أن يبدأ التالي عندما يجهز هذا.</value>
+  </data>
+  <data name="NewProject_ProgramFailed" xml:space="preserve">
+    <value>توقّف أحد البرامج التي تُنشئ المشروع بخطأ. هذا آخر ما قاله:</value>
   </data>
 </root>

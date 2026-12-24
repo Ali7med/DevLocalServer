@@ -38,7 +38,6 @@ public sealed class ProjectProcessesViewModelTests
         Assert.Equal(
             [Strings.Projects_Processes_Off, Strings.Projects_Processes_Running, Strings.Projects_Processes_Ended], screen.Items.Select(item => item.State));
         Assert.Equal(["", "", "Cannot find module"], screen.Items.Select(item => item.Reason));
-        Assert.True(screen.IsOpen);
         Assert.False(screen.HasPort);
         Assert.Empty(_processes.Operations);
 
@@ -46,6 +45,41 @@ public sealed class ProjectProcessesViewModelTests
         await screen.ShowAsync(_project, runs: false);
         Assert.Equal(Strings.Projects_Processes_Waiting, screen.Items[2].State);
         Assert.Empty(screen.Items[2].Reason);
+    }
+
+    [Fact]
+    public async Task A_look_shows_what_ended_and_leaves_alone_what_is_being_changed()
+    {
+        _processes.Port = 5173;
+        _processes.Processes.Add(new ProjectProcess { Id = "app", Command = "npm run dev", IsOn = true, IsRunning = true });
+        var screen = Screen();
+        await screen.LookAgainAsync(runs: true);
+        Assert.Empty(screen.Items);
+
+        await screen.ShowAsync(_project, runs: true);
+        var rows = screen.Items.ToArray();
+        await screen.LookAgainAsync(runs: true);
+        Assert.Equal(rows, screen.Items);
+
+        _processes.Processes[1] = _processes.Processes[1] with { IsRunning = false, Reason = "out of memory" };
+        await screen.LookAgainAsync(runs: true);
+        Assert.Equal("out of memory", screen.Items[1].Reason);
+
+        // Neither the command that is being written nor the port.
+        rows = [.. screen.Items];
+        screen.EditCommand.Execute(screen.Items[0]);
+        _processes.Processes[1] = _processes.Processes[1] with { IsRunning = true };
+        await screen.LookAgainAsync(runs: true);
+        Assert.Equal(rows, screen.Items);
+        screen.EditCommand.Execute(screen.Items[0]);
+
+        screen.Port = "5200";
+        await screen.LookAgainAsync(runs: true);
+        Assert.Equal(rows, screen.Items);
+
+        // Another project's are not this one's.
+        await screen.ShowAsync(ProjectId.New(), runs: true, keepTyped: true);
+        Assert.Equal("5173", screen.Port);
     }
 
     [Fact]
@@ -120,7 +154,6 @@ public sealed class ProjectProcessesViewModelTests
         _processes.Processes.Clear();
         await screen.ShowAsync(ProjectId.New(), runs: false);
         Assert.Empty(screen.NewName);
-        Assert.False(screen.IsOpen);
 
         await screen.ShowAsync(null, runs: false);
         Assert.Empty(screen.Items);

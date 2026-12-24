@@ -1,0 +1,79 @@
+<UserControl x:Class="DevServer.App.Views.AddProjectView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pres="clr-namespace:DevServer.App.Presentation"
+             xmlns:res="clr-namespace:DevServer.App.Resources"
+             xmlns:vm="clr-namespace:DevServer.App.ViewModels"
+             FocusManager.FocusedElement="{Binding ElementName=LocationBox}">
+
+    <!-- The folder first, because it fills in the other two. What there is to say about it is said right under it. -->
+
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel Style="{StaticResource PageStack}">
+            <Button Content="{x:Static res:Strings.Nav_Projects}"
+                    pres:Glyph.Data="{StaticResource Icon.Back}"
+                    Command="{Binding BackCommand}"
+                    Style="{StaticResource LinkButton}"
+                    HorizontalAlignment="Left"/>
+            <TextBlock Text="{x:Static res:Strings.Projects_Add_Heading}" Style="{StaticResource PageTitle}" Margin="{StaticResource Space.TightGap}"/>
+            <TextBlock Text="{x:Static res:Strings.Projects_Choice_Folder}" Style="{StaticResource PageDescription}"/>
+
+            <Border Style="{StaticResource LeadCard}">
+                <StackPanel>
+                    <TextBlock Text="{x:Static res:Strings.Projects_Field_Location}" Style="{StaticResource BodyText}" Margin="{StaticResource Space.RowGap}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox x:Name="LocationBox"
+                                 Text="{Binding NewProjectLocation, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{x:Static res:Strings.Projects_Field_Location}"
+                                 Style="{StaticResource FormInput}"/>
+                        <Button Content="{x:Static res:Strings.Projects_Browse}"
+                                pres:Glyph.Data="{StaticResource Icon.Folder}"
+                                Command="{Binding BrowseCommand}"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="{StaticResource Space.InlineGap}"/>
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding RecognitionMessage}"
+                               Style="{StaticResource StatusLine}"
+                               Foreground="{DynamicResource SuccessBrush}"
+                               Margin="{StaticResource Space.StackGap}"/>
+                    <TextBlock Text="{Binding IdentificationMessage}"
+                               Style="{StaticResource StatusLine}"
+                               Foreground="{DynamicResource WarningBrush}"
+                               Margin="{StaticResource Space.StackGap}"/>
+
+                    <TextBlock Text="{x:Static res:Strings.Projects_Field_Name}" Style="{StaticResource ControlLabel}"/>
+                    <TextBox Text="{Binding NewProjectName, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="{x:Static res:Strings.Projects_Field_Name}"
+                             Style="{StaticResource FormTextInput}"/>
+
+                    <TextBlock Text="{x:Static res:Strings.Projects_Field_Type}" Style="{StaticResource ControlLabel}"/>
+                    <TextBox Text="{Binding NewProjectType, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="{x:Static res:Strings.Projects_Field_Type}"
+                             Style="{StaticResource FormInput}"/>
+                    <TextBlock Text="{x:Static res:Strings.Projects_Field_Type_Help}"
+                               Style="{StaticResource CaptionText}"
+                               MaxWidth="{StaticResource Size.ProseWidth}"
+                               HorizontalAlignment="Left"
+                               Margin="{StaticResource Space.StackGap}"/>
+
+                    <TextBlock Text="{Binding PageStatus}"
+                               Style="{StaticResource StatusLine}"
+                               Foreground="{DynamicResource DangerBrush}"/>
+
+                    <StackPanel Style="{StaticResource ActionRow}">
+                        <Button Content="{x:Static res:Strings.Projects_Register}"
+                                pres:Glyph.Data="{StaticResource Icon.Add}"
+                                Command="{Binding RegisterCommand}"
+                                IsDefault="True"
+                                Style="{StaticResource PrimaryButton}"/>
+                        <Button Content="{x:Static res:Strings.Common_Cancel}"
+                                Command="{Binding CancelAddingCommand}"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="{StaticResource Space.InlineGap}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

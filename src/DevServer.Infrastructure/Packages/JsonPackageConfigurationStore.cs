@@ -4,6 +4,7 @@ using System.Text.Unicode;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Storage;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.Infrastructure.Packages;
@@ -246,7 +247,6 @@ internal sealed class JsonPackageConfigurationStore : IPackageConfigurationStore
         }
 
         var document = PackageConfigurationDocument.From(configuration, SchemaVersion);
-        var temporaryPath = path + ".tmp";
 
         try
         {
@@ -255,23 +255,17 @@ internal sealed class JsonPackageConfigurationStore : IPackageConfigurationStore
             // caller already proved the root is one it owns by naming it.
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
-            await using (var stream = new FileStream(
-                             temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None,
-                             bufferSize: 4096, useAsync: true))
+            // Serializing straight onto the target would leave a truncated file behind on any
+            // failure past the first byte, and a truncated configuration is an installation
+            // that will not start.
+            await WholeFile.WriteAsync(path, async stream =>
             {
                 await JsonSerializer
                     .SerializeAsync(stream, document, Options, cancellationToken)
                     .ConfigureAwait(false);
 
-                // Flushed before the move so the replacement cannot expose a file whose
-                // bytes are still in a buffer if the process dies immediately afterwards.
-                await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
-            }
-
-            // The only step a reader can observe. Serializing straight onto the target
-            // would leave a truncated file behind on any failure past the first byte, and a
-            // truncated configuration is an installation that will not start.
-            File.Move(temporaryPath, path, overwrite: true);
+                return true;
+            }).ConfigureAwait(false);
 
             _log.LogDebug(
                 "Configuration for {Package} {Version} written",
@@ -282,16 +276,10 @@ internal sealed class JsonPackageConfigurationStore : IPackageConfigurationStore
         }
         catch (OperationCanceledException)
         {
-            TryDeleteTemporary(temporaryPath);
             return OperationResult.Cancelled();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
         {
-            // The half-written temporary goes with the failure. Left behind it would sit
-            // inside the versioned root, be captured by the next restore point, and be
-            // restored later as a file nothing accounts for.
-            TryDeleteTemporary(temporaryPath);
-
             _log.LogError(
                 ex,
                 "Configuration for {Package} {Version} could not be written",
@@ -408,23 +396,6 @@ internal sealed class JsonPackageConfigurationStore : IPackageConfigurationStore
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
             return false;
-        }
-    }
-
-    private void TryDeleteTemporary(string temporaryPath)
-    {
-        try
-        {
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Recorded, not escalated. Failing the write a second time because the cleanup
-            // failed would replace a clear report with a confusing one.
-            _log.LogWarning(ex, "Temporary configuration file could not be removed");
         }
     }
 }

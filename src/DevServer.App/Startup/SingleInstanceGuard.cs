@@ -32,14 +32,16 @@ public sealed class SingleInstanceGuard : IDisposable
     private readonly Mutex _mutex;
     private readonly EventWaitHandle _activation;
     private readonly EventWaitHandle _exit;
+    private readonly EventWaitHandle _busy;
     private readonly bool _isOwner;
 
     private RegisteredWaitHandle? _registration;
     private RegisteredWaitHandle? _exitRegistration;
     private bool _disposed;
 
-    private SingleInstanceGuard(Mutex mutex, EventWaitHandle activation, EventWaitHandle exit, bool isOwner)
+    private SingleInstanceGuard(Mutex mutex, EventWaitHandle activation, EventWaitHandle exit, EventWaitHandle busy, bool isOwner)
     {
+        _busy = busy;
         _exit = exit;
         _mutex = mutex;
         _activation = activation;
@@ -90,7 +92,12 @@ public sealed class SingleInstanceGuard : IDisposable
             mode: EventResetMode.AutoReset,
             name: $@"Local\{applicationId}.{scope}.exit");
 
-        return new SingleInstanceGuard(mutex, activation, exit, isOwner);
+        var busy = new EventWaitHandle(
+            initialState: false,
+            mode: EventResetMode.ManualReset,
+            name: $@"Local\{applicationId}.{scope}.busy");
+
+        return new SingleInstanceGuard(mutex, activation, exit, busy, isOwner);
     }
 
     /// <summary>
@@ -134,8 +141,73 @@ public sealed class SingleInstanceGuard : IDisposable
     /// <summary>Asks the running instance to close. Called by <c>DevServer.exe --shutdown</c>.</summary>
     public void RequestExit() => _exit.Set();
 
+    /// <summary>
+    /// Whether the running instance heard the request and is finishing or undoing its work before it closes. Whoever
+    /// asked then has to be patient: restoring a database can take minutes.
+    /// </summary>
+    public bool IsBusy
+    {
+        get => _busy.WaitOne(TimeSpan.Zero);
+        set
+        {
+            if (value)
+            {
+                _busy.Set();
+            }
+            else
+            {
+                _busy.Reset();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Asks the running instance to close and waits until it has.
+    /// </summary>
+    /// <param name="patience">How long it may take without saying that it is busy.</param>
+    /// <returns>
+    /// The guard of an application that no other process runs now, to be held for as long as that has to stay so, or
+    /// null when it is still running.
+    /// </returns>
+    public static async Task<SingleInstanceGuard?> CloseRunningAsync(string applicationId, TimeSpan patience, TimeSpan interval)
+    {
+        var guard = Acquire(applicationId);
+        var waited = TimeSpan.Zero;
+        var heard = false;
+
+        while (!guard.IsPrimary)
+        {
+            var busy = guard.IsBusy;
+            heard |= busy;
+            waited = busy ? TimeSpan.Zero : waited + interval;
+
+            if (waited > patience)
+            {
+                guard.Dispose();
+                return null;
+            }
+
+            // Not again once it was heard: if the work did not stop in time it stays open, and asking again
+            // would begin the same all over.
+            if (!heard)
+            {
+                guard.RequestExit();
+            }
+
+            // Held no longer than this, because the claim lasts as long as anybody holds it.
+            guard.Dispose();
+            await Task.Delay(interval).ConfigureAwait(false);
+            guard = Acquire(applicationId);
+        }
+
+        return guard;
+    }
+
     /// <summary>Runs <paramref name="onExitRequested"/> when another launch asks this one to close.</summary>
-    /// <remarks>Arrives on a thread-pool thread, like <see cref="ListenForActivation"/>.</remarks>
+    /// <remarks>
+    /// Arrives on a thread-pool thread, like <see cref="ListenForActivation"/>, and more than once: until this one says
+    /// that it is busy, the request is repeated.
+    /// </remarks>
     public void ListenForExit(Action onExitRequested)
     {
         ArgumentNullException.ThrowIfNull(onExitRequested);
@@ -150,7 +222,7 @@ public sealed class SingleInstanceGuard : IDisposable
             (_, _) => onExitRequested(),
             state: null,
             timeout: Timeout.InfiniteTimeSpan,
-            executeOnlyOnce: true);
+            executeOnlyOnce: false);
     }
 
     /// <summary>
@@ -191,6 +263,7 @@ public sealed class SingleInstanceGuard : IDisposable
         // after a crash, where the operating system closes them for us.
         _activation.Dispose();
         _exit.Dispose();
+        _busy.Dispose();
         _mutex.Dispose();
     }
 }

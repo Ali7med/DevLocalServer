@@ -516,6 +516,11 @@ turned HTTPS on (CR-55). It is also given `securePort`, `certificate` and `certi
 `secureServerTemplate`, when present, is written once before every site, for a server that needs
 something said once.
 
+`unknownTemplate` refuses every name that is no site's. It is written after every site, at each start and
+also when there are none, and is given `root`, `port`, `securePort`, `certificate` and `certificateKey`.
+`secureUnknownTemplate` is the same over HTTPS and has to be there when `secureTemplate` is. A web server
+without them can serve projects and is never used to share one.
+
 `folderTemplate` describes one page (§3.8) as a folder of the web server's own address, and is given
 `path` as well. Those are written to `foldersFile`, which `includedBy` must read. Both or neither.
 
@@ -621,6 +626,29 @@ need set. `list`, `create`, `remove`, `save` and `load` each name an `executable
 and its `arguments`, where `{port}` is the server's own and `{database}` the name. Every one but `list`
 has to use `{database}`. `list` writes one name on each line, `save` writes the database as text, and
 `load` reads that text.
+
+A dump holds the tables' own character set and sort order, and not the database's. Two optional fields keep that,
+and a declaration has both or neither:
+
+- `describe` is a program like the others. It writes what the database was made with as `name=value` lines, where a name is
+  small English letters. The backup keeps them in its first line, which is a comment and is not given to `load`.
+- `createAs` is a list of programs that make a database with those values, where `{name}` stands for one. The first
+  whose values are all known is run. Every name in it has to appear as `name=` in `describe`.
+
+```
+"describe": { "executable": "bin/client.exe", "arguments": ["--execute=SELECT CONCAT('charset=', …) … WHERE … = '{database}'"] },
+"createAs": [
+  { "executable": "bin/client.exe", "arguments": ["--execute=CREATE DATABASE `{database}` CHARACTER SET '{charset}'"] }
+]
+```
+
+A value may have been changed in the file, so only English letters, digits, spaces and `_ - . @ = , ( ) & +` are let
+through; put it between single quotes in a statement. `create` is used for a backup without this line, and when the
+server refuses `createAs`, which is told to the user.
+
+In `ProjectTypes.json`, a database server of another tool (`tools`, `databases`) may have `describe`, the same question as
+one SQL text, and `events`, a list of questions for the names of a database's scheduled events. The first one the server
+answers counts. An import does not bring the events along. It names them.
 
 ## 3.13 A version that has ended (CR-76)
 

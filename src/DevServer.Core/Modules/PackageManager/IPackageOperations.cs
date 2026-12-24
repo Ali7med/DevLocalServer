@@ -262,6 +262,12 @@ public sealed record PackageOperationRequest
 
     /// <summary>The revision of the declaration these steps were resolved from.</summary>
     public string? DeclarationRevision { get; init; }
+
+    /// <summary>
+    /// Whether a version that is installed is written over, as with a Package that keeps only one (CR-30).
+    /// Stopped in the middle of that, it is not as if nothing had happened.
+    /// </summary>
+    public bool Overwrites { get; init; }
 }
 
 /// <summary>A request to install one version of a Package.</summary>

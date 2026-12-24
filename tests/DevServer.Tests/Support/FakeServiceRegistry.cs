@@ -28,6 +28,9 @@ internal sealed class FakeServiceRegistry : IServiceRegistry
     private readonly Dictionary<string, ServiceRegistryEntry> _entries =
         new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Whether it is the kind whose registration locks the root (CR-36). The user's own is not.</summary>
+    public bool LocksInstallRoot { get; init; }
+
     /// <summary>Every registration that was attempted, in order.</summary>
     public List<ServiceRegistration> Registrations { get; } = [];
 
@@ -90,6 +93,12 @@ internal sealed class FakeServiceRegistry : IServiceRegistry
     {
         Registrations.Add(registration);
 
+        // A file written through the JSON store, which answers a cancelled token with a result.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult(OperationResult.Cancelled());
+        }
+
         if (RegistrationFailure is { } failure)
         {
             if (RegistrationStrandsEntry)
@@ -127,6 +136,12 @@ internal sealed class FakeServiceRegistry : IServiceRegistry
     {
         Starts.Add(name.Value);
 
+        // The real one reads its entry with this token first, and then has nothing to start from.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult(OperationResult.Failure(Problem.Error(ProblemCodes.ServiceStartFailed, name.Value)));
+        }
+
         if (StartFailure is { } failure)
         {
             return Task.FromResult(OperationResult.Failure(failure));
@@ -141,15 +156,25 @@ internal sealed class FakeServiceRegistry : IServiceRegistry
     {
         Stops.Add(name.Value);
 
+        // The real one has asked the program to stop by now, and gives up waiting for it.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<OperationResult>(cancellationToken);
+        }
+
         if (StopFailure is { } failure)
         {
             return Task.FromResult(OperationResult.Failure(failure));
         }
 
         Seed(name, ServiceRunState.Stopped, _entries.GetValueOrDefault(name.Value)?.StartType ?? ServiceStartType.Manual);
+        WhileStopping?.Invoke();
 
         return Task.FromResult(OperationResult.Success());
     }
+
+    /// <summary>Told when a service that was asked to stop has, and nobody knows it yet.</summary>
+    public Action? WhileStopping { get; set; }
 
     /// <summary>Stops a service behind this application's back.</summary>
     /// <remarks>

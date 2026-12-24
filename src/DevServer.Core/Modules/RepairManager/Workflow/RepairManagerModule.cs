@@ -146,11 +146,12 @@ public sealed class RepairManagerModule : IRepairOperations
             .ConfigureAwait(false);
 
         // 5 — Verify, by re-running the rule that raised the finding. Never by asking the
-        // repair whether it worked (`14` §13.4 rule 2).
-        var verification = await _health.RunAsync(finding.Category, cancellationToken).ConfigureAwait(false);
+        // repair whether it worked (`14` §13.4 rule 2). Not stopped any more from here on: what was
+        // changed is either checked and kept, or put back.
+        var verification = await _health.RunAsync(finding.Category, CancellationToken.None).ConfigureAwait(false);
         var resolved = !StillPresent(verification, finding);
 
-        await RecordAsync(verification, cancellationToken).ConfigureAwait(false);
+        await RecordAsync(verification).ConfigureAwait(false);
 
         // 6 — A repair that failed is put back. A repair that ran and did not fix it is
         // not: the steps did what the declaration says they do, and undoing them would
@@ -158,7 +159,7 @@ public sealed class RepairManagerModule : IRepairOperations
         // differently because the user's next action differs.
         if (!applied.IsSuccess)
         {
-            return await RollBackAsync(finding, record, point, applied, verification, cancellationToken)
+            return await RollBackAsync(finding, record, point, applied, verification)
                 .ConfigureAwait(false);
         }
 
@@ -169,7 +170,7 @@ public sealed class RepairManagerModule : IRepairOperations
                 packageId.Value.Value,
                 finding.Code);
 
-            await ReleaseAsync(record.PackageId, point.Id, cancellationToken).ConfigureAwait(false);
+            await ReleaseAsync(record.PackageId, point.Id).ConfigureAwait(false);
 
             return new RepairOutcome
             {
@@ -185,7 +186,7 @@ public sealed class RepairManagerModule : IRepairOperations
         }
 
         // 7 — Worked. The point has nothing left to protect.
-        await ReleaseAsync(record.PackageId, point.Id, cancellationToken).ConfigureAwait(false);
+        await ReleaseAsync(record.PackageId, point.Id).ConfigureAwait(false);
 
         _log.LogInformation(
             "Repair of {Package} resolved {Code}",
@@ -274,11 +275,10 @@ public sealed class RepairManagerModule : IRepairOperations
         InstallationRecord record,
         RestorePoint point,
         OperationResult applied,
-        DiagnosticReport verification,
-        CancellationToken cancellationToken)
+        DiagnosticReport verification)
     {
         var restored = await _restorePoints
-            .RestoreAsync(record.PackageId, point.Id, cancellationToken)
+            .RestoreAsync(record.PackageId, point.Id, CancellationToken.None)
             .ConfigureAwait(false);
 
         var problems = new List<Problem>(applied.Problems);
@@ -403,10 +403,10 @@ public sealed class RepairManagerModule : IRepairOperations
     /// happened and the user is looking at its result; turning a lost history row into a
     /// failed repair would report the wrong thing about the machine.
     /// </remarks>
-    private async Task RecordAsync(DiagnosticReport verification, CancellationToken cancellationToken)
+    private async Task RecordAsync(DiagnosticReport verification)
     {
         var recorded = await _history
-            .RecordAsync(DiagnosticRunRecord.From(Guid.NewGuid(), verification), cancellationToken)
+            .RecordAsync(DiagnosticRunRecord.From(Guid.NewGuid(), verification), CancellationToken.None)
             .ConfigureAwait(false);
 
         if (!recorded.IsSuccess)
@@ -422,11 +422,10 @@ public sealed class RepairManagerModule : IRepairOperations
     /// </remarks>
     private async Task ReleaseAsync(
         PackageId packageId,
-        RestorePointId pointId,
-        CancellationToken cancellationToken)
+        RestorePointId pointId)
     {
         var released = await _restorePoints
-            .ReleaseAsync(packageId, pointId, cancellationToken)
+            .ReleaseAsync(packageId, pointId, CancellationToken.None)
             .ConfigureAwait(false);
 
         if (!released.IsSuccess)

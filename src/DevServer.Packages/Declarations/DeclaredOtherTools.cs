@@ -70,7 +70,8 @@ public sealed class DeclaredOtherTools : IOtherToolSource
 
                 if (!IsInside(declared.Programs) || string.IsNullOrEmpty(declared.Settings) || into.Count == 0 ||
                     (declared.Data is not null && !IsInside(declared.Data)) ||
-                    declared.Server is not { Count: > 0 } || declared.Dump is not { Count: > 0 } || declared.Client is not { Count: > 0 })
+                    declared.Server is not { Count: > 0 } || declared.Dump is not { Count: > 0 } || declared.Client is not { Count: > 0 } ||
+                    (declared.Events ?? []).Append(declared.Describe).Any(question => question?.Contains(DeclaredDatabaseServer.DatabasePlaceholder, StringComparison.Ordinal) == false))
                 {
                     return null;
                 }
@@ -85,6 +86,8 @@ public sealed class DeclaredOtherTools : IOtherToolSource
                     Client = declared.Client,
                     Own = declared.Own ?? [],
                     Into = into,
+                    Describe = declared.Describe,
+                    Events = declared.Events ?? [],
                 });
             }
 
@@ -131,5 +134,7 @@ public sealed class DeclaredOtherTools : IOtherToolSource
         IReadOnlyList<string>? Dump,
         IReadOnlyList<string>? Client,
         IReadOnlyList<string>? Own,
-        IReadOnlyList<string>? Into);
+        IReadOnlyList<string>? Into,
+        string? Describe,
+        IReadOnlyList<string>? Events);
 }

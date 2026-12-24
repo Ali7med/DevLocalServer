@@ -777,6 +777,9 @@
   <data name="Approval_Effects_Heading" xml:space="preserve">
     <value>The following changes will be made:</value>
   </data>
+  <data name="Approval_Optional_Heading" xml:space="preserve">
+    <value>Only if you choose it:</value>
+  </data>
   <data name="Approval_Question" xml:space="preserve">
     <value>Do you want to continue?</value>
   </data>
@@ -791,6 +794,9 @@
   </data>
   <data name="Approval_Effect_Delete" xml:space="preserve">
     <value>• Delete: {0}</value>
+  </data>
+  <data name="Approval_Effect_Recycle" xml:space="preserve">
+    <value>• Move to the Recycle Bin: {0}</value>
   </data>
   <data name="Approval_Effect_StopService" xml:space="preserve">
     <value>• Stop: {0}</value>
@@ -827,7 +833,16 @@
     <value>This will repair the development environment.</value>
   </data>
   <data name="Approval_Operation_ProjectRemove" xml:space="preserve">
-    <value>This will remove a registered project.</value>
+    <value>DevServer forgets this project and its settings. Its public address, its commands and its servers are stopped first. Servers that other running projects need stay on.</value>
+  </data>
+  <data name="Approval_Title_ProjectRemove" xml:space="preserve">
+    <value>Remove {0}?</value>
+  </data>
+  <data name="Approval_Confirm_ProjectRemove" xml:space="preserve">
+    <value>Remove from DevServer (files stay)</value>
+  </data>
+  <data name="Approval_Further_ProjectRemove" xml:space="preserve">
+    <value>Remove and move the files to the Recycle Bin</value>
   </data>
   <!--
     Repair approvals. Package repair already has its wording from Wave 2 — the repair a
@@ -995,14 +1010,14 @@
   <data name="Problem_ProjectConfigurationWriteFailed" xml:space="preserve">
     <value>These settings could not be saved, so the project's previous settings are still in force.</value>
   </data>
-  <data name="Problem_ProjectFilesDeletionNotApproved" xml:space="preserve">
-    <value>The project was removed from the application and its files were kept, because the deletion was not confirmed.</value>
+  <data name="Problem_ProjectFilesCannotBeRecycled" xml:space="preserve">
+    <value>The Recycle Bin cannot take this folder: it is too large, its paths are too long, or its drive has no Recycle Bin. Windows would delete it for good, so nothing was deleted and the project is still here. Remove it without its files, then delete the folder yourself if you no longer need it.</value>
   </data>
-  <data name="Problem_ProjectFilesNotDeleted" xml:space="preserve">
-    <value>Part of the project folder could not be deleted. Close anything still using those files, then remove what remains.</value>
+  <data name="Problem_ProjectFilesNotRecycled" xml:space="preserve">
+    <value>Windows did not move the project folder to the Recycle Bin, so the project is still here. Close anything that uses the folder, such as an editor or a terminal, and remove the project again.</value>
   </data>
   <data name="Problem_ProjectLocationRefusedForDeletion" xml:space="preserve">
-    <value>This folder is the root of a drive, so it will not be deleted. Only a project's own folder can be removed this way.</value>
+    <value>This folder is the root of a drive, so it will not be removed. The project is still here: remove it without its files.</value>
   </data>
   <data name="Problem_ProjectDuplicateRequirement" xml:space="preserve">
     <value>This project lists the same package more than once. Keep one entry for each package, with the version range you need.</value>
@@ -1327,6 +1342,9 @@
   </data>
   <data name="Packages_Outcome_StillMissing" xml:space="preserve">
     <value>Still missing from this version's folder: {0}</value>
+  </data>
+  <data name="Packages_Outcome_Repaired_NotRestarted" xml:space="preserve">
+    <value>It was running before the repair, and it did not start again.</value>
   </data>
   <data name="Packages_Outcome_Repair_Refused" xml:space="preserve">
     <value>Nothing was repaired, and nothing on your machine was changed.</value>
@@ -1724,6 +1742,9 @@
   <data name="Problem_ServiceNotRegistered" xml:space="preserve">
     <value>No service is registered for this version yet. Repairing the package registers it.</value>
   </data>
+  <data name="Problem_ServiceBeingRepaired" xml:space="preserve">
+    <value>This package is being repaired, or its settings are being saved. Start it once that has finished.</value>
+  </data>
   <data name="Problem_ServiceAlreadyRegistered" xml:space="preserve">
     <value>A service is already registered under the name this version uses. It was probably left behind by a removal that did not finish.</value>
   </data>
@@ -1988,8 +2009,8 @@
   <data name="Projects_Remove_Heading" xml:space="preserve">
     <value>Remove this project</value>
   </data>
-  <data name="Projects_DeleteFiles" xml:space="preserve">
-    <value>Also delete the project's own files</value>
+  <data name="Projects_Remove_Hint" xml:space="preserve">
+    <value>You are asked first, and choose whether the files stay.</value>
   </data>
   <data name="Projects_Remove" xml:space="preserve">
     <value>Remove</value>
@@ -2603,6 +2624,9 @@
   <data name="Problem_DatabaseBackupNotDeleted" xml:space="preserve">
     <value>The backup file could not be deleted.</value>
   </data>
+  <data name="Problem_DatabaseOptionsNotKept" xml:space="preserve">
+    <value>The character set and sort order this database had could not be set, so new tables in it get the server's own.</value>
+  </data>
   <data name="Problem_ImportToolRunning" xml:space="preserve">
     <value>Its database server is still running. Stop MySQL in the other program, then try again.</value>
   </data>
@@ -2686,6 +2710,24 @@
   </data>
   <data name="Import_Failed" xml:space="preserve">
     <value>The import did not complete. The reason is in the DevServer log.</value>
+  </data>
+  <data name="Import_LeftOut_Folders" xml:space="preserve">
+    <value>{0} is missing folders that Windows did not allow DevServer to open ({1}): {2}</value>
+  </data>
+  <data name="Import_LeftOut_Links" xml:space="preserve">
+    <value>{0} is copied without its links, because what they point to is kept in another place ({1}): {2}</value>
+  </data>
+  <data name="Import_LeftOut_Events" xml:space="preserve">
+    <value>The scheduled events of the database {0} were not brought over ({1}): {2}. Create them again if you need them.</value>
+  </data>
+  <data name="Import_LeftOut_EventsUnknown" xml:space="preserve">
+    <value>DevServer could not see whether the database {0} has scheduled events. If it has any, they were not brought over.</value>
+  </data>
+  <data name="Import_LeftOut_Options" xml:space="preserve">
+    <value>The character set and sort order of the database {0} could not be set on the new server, so new tables in it get the server's own.</value>
+  </data>
+  <data name="Import_LeftOut_More" xml:space="preserve">
+    <value>{0} and {1} more</value>
   </data>
   <data name="Problem_PackageVersionNotObtainable" xml:space="preserve">
     <value>No suitable version could be found. Check the internet connection, then try again.</value>
@@ -2901,6 +2943,9 @@
   </data>
   <data name="Problem_ShareNoSite" xml:space="preserve">
     <value>This project has no web server, so there is no site to share. Choose an environment that has one.</value>
+  </data>
+  <data name="Problem_ShareNotServed" xml:space="preserve">
+    <value>The web server does not serve this project under a public address, so it was not shared. Check that its folder exists and that its site opens here. If it does, repair the web server on the Packages page and try again.</value>
   </data>
   <data name="PackageDescription_Cloudflared" xml:space="preserve">
     <value>Gives a project's site a public address for a while, so somebody else can open it. By Cloudflare, no account needed.</value>
@@ -3124,7 +3169,7 @@ Cloudflare's program is downloaded first, about 55 MB.</value>
     <value>The laravel command. It makes Laravel for Rust projects and runs them.</value>
   </data>
   <data name="NewProject_TakesLong" xml:space="preserve">
-    <value>This kind takes 5 to 10 minutes and about 2 GB: its libraries are downloaded and compiled on this computer.</value>
+    <value>This kind takes 10 to 15 minutes the first time and about 2 GB: its libraries are downloaded and compiled on this computer. You can go on working meanwhile.</value>
   </data>
   <data name="Home_Services_Running" xml:space="preserve">
     <value>{0} running</value>
@@ -3384,5 +3429,243 @@ DevServer does not change that copy. Install a separate one that DevServer manag
   </data>
   <data name="Work_ShowDownloads" xml:space="preserve">
     <value>Show downloads</value>
+  </data>
+  <data name="Running_InstallPackage" xml:space="preserve">
+    <value>Installing {0}</value>
+  </data>
+  <data name="Running_UpdatePackage" xml:space="preserve">
+    <value>Updating {0}</value>
+  </data>
+  <data name="Running_RemovePackage" xml:space="preserve">
+    <value>Removing {0}</value>
+  </data>
+  <data name="Running_RepairPackage" xml:space="preserve">
+    <value>Repairing {0}</value>
+  </data>
+  <data name="Running_BackUpDatabase" xml:space="preserve">
+    <value>Backing up the database {0}</value>
+  </data>
+  <data name="Running_RestoreDatabase" xml:space="preserve">
+    <value>Restoring the database {0}</value>
+  </data>
+  <data name="Running_Import" xml:space="preserve">
+    <value>Importing from {0}</value>
+  </data>
+  <data name="Running_CreateProject" xml:space="preserve">
+    <value>Making the project {0}</value>
+  </data>
+  <data name="Running_PrepareProject" xml:space="preserve">
+    <value>Setting up the project {0}</value>
+  </data>
+  <data name="Running_MoveProjects" xml:space="preserve">
+    <value>Moving your projects to the new version of {0}</value>
+  </data>
+  <data name="Leaving_Title" xml:space="preserve">
+    <value>DevServer is still working</value>
+  </data>
+  <data name="Leaving_Question" xml:space="preserve">
+    <value>This is not finished yet:
+
+{0}
+
+If you stop it, DevServer first puts back what it had begun to change, and then closes. Your servers stay on either way.</value>
+  </data>
+  <data name="Leaving_Question_CannotStop" xml:space="preserve">
+    <value>This is not finished yet:
+
+{0}
+
+It cannot be stopped half way, because you could lose data. DevServer can close by itself as soon as it is done. Your servers stay on.</value>
+  </data>
+  <data name="Leaving_Wait" xml:space="preserve">
+    <value>Close when done</value>
+  </data>
+  <data name="Leaving_Stop" xml:space="preserve">
+    <value>Stop and close</value>
+  </data>
+  <data name="Leaving_Stay" xml:space="preserve">
+    <value>Keep open</value>
+  </data>
+  <data name="Leaving_And" xml:space="preserve">
+    <value>; </value>
+  </data>
+  <data name="Leaving_Waiting" xml:space="preserve">
+    <value>DevServer closes when this is done: {0}</value>
+  </data>
+  <data name="Leaving_Waiting_CannotStop" xml:space="preserve">
+    <value>This cannot be stopped half way, and DevServer closes when it is done: {0}</value>
+  </data>
+  <data name="Leaving_Stopping" xml:space="preserve">
+    <value>Stopping, and putting back what was begun. DevServer closes after that: {0}</value>
+  </data>
+  <data name="Leaving_Closing" xml:space="preserve">
+    <value>DevServer is closing…</value>
+  </data>
+  <data name="Leaving_NotStopped" xml:space="preserve">
+    <value>This did not stop in time:
+
+{0}
+
+DevServer stays open, so that nothing is left half done. Wait until it is finished, then close DevServer again.</value>
+  </data>
+  <data name="UnfinishedRestore_Title" xml:space="preserve">
+    <value>A restore did not finish</value>
+  </data>
+  <data name="UnfinishedRestore_Message" xml:space="preserve">
+    <value>Restoring the database "{0}" began and did not finish, so it may hold only part of its data.
+
+DevServer had made a copy of what was in it before. Do you want that copy back? If you leave the database as it is, the copy stays on the Databases page, marked "Before a restore".</value>
+  </data>
+  <data name="UnfinishedRestore_NothingSaved" xml:space="preserve">
+    <value>Restoring the database "{0}" began and did not finish, so it may hold only part of its data. There was no database with this name before, so there is nothing to put back. Restore the backup again on the Databases page.</value>
+  </data>
+  <data name="UnfinishedRestore_PutBack" xml:space="preserve">
+    <value>Put the copy back</value>
+  </data>
+  <data name="UnfinishedRestore_Leave" xml:space="preserve">
+    <value>Leave it as it is</value>
+  </data>
+  <data name="UnfinishedRestore_NoServer" xml:space="preserve">
+    <value>The database server it was on is not installed any more.</value>
+  </data>
+  <data name="UnfinishedRestore_Failed" xml:space="preserve">
+    <value>The database "{0}" could not be put back as it was. {1}
+
+The copy is safe. DevServer asks again at its next start.</value>
+  </data>
+  <data name="UnfinishedRestore_Done_Title" xml:space="preserve">
+    <value>The database is back</value>
+  </data>
+  <data name="UnfinishedRestore_Done" xml:space="preserve">
+    <value>The database "{0}" is as it was before the restore began.</value>
+  </data>
+  <data name="Problem_ProjectBeingMade" xml:space="preserve">
+    <value>This project is still being made. It can be started when that is done.</value>
+  </data>
+  <data name="Problem_ProjectUnfinished" xml:space="preserve">
+    <value>This project is not finished yet, so there is nothing to start. The Projects page says what can be done.</value>
+  </data>
+  <data name="Projects_Making_Heading" xml:space="preserve">
+    <value>DevServer is making this project</value>
+  </data>
+  <data name="Projects_SettingUp_Heading" xml:space="preserve">
+    <value>DevServer is setting this project up</value>
+  </data>
+  <data name="Projects_Making_Status" xml:space="preserve">
+    <value>Being made, {0} so far</value>
+  </data>
+  <data name="Projects_SettingUp_Status" xml:space="preserve">
+    <value>Being set up, {0} so far</value>
+  </data>
+  <data name="Projects_TakingAway" xml:space="preserve">
+    <value>Removing what was made…</value>
+  </data>
+  <data name="Projects_Step_Preparing" xml:space="preserve">
+    <value>Choosing what it runs on</value>
+  </data>
+  <data name="Projects_Step_Installing" xml:space="preserve">
+    <value>Installing what is missing</value>
+  </data>
+  <data name="Projects_Step_Files" xml:space="preserve">
+    <value>Getting its files and libraries</value>
+  </data>
+  <data name="Projects_Step_Database" xml:space="preserve">
+    <value>Making its database</value>
+  </data>
+  <data name="Projects_Step_Finishing" xml:space="preserve">
+    <value>Setting it up</value>
+  </data>
+  <data name="Projects_Making_Hint" xml:space="preserve">
+    <value>You can leave this page. DevServer goes on, and opens the site when it is ready.</value>
+  </data>
+  <data name="Projects_SettingUp_Hint" xml:space="preserve">
+    <value>You can leave this page. DevServer goes on.</value>
+  </data>
+  <data name="Projects_Making_Long" xml:space="preserve">
+    <value>The first time takes 10 minutes or more, because its libraries are compiled on this computer. It may say nothing for several minutes.</value>
+  </data>
+  <data name="Projects_Making_Stop" xml:space="preserve">
+    <value>Stop making it</value>
+  </data>
+  <data name="Projects_Making_Stop_Title" xml:space="preserve">
+    <value>Stop making {0}?</value>
+  </data>
+  <data name="Projects_Making_Stop_Message" xml:space="preserve">
+    <value>Everything made so far is removed: its folder and its database.</value>
+  </data>
+  <data name="Projects_Making_Stop_No" xml:space="preserve">
+    <value>Go on</value>
+  </data>
+  <data name="Projects_Unfinished_Status" xml:space="preserve">
+    <value>Not finished</value>
+  </data>
+  <data name="Projects_Unfinished_Text" xml:space="preserve">
+    <value>DevServer was closed while it made this project, so parts of it are missing. Make it again, or remove what is there.</value>
+  </data>
+  <data name="Projects_Unfinished_Again" xml:space="preserve">
+    <value>Make it again</value>
+  </data>
+  <data name="Projects_Unfinished_Remove" xml:space="preserve">
+    <value>Remove it</value>
+  </data>
+  <data name="NewProject_FailedElsewhere" xml:space="preserve">
+    <value>{0} could not be made. {1}</value>
+  </data>
+  <data name="Projects_RunsOn" xml:space="preserve">
+    <value>What it runs on</value>
+  </data>
+  <data name="Projects_OtherEnvironment" xml:space="preserve">
+    <value>Use another environment</value>
+  </data>
+  <data name="Projects_Folder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="Projects_ShowLog" xml:space="preserve">
+    <value>Show its log</value>
+  </data>
+  <data name="Projects_AddCommand_Heading" xml:space="preserve">
+    <value>Add a command of your own</value>
+  </data>
+  <data name="Projects_Choice_New" xml:space="preserve">
+    <value>Laravel or WordPress, made for you with a database and an address of its own.</value>
+  </data>
+  <data name="Projects_Choice_Folder" xml:space="preserve">
+    <value>A project that is on this computer already. Its files stay where they are.</value>
+  </data>
+  <data name="Projects_Choice_Import" xml:space="preserve">
+    <value>Sites and databases from XAMPP or Laragon. Nothing changes there.</value>
+  </data>
+  <data name="Projects_Shared_Chip" xml:space="preserve">
+    <value>Shared on the internet</value>
+  </data>
+  <data name="NewProject_Kind" xml:space="preserve">
+    <value>What should it be?</value>
+  </data>
+  <data name="ProjectKind_Laravel" xml:space="preserve">
+    <value>The PHP framework, with a first page you can change at once.</value>
+  </data>
+  <data name="ProjectKind_LaravelRust" xml:space="preserve">
+    <value>Laravel written in Rust. Fast to use, slow to make the first time.</value>
+  </data>
+  <data name="ProjectKind_Wordpress" xml:space="preserve">
+    <value>A website or a shop that you fill in the browser.</value>
+  </data>
+  <data name="Projects_Processes_None" xml:space="preserve">
+    <value>Nothing else runs with this project. A worker or a watcher can be added below.</value>
+  </data>
+  <data name="Import_Over" xml:space="preserve">
+    <value>The import is over.</value>
+  </data>
+  <data name="Import_Show" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="Projects_Address" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="Projects_Making_OneAtATime" xml:space="preserve">
+    <value>One project is made at a time. The next one can begin when this one is ready.</value>
+  </data>
+  <data name="NewProject_ProgramFailed" xml:space="preserve">
+    <value>A program that was making the project stopped with an error. This is what it said last:</value>
   </data>
 </root>

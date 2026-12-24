@@ -457,7 +457,7 @@ public sealed class ServiceRegistrationTests
         // the install root to restore write — and re-registers as its terminal defineService,
         // which re-tightens. Mirroring removal. Remove the loosen from RepairWorkflow and the
         // deregistration assertions below go empty.
-        var registry = new FakeServiceRegistry();
+        var registry = new FakeServiceRegistry { LocksInstallRoot = true };
         registry.Seed(Name(), ServiceRunState.Stopped);
 
         var report = await Build(registry, new FakeDeclaredServiceSource().Declaring(Id()))

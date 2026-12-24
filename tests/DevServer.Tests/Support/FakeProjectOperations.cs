@@ -31,7 +31,15 @@ internal sealed class FakeProjectOperations : IProjectOperations
     public Problem? AssignRefusal { get; init; }
 
     /// <summary>When true, every removal reports a declined approval and removes nothing.</summary>
-    public bool RemoveCancelled { get; init; }
+    public bool RemoveCancelled { get; set; }
+
+    /// <summary>When set, every removal the user agreed to fails with it, and the Project stays.</summary>
+    public Problem? RemoveRefusal { get; init; }
+
+    /// <summary>When set, every removal removes the Project and reports this as well.</summary>
+    public Problem? RemoveNotice { get; init; }
+
+    public List<RemoveProjectRequest> Removals { get; } = [];
 
     public Dictionary<ProjectId, ProjectRequirementReport> VerifyReports { get; } = [];
 
@@ -124,6 +132,9 @@ internal sealed class FakeProjectOperations : IProjectOperations
             Status = _running.Contains(projectId) ? ProjectStatus.Running : ProjectStatus.Registered,
         }));
 
+    /// <summary>The ones DevServer was closed on before they were finished.</summary>
+    public HashSet<ProjectId> Unfinished { get; } = [];
+
     public Task<OperationResult<ProjectConfiguration>> GetConfigurationAsync(
         ProjectId projectId,
         CancellationToken cancellationToken = default) =>
@@ -131,6 +142,7 @@ internal sealed class FakeProjectOperations : IProjectOperations
             new ProjectConfiguration
             {
                 ProjectId = projectId,
+                IsUnfinished = Unfinished.Contains(projectId),
                 Values = _configurations.TryGetValue(projectId, out var values)
                     ? values
                     : new Dictionary<string, string>(StringComparer.Ordinal),
@@ -146,35 +158,54 @@ internal sealed class FakeProjectOperations : IProjectOperations
             new ProjectConfiguration { ProjectId = request.ProjectId, Values = request.Values }));
     }
 
-    public Task<ProjectRemovalReport> RemoveAsync(
+    public async Task<ProjectRemovalReport> RemoveAsync(
         RemoveProjectRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        Removals.Add(request);
 
         var found = _projects.Find(p => p.Id == request.ProjectId);
 
         if (found is null)
         {
-            return Task.FromResult(new ProjectRemovalReport
+            return new ProjectRemovalReport
             {
                 ProjectId = request.ProjectId,
                 Result = OperationResult.Failure(
                     Problem.Error(ProblemCodes.ProjectNotFound, detail: request.ProjectId.Value)),
                 Location = string.Empty,
                 ProjectFilesDeleted = false,
-            });
+            };
         }
 
         if (RemoveCancelled)
         {
-            return Task.FromResult(new ProjectRemovalReport
+            return new ProjectRemovalReport
             {
                 ProjectId = request.ProjectId,
                 Result = OperationResult.Cancelled(),
                 Location = found.Location,
                 ProjectFilesDeleted = false,
-            });
+            };
+        }
+
+        if (request.EndFirst is { } endFirst)
+        {
+            await endFirst(cancellationToken);
+        }
+
+        if (RemoveRefusal is { } refusal)
+        {
+            _running.Remove(request.ProjectId);
+
+            return new ProjectRemovalReport
+            {
+                ProjectId = request.ProjectId,
+                Result = OperationResult.Failure(refusal),
+                Location = found.Location,
+                ProjectFilesDeleted = false,
+            };
         }
 
         _projects.Remove(found);
@@ -182,14 +213,17 @@ internal sealed class FakeProjectOperations : IProjectOperations
         _assignedEnvironments.Remove(request.ProjectId);
         _configurations.Remove(request.ProjectId);
 
-        return Task.FromResult(new ProjectRemovalReport
+        return new ProjectRemovalReport
         {
             ProjectId = request.ProjectId,
-            Result = OperationResult.Success(),
+            Result = RemoveNotice is { } notice ? OperationResult.Partial(["registration"], ["stop"], notice) : OperationResult.Success(),
             Location = found.Location,
-            ProjectFilesDeleted = request.DeleteProjectFiles,
-        });
+            ProjectFilesDeleted = request.AsksUser && FilesGo,
+        };
     }
+
+    /// <summary>Whether the user answers that the files go too.</summary>
+    public bool FilesGo { get; set; }
 
     public Task<OperationResult<IReadOnlyList<PackageRequirement>>> RequirementsAsync(
         ProjectId projectId,
@@ -246,7 +280,10 @@ internal sealed class FakeProjectOperations : IProjectOperations
     public List<string> Operations { get; } = [];
 
     /// <summary>When set, every start and restart refuses with it and nothing changes.</summary>
-    public Problem? StartRefusal { get; init; }
+    public Problem? StartRefusal { get; set; }
+
+    /// <summary>What a start that succeeds reports all the same, such as a program that ended.</summary>
+    public Problem? StartNotice { get; set; }
 
     public Task<OperationResult> StartAsync(
         ProjectId projectId,
@@ -300,8 +337,18 @@ internal sealed class FakeProjectOperations : IProjectOperations
         if (running)
         {
             _running.Add(projectId);
+
+            if (StartNotice is { } notice)
+            {
+                return Task.FromResult(OperationResult.SuccessWithProblems(notice));
+            }
         }
 
         return Task.FromResult(OperationResult.Success());
     }
+
+    /// <summary>What another window or an AI tool does to it, which no screen is told of.</summary>
+    public void Elsewhere(ProjectId projectId, bool running) => _ = running ? _running.Add(projectId) : _running.Remove(projectId);
+
+    public void TakeAway(ProjectId projectId) => _projects.RemoveAll(project => project.Id == projectId);
 }

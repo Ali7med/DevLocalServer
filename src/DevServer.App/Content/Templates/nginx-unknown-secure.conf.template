@@ -1,0 +1,14 @@
+server {
+    listen       127.0.0.1:{securePort} ssl default_server;
+    server_name  "";
+
+    ssl_certificate      "{certificate}";
+    ssl_certificate_key  "{certificateKey}";
+
+    # The web server's own address is served without HTTPS.
+    if ($host ~ "^(localhost|127[.]0[.]0[.]1)$") {
+        return 307 http://localhost:{port}$request_uri;
+    }
+
+    return 444;
+}

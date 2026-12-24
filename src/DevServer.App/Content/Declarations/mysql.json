@@ -60,6 +60,16 @@
       "executable": "bin/mysql.exe",
       "arguments": ["--no-defaults", "--host=127.0.0.1", "--port={port}", "--user=root", "--execute=CREATE DATABASE `{database}`"]
     },
+    "describe": {
+      "executable": "bin/mysql.exe",
+      "arguments": ["--no-defaults", "--host=127.0.0.1", "--port={port}", "--user=root", "--batch", "--skip-column-names", "--execute=SELECT CONCAT('charset=', DEFAULT_CHARACTER_SET_NAME) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = '{database}' UNION ALL SELECT CONCAT('collation=', DEFAULT_COLLATION_NAME) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = '{database}'"]
+    },
+    "createAs": [
+      {
+        "executable": "bin/mysql.exe",
+        "arguments": ["--no-defaults", "--host=127.0.0.1", "--port={port}", "--user=root", "--execute=CREATE DATABASE `{database}` CHARACTER SET '{charset}' COLLATE '{collation}'"]
+      }
+    ],
     "remove": {
       "executable": "bin/mysql.exe",
       "arguments": ["--no-defaults", "--host=127.0.0.1", "--port={port}", "--user=root", "--execute=DROP DATABASE IF EXISTS `{database}`"]

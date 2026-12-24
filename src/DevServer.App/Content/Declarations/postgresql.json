@@ -71,6 +71,24 @@
       "executable": "bin/psql.exe",
       "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=postgres", "--command=CREATE DATABASE \"{database}\" TEMPLATE template0"]
     },
+    "describe": {
+      "executable": "bin/psql.exe",
+      "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=template1", "--tuples-only", "--no-align", "--command=SELECT unnest(ARRAY['encoding=' || pg_encoding_to_char(d.encoding), 'collate=' || d.datcollate, 'ctype=' || d.datctype, CASE s.provider WHEN 'i' THEN 'icu=' || s.locale WHEN 'b' THEN 'builtin=' || s.locale ELSE 'provider=libc' END]) FROM pg_database d, LATERAL (SELECT to_jsonb(d) ->> 'datlocprovider' AS provider, coalesce(to_jsonb(d) ->> 'datlocale', to_jsonb(d) ->> 'daticulocale') AS locale) s WHERE d.datname = '{database}'"]
+    },
+    "createAs": [
+      {
+        "executable": "bin/psql.exe",
+        "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=postgres", "--command=CREATE DATABASE \"{database}\" TEMPLATE template0 ENCODING '{encoding}' LOCALE_PROVIDER icu ICU_LOCALE '{icu}' LC_COLLATE '{collate}' LC_CTYPE '{ctype}'"]
+      },
+      {
+        "executable": "bin/psql.exe",
+        "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=postgres", "--command=CREATE DATABASE \"{database}\" TEMPLATE template0 ENCODING '{encoding}' LOCALE_PROVIDER builtin BUILTIN_LOCALE '{builtin}' LC_COLLATE '{collate}' LC_CTYPE '{ctype}'"]
+      },
+      {
+        "executable": "bin/psql.exe",
+        "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=postgres", "--command=CREATE DATABASE \"{database}\" TEMPLATE template0 ENCODING '{encoding}' LOCALE_PROVIDER {provider} LC_COLLATE '{collate}' LC_CTYPE '{ctype}'"]
+      }
+    ],
     "remove": {
       "executable": "bin/psql.exe",
       "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=template1", "--command=DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)"]

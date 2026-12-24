@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Results;
 
 namespace DevServer.Packages.Declarations;
@@ -239,6 +240,12 @@ public static class DeclarationValidator
             problems.Add(Problem.Error(ProblemCodes.DeclarationSitesInvalid, component, "folderTemplate"));
         }
 
+        // Refusing strangers without HTTPS and answering them with it would look finished and not be.
+        if (sites.SecureTemplate is not null && sites.UnknownTemplate is null != sites.SecureUnknownTemplate is null)
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationSitesInvalid, component, "unknownTemplate"));
+        }
+
         foreach (var path in new[] { sites.File, sites.IncludedBy, sites.FoldersFile }.OfType<string>())
         {
             if (!path.StartsWith(DeclaredSiteSource.RootPrefix, StringComparison.Ordinal))
@@ -323,6 +330,20 @@ public static class DeclarationValidator
         {
             Refuse(DeclaredDatabaseServer.DatabasePlaceholder);
         }
+
+        // One without the other would keep what nobody uses, or wait for what nobody writes.
+        if (databases.Describe is null != (databases.CreateAs.Count == 0) ||
+            databases.CreateAs.Any(way => !OptionsIn(way).Any() || OptionsIn(way).Any(name => !Writes(databases.Describe, name))))
+        {
+            Refuse("createAs");
+        }
+
+        static IEnumerable<string> OptionsIn(DatabaseProgram way) => way.Arguments
+            .Select(argument => argument.Replace(DeclaredDatabaseSource.PortPlaceholder, string.Empty, StringComparison.Ordinal))
+            .SelectMany(DatabaseOptions.NamesIn);
+
+        static bool Writes(DatabaseProgram? describe, string name) =>
+            describe?.Arguments.Any(argument => argument.Contains($"{name}=", StringComparison.Ordinal)) == true;
     }
 
     /// <summary>

@@ -24,28 +24,22 @@
         </Style>
 
         <DataTemplate x:Key="ProcessRow" DataType="{x:Type vm:ProjectProcessItem}">
-            <StackPanel Margin="{StaticResource Space.ItemGap}">
-                <Grid>
+            <StackPanel>
+                <Border Style="{StaticResource Divider}" Margin="{StaticResource Space.ItemGap}"/>
+                <Grid Margin="{StaticResource Space.ItemGap}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <StackPanel Orientation="Horizontal">
-                        <CheckBox IsChecked="{Binding IsOn, Mode=TwoWay}"
-                                  IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                  Visibility="{Binding CanSwitch, Mode=OneTime, Converter={StaticResource Shown}}"
-                                  Style="{StaticResource FluentCheckBox}"
-                                  AutomationProperties.Name="{Binding Name, Mode=OneTime}">
-                            <TextBlock Text="{Binding Name, Mode=OneTime}" Style="{StaticResource BodyText}"/>
-                        </CheckBox>
+                    <WrapPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name, Mode=OneTime}"
                                    Style="{StaticResource BodyText}"
+                                   FontWeight="SemiBold"
                                    VerticalAlignment="Center"
-                                   Visibility="{Binding IsApp, Mode=OneTime, Converter={StaticResource Shown}}"/>
+                                   Margin="{StaticResource Space.InlineGapWideEnd}"/>
                         <TextBlock Text="{Binding State, Mode=OneTime}"
-                                   VerticalAlignment="Center"
-                                   Margin="{StaticResource Space.InlineGapWide}">
+                                   VerticalAlignment="Center">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
                                     <Style.Triggers>
@@ -59,9 +53,29 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
-                    </StackPanel>
+                    </WrapPanel>
 
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- A switch, because it is done at once. The project's own program has none: without it there is no page. -->
+                    <CheckBox Grid.Column="1"
+                              IsChecked="{Binding IsOn, Mode=TwoWay}"
+                              IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                              Visibility="{Binding CanSwitch, Mode=OneTime, Converter={StaticResource Shown}}"
+                              Style="{StaticResource ToggleSwitch}"
+                              VerticalAlignment="Center"
+                              Margin="12,0,-12,0"
+                              AutomationProperties.Name="{Binding Name, Mode=OneTime}"/>
+                </Grid>
+
+                <Border Style="{StaticResource WhileReading}" Margin="{StaticResource Space.TightGap}">
+                    <TextBlock Text="{Binding Command, Mode=OneTime}"
+                               Style="{StaticResource PathText}"
+                               TextWrapping="Wrap"
+                               HorizontalAlignment="Left"
+                               Visibility="{Binding HasCommand, Mode=OneTime, Converter={StaticResource Shown}}"/>
+                </Border>
+
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Content="{x:Static res:Strings.Projects_Processes_Log}"
                                 Command="{Binding DataContext.OpenLogCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                 CommandParameter="{Binding}"
@@ -79,15 +93,7 @@
                                 Style="{StaticResource LinkButton}"
                                 Margin="{StaticResource Space.InlineGapWide}"/>
                     </StackPanel>
-                </Grid>
-
-                <Border Style="{StaticResource WhileReading}" Margin="{StaticResource Space.TightGap}">
-                    <TextBlock Text="{Binding Command, Mode=OneTime}"
-                               Style="{StaticResource PathText}"
-                               TextWrapping="Wrap"
-                               HorizontalAlignment="Left"
-                               Visibility="{Binding HasCommand, Mode=OneTime, Converter={StaticResource Shown}}"/>
-                </Border>
+                </StackPanel>
 
                 <StackPanel Visibility="{Binding IsEditing, Converter={StaticResource Shown}}">
                     <DockPanel Margin="{StaticResource Space.TightGap}">
@@ -122,13 +128,21 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Expander Header="{x:Static res:Strings.Projects_Processes_Heading}"
-              IsExpanded="{Binding IsOpen, Mode=TwoWay}"
-              Style="{StaticResource FluentExpander}">
+    <Border Style="{StaticResource Card}">
         <StackPanel>
-            <TextBlock Text="{x:Static res:Strings.Projects_Processes_Description}"
-                       Style="{StaticResource CaptionText}"
-                       TextWrapping="Wrap"/>
+            <TextBlock Text="{x:Static res:Strings.Projects_Processes_Heading}" Style="{StaticResource CardHeading}"/>
+            <TextBlock Margin="{StaticResource Space.TightGap}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                        <Setter Property="Text" Value="{x:Static res:Strings.Projects_Processes_Description}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Items.Count}" Value="0">
+                                <Setter Property="Text" Value="{x:Static res:Strings.Projects_Processes_None}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
 
             <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource ProcessRow}" Focusable="False"/>
 
@@ -167,10 +181,16 @@
                 </TextBlock.Style>
             </TextBlock>
 
-            <!-- One more of the user's own. -->
-            <Grid Margin="{StaticResource Space.GroupGap}">
+            <!-- One more of the user's own. Closed until it is wanted, or its fields look like something to fill in. -->
+            <ToggleButton x:Name="Adding"
+                          Content="{x:Static res:Strings.Projects_AddCommand_Heading}"
+                          HorizontalAlignment="Left"
+                          Margin="{StaticResource Space.ItemGap}"
+                          Style="{StaticResource LinkToggle}"/>
+            <Grid Visibility="{Binding IsChecked, ElementName=Adding, Converter={StaticResource Shown}}"
+                  Margin="{StaticResource Space.StackGap}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="170"/>
+                    <ColumnDefinition Width="120"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
@@ -210,5 +230,5 @@
                            Margin="8,4,0,0"/>
             </Grid>
         </StackPanel>
-    </Expander>
+    </Border>
 </UserControl>

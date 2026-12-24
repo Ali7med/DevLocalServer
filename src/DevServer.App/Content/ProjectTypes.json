@@ -278,7 +278,9 @@
           "dump": ["mysqldump.exe", "mariadb-dump.exe"],
           "client": ["mysql.exe", "mariadb.exe"],
           "own": ["information_schema", "mysql", "performance_schema", "phpmyadmin", "sys"],
-          "into": ["mariadb", "mysql"]
+          "into": ["mariadb", "mysql"],
+          "describe": "SELECT CONCAT('charset=', DEFAULT_CHARACTER_SET_NAME) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = '{database}' UNION ALL SELECT CONCAT('collation=', DEFAULT_COLLATION_NAME) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = '{database}'",
+          "events": ["SELECT name FROM mysql.event WHERE db = '{database}'", "SELECT EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA = '{database}'"]
         }
       ]
     },
@@ -295,7 +297,9 @@
           "dump": ["mysqldump.exe", "mariadb-dump.exe"],
           "client": ["mysql.exe", "mariadb.exe"],
           "own": ["information_schema", "mysql", "performance_schema", "sys"],
-          "into": ["mysql", "mariadb"]
+          "into": ["mysql", "mariadb"],
+          "describe": "SELECT CONCAT('charset=', DEFAULT_CHARACTER_SET_NAME) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = '{database}' UNION ALL SELECT CONCAT('collation=', DEFAULT_COLLATION_NAME) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = '{database}'",
+          "events": ["SELECT name FROM mysql.event WHERE db = '{database}'", "SELECT EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA = '{database}'"]
         }
       ]
     }

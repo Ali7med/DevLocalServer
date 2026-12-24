@@ -19,13 +19,17 @@ public sealed class DatabaseBackupsTests : IDisposable
     private readonly FakeApplicationSettingsService _settings = new();
     private readonly Files _files = new();
     private readonly Clock _clock = new();
+    private readonly RunningWork _work = new();
+    private readonly List<(string Operation, RunningWorkItem[] Running)> _during = [];
     private readonly DatabaseBackups _backups;
 
     public DatabaseBackupsTests()
     {
         _backups = new DatabaseBackups(
-            _databases, _files, _settings, new TestAppPaths(_directory), _clock, NullLogger<DatabaseBackups>.Instance);
+            _databases, _files, _settings, new TestAppPaths(_directory), _clock, NullLogger<DatabaseBackups>.Instance,
+            new Infrastructure.Configuration.JsonFileStore(NullLogger<Infrastructure.Configuration.JsonFileStore>.Instance, _clock), _work);
         _databases.Saving = file => _files.Add(file);
+        _databases.Doing = operation => _during.Add((operation, _work.Current.ToArray()));
     }
 
     public void Dispose()
@@ -134,6 +138,27 @@ public sealed class DatabaseBackupsTests : IDisposable
     }
 
     [Fact]
+    public async Task Both_the_restored_database_and_the_one_put_back_are_made_as_their_files_say()
+    {
+        var server = _databases.Add(Acme, "1", running: true, "shop");
+        var backup = (await _backups.BackUpAsync(server, "shop")).Value!;
+
+        await _backups.RestoreAsync(server, backup);
+        Assert.Equal([Path.GetFileName(backup.File)], _databases.MadeLike);
+
+        _databases.KeepsOptions = false;
+        var restored = await _backups.RestoreAsync(server, backup);
+        Assert.True(restored.IsSuccess);
+        Assert.Equal(ProblemCodes.DatabaseOptionsNotKept, Assert.Single(restored.Problems).Code);
+
+        _databases.MadeLike.Clear();
+        _databases.Failing.Add($"load shop {Path.GetFileName(backup.File)}");
+        await _backups.RestoreAsync(server, backup);
+        Assert.Equal(2, _databases.MadeLike.Count);
+        Assert.EndsWith("replaced.sql.gz", _databases.MadeLike[1]);
+    }
+
+    [Fact]
     public async Task When_that_fails_too_it_says_where_the_data_is()
     {
         var server = _databases.Add(Acme, "1", running: true, "shop");
@@ -162,6 +187,137 @@ public sealed class DatabaseBackupsTests : IDisposable
         Assert.False((await _backups.RestoreAsync(server, backup)).IsSuccess);
         Assert.Equal(["save shop"], _databases.Operations);
     }
+
+    [Fact]
+    public async Task A_restore_can_be_stopped_until_it_begins_to_replace_the_database()
+    {
+        var server = _databases.Add(Acme, "1", running: true, "shop");
+        var backup = (await _backups.BackUpAsync(server, "shop")).Value!;
+        Assert.Equal((RunningWorkKind.BackUpDatabase, "shop", true), Of(Assert.Single(_during).Running));
+        _during.Clear();
+
+        await _backups.RestoreAsync(server, backup);
+
+        Assert.All(_during, moment => Assert.Equal((RunningWorkKind.RestoreDatabase, "shop", moment.Operation == "save shop"), Of(moment.Running)));
+        Assert.Empty(_work.Current);
+
+        static (RunningWorkKind, string, bool) Of(RunningWorkItem[] running) =>
+            Assert.Single(running) is var only ? (only.Kind, only.Name, only.CanStop) : default;
+    }
+
+    [Fact]
+    public async Task Stopped_before_that_it_leaves_the_database_alone()
+    {
+        var server = _databases.Add(Acme, "1", running: true, "shop");
+        var backup = (await _backups.BackUpAsync(server, "shop")).Value!;
+        _databases.Operations.Clear();
+        _databases.Doing = _ => _work.Stop(_work.Current[0].Id);
+
+        Assert.True((await _backups.RestoreAsync(server, backup)).IsCancelled);
+
+        Assert.Equal(["save shop"], _databases.Operations);
+        Assert.Empty(await _backups.UnfinishedAsync());
+    }
+
+    [Fact]
+    public async Task While_one_replaces_a_database_the_next_start_could_tell()
+    {
+        var server = _databases.Add(Acme, "1", running: true, "shop");
+        var backup = (await _backups.BackUpAsync(server, "shop")).Value!;
+        IReadOnlyList<UnfinishedRestore> cutOff = [];
+
+        // Another one over the same files: what a start after a power cut finds at this moment.
+        _databases.Doing = operation =>
+        {
+            if (operation.StartsWith("load", StringComparison.Ordinal))
+            {
+                cutOff = Another().UnfinishedAsync().GetAwaiter().GetResult();
+            }
+        };
+
+        await _backups.RestoreAsync(server, backup);
+
+        var found = Assert.Single(cutOff);
+        Assert.Equal((Acme, "1", "shop"), (found.PackageId, found.Version, found.Database));
+        Assert.Equal(BackupReason.BeforeRestore, _files.Describe(string.Empty, found.Saved!)!.Reason);
+        Assert.Empty(await _backups.UnfinishedAsync());
+    }
+
+    [Fact]
+    public async Task The_copy_from_before_is_put_back_and_then_nothing_is_unfinished()
+    {
+        var (server, cutOff) = await CutOffAsync();
+        _databases.Operations.Clear();
+
+        Assert.True((await _backups.PutBackAsync(server, cutOff)).IsSuccess);
+
+        Assert.Equal(["remove shop", "make shop", $"load shop {Path.GetFileName(cutOff.Saved)}"], _databases.Operations);
+        Assert.Empty(await _backups.UnfinishedAsync());
+    }
+
+    [Fact]
+    public async Task Another_restore_over_the_ruins_keeps_the_copy_that_was_whole()
+    {
+        var (server, cutOff) = await CutOffAsync();
+        _clock.UtcNow += TimeSpan.FromMinutes(1);
+        var backup = (await _backups.ListAsync())[^1];
+        _databases.Failing.Add("load");
+
+        await _backups.RestoreAsync(server, backup);
+
+        Assert.Equal(cutOff.Saved, Assert.Single(await _backups.UnfinishedAsync()).Saved);
+
+        await _backups.ForgetAsync(cutOff);
+        Assert.Empty(await _backups.UnfinishedAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_whole_copy_stays_and_is_still_offered_after_more_restores_that_come_to_nothing(bool isThere)
+    {
+        // What is put back after each of these is the ruin, and a copy of the ruin is made before each.
+        var (server, cutOff) = await CutOffAsync();
+        var backup = (await _backups.ListAsync()).First(kept => kept.Reason == BackupReason.Asked);
+        _databases.Failing.Add($"load shop {Path.GetFileName(backup.File)}");
+
+        for (var time = 0; time < 7; time++)
+        {
+            _clock.UtcNow += TimeSpan.FromMinutes(1);
+
+            if (!isThere)
+            {
+                _databases.Content["acme 1"].Clear();
+            }
+
+            Assert.False((await _backups.RestoreAsync(server, backup)).IsSuccess);
+        }
+
+        Assert.Equal(cutOff.Saved, Assert.Single(await _backups.UnfinishedAsync()).Saved);
+        Assert.Contains(await _backups.ListAsync(), kept => kept.File == cutOff.Saved);
+
+        // One that is finished ends it.
+        _databases.Failing.Clear();
+        Assert.True((await _backups.RestoreAsync(server, backup)).IsSuccess);
+        Assert.Empty(await _backups.UnfinishedAsync());
+    }
+
+    /// <summary>A restore of "shop" that could be neither finished nor undone.</summary>
+    private async Task<(DatabaseServer Server, UnfinishedRestore CutOff)> CutOffAsync()
+    {
+        var server = _databases.Add(Acme, "1", running: true, "shop");
+        var backup = (await _backups.BackUpAsync(server, "shop")).Value!;
+        _clock.UtcNow += TimeSpan.FromMinutes(1);
+        _databases.Failing.Add("load");
+        await _backups.RestoreAsync(server, backup);
+        _databases.Failing.Clear();
+
+        return (server, Assert.Single(await _backups.UnfinishedAsync()));
+    }
+
+    private DatabaseBackups Another() => new(
+        _databases, _files, _settings, new TestAppPaths(_directory), _clock, NullLogger<DatabaseBackups>.Instance,
+        new Infrastructure.Configuration.JsonFileStore(NullLogger<Infrastructure.Configuration.JsonFileStore>.Instance, _clock));
 
     [Fact]
     public async Task The_folder_is_the_users_when_it_is_a_whole_path()

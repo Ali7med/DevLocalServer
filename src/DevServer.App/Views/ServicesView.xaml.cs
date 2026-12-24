@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using DevServer.App.Presentation;
 using DevServer.App.ViewModels;
 
 namespace DevServer.App.Views;
@@ -11,21 +12,16 @@ public partial class ServicesView : UserControl
         InitializeComponent();
 
         // The same wiring PackagesView uses. Reading which services exist starts none of them.
-        Loaded += (_, _) =>
-        {
-            if (DataContext is not ServicesViewModel viewModel)
+        this.Follow<ServicesViewModel>(
+            shown: viewModel =>
             {
-                return;
-            }
+                viewModel.Attach();
 
-            viewModel.Attach();
-
-            if (viewModel.LoadCommand.CanExecute(null))
-            {
-                viewModel.LoadCommand.Execute(null);
-            }
-        };
-
-        Unloaded += (_, _) => (DataContext as ServicesViewModel)?.Detach();
+                if (viewModel.LoadCommand.CanExecute(null))
+                {
+                    viewModel.LoadCommand.Execute(null);
+                }
+            },
+            left: viewModel => viewModel.Detach());
     }
 }

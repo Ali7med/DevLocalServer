@@ -1,9 +1,10 @@
 using System.Windows;
+using System.Windows.Controls;
 using DevServer.App.Presentation;
 
 namespace DevServer.App.Views;
 
-/// <summary>A themed modal dialog: a report to acknowledge, or a question with two answers.</summary>
+/// <summary>A themed modal dialog: a report to acknowledge, or a question with two or three answers.</summary>
 public partial class DialogWindow : Window
 {
     public DialogWindow(DialogContent content)
@@ -38,8 +39,27 @@ public partial class DialogWindow : Window
             DeclineButton.IsDefault = true;
         }
 
+        AlternativeButton.Visibility = content.AlternativeLabel is null ? Visibility.Collapsed : Visibility.Visible;
+
+        if (content.FurtherLabel is not null)
+        {
+            // Two ways to say yes need sentences and not words, so the answers stand under each other,
+            // and the one that changes nothing comes last.
+            Answers.Orientation = Orientation.Vertical;
+            Answers.HorizontalAlignment = HorizontalAlignment.Stretch;
+            Answers.Children.Remove(DeclineButton);
+            Answers.Children.Add(DeclineButton);
+            FurtherButton.Visibility = Visibility.Visible;
+            ConfirmButton.Style = (Style)FindResource("SecondaryButton");
+            ConfirmButton.Margin = default;
+            FurtherButton.Margin = DeclineButton.Margin = (Thickness)FindResource("Space.StackGap");
+        }
+
         Loaded += OnLoaded;
     }
+
+    /// <summary>What the user chose. Closing the dialog in any other way is no answer.</summary>
+    public DialogAnswer Answer { get; private set; }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -57,11 +77,25 @@ public partial class DialogWindow : Window
 
     private void OnConfirm(object sender, RoutedEventArgs e)
     {
+        Answer = DialogAnswer.Confirmed;
+        DialogResult = true;
+    }
+
+    private void OnAlternative(object sender, RoutedEventArgs e)
+    {
+        Answer = DialogAnswer.Alternative;
+        DialogResult = true;
+    }
+
+    private void OnFurther(object sender, RoutedEventArgs e)
+    {
+        Answer = DialogAnswer.Further;
         DialogResult = true;
     }
 
     private void OnDecline(object sender, RoutedEventArgs e)
     {
+        Answer = DialogAnswer.Declined;
         DialogResult = false;
     }
 }

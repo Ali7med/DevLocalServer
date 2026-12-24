@@ -1,5 +1,6 @@
 using System.Text;
 using System.Windows.Threading;
+using DevServer.App.Presentation;
 using DevServer.App.Resources;
 using DevServer.Core.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -54,15 +55,15 @@ internal sealed class ApprovalService : IApprovalService
             return ApprovalDecision.Declined;
         }
 
-        var title = Strings.Get("Approval_Title");
         var message = Describe(request);
 
-        var approved = await _dispatcher
-            .InvokeAsync(() => _dialogs.Confirm(title, message))
+        var decision = await _dispatcher
+            // Stopped while this waited for the window's thread: nobody closes a question that is asked after that.
+            .InvokeAsync(() => cancellationToken.IsCancellationRequested ? ApprovalDecision.Declined
+                : request.Optional.Count > 0 ? Choose(request, message)
+                : _dialogs.Confirm(Strings.Get("Approval_Title"), message) ? ApprovalDecision.Approved : ApprovalDecision.Declined)
             .Task
             .ConfigureAwait(false);
-
-        var decision = approved ? ApprovalDecision.Approved : ApprovalDecision.Declined;
 
         // Recorded either way. `13` §9.3 requires every repair's approval to be logged,
         // and a refusal is the more interesting entry of the two.
@@ -75,6 +76,19 @@ internal sealed class ApprovalService : IApprovalService
 
         return decision;
     }
+
+    /// <summary>One window for both questions, whose answers say what they do.</summary>
+    private ApprovalDecision Choose(ApprovalRequest request, string message) =>
+        _dialogs.Choose(
+            Strings.Format("Approval_Title_" + request.OperationCode, request.Component),
+            message,
+            Strings.Get("Approval_Confirm_" + request.OperationCode),
+            Strings.Get("Approval_Further_" + request.OperationCode)) switch
+        {
+            DialogAnswer.Confirmed => ApprovalDecision.Approved,
+            DialogAnswer.Further => ApprovalDecision.ApprovedWithOptional,
+            _ => ApprovalDecision.Declined,
+        };
 
     /// <summary>
     /// Renders the request as text: what the operation is, and every change it will make.
@@ -89,25 +103,39 @@ internal sealed class ApprovalService : IApprovalService
         var text = new StringBuilder();
 
         text.AppendLine(Strings.Get("Approval_Operation_" + request.OperationCode));
-        text.AppendLine();
-        text.AppendLine(Strings.Format("Approval_Component", request.Component));
 
-        if (request.Effects.Count > 0)
+        // With a choice, the title names it and asks, and the buttons answer.
+        if (request.Optional.Count == 0)
         {
             text.AppendLine();
-            text.AppendLine(Strings.Get("Approval_Effects_Heading"));
+            text.AppendLine(Strings.Format("Approval_Component", request.Component));
+        }
 
-            foreach (var effect in request.Effects)
-            {
-                text.AppendLine(Strings.Format(
-                    "Approval_Effect_" + effect.Kind,
-                    effect.Target));
-            }
+        AppendEffects(text, "Approval_Effects_Heading", request.Effects);
+        AppendEffects(text, "Approval_Optional_Heading", request.Optional);
+
+        if (request.Optional.Count == 0)
+        {
+            text.AppendLine();
+            text.Append(Strings.Get("Approval_Question"));
+        }
+
+        return text.ToString().TrimEnd();
+    }
+
+    private static void AppendEffects(StringBuilder text, string heading, IReadOnlyList<ApprovalEffect> effects)
+    {
+        if (effects.Count == 0)
+        {
+            return;
         }
 
         text.AppendLine();
-        text.Append(Strings.Get("Approval_Question"));
+        text.AppendLine(Strings.Get(heading));
 
-        return text.ToString();
+        foreach (var effect in effects)
+        {
+            text.AppendLine(Strings.Format("Approval_Effect_" + effect.Kind, effect.Target));
+        }
     }
 }

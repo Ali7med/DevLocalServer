@@ -81,6 +81,7 @@ public static class InfrastructureServiceRegistration
         // removal alone, under an explicit request and an approval (`04`, slice 3.10).
         services.TryAddSingleton<IProjectInspector, FileSystemProjectInspector>();
         services.TryAddSingleton<IProjectFileRemover, FileProjectFileRemover>();
+        services.TryAddSingleton<IRecycleBin, WindowsRecycleBin>();
 
         // Reads the shipped declarations and templates. The Package Definition layer
         // interprets them and performs no IO itself (§5.6), so the two halves meet here,
@@ -111,6 +112,7 @@ public static class InfrastructureServiceRegistration
         services.TryAddSingleton<IPackageModules, InstalledModules>();
         services.TryAddSingleton<ILogFiles, Logging.LogFiles>();
         services.TryAddSingleton<ITunnels, Sharing.Tunnels>();
+        services.TryAddSingleton<IPublicNames, Sharing.PublicNames>();
         services.TryAddSingleton<IDumpListener, Debugging.DumpListener>();
 
 
