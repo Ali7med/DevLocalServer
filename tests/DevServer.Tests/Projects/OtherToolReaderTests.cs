@@ -159,6 +159,14 @@ public sealed class OtherToolReaderTests : IDisposable
     /// <summary>Answers as the old server's own programs would.</summary>
     private sealed class Commands : IDatabaseCommands
     {
+        public Task<OperationResult<DatabaseFileContent>> InspectAsync(
+            DeclaredDatabaseImport import, string file, IProgress<DatabaseFileProgress>? progress = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<OperationResult> ImportAsync(
+            DatabaseCommandRequest request, DeclaredDatabaseImport import, string file, IProgress<DatabaseFileProgress>? progress = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public List<string> Saved { get; } = [];
 
         public bool KnowsEvents { get; set; } = true;

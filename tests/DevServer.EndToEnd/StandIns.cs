@@ -46,6 +46,9 @@ internal sealed class ApproveEverything : IApprovalService
 {
     public Task<ApprovalDecision> RequestAsync(ApprovalRequest request, CancellationToken cancellationToken = default) =>
         Task.FromResult(ApprovalDecision.Approved);
+
+    public Task<IDisposable?> RequestTogetherAsync(ApprovalBundle bundle, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IDisposable?>(new MemoryStream());
 }
 
 /// <summary>Keeps a run from changing the user's PATH.</summary>
@@ -93,4 +96,16 @@ internal sealed class UntouchedTrust : ICertificateTrust
         _trusted.Remove(Convert.ToHexString(certificate));
         return true;
     }
+}
+
+/// <summary>What Windows runs is the user's. A run neither shows nor touches it.</summary>
+internal sealed class NoWindowsServices : IWindowsServices
+{
+    public IReadOnlyList<WindowsService> Named(System.Text.RegularExpressions.Regex name) => [];
+
+    public ServiceRegistryEntry Query(string service) => ServiceRegistryEntry.Absent;
+
+    public Task<OperationResult> StartAsync(string service, CancellationToken cancellationToken = default) => throw new InvalidOperationException(service);
+
+    public Task<OperationResult> StopAsync(string service, CancellationToken cancellationToken = default) => throw new InvalidOperationException(service);
 }

@@ -18,6 +18,17 @@ public sealed class TerminalServiceTests
     }
 
     [Fact]
+    public void Another_version_on_the_user_s_search_path_is_not_searched()
+    {
+        var system = Environment.SystemDirectory;
+
+        var start = TerminalService.Compose(Toolset(new ProjectTool("PHP", "8.5.9", @"C:\php")) with { OtherVersions = [system] });
+
+        Assert.Contains(system, Environment.GetEnvironmentVariable("PATH")!, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(system, start.Environment["PATH"]!.Split(';'), StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Nothing_that_could_run_as_a_command_reaches_the_prompt()
     {
         var start = TerminalService.Compose(Toolset(new("PHP", "8.5.9 & del *", @"C:\php"), new("Node.js", "24.1.0", @"C:\node")));

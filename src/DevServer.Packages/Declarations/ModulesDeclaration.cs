@@ -72,7 +72,8 @@ internal static class ModuleAdditions
         {
             var target = TargetOf(addition);
 
-            if (target is null || modules.NameOf(target) is not { } name || addition.Updates is not { } feed)
+            // Where nothing says so, it is made for the same lines as what it belongs to.
+            if (target is null || modules.NameOf(target) is not { } name || (addition.Updates ?? owner.Updates) is not { } feed)
             {
                 continue;
             }
@@ -92,7 +93,10 @@ internal static class ModuleAdditions
                     Version = newest.Version,
                     ShownVersion = newest.Version[(PackageVersion.LineOf(newest.Version, feed.Line).Length + 1)..],
                     Target = target,
-                    Entry = addition.Operations[OperationName.Install].OfType<PlaceArtifactStep>().First().Entry,
+                    Entry = addition.Operations[OperationName.Install].OfType<PlaceArtifactStep>().First().Entry?
+
+                        // Some put the files for every line into one archive, with the line in the name: 85 for 8.5.
+                        .Replace("{lineDigits}", PackageVersion.LineOf(version, feed.Line).Replace(".", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal),
                     Artifact = new Core.Modules.PackageManager.DeclaredArtifact
                     {
                         Location = newest.Source,

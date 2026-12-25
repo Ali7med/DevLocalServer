@@ -10,16 +10,15 @@ A single per-user installer, `artifacts\DevServer-<version>-win-x64-setup.exe`:
 
 - Installs to `%LOCALAPPDATA%\Programs\DevServer` — **no UAC at install time**,
   matching CR-13's standard-user posture. Elevation stays on-demand at runtime
-  (service registration, machine `PATH`), exactly as the app already does it.
+  (machine `PATH`, `.test` names), exactly as the app already does it.
 - Bundles the whole self-contained `win-x64` publish, so the machine needs no
-  pre-installed .NET runtime. The payload carries all three executables in the
+  pre-installed .NET runtime. The payload carries all four programs in the
   layout the app resolves by path:
   - `DevServer.exe` — the WPF app.
   - `DevServer.Elevation.exe` — the elevated helper, **beside** `DevServer.exe`.
   - `ServiceHost\DevServer.ServiceHost.exe` — the generic service host, in its own
-    subdirectory, **self-contained** (it carries its own runtime, because the
-    Service Control Manager launches it as its own process and sets no
-    `DOTNET_ROOT`).
+    subdirectory, **self-contained** (it carries its own runtime, because it runs as
+    a process of its own and nothing sets `DOTNET_ROOT` for it).
   - `Mcp\DevServer.Mcp.exe` — what AI tools start, in its own subdirectory and self-contained too.
     `--shutdown` ends the ones that run, because an AI tool keeps one open for hours.
   - `Content\` — shipped declarations, templates and the integrity index.
@@ -36,6 +35,7 @@ A single per-user installer, `artifacts\DevServer-<version>-win-x64-setup.exe`:
 **Inno Setup 6** (`ISCC.exe`). Nothing else beyond the .NET SDK the repo already uses.
 
 - Download: <https://jrsoftware.org/isdl.php>
+- Version 6.4.1 or later: the Arabic messages come with the compiler since then.
 - Or: `winget install --id JRSoftware.InnoSetup`
 - `ISCC.exe` normally lands at `%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe`.
 
@@ -56,10 +56,11 @@ What it does, in order:
 3. Publishes `src\DevServer.App` self-contained for `win-x64` via the committed
    profile `src\DevServer.App\Properties\PublishProfiles\win-x64.pubxml`, into
    `artifacts\publish\`.
-4. Verifies the published folder actually contains the three-executable + `ServiceHost\`
-   (self-contained) + `Content\` layout — a missing piece fails here, not on a user's
+4. Verifies the published folder actually contains the four programs, with `ServiceHost\`
+   and `Mcp\` self-contained, and `Content\` — a missing piece fails here, not on a user's
    machine.
 5. Compiles `DevServer.iss` with `ISCC.exe`, writing the installer to `artifacts\`.
+6. Signs it for updates, when there is a key. See the last section.
 
 Two switches:
 
@@ -72,11 +73,11 @@ Both `artifacts\` and `publish\` are git-ignored; nothing generated enters the r
 ## Where signing slots in (when a certificate is bought)
 
 Signing is deliberately staged, not stubbed out. Two things must be signed for a clean
-first run: the three payload executables, and the installer itself. Each uses a SHA-256
+first run: the four programs in the payload, and the installer itself. Each uses a SHA-256
 digest and an RFC-3161 timestamp so the signature outlives the certificate. Turning it
 on is uncommenting and supplying a thumbprint — no restructuring:
 
-1. **The three executables**, signed *before* they are bundled — see the commented
+1. **The four programs**, signed *before* they are bundled — see the commented
    `Sign-Payload` block in `build-installer.ps1`. The bytes signed there are the bytes
    ISCC compresses and the user runs, so they must be signed before the compile step.
 

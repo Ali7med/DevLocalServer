@@ -74,4 +74,16 @@ public sealed record InstallationRecord
     /// been created.
     /// </remarks>
     public required IReadOnlyList<string> CreatedPaths { get; init; }
+
+    /// <summary>
+    /// Set when this application did not install it and never will: a server that has an installer of its own and runs
+    /// as a service of Windows (CR-107). Such a record is made anew each time Windows is asked and is never stored, so
+    /// nothing can repair, update or remove what it stands for.
+    /// </summary>
+    public OutsideServer? Outside { get; init; }
 }
+
+/// <summary>Where a server is that somebody else installed.</summary>
+/// <param name="Service">The name Windows has for it.</param>
+/// <param name="Address">What a program connects to.</param>
+public sealed record OutsideServer(string Service, string Address);

@@ -287,7 +287,7 @@ public sealed class InstalledPackageStoreTests
         Assert.Equal(installedAt.UtcDateTime, stored.InstalledAt.UtcDateTime);
     }
 
-    // ---- Version isolation (03-CORE_CONCEPTS.md, C26) ----
+    // ---- Version isolation (03-PACKAGE_SYSTEM.md, C26) ----
 
     [Fact]
     public async Task Two_versions_of_one_package_are_kept_side_by_side()

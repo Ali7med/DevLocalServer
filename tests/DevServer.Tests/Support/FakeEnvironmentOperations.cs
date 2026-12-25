@@ -53,6 +53,7 @@ internal sealed class FakeEnvironmentOperations : IEnvironmentOperations
             Id = EnvironmentId.New(),
             Name = request.Name,
             Supplies = request.Supplies,
+            IsAutomatic = request.IsAutomatic,
             CreatedAt = DateTimeOffset.UnixEpoch,
         };
 
@@ -78,6 +79,12 @@ internal sealed class FakeEnvironmentOperations : IEnvironmentOperations
 
         _environments[index] = environment;
 
+        return Task.FromResult(OperationResult.Success());
+    }
+
+    public Task<OperationResult> RemoveAsync(EnvironmentId environmentId, CancellationToken cancellationToken = default)
+    {
+        _environments.RemoveAll(environment => environment.Id == environmentId);
         return Task.FromResult(OperationResult.Success());
     }
 

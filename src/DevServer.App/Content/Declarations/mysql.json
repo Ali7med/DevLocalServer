@@ -51,41 +51,240 @@
 
   "databases": {
     "user": "root",
+    "connect": {
+      "port": 3306,
+      "password": "MYSQL_PWD",
+      "change": { "--set-gtid-purged=OFF": ["--set-gtid-purged=OFF", "--column-statistics=0", "--no-tablespaces"] }
+    },
     "own": ["information_schema", "mysql", "performance_schema", "sys"],
+    "rescue": {
+      "signs": [
+        "Database page corruption",
+        "Invalid redo log header",
+        "Neither found #innodb_redo",
+        "Missing redo log file",
+        "log sequence number .+ in the future",
+        "Can't create UNDO tablespace",
+        "is_corrupted",
+        "Data structure corruption",
+        "Cannot find .*checkpoint",
+        "Tablespace .+ (?:is missing|was not found)",
+        "Cannot open datafile",
+        "The innodb_system data file .+ must be writable"
+      ],
+      "otherReasons": [
+        "Unable to lock",
+        "being used by another process",
+        "another \\S+ process",
+        "No space left",
+        "Permission denied",
+        "unknown variable",
+        "unknown option",
+        "Can't start server: Bind"
+      ],
+      "arguments": [
+        "--datadir={data}",
+        "--port={port}",
+        "--mysqlx=OFF",
+        "--skip-log-bin",
+        "--event-scheduler=OFF"
+      ],
+      "make": {
+        "executable": "bin/mysqld.exe",
+        "arguments": [
+          "--defaults-file={root}/my.ini",
+          "--initialize-insecure",
+          "--datadir={data}"
+        ]
+      },
+      "own": [
+        "mysql",
+        "performance_schema",
+        "sys"
+      ],
+      "tables": {
+        "executable": "bin/mysql.exe",
+        "arguments": [
+          "--no-defaults",
+          "--host={host}",
+          "--port={port}",
+          "--user={user}",
+          "--batch",
+          "--skip-column-names",
+          "--execute=SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = '{database}' AND TABLE_TYPE = 'BASE TABLE'"
+        ]
+      },
+      "without": "--ignore-table={database}.{table}",
+      "attempts": [
+        {
+          "arguments": [
+            "--innodb-force-recovery=1"
+          ]
+        },
+        {
+          "take": [
+            "ibdata1"
+          ],
+          "arguments": [
+            "--innodb-force-recovery=1"
+          ]
+        },
+        {
+          "take": [
+            "#innodb_redo"
+          ],
+          "arguments": [
+            "--innodb-force-recovery=1"
+          ]
+        },
+        {
+          "arguments": [
+            "--innodb-force-recovery=4"
+          ]
+        },
+        {
+          "arguments": [
+            "--innodb-force-recovery=6"
+          ]
+        },
+        {
+          "take": [
+            "ibdata1",
+            "#innodb_redo"
+          ],
+          "arguments": [
+            "--innodb-force-recovery=6"
+          ]
+        }
+      ]
+    },
     "list": {
       "executable": "bin/mysql.exe",
-      "arguments": ["--no-defaults", "--host=127.0.0.1", "--port={port}", "--user=root", "--batch", "--skip-column-names", "--execute=SHOW DATABASES"]
+      "arguments": ["--no-defaults", "--host={host}", "--port={port}", "--user={user}", "--batch", "--skip-column-names", "--execute=SHOW DATABASES"]
     },
     "create": {
       "executable": "bin/mysql.exe",
-      "arguments": ["--no-defaults", "--host=127.0.0.1", "--port={port}", "--user=root", "--execute=CREATE DATABASE `{database}`"]
+      "arguments": ["--no-defaults", "--host={host}", "--port={port}", "--user={user}", "--execute=CREATE DATABASE `{database}`"]
     },
     "describe": {
       "executable": "bin/mysql.exe",
-      "arguments": ["--no-defaults", "--host=127.0.0.1", "--port={port}", "--user=root", "--batch", "--skip-column-names", "--execute=SELECT CONCAT('charset=', DEFAULT_CHARACTER_SET_NAME) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = '{database}' UNION ALL SELECT CONCAT('collation=', DEFAULT_COLLATION_NAME) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = '{database}'"]
+      "arguments": ["--no-defaults", "--host={host}", "--port={port}", "--user={user}", "--batch", "--skip-column-names", "--execute=SELECT CONCAT('charset=', DEFAULT_CHARACTER_SET_NAME) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = '{database}' UNION ALL SELECT CONCAT('collation=', DEFAULT_COLLATION_NAME) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = '{database}'"]
     },
     "createAs": [
       {
         "executable": "bin/mysql.exe",
-        "arguments": ["--no-defaults", "--host=127.0.0.1", "--port={port}", "--user=root", "--execute=CREATE DATABASE `{database}` CHARACTER SET '{charset}' COLLATE '{collation}'"]
+        "arguments": ["--no-defaults", "--host={host}", "--port={port}", "--user={user}", "--execute=CREATE DATABASE `{database}` CHARACTER SET '{charset}' COLLATE '{collation}'"]
       }
     ],
     "remove": {
       "executable": "bin/mysql.exe",
-      "arguments": ["--no-defaults", "--host=127.0.0.1", "--port={port}", "--user=root", "--execute=DROP DATABASE IF EXISTS `{database}`"]
+      "arguments": ["--no-defaults", "--host={host}", "--port={port}", "--user={user}", "--execute=DROP DATABASE IF EXISTS `{database}`"]
+    },
+    "ready": {
+      "executable": "bin/mysql.exe",
+      "arguments": ["--no-defaults", "--host={host}", "--port={port}", "--user={user}", "--force", "--execute=SET GLOBAL max_allowed_packet = 1073741824; SET GLOBAL log_bin_trust_function_creators = 1"]
     },
     "save": {
       "executable": "bin/mysqldump.exe",
-      "arguments": ["--no-defaults", "--host=127.0.0.1", "--port={port}", "--user=root", "--single-transaction", "--routines", "--events", "--triggers", "--hex-blob", "--default-character-set=utf8mb4", "--set-gtid-purged=OFF", "{database}"]
+      "arguments": ["--no-defaults", "--host={host}", "--port={port}", "--user={user}", "--single-transaction", "--routines", "--events", "--triggers", "--hex-blob", "--max-allowed-packet=1G", "--default-character-set=utf8mb4", "--set-gtid-purged=OFF", "{database}"]
     },
     "load": {
       "executable": "bin/mysql.exe",
-      "arguments": ["--no-defaults", "--host=127.0.0.1", "--port={port}", "--user=root", "--default-character-set=utf8mb4", "{database}"]
+      "arguments": ["--no-defaults", "--host={host}", "--port={port}", "--user={user}", "--max-allowed-packet=1G", "--default-character-set=utf8mb4", "{database}"]
+    },
+    "content": {
+      "executable": "bin/mysql.exe",
+      "arguments": [
+        "--no-defaults",
+        "--host={host}",
+        "--port={port}",
+        "--user={user}",
+        "--batch",
+        "--skip-column-names",
+        "--execute=SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = '{database}' UNION ALL SELECT ROUTINE_NAME FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = '{database}' UNION ALL SELECT EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA = '{database}'"
+      ]
+    },
+    "import": {
+      "executable": "bin/mysql.exe",
+      "arguments": [
+        "--no-defaults",
+        "--host={host}",
+        "--port={port}",
+        "--user={user}",
+        "--default-character-set=utf8mb4",
+        "--binary-mode",
+        "--local-infile=0",
+        "--init-command=SET SESSION sql_mode = REPLACE(REPLACE(@@sql_mode, 'NO_ZERO_IN_DATE', ''), 'NO_ZERO_DATE', '')",
+        "--max-allowed-packet=1G",
+        "{database}"
+      ],
+      "syntax": ["backslash", "hash", "conditional", "delimiter"],
+      "leaveOut": [
+        "^(?:CREATE|DROP)\\s+(?:OR\\s+REPLACE\\s+)?(?:DATABASE|SCHEMA)\\s+(?:IF\\s+(?:NOT\\s+)?EXISTS\\s+)?(?:`(?<database>(?:[^`]|``)+)`|(?<database>[^\\s;`.]+))",
+        "^USE\\s+(?:`(?<database>(?:[^`]|``)+)`|(?<database>[^\\s;`.]+))\\s*$",
+        "^ALTER\\s+(?:DATABASE|SCHEMA)\\b",
+        "^SET\\s+@@GLOBAL\\.GTID_PURGED\\b",
+        "^(?:CHANGE\\s+(?:MASTER|REPLICATION)|(?:START|STOP)\\s+(?:ALL\\s+)?(?:SLAVES?|REPLICAS?))\\b"
+      ],
+      "accounts": [
+        "^(?:GRANT|REVOKE)\\s",
+        "^(?:CREATE\\s+(?:OR\\s+REPLACE\\s+)?|ALTER\\s+|DROP\\s+|RENAME\\s+)(?:USER|ROLE)\\b",
+        "^SET\\s+(?:DEFAULT\\s+)?(?:PASSWORD|ROLE)\\b",
+        "^SET\\s+(?:GLOBAL|PERSIST|PERSIST_ONLY)\\s",
+        "^SET\\s+@@(?:GLOBAL|PERSIST|PERSIST_ONLY)\\s*\\.",
+        "^FLUSH\\b"
+      ],
+      "lines": [
+        "^USE\\s+(?:`(?<database>(?:[^`]|``)+)`|(?<database>[^\\s;`.]+))$"
+      ],
+      "naming": [
+        "^(?:INSERT|REPLACE)\\s+(?:(?:LOW_PRIORITY|DELAYED|HIGH_PRIORITY|IGNORE|INTO)\\s+)*(?:`(?<database>(?:[^`]|``)+)`|(?<database>[\\w$]+))\\s*\\.\\s*[`\\w$]",
+        "^UPDATE\\s+(?:(?:LOW_PRIORITY|IGNORE)\\s+)*(?:`(?<database>(?:[^`]|``)+)`|(?<database>[\\w$]+))\\s*\\.\\s*[`\\w$]",
+        "^DELETE\\s+(?:(?:LOW_PRIORITY|QUICK|IGNORE)\\s+)*FROM\\s+(?:`(?<database>(?:[^`]|``)+)`|(?<database>[\\w$]+))\\s*\\.\\s*[`\\w$]",
+        "^(?:CREATE|ALTER|DROP|TRUNCATE|RENAME|LOCK|CALL)\\s+(?:(?:OR\\s+REPLACE|TEMPORARY|TABLES?|VIEW|TRIGGER|PROCEDURE|FUNCTION|EVENT|IF\\s+(?:NOT\\s+)?EXISTS)\\s+)*(?:`(?<database>(?:[^`]|``)+)`|(?<database>[\\w$]+))\\s*\\.\\s*[`\\w$]",
+        "^CREATE\\s[^(;]*\\s(?:VIEW|TRIGGER|PROCEDURE|FUNCTION|EVENT)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(?:`(?<database>(?:[^`]|``)+)`|(?<database>[\\w$]+))\\s*\\.\\s*[`\\w$]",
+        "^CREATE\\s+(?:\\w+\\s+)?INDEX\\s[^(;]*\\sON\\s+(?:`(?<database>(?:[^`]|``)+)`|(?<database>[\\w$]+))\\s*\\.\\s*[`\\w$]",
+        "^DROP\\s+INDEX\\s[^(;]*\\sON\\s+(?:`(?<database>(?:[^`]|``)+)`|(?<database>[\\w$]+))\\s*\\.\\s*[`\\w$]",
+        "^DROP\\s+(?:TEMPORARY\\s+)?(?:TABLE|VIEW)\\s[^;(]*,\\s*(?:`(?<database>(?:[^`]|``)+)`|(?<database>[\\w$]+))\\s*\\.\\s*[`\\w$]",
+        "^(?:RENAME\\s+TABLES?|ALTER\\s+TABLE)\\s[^;(]*\\s(?:RENAME(?:\\s+TO|\\s+AS)?|TO)\\s+(?:`(?<database>(?:[^`]|``)+)`|(?<database>[\\w$]+))\\s*\\.\\s*[`\\w$]"
+      ],
+      "cut": [
+        "^(?:\\s|/\\*M?!\\d*|\\*/|(?:CREATE|OR\\s+REPLACE|AGGREGATE|ALGORITHM\\s*=\\s*\\w+)\\b)*(?<cut>DEFINER\\s*=\\s*(?:CURRENT_USER\\s*(?:\\(\\s*\\))?|(?:`(?:[^`]|``)*`|'(?:[^']|'')*'|[\\w$]+)(?:\\s*@\\s*(?:`(?:[^`]|``)*`|'(?:[^']|'')*'|[\\w.%$-]+))?))"
+      ],
+      "refuse": [
+        "\\b(?:CREATE|DROP|ALTER)\\s+(?:OR\\s+REPLACE\\s+)?(?:DATABASE|SCHEMA|USER|ROLE|SERVER)\\b",
+        "\\bINTO\\s+(?:OUTFILE|DUMPFILE)\\b",
+        "\\bLOAD\\s+(?:DATA|XML)\\b",
+        "\\bLOAD_FILE\\s*\\(",
+        "\\bSONAME\\b",
+        "\\bSET\\s+(?:GLOBAL|PERSIST|PERSIST_ONLY|PASSWORD)\\b",
+        "(?:\\bSET\\s+|,\\s*)@@(?:GLOBAL|PERSIST|PERSIST_ONLY)\\s*\\.\\s*\\w+\\s*:?=",
+        ",\\s*(?:GLOBAL|PERSIST|PERSIST_ONLY)\\s+\\w+\\s*:?=",
+        "\\bGRANT\\s+\\w+[^;]*\\sTO\\b",
+        "^DELIMITER",
+        "DELIMITER[ \\t]",
+        "(?:^|\\n)\\s*DELIMITER[^\\w$]",
+        ";\\s*USE\\b",
+        "^(?:[ABD-Z(]|C[^R])[^;]*;\\s*\\w",
+        "^CREATE\\s+(?:TEMPORARY\\s+)?(?:TABLE|VIEW|INDEX|UNIQUE)\\b[^;]*;\\s*\\w"
+      ],
+      "refuseStart": [
+        "^(?:PREPARE|EXECUTE|CALL|BINLOG|SHUTDOWN|RESTART|KILL|INSTALL|UNINSTALL|RESET|PURGE|CLONE|IMPORT|HANDLER)\\b",
+        "^(?:BEGIN\\s+NOT|IF|CASE|LOOP|REPEAT|WHILE|FOR)\\b",
+        "^\\w+\\s*:",
+        "^SET\\b.*\\bNO_BACKSLASH_ESCAPES\\b",
+        "^SET\\b.*\\bsql_mode\\s*:?=\\s*[\\d(]*\\d",
+        "^SET\\b.*\\b(?:NAMES|CHARACTER\\s+SET|CHARSET|character_set_client)\\s*(?::?=)?\\s*['\\x22`]?(?:gbk|gb18030|big5|sjis|cp932)\\b"
+      ]
     }
   },
 
   "defaults": {
     "port": "3308"
+  },
+
+  "values": {
+    "port": { "kind": "port" }
   },
 
   "operations": {

@@ -24,9 +24,8 @@ public sealed class WebToolSites : IWebToolSites
     private readonly IDeclaredToolSource _tools;
     private readonly IDeclaredDependencySource _dependencies;
     private readonly IVersionManager _versions;
-    private readonly IPackageConfigurationStore _configuration;
+    private readonly IInstalledServices _installed;
     private readonly IServiceEndpointSource _endpoints;
-    private readonly IPackageIndexSource _catalog;
     private readonly IJsonFileStore _files;
     private readonly IServiceRegistry _registry;
 
@@ -34,18 +33,16 @@ public sealed class WebToolSites : IWebToolSites
         IDeclaredToolSource tools,
         IDeclaredDependencySource dependencies,
         IVersionManager versions,
-        IPackageConfigurationStore configuration,
+        IInstalledServices installed,
         IServiceEndpointSource endpoints,
-        IPackageIndexSource catalog,
         IJsonFileStore files,
         IServiceRegistry registry)
     {
         _tools = tools;
         _dependencies = dependencies;
         _versions = versions;
-        _configuration = configuration;
+        _installed = installed;
         _endpoints = endpoints;
-        _catalog = catalog;
         _files = files;
         _registry = registry;
     }
@@ -95,18 +92,14 @@ public sealed class WebToolSites : IWebToolSites
         // only one of the two can be behind it: the one that is running, otherwise the newest.
         var connections = new List<Connection>();
         var running = new HashSet<int>();
-        var catalog = await _catalog.ReadAsync(cancellationToken).ConfigureAwait(false);
 
         foreach (var declared in tool.Connections)
         {
-            var name = catalog.Value?.FirstOrDefault(entry => entry.PackageId == declared.Database)?.Name
-                ?? declared.Database.Value;
-
-            foreach (var record in await _versions.InstalledAsync(declared.Database, cancellationToken).ConfigureAwait(false))
+            foreach (var entry in await _installed.OfAsync(declared.Database, cancellationToken).ConfigureAwait(false))
             {
-                var subject = await SubjectAsync(record, cancellationToken).ConfigureAwait(false);
+                var record = entry.Record;
 
-                if (_endpoints.Endpoints(declared.Database, subject.ConfigurationValues) is [{ } endpoint, ..])
+                if (_endpoints.Endpoints(declared.Database, entry.Subject.ConfigurationValues) is [{ } endpoint, ..])
                 {
                     var known = connections.FindIndex(connection => connection.Port == endpoint.Port);
 
@@ -122,7 +115,7 @@ public sealed class WebToolSites : IWebToolSites
 
                     var connection = new Connection
                     {
-                        Name = $"{name} {record.Version}",
+                        Name = entry.Title,
                         Host = Loopback,
                         Port = endpoint.Port,
                         User = declared.User,
@@ -169,14 +162,14 @@ public sealed class WebToolSites : IWebToolSites
         {
             var preferred = await _versions.DefaultVersionAsync(requirement.PackageId, cancellationToken).ConfigureAwait(false);
 
-            foreach (var record in await _versions.InstalledAsync(requirement.PackageId, cancellationToken).ConfigureAwait(false))
+            foreach (var entry in await _installed.OfAsync(requirement.PackageId, cancellationToken).ConfigureAwait(false))
             {
+                var (record, subject) = (entry.Record, entry.Subject);
+
                 if (!PackageVersion.Satisfies(record.Version, requirement.Minimum, requirement.Maximum))
                 {
                     continue;
                 }
-
-                var subject = await SubjectAsync(record, cancellationToken).ConfigureAwait(false);
 
                 if (_endpoints.Endpoints(record.PackageId, subject.ConfigurationValues) is not [{ } endpoint, ..])
                 {
@@ -203,19 +196,6 @@ public sealed class WebToolSites : IWebToolSites
 
     private bool IsRunning(InstallationRecord record) =>
         _registry.Query(ServiceName.Derive(record.PackageId, record.Version)).State == ServiceRunState.Running;
-
-    private async Task<ServiceSubject> SubjectAsync(InstallationRecord record, CancellationToken cancellationToken)
-    {
-        var values = await _configuration
-            .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
-            .ConfigureAwait(false);
-
-        return new ServiceSubject
-        {
-            Installation = record,
-            ConfigurationValues = values.Value?.Values ?? new Dictionary<string, string>(StringComparer.Ordinal),
-        };
-    }
 
     internal sealed record ConnectionList
     {

@@ -77,6 +77,9 @@ public sealed class ProjectManagerModule : IProjectOperations
     private readonly ProjectRemover _remover;
     private readonly ILogger<ProjectManagerModule> _log;
 
+    /// <summary>One at a time: an Environment is not deleted while a Project is being given it.</summary>
+    private readonly SemaphoreSlim _assigning = new(1, 1);
+
     /// <summary>Creates the module over the stores it reads and the capabilities it uses.</summary>
     /// <remarks>
     /// <paramref name="packages"/>, <paramref name="environments"/> and
@@ -123,7 +126,7 @@ public sealed class ProjectManagerModule : IProjectOperations
         _activity = activity;
         _log = log;
         _registrar = new ProjectRegistrar(store, inspector, clock, log);
-        _remover = new ProjectRemover(store, configuration, files, processes, approval, StopStartedAsync, log);
+        _remover = new ProjectRemover(store, configuration, files, processes, approval, StopStartedAsync, IsMaking, log);
     }
 
     /// <inheritdoc />
@@ -151,6 +154,57 @@ public sealed class ProjectManagerModule : IProjectOperations
         ArgumentNullException.ThrowIfNull(request);
 
         return _registrar.RegisterAsync(request, ProjectOrigin.Imported, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult> ChangeAsync(
+        ProjectId projectId, string name, ProjectType type, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return OperationResult.Failure(Problem.Error(ProblemCodes.ProjectNameMissing, component: Component));
+        }
+
+        if (string.IsNullOrEmpty(type.Value))
+        {
+            return OperationResult.Failure(Problem.Error(ProblemCodes.ProjectTypeUnsupported, component: Component));
+        }
+
+        // What makes it goes by its kind until it is finished.
+        if (_activity.Current.Any(job => job.IsMaking && job.Project == projectId))
+        {
+            return OperationResult.Failure(Problem.Error(ProblemCodes.ProjectBeingMade, name));
+        }
+
+        return await _store.ChangeAsync(projectId, name.Trim(), type, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ProjectTypeIdentification>> FindInsideAsync(string folder, CancellationToken cancellationToken = default)
+    {
+        var located = await _registrar.ResolveAsync(folder, cancellationToken).ConfigureAwait(false);
+        var types = await _types.ReadAsync(cancellationToken).ConfigureAwait(false);
+
+        if (located.FullPath is not { } fullPath || types.Value is not { } known)
+        {
+            return [];
+        }
+
+        var listed = (await _store.GetAllAsync(cancellationToken).ConfigureAwait(false))
+            .Select(project => project.Location.TrimEnd('\\'))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var found = new List<ProjectTypeIdentification>();
+
+        foreach (var inside in await _inspector.FoldersAsync(fullPath, cancellationToken).ConfigureAwait(false))
+        {
+            if (!listed.Contains(inside.TrimEnd('\\')) &&
+                await _inspector.RecogniseAsync(inside, known, cancellationToken).ConfigureAwait(false) is { } type)
+            {
+                found.Add(ProjectTypeIdentifier.Recognised(inside, type));
+            }
+        }
+
+        return found;
     }
 
     /// <inheritdoc />
@@ -447,13 +501,31 @@ public sealed class ProjectManagerModule : IProjectOperations
     }
 
     /// <inheritdoc />
-    public Task<ProjectRemovalReport> RemoveAsync(
+    public async Task<ProjectRemovalReport> RemoveAsync(
         RemoveProjectRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return _remover.RemoveAsync(request, cancellationToken);
+        var left = await _store.GetAssignedEnvironmentAsync(request.ProjectId, cancellationToken).ConfigureAwait(false);
+        var report = await _remover.RemoveAsync(request, cancellationToken).ConfigureAwait(false);
+
+        if (left.Value is { } environment)
+        {
+            await _assigning.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+
+            try
+            {
+                // Asked of the store and not of the report: one that was declined or failed is still there and uses it.
+                await ForgetLeftAsync(environment).ConfigureAwait(false);
+            }
+            finally
+            {
+                _assigning.Release();
+            }
+        }
+
+        return report;
     }
 
     /// <summary>
@@ -557,16 +629,94 @@ public sealed class ProjectManagerModule : IProjectOperations
         _store.GetAssignedEnvironmentAsync(projectId, cancellationToken);
 
     /// <inheritdoc />
-    public Task<OperationResult> AssignEnvironmentAsync(
+    public async Task<OperationResult> AssignEnvironmentAsync(
         ProjectId projectId,
         EnvironmentId environmentId,
-        CancellationToken cancellationToken = default) =>
-        ProjectEnvironmentAssigner.AssignAsync(
-            projectId,
-            environmentId,
-            _store,
-            _environments,
-            cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        await _assigning.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            var left = await _store.GetAssignedEnvironmentAsync(projectId, cancellationToken).ConfigureAwait(false);
+            var assigned = await ProjectEnvironmentAssigner.AssignAsync(
+                projectId,
+                environmentId,
+                _store,
+                _environments,
+                cancellationToken).ConfigureAwait(false);
+
+            if (assigned.IsSuccess && left.Value is { } before && before != environmentId)
+            {
+                await ForgetLeftAsync(before).ConfigureAwait(false);
+            }
+
+            return assigned;
+        }
+        finally
+        {
+            _assigning.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult> RemoveEnvironmentAsync(EnvironmentId environmentId, CancellationToken cancellationToken = default)
+    {
+        await _assigning.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            return await IsUsedAsync(environmentId, cancellationToken).ConfigureAwait(false)
+                ? OperationResult.Failure(Problem.Error(ProblemCodes.EnvironmentInUse, component: Component, detail: environmentId.Value))
+                : await _environments.RemoveAsync(environmentId, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _assigning.Release();
+        }
+    }
+
+    /// <summary>
+    /// Deletes an Environment this application made by itself, when the Project that left it was the last one.
+    /// Every other choice of versions makes one, and nobody would ever clear them away.
+    /// </summary>
+    /// <remarks>Never a reason for what the user asked for to fail: at worst one stays that is not needed.</remarks>
+    private async Task ForgetLeftAsync(EnvironmentId environmentId)
+    {
+        var environment = await _environments.GetAsync(environmentId, CancellationToken.None).ConfigureAwait(false);
+
+        if (environment.Value is not { IsAutomatic: true } || await IsUsedAsync(environmentId, CancellationToken.None).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        var removed = await _environments.RemoveAsync(environmentId, CancellationToken.None).ConfigureAwait(false);
+
+        if (removed.IsSuccess)
+        {
+            _log.LogInformation("Environment {Environment} was deleted, because no project uses it any more", environmentId.Value);
+        }
+        else
+        {
+            _log.LogWarning("Environment {Environment} is not used any more and could not be deleted", environmentId.Value);
+        }
+    }
+
+    /// <summary>Whether a Project uses it. Also when that could not be read: it is only asked before one is deleted.</summary>
+    private async Task<bool> IsUsedAsync(EnvironmentId environmentId, CancellationToken cancellationToken)
+    {
+        foreach (var project in await _store.GetAllAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var assigned = await _store.GetAssignedEnvironmentAsync(project.Id, cancellationToken).ConfigureAwait(false);
+
+            if (!assigned.IsSuccess || assigned.Value == environmentId)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <inheritdoc />
     public async Task<OperationResult> StartAsync(
@@ -580,6 +730,12 @@ public sealed class ProjectManagerModule : IProjectOperations
 
         using var job = await BeginAsync(ProjectJobKind.Start, projectId, cancellationToken).ConfigureAwait(false);
         cancellationToken = job.Token;
+
+        // Preparing it may have begun since it was asked. Whichever of the two is seen first, one of them sees the other.
+        if (IsMaking(projectId) && await NotReadyAsync(projectId, cancellationToken).ConfigureAwait(false) is { } late)
+        {
+            return late;
+        }
 
         var unmet = await Unmet(projectId, cancellationToken).ConfigureAwait(false);
 
@@ -783,21 +939,25 @@ public sealed class ProjectManagerModule : IProjectOperations
     /// </summary>
     private async Task<OperationResult?> NotReadyAsync(ProjectId projectId, CancellationToken cancellationToken)
     {
-        var isMade = _activity.Current.Any(job => job.IsMaking && job.Project == projectId);
+        var isMade = IsMaking(projectId);
 
         // Also when another program of DevServer asks, which cannot see what this one is doing.
-        if (!isMade && (await _configuration.ReadAsync(projectId, cancellationToken).ConfigureAwait(false)).Value is not { IsUnfinished: true })
+        var written = isMade ? null : (await _configuration.ReadAsync(projectId, cancellationToken).ConfigureAwait(false)).Value;
+
+        if (!isMade && written is not { IsUnfinished: true })
         {
             return null;
         }
 
         var refusal = OperationResult.Failure(Problem.Error(
-            isMade ? ProblemCodes.ProjectBeingMade : ProblemCodes.ProjectUnfinished,
+            isMade ? ProblemCodes.ProjectBeingMade : written is { IsPreparing: true } ? ProblemCodes.ProjectNotPrepared : ProblemCodes.ProjectUnfinished,
             await NameOfAsync(projectId, cancellationToken).ConfigureAwait(false)));
         Log(projectId, "start", refusal);
 
         return refusal;
     }
+
+    private bool IsMaking(ProjectId projectId) => _activity.Current.Any(job => job.IsMaking && job.Project == projectId);
 
     private async Task<IProjectJobHandle> BeginAsync(ProjectJobKind kind, ProjectId projectId, CancellationToken cancellationToken) =>
         _activity.Begin(kind, await NameOfAsync(projectId, cancellationToken).ConfigureAwait(false), projectId, cancellationToken);

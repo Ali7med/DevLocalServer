@@ -46,7 +46,7 @@ public sealed class StoppedOperationOnDiskTests : IAsyncLifetime
         _services = services.BuildServiceProvider();
 
         _registry = new UserServiceRegistry(
-            paths, Get<IJsonFileStore>(), NullLogger<UserServiceRegistry>.Instance, UserServiceRegistryTests.Host());
+            paths, Get<IJsonFileStore>(), Get<IInstalledPackageStore>(), NullLogger<UserServiceRegistry>.Instance, UserServiceRegistryTests.Host());
 
         var root = Path.Combine(paths.PackagesDirectory, "sample", "1.0.0");
         Directory.CreateDirectory(root);
@@ -96,7 +96,7 @@ public sealed class StoppedOperationOnDiskTests : IAsyncLifetime
     private T Get<T>()
         where T : notnull => _services.GetRequiredService<T>();
 
-    private IPackageOperations Build(IStepExecutor? executor = null)
+    private IPackageOperations Build(IStepExecutor? executor = null, bool stops = true)
     {
         var installed = Get<IInstalledPackageStore>();
 
@@ -106,7 +106,7 @@ public sealed class StoppedOperationOnDiskTests : IAsyncLifetime
             new FakeEnvironmentProbe(),
             Get<IRestorePointService>(),
             Get<IOperationHistory>(),
-            new StoppingRemover(Get<IInstallationRemover>(), _stop),
+            stops ? new StoppingRemover(Get<IInstallationRemover>(), _stop) : Get<IInstallationRemover>(),
             Get<IInstallationVerifier>(),
             new FakeRepositoryOperations(),
             new FakeStepPlanResolver(),
@@ -114,7 +114,7 @@ public sealed class StoppedOperationOnDiskTests : IAsyncLifetime
             installed,
             new VersionManagerModule(installed, new FakeDeclaredRequirementSource(), new FakeUserPathRegistry()),
             new FakeUserPathRegistry(),
-            new FakeDeclaredServiceSource(),
+            new FakeDeclaredServiceSource().Declaring(Package),
             new FakeDeclaredDependencySource(),
             _registry,
             new TestClock(),
@@ -172,8 +172,72 @@ public sealed class StoppedOperationOnDiskTests : IAsyncLifetime
     }
 
     /// <summary>The real deletion, with Stop pressed as it begins.</summary>
+    [Fact]
+    public async Task A_removal_a_file_in_use_stops_can_be_finished_later_and_the_server_is_still_known()
+    {
+        var inUse = Path.Combine(_record.InstallRoot, "server.log");
+        await File.WriteAllTextAsync(inUse, "a line");
+
+        await using (new FileStream(inUse, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var refused = await Build(stops: false).RemoveAsync(new RemovalRequest { InstallationRecord = _record });
+            Assert.False(refused.Result.IsSuccess);
+        }
+
+        Assert.Single(await Get<IInstalledPackageStore>().GetAllAsync());
+        Assert.Equal((true, ServiceRunState.Stopped), (_registry.Query(Name).IsRegistered, _registry.Query(Name).State));
+
+        var removed = await Build(stops: false).RemoveAsync(new RemovalRequest { InstallationRecord = _record });
+        Assert.True(removed.Result.IsSuccess);
+        Assert.False(Directory.Exists(_record.InstallRoot));
+        Assert.False(_registry.Query(Name).IsRegistered);
+    }
+
+    [Fact]
+    public async Task Stop_while_a_first_installation_is_unpacked_leaves_no_folder_behind()
+    {
+        var packages = Path.Combine(_directory.Path, "others");
+        var root = Path.Combine(packages, "sample", "2.0.0");
+        var executor = new FakeStepExecutor
+        {
+            OnExecuting = _ =>
+            {
+                Directory.CreateDirectory(Path.Combine(root, "bin"));
+                File.WriteAllText(Path.Combine(root, "bin", "server.exe"), "half of it");
+                _stop.Cancel();
+            },
+        };
+
+        var report = await Build(executor, stops: false).InstallAsync(
+            new InstallRequest
+            {
+                PackageId = Package,
+                Version = "2.0.0",
+                Location = "https://example.invalid/sample.zip",
+                IntegrityReference = "sample/2.0.0",
+                PackagesRoot = packages,
+                DeclarationRevision = "1",
+                ConfigurationDefaults = new Dictionary<string, string>(),
+                Plan = new StepPlan
+                {
+                    PackageId = Package,
+                    Operation = "install",
+                    DeclarationRevision = "1",
+                    Steps = [new PlannedStep { Kind = "extractArchive", Label = "1:extractArchive", ModifiesEnvironment = true }],
+                    Values = new Dictionary<string, string>(),
+                },
+            },
+            cancellationToken: _stop.Token);
+
+        Assert.True(report.Result.IsCancelled);
+        Assert.Equal(root, report.InstalledRoot);
+        Assert.False(Directory.Exists(root));
+    }
+
     private sealed class StoppingRemover(IInstallationRemover inner, CancellationTokenSource stop) : IInstallationRemover
     {
+        public bool HasRoot(InstallationRecord record) => inner.HasRoot(record);
+
         public Task<RemovalOutcome> DeleteAsync(InstallationRecord record, CancellationToken cancellationToken = default)
         {
             stop.Cancel();

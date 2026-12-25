@@ -102,12 +102,13 @@ public sealed partial class Leaving : ObservableObject
 
         try
         {
-            answer = _dialogs.Choose(
+            answer = _dialogs.Choose(new DialogContent(
                 Strings.Leaving_Title,
                 RunningWorkText.Question(running),
                 Strings.Leaving_Wait,
-                running.All(work => work.CanStop) ? Strings.Leaving_Stop : null,
-                Strings.Leaving_Stay);
+                Strings.Leaving_Stay,
+                IsDestructive: false,
+                AlternativeLabel: running.All(work => work.CanStop) ? Strings.Leaving_Stop : null)).Answer;
         }
         finally
         {

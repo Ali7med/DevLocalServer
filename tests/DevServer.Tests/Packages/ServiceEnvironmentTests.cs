@@ -142,10 +142,7 @@ public sealed class ServiceEnvironmentTests
     public void A_server_that_cannot_be_given_a_path_with_a_space_is_started_in_its_folder()
     {
         // RustFS splits the path of its data at every space (CR-81), and names of people have them.
-        var directory = Path.Combine(AppContext.BaseDirectory, "Content", "Declarations");
-        var provider = new PackageCatalogProvider();
-        provider.Set(PackageCatalog.Load(
-            Directory.GetFiles(directory, "*.json").ToDictionary(file => Path.GetFileName(file), File.ReadAllText, StringComparer.Ordinal)));
+        var provider = ShippedDeclarations.Provider();
 
         InstallationRecord Record(string id) => new()
         {

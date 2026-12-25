@@ -69,6 +69,27 @@ public sealed class StepExecutorTests : IDisposable
         Assert.Equal("readme", await File.ReadAllTextAsync(Path.Combine(root, "readme.txt")));
     }
 
+    [Theory]
+    [InlineData("a.txt", false)]
+    [InlineData("b.txt", true)]
+    public async Task An_extraction_that_meets_a_file_in_use_says_whether_it_had_written_anything(string inUse, bool hasWritten)
+    {
+        var archive = CreateArchive("payload.zip", ("a.txt", "new"), ("b.txt", "new"));
+        var root = Directory.CreateDirectory(Path.Combine(_scratch, "root")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(root, "a.txt"), "old");
+        await File.WriteAllTextAsync(Path.Combine(root, "b.txt"), "old");
+        OperationResult result;
+
+        await using (new FileStream(Path.Combine(root, inUse), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            result = await Executor().ExecuteAsync(ExtractStep(archive, root, strip: 0));
+        }
+
+        Assert.Equal(ProblemCodes.StepExtractFailed, Only(result).Code);
+        Assert.Equal(hasWritten, result.IsPartial);
+        Assert.Equal(hasWritten ? "new" : "old", await File.ReadAllTextAsync(Path.Combine(root, "a.txt")));
+    }
+
     [Fact]
     public async Task An_archive_entry_that_climbs_out_of_the_root_is_refused_and_writes_nothing_outside()
     {

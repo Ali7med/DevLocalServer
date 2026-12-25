@@ -2,6 +2,7 @@ using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.HealthManager;
 using DevServer.Core.Modules.PackageManager;
+using DevServer.Core.Modules.ServiceManager;
 using DevServer.Core.Results;
 using Microsoft.Extensions.Logging;
 
@@ -37,6 +38,7 @@ public sealed class RepairManagerModule : IRepairOperations
     private readonly IInstalledPackageStore _installed;
     private readonly IPackageConfigurationStore _configuration;
     private readonly IDiagnosticsHistory _history;
+    private readonly IServiceOperations _services;
     private readonly IClock _clock;
     private readonly ILogger<RepairManagerModule> _log;
 
@@ -48,6 +50,7 @@ public sealed class RepairManagerModule : IRepairOperations
         IInstalledPackageStore installed,
         IPackageConfigurationStore configuration,
         IDiagnosticsHistory history,
+        IServiceOperations services,
         IClock clock,
         ILogger<RepairManagerModule> log)
     {
@@ -58,6 +61,7 @@ public sealed class RepairManagerModule : IRepairOperations
         _installed = installed;
         _configuration = configuration;
         _history = history;
+        _services = services;
         _clock = clock;
         _log = log;
     }
@@ -141,9 +145,15 @@ public sealed class RepairManagerModule : IRepairOperations
             };
         }
 
-        // 4 — Repair.
+        // 4 — Repair. It stops the server when that runs, and starts it again only when it fails:
+        // after one that worked, that is up to whoever asked for it, which is here.
+        var subject = await SubjectAsync(record).ConfigureAwait(false);
+        var wasRunning = await IsRunningAsync(subject).ConfigureAwait(false);
         var applied = await ApplyAsync(recommendation, record, command, cancellationToken)
             .ConfigureAwait(false);
+        var restarted = applied.IsSuccess && wasRunning && !await IsRunningAsync(subject).ConfigureAwait(false)
+            ? await StartAgainAsync(record).ConfigureAwait(false)
+            : null;
 
         // 5 — Verify, by re-running the rule that raised the finding. Never by asking the
         // repair whether it worked (`14` §13.4 rule 2). Not stopped any more from here on: what was
@@ -179,6 +189,7 @@ public sealed class RepairManagerModule : IRepairOperations
                 Verified = false,
                 RestorePoint = point.Id,
                 Verification = verification,
+                Restarted = restarted,
                 Result = OperationResult.Failure(Problem.Warning(
                     ProblemCodes.RepairDidNotResolve,
                     component: finding.Component)),
@@ -200,6 +211,7 @@ public sealed class RepairManagerModule : IRepairOperations
             Verified = true,
             RestorePoint = point.Id,
             Verification = verification,
+            Restarted = restarted,
             Result = OperationResult.Success(),
         };
     }
@@ -289,7 +301,12 @@ public sealed class RepairManagerModule : IRepairOperations
                 "Repair of {Package} failed and was rolled back",
                 record.PackageId.Value);
 
-            problems.Add(Problem.Error(ProblemCodes.RepairRolledBack, component: finding.Component));
+            // The point holds the settings and not the program, so a program that is half replaced was
+            // not put back with them.
+            if (!applied.IsPartial)
+            {
+                problems.Add(Problem.Error(ProblemCodes.RepairRolledBack, component: finding.Component));
+            }
 
             return new RepairOutcome
             {
@@ -299,7 +316,9 @@ public sealed class RepairManagerModule : IRepairOperations
                 RestorePoint = point.Id,
                 RolledBack = true,
                 Verification = verification,
-                Result = OperationResult.Failure([.. problems]),
+                Result = applied.IsPartial
+                    ? OperationResult.Partial(applied.CompletedSteps, applied.IncompleteSteps, [.. problems])
+                    : OperationResult.Failure([.. problems]),
             };
         }
 
@@ -380,6 +399,39 @@ public sealed class RepairManagerModule : IRepairOperations
                 ],
             },
         };
+
+    /// <summary>The installation as the Service Manager asks for it, with the settings it has now.</summary>
+    private async Task<ServiceSubject> SubjectAsync(InstallationRecord record)
+    {
+        var read = await _configuration
+            .ReadAsync(record.PackageId, record.Version, record.InstallRoot, CancellationToken.None)
+            .ConfigureAwait(false);
+
+        return new ServiceSubject
+        {
+            Installation = record,
+            ConfigurationValues = read.Value?.Values ?? new Dictionary<string, string>(StringComparer.Ordinal),
+        };
+    }
+
+    private async Task<bool> IsRunningAsync(ServiceSubject subject) =>
+        (await _services.StatusAsync(subject, CancellationToken.None).ConfigureAwait(false)).IsRunning;
+
+    private async Task<ServiceReport> StartAgainAsync(InstallationRecord record)
+    {
+        // Read again: a repair may have reset the settings.
+        var subject = await SubjectAsync(record).ConfigureAwait(false);
+        var report = await _services
+            .StartAsync(new ServiceStartRequest { Subject = subject, RequestedBy = ServiceRequester.Person }, CancellationToken.None)
+            .ConfigureAwait(false);
+
+        if (!report.IsRunning)
+        {
+            _log.LogWarning("{Service} ran before it was repaired and did not start again", report.Name.Value);
+        }
+
+        return report;
+    }
 
     private async Task<InstallationRecord?> FindRecordAsync(
         PackageId packageId,

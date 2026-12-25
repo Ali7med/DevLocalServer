@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using DevServer.App.Presentation;
 using DevServer.App.ViewModels;
 
 namespace DevServer.App.Views;
@@ -10,12 +11,6 @@ public partial class DatabasesView : UserControl
     {
         InitializeComponent();
 
-        Loaded += (_, _) =>
-        {
-            if (DataContext is DatabasesViewModel viewModel && viewModel.LoadCommand.CanExecute(null))
-            {
-                viewModel.LoadCommand.Execute(null);
-            }
-        };
+        this.Follow<DatabasesViewModel>(shown => _ = shown.ShownAsync(), left => left.Left());
     }
 }

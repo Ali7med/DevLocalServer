@@ -27,7 +27,8 @@ public interface IStepExecutor
     /// <remarks>
     /// Returns a result rather than throwing for an operational failure: a locked file
     /// or a process that will not start are expected outcomes of this work, and the
-    /// pipeline needs them as data so it can report how far it got (§17.2 class 2).
+    /// pipeline needs them as data so it can report how far it got (§17.2 class 2). One that failed
+    /// after it had begun to write is partial, and one that failed before that is not.
     /// </remarks>
     Task<OperationResult> ExecuteAsync(ResolvedStep step, CancellationToken cancellationToken = default);
 }

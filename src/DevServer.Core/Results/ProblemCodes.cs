@@ -101,6 +101,9 @@ public static class ProblemCodes
     /// </remarks>
     public const string HistoryPruneFailed = "history.prune_failed";
 
+    /// <summary>The problem report could not be saved in the folder that was chosen.</summary>
+    public const string ReportNotSaved = "report.not_saved";
+
     // Restore points — 14-SOLUTION_ARCHITECTURE.md §6.12, CR-23, C43
 
     /// <summary>The prior state could not be captured, so the operation must not run.</summary>
@@ -733,6 +736,9 @@ public static class ProblemCodes
     /// </remarks>
     public const string EnvironmentWriteFailed = "environment.write_failed";
 
+    /// <summary>An Environment was to be deleted that a Project uses.</summary>
+    public const string EnvironmentInUse = "environment.in_use";
+
     /// <summary>An Environment is already stored under that identity.</summary>
     /// <remarks>
     /// Never overwritten. Overwriting would replace the supplied Packages of an Environment
@@ -1013,6 +1019,18 @@ public static class ProblemCodes
     /// </summary>
     public const string ProjectUnfinished = "project.unfinished";
 
+    /// <summary>
+    /// Preparing the Project for this computer was cut short when DevServer ended. Its files are the user's, and it
+    /// is prepared again.
+    /// </summary>
+    public const string ProjectNotPrepared = "project.not_prepared";
+
+    /// <summary>The switch of a Project's own log is written in a way that is better changed by hand.</summary>
+    public const string ProjectLogNotTurnedOn = "project.log_not_turned_on";
+
+    /// <summary>The shipped list of reasons why a first page fails is missing or wrong.</summary>
+    public const string PageProblemsUnreadable = "page_problems.unreadable";
+
     /// <summary>The web server of a Project cannot pass on to a program of its own (CR-79).</summary>
     public const string SiteAppNotServed = "site.app_not_served";
 
@@ -1120,7 +1138,7 @@ public static class ProblemCodes
     /// </remarks>
     public const string RemovalPathNotDeleted = "RemovalPathNotDeleted";
 
-    // ---- discovery ---- 13-IMPLEMENTATION_PLAN.md §13.1
+    // ---- discovery ---- docs/history/13-IMPLEMENTATION_PLAN.md §13.1
 
     /// <summary>The search for existing copies of this Package could not be carried out.</summary>
     /// <remarks>
@@ -1779,12 +1797,9 @@ public static class ProblemCodes
     // -------------------------------------------------------------------------------
     // Controllable services — CR-3, CR-4 revision 2, CR-16, CR-34.
     //
-    // A service here is a registered Windows service, so almost every condition below is
-    // reported about something this application does not own: the Service Control Manager
-    // owns the entry, Windows owns the lifetime, and the start type belongs to the user.
-    // That is why so few of these are errors — most of them describe a state the developer
-    // may have chosen, and the ones that are errors describe an act of this application's
-    // that did not land.
+    // A service here is a program of the user's own (CR-49). Few of these are errors: most of
+    // them describe a state the developer may have chosen, and the ones that are errors describe
+    // an act of this application's that did not land.
     // -------------------------------------------------------------------------------
 
     /// <summary>The generic service host is not beside the application.</summary>
@@ -1816,18 +1831,6 @@ public static class ProblemCodes
 
     /// <summary>The service was not started, because a repair or a settings save has its files.</summary>
     public const string ServiceBeingRepaired = "service.being_repaired";
-
-    /// <summary>An entry already exists under the name this installation would use.</summary>
-    /// <remarks>
-    /// The name is derived from identity and version (CR-34 consequence 2), so this is not a
-    /// collision between two Packages — it cannot be. What it is, is the entry a previous
-    /// removal failed to take away: the defect CR-3(a) exists to prevent, met from the other
-    /// side and named so the user can act on it.
-    /// </remarks>
-    public const string ServiceAlreadyRegistered = "service.already_registered";
-
-    /// <summary>The service could not be registered.</summary>
-    public const string ServiceRegistrationFailed = "service.registration_failed";
 
     /// <summary>A registration failed part-way and what it created was taken back.</summary>
     /// <remarks>
@@ -1950,8 +1953,92 @@ public static class ProblemCodes
 
     public const string DatabaseBackupNotDeleted = "database.backup_not_deleted";
 
+    /// <summary>Nothing answers at the address of a server the user added. The component is the address.</summary>
+    public const string DatabaseServerUnreachable = "database.server_unreachable";
+
+    /// <summary>The server ended the connection without a word. One that wants an encrypted connection does that.</summary>
+    public const string DatabaseServerHungUp = "database.server_hung_up";
+
+    /// <summary>The folder a server on another computer writes its backups to cannot be opened from this one. The component is the folder.</summary>
+    public const string DatabaseFolderMissing = "database.folder_missing";
+
+    /// <summary>The programs that work with this kind of server are not installed.</summary>
+    public const string DatabaseProgramsNotInstalled = "database.programs_not_installed";
+
+    /// <summary>The account may not make databases, so one that is replaced could be lost. Nothing was changed.</summary>
+    public const string DatabaseMayNotCreate = "database.may_not_create";
+
+    /// <summary>The saved connections could not be read, or not be written.</summary>
+    public const string DatabaseConnectionsUnwritable = "database.connections_unwritable";
+
     /// <summary>The server refused the character set or sort order the database had, or what was kept of them cannot be used, so it has the server's own. The detail names them.</summary>
     public const string DatabaseOptionsNotKept = "database.options_not_kept";
+
+    /// <summary>A database of this name is there already.</summary>
+    public const string DatabaseNameTaken = "database.name_taken";
+
+    /// <summary>The database is not on the server any more.</summary>
+    public const string DatabaseGone = "database.gone";
+
+    /// <summary>The Package of this server does not say how a file from elsewhere is read.</summary>
+    public const string DatabaseImportUnsupported = "database.import_unsupported";
+
+    /// <summary>The file is in the server's own format, and not text.</summary>
+    public const string DatabaseFileOtherFormat = "database.file_other_format";
+
+    /// <summary>The file holds something else than text.</summary>
+    public const string DatabaseFileNotText = "database.file_not_text";
+
+    /// <summary>There is no statement in the file.</summary>
+    public const string DatabaseFileEmpty = "database.file_empty";
+
+    /// <summary>The file ends in the middle of a text or a comment. It was not copied or downloaded to its end.</summary>
+    public const string DatabaseFileCutShort = "database.file_cut_short";
+
+    /// <summary>A zip holds no file to import, or more than one.</summary>
+    public const string DatabaseZipNotOne = "database.zip_not_one";
+
+    /// <summary>The file holds a command for the program that reads it, such as one that starts another program. The detail is the command.</summary>
+    public const string DatabaseFileCommands = "database.file_commands";
+
+    /// <summary>
+    /// The file holds a statement that reaches out of its database, or that nobody can judge before it is carried out. The detail
+    /// is how it begins.
+    /// </summary>
+    public const string DatabaseFileBeyond = "database.file_beyond";
+
+    /// <summary>What the file says about accounts, their rights and the server was left out. Told with a success.</summary>
+    public const string DatabaseFileAccounts = "database.file_accounts";
+
+    /// <summary>Another database is called the same but for its capital letters, which the detail names.</summary>
+    public const string DatabaseNameTwin = "database.name_twin";
+
+    /// <summary>The file holds more than one database. The component names them.</summary>
+    public const string DatabaseFileSeveral = "database.file_several";
+
+    /// <summary>The file writes into the database it names, whatever was chosen. The component names it.</summary>
+    public const string DatabaseFileTied = "database.file_tied";
+
+    /// <summary>The file was made from another database, which the component names. What was in it is in the one the user chose.</summary>
+    public const string DatabaseFileFromAnother = "database.file_from_another";
+
+    /// <summary>An import into a new database failed, and the database is gone again. The detail is what the server said.</summary>
+    public const string DatabaseImportUndone = "database.import_undone";
+
+    /// <summary>An import into a database that was there failed, and it is what it was before. The detail is what the server said.</summary>
+    public const string DatabaseImportPutBack = "database.import_put_back";
+
+    /// <summary>An import into a new database failed, and what was made of it could not be taken away.</summary>
+    public const string DatabaseImportLeft = "database.import_left";
+
+    /// <summary>An import failed, and what was there could not be put back. The detail is the backup that holds it.</summary>
+    public const string DatabaseImportIncomplete = "database.import_incomplete";
+
+    /// <summary>A database was not deleted, because it could not be saved first.</summary>
+    public const string DatabaseNotDeleted = "database.not_deleted";
+
+    /// <summary>A Project is removed, and its database is still there.</summary>
+    public const string ProjectDatabaseKept = "project.database_kept";
 
     /// <summary>The other tool's database server is running, so its files cannot be copied as one.</summary>
     public const string ImportToolRunning = "import.tool_running";
@@ -1987,6 +2074,9 @@ public static class ProblemCodes
 
     /// <summary>A declaration names a file for dump() that is not inside its installation (CR-72).</summary>
     public const string DeclarationDumpsInvalid = "declaration.dumps_invalid";
+
+    /// <summary>A declaration describes one of its values with a kind there is none of, or a place it cannot have.</summary>
+    public const string DeclarationValueInvalid = "declaration.value_invalid";
 
     /// <summary>What pages show with dump() cannot be caught, because no port could be opened (CR-72).</summary>
     public const string DumpsNotListening = "dumps.not_listening";
@@ -2072,6 +2162,39 @@ public static class ProblemCodes
 
     /// <summary>The newest release could not be looked up. Ordinary when offline.</summary>
     public const string ApplicationUpdateCheckFailed = "application.update_check_failed";
+
+    /// <summary>The part of the runtime that speaks to the chosen database server is made for a newer release of the same line.</summary>
+    public const string ProjectRuntimeTooOld = "project.runtime_too_old";
+
+    /// <summary>The runtime of a Project has no part that speaks to the chosen database server, and none can be fetched for it.</summary>
+    public const string ProjectRuntimeModuleMissing = "project.runtime_module_missing";
+
+    /// <summary>The disk has no room for a copy of the damaged files.</summary>
+    public const string DatabaseRescueNoRoom = "database.rescue_no_room";
+
+    /// <summary>Nothing could be read out of the damaged files. They are as they were.</summary>
+    public const string DatabaseRescueNothing = "database.rescue_nothing";
+
+    /// <summary>What was read could not be put into new files. The damaged ones are where they were.</summary>
+    public const string DatabaseRescueUndone = "database.rescue_undone";
+
+    /// <summary>Another version that uses the same files is running.</summary>
+    public const string DatabaseRescueInUse = "database.rescue_in_use";
+
+    /// <summary>A file that is not of the kind the server saves a database to.</summary>
+    public const string DatabaseFileOtherKind = "database.file_other_kind";
+
+    /// <summary>Windows did not start a service that it runs itself.</summary>
+    public const string WindowsServiceNotStarted = "service.windows_not_started";
+
+    /// <summary>Windows did not stop a service that it runs itself.</summary>
+    public const string WindowsServiceNotStopped = "service.windows_not_stopped";
+
+    /// <summary>The user said no when Windows asked whether a service may be started or stopped.</summary>
+    public const string WindowsServiceDeclined = "service.windows_declined";
+
+    /// <summary>Windows did not take the change to the programs it starts at sign-in.</summary>
+    public const string StartWithWindowsUnwritable = "application.start_with_windows_unwritable";
 
     /// <summary>The release has no signed installer this copy could use.</summary>
     public const string ApplicationUpdateNotInstallable = "application.update_not_installable";

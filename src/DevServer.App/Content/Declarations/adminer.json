@@ -34,17 +34,20 @@
         {
           "id": "postgresql",
           "user": "postgres",
-          "open": "pgsql=127.0.0.1:{port}&username=postgres"
+          "open": "pgsql=127.0.0.1:{port}&username=postgres",
+          "openDatabase": "pgsql=127.0.0.1:{port}&username=postgres&db={database}"
         },
         {
           "id": "mysql",
           "user": "root",
-          "open": "server=127.0.0.1:{port}&username=root"
+          "open": "server=127.0.0.1:{port}&username=root",
+          "openDatabase": "server=127.0.0.1:{port}&username=root&db={database}"
         },
         {
           "id": "mariadb",
           "user": "root",
-          "open": "server=127.0.0.1:{port}&username=root"
+          "open": "server=127.0.0.1:{port}&username=root",
+          "openDatabase": "server=127.0.0.1:{port}&username=root&db={database}"
         }
       ]
     }

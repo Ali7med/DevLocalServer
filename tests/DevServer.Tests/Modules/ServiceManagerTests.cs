@@ -521,6 +521,24 @@ public sealed class ServiceManagerTests
         Assert.Empty(report.Problems);
     }
 
+    /// <summary>The window and the program AI tools start can be asked for two projects on one web server at once.</summary>
+    [Fact]
+    public async Task A_service_that_another_process_started_meanwhile_does_not_stand_in_its_own_way()
+    {
+        var name = ServiceName.Derive(Id("sample"), "1.0");
+        var registry = new FakeServiceRegistry();
+        registry.Seed(name, ServiceRunState.Stopped);
+
+        var ports = new FakePortProbe { InUse = [3307], Listener = "sample", OnAsked = () => registry.Seed(name, ServiceRunState.Running) };
+        var declared = new FakeDeclaredServiceSource().Declaring(Id("sample"), readinessPort: 3307);
+        var (services, _) = Build(declared, registry, ports);
+
+        var report = await services.StartAsync(StartSample());
+
+        Assert.True(report.IsRunning);
+        Assert.Empty(report.Problems);
+    }
+
     [Fact]
     public async Task A_port_another_program_holds_refuses_the_start()
     {
@@ -657,6 +675,39 @@ public sealed class ServiceManagerTests
         Assert.True((await services.StartAsync(start)).IsRunning);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_service_that_somebody_else_asked_to_stop_did_not_end_by_itself(bool installedAgain)
+    {
+        // A repair or a removal, and the program AI tools start, which has a registry of its own. This one
+        // remembers having started it, and hears of the stop from nobody.
+        var name = ServiceName.Derive(Id("sample"), "1.0");
+        var registry = new FakeServiceRegistry();
+        registry.Seed(name, ServiceRunState.Stopped);
+        var (services, _) = Build(registry: registry);
+        await services.StartAsync(StartSample());
+
+        await registry.StopAsync(name);
+
+        if (installedAgain)
+        {
+            await registry.DeregisterAsync(name);
+            await registry.RegisterAsync(new ServiceRegistration
+            {
+                Name = name, DisplayName = "Sample", StartType = ServiceStartType.Manual, Account = ServiceAccount.LocalSystem,
+                Executable = "sample.exe", Arguments = [], WorkingDirectory = @"C:\sample",
+            });
+        }
+
+        Assert.False((await services.StatusAsync(Subject())).TerminatedUnexpectedly);
+
+        // And one that is started after that can still end by itself.
+        await services.StartAsync(StartSample());
+        registry.Crash(name);
+        Assert.True((await services.StatusAsync(Subject())).TerminatedUnexpectedly);
+    }
+
     [Fact]
     public async Task A_service_this_session_never_started_is_not_reported_as_having_died()
     {
@@ -726,6 +777,20 @@ public sealed class ServiceManagerTests
     }
 
     // ---- stopping and restarting ----
+
+    [Fact]
+    public async Task Stop_answers_when_the_port_is_free_again()
+    {
+        var registry = new FakeServiceRegistry();
+        registry.Seed(ServiceName.Derive(Id("sample"), "1.0"), ServiceRunState.Running);
+        var ports = new FakePortProbe { InUse = [3307], FreeAfter = 2 };
+        var (services, _) = Build(new FakeDeclaredServiceSource().Declaring(Id("sample"), readinessPort: 3307), registry, ports);
+
+        var report = await services.StopAsync(Subject());
+
+        Assert.Equal(ServiceRunState.Stopped, report.State);
+        Assert.Equal([3307, 3307, 3307], ports.Asked);
+    }
 
     [Fact]
     public async Task A_restart_whose_stop_failed_does_not_go_on_to_start_anything()

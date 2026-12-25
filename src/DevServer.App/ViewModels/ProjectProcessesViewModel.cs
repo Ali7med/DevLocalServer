@@ -185,8 +185,13 @@ public sealed partial class ProjectProcessesViewModel : ObservableObject
         id, int.TryParse(Port.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var wanted) ? wanted : 0));
 
     /// <summary>Opens the log of the one that was reported by this name.</summary>
-    internal void OpenLogOf(string reported) =>
-        OpenLog(Items.FirstOrDefault(item => item.Id == reported || item.Name == reported));
+    internal void OpenLogOf(string reported) => OpenLog(Reported(reported));
+
+    /// <summary>Where the one that was reported by this name writes, or null.</summary>
+    internal string? LogOf(string reported) =>
+        Reported(reported) is { } item && _project is { } project ? _logs.OfService(ServiceName.ForProject(project, item.Id)).Path : null;
+
+    private ProjectProcessItem? Reported(string name) => Items.FirstOrDefault(item => item.Id == name || item.Name == name);
 
     [RelayCommand]
     private void OpenLog(ProjectProcessItem? item)

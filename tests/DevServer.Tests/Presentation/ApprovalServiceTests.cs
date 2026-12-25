@@ -45,11 +45,29 @@ public sealed class ApprovalServiceTests
     }
 
     [Theory]
+    [InlineData(ApprovalEffectKind.KeepDatabase, true, true)]
+    [InlineData(ApprovalEffectKind.KeepDatabase, true, false)]
+    [InlineData(ApprovalEffectKind.KeepSharedDatabase, false, true)]
+    public void What_is_kept_is_said_and_goes_only_when_that_is_chosen(ApprovalEffectKind kind, bool isOffered, bool isChosen)
+    {
+        var dialogs = new FakeDialogService { Choice = DialogAnswer.Confirmed, ChoosesOption = isChosen };
+        ApprovalAnswer? answer = null;
+
+        Ask(dialogs, Removal with { Kept = new ApprovalEffect { Kind = kind, Target = "shop (Acme 1)" }, OffersKept = isOffered }, given => answer = given);
+
+        Assert.Equal(new ApprovalAnswer(ApprovalDecision.Approved, isOffered && isChosen), answer);
+        Assert.Contains(Strings.Format("Approval_Effect_" + kind, "shop (Acme 1)"), dialogs.ChosenFurther.Message, StringComparison.Ordinal);
+        Assert.Equal(isOffered ? Strings.Get("Approval_TakeKept_KeepDatabase") : string.Empty, dialogs.Option);
+        Assert.DoesNotContain("Approval_", dialogs.Option, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("Approval_Title_ProjectRemove")]
     [InlineData("Approval_Operation_ProjectRemove")]
     [InlineData("Approval_Confirm_ProjectRemove")]
     [InlineData("Approval_Further_ProjectRemove")]
     [InlineData("Approval_Optional_Heading")]
+    [InlineData("Approval_TakeKept_KeepDatabase")]
     public void Every_part_of_it_is_there_in_both_languages(string key)
     {
         var manager = new System.Resources.ResourceManager("DevServer.App.Resources.Strings", typeof(Strings).Assembly);
@@ -76,20 +94,21 @@ public sealed class ApprovalServiceTests
     }
 
     /// <summary>Asks on a thread that has a dispatcher, as the application's own has.</summary>
-    private static ApprovalDecision Ask(FakeDialogService dialogs, ApprovalRequest request)
+    private static ApprovalDecision Ask(FakeDialogService dialogs, ApprovalRequest request, Action<ApprovalAnswer>? told = null)
     {
         var answer = ApprovalDecision.Declined;
         Exception? failure = null;
         var thread = new Thread(() =>
         {
             var dispatcher = Dispatcher.CurrentDispatcher;
-            var asked = new ApprovalService(dialogs, dispatcher, NullLogger<ApprovalService>.Instance).RequestAsync(request);
+            var asked = new ApprovalService(dialogs, dispatcher, NullLogger<ApprovalService>.Instance).AskAsync(request);
             asked.ContinueWith(_ => dispatcher.InvokeShutdown(), TaskScheduler.Default);
             Dispatcher.Run();
 
             try
             {
-                answer = asked.GetAwaiter().GetResult();
+                answer = asked.GetAwaiter().GetResult().Decision;
+                told?.Invoke(asked.Result);
             }
             catch (Exception exception)
             {

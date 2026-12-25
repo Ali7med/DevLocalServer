@@ -31,21 +31,18 @@ namespace DevServer.Core.Modules.HealthManager.Workflow;
 /// </remarks>
 internal sealed class PortConflictRule : IDiagnosticRule
 {
-    private readonly IInstalledPackageStore _installed;
-    private readonly IPackageConfigurationStore _configuration;
+    private readonly IInstalledServices _installed;
     private readonly IServiceEndpointSource _endpoints;
     private readonly IPortProbe _ports;
     private readonly IServiceOperations _services;
 
     public PortConflictRule(
-        IInstalledPackageStore installed,
-        IPackageConfigurationStore configuration,
+        IInstalledServices installed,
         IServiceEndpointSource endpoints,
         IPortProbe ports,
         IServiceOperations services)
     {
         _installed = installed;
-        _configuration = configuration;
         _endpoints = endpoints;
         _ports = ports;
         _services = services;
@@ -55,29 +52,24 @@ internal sealed class PortConflictRule : IDiagnosticRule
 
     public async Task<RuleOutcome> RunAsync(CancellationToken cancellationToken)
     {
-        var records = await _installed.GetAllAsync(cancellationToken).ConfigureAwait(false);
+
+        // An unreadable configuration is the Configuration rule's finding, not this
+        // one. Raising it here too would report one broken file as two problems, and
+        // the second would carry an action that does not address it.
+        var subjects = (await _installed.ListAsync(cancellationToken).ConfigureAwait(false))
+            .Where(entry => entry.Settings is { IsSuccess: true, Value: not null })
+            .Select(entry => entry.Subject)
+            .ToArray();
 
         var findings = new List<DiagnosticFinding>();
         var reported = new HashSet<int>();
-        var own = await OwnPortsAsync(records, cancellationToken).ConfigureAwait(false);
+        var own = await OwnPortsAsync(subjects, cancellationToken).ConfigureAwait(false);
 
-        foreach (var record in records)
+        foreach (var subject in subjects)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            var record = subject.Installation;
 
-            var read = await _configuration
-                .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
-                .ConfigureAwait(false);
-
-            // An unreadable configuration is the Configuration rule's finding, not this
-            // one. Raising it here too would report one broken file as two problems, and
-            // the second would carry an action that does not address it.
-            if (!read.IsSuccess || read.Value is null)
-            {
-                continue;
-            }
-
-            foreach (var endpoint in _endpoints.Endpoints(record.PackageId, read.Value.Values))
+            foreach (var endpoint in _endpoints.Endpoints(record.PackageId, subject.ConfigurationValues))
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
@@ -124,22 +116,8 @@ internal sealed class PortConflictRule : IDiagnosticRule
 
     /// <summary>The ports that servers of this application hold right now, with the Package that holds each.</summary>
     private async Task<HashSet<(PackageId Package, int Port)>> OwnPortsAsync(
-        IReadOnlyList<InstallationRecord> records, CancellationToken cancellationToken)
+        IReadOnlyList<ServiceSubject> subjects, CancellationToken cancellationToken)
     {
-        var subjects = new List<ServiceSubject>();
-
-        foreach (var record in records)
-        {
-            var read = await _configuration
-                .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
-                .ConfigureAwait(false);
-
-            if (read.Value is { } configuration)
-            {
-                subjects.Add(new ServiceSubject { Installation = record, ConfigurationValues = configuration.Values });
-            }
-        }
-
         var held = new HashSet<(PackageId, int)>();
 
         if (subjects.Count == 0)

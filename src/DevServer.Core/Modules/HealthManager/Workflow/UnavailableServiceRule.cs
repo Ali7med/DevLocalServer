@@ -38,17 +38,12 @@ namespace DevServer.Core.Modules.HealthManager.Workflow;
 /// </remarks>
 internal sealed class UnavailableServiceRule : IDiagnosticRule
 {
-    private readonly IInstalledPackageStore _installed;
-    private readonly IPackageConfigurationStore _configuration;
+    private readonly IInstalledServices _installed;
     private readonly IServiceOperations _services;
 
-    public UnavailableServiceRule(
-        IInstalledPackageStore installed,
-        IPackageConfigurationStore configuration,
-        IServiceOperations services)
+    public UnavailableServiceRule(IInstalledServices installed, IServiceOperations services)
     {
         _installed = installed;
-        _configuration = configuration;
         _services = services;
     }
 
@@ -56,30 +51,14 @@ internal sealed class UnavailableServiceRule : IDiagnosticRule
 
     public async Task<RuleOutcome> RunAsync(CancellationToken cancellationToken)
     {
-        var records = await _installed.GetAllAsync(cancellationToken).ConfigureAwait(false);
-
-        var subjects = new List<ServiceSubject>(records.Count);
-
-        foreach (var record in records)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var read = await _configuration
-                .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
-                .ConfigureAwait(false);
-
-            subjects.Add(new ServiceSubject
-            {
-                Installation = record,
-                ConfigurationValues = read.Value?.Values
-                    ?? new Dictionary<string, string>(StringComparer.Ordinal),
-            });
-        }
+        var subjects = (await _installed.ListAsync(cancellationToken).ConfigureAwait(false))
+            .Select(entry => entry.Subject)
+            .ToArray();
 
         // Batch, not one call per subject: only the batch overload can answer
         // RequirementNotRunning at all — it describes a relationship between two
         // installations, and a single-subject report has no standing to carry it.
-        IReadOnlyList<ServiceReport> reports = subjects.Count == 0
+        IReadOnlyList<ServiceReport> reports = subjects.Length == 0
             ? []
             : await _services.StatusAsync(subjects, cancellationToken).ConfigureAwait(false);
 

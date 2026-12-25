@@ -38,7 +38,8 @@ public sealed class RepairManagerTests
         FakeRestorePointService? points = null,
         FakeInstalledPackageStore? installed = null,
         FakePackageConfigurationStore? configuration = null,
-        FakeDiagnosticsHistory? history = null) =>
+        FakeDiagnosticsHistory? history = null,
+        FakeServiceOperations? services = null) =>
         new RepairManagerModule(
             health ?? new FakeHealthMonitor(),
             packages ?? new FakePackageOperations(),
@@ -47,6 +48,7 @@ public sealed class RepairManagerTests
             installed ?? new FakeInstalledPackageStore().With("alpha", "1.0.0"),
             configuration ?? new FakePackageConfigurationStore(),
             history ?? new FakeDiagnosticsHistory(),
+            services ?? new FakeServiceOperations(),
             new TestClock(),
             NullLogger<RepairManagerModule>.Instance);
 
@@ -106,6 +108,73 @@ public sealed class RepairManagerTests
         Assert.True(outcome.RolledBack);
         Assert.Single(points.RestoreAttempts);
         Assert.Single(history.Runs);
+    }
+
+    // ---- the server the repair had to stop ----
+
+    private static readonly InstallationRecord Alpha = new FakeInstalledPackageStore().With("alpha", "1.0.0").GetAllAsync().Result[0];
+
+    /// <summary>A repair stops the server through the registry, which this stands for.</summary>
+    private static (FakeServiceOperations Services, FakePackageOperations Packages) Server(ServiceRunState state, Problem? refusal = null)
+    {
+        var services = new FakeServiceOperations { Startable = true, StartRefusal = refusal }.Declaring(Alpha, state);
+        return (services, new FakePackageOperations { OnRepair = () => services.Declaring(Alpha, ServiceRunState.Stopped) });
+    }
+
+    [Theory]
+    [InlineData(ServiceRunState.Running, 1)]
+    [InlineData(ServiceRunState.Stopped, 0)]
+    public async Task A_server_that_ran_before_a_repair_runs_after_it_and_no_other_does(ServiceRunState before, int starts)
+    {
+        var (services, packages) = Server(before);
+        var configuration = new FakePackageConfigurationStore().With(
+            new PackageConfiguration
+            {
+                PackageId = Alpha.PackageId, Version = "1.0.0", DeclarationRevision = "1",
+                Values = new Dictionary<string, string> { ["port"] = "3306" },
+            },
+            Alpha.InstallRoot);
+
+        var outcome = await Build(packages: packages, configuration: configuration, services: services).RepairAsync(Command());
+
+        Assert.True(outcome.Verified);
+        Assert.Equal(starts, services.Starts.Count);
+        Assert.Equal(starts > 0, outcome.Restarted is { IsRunning: true });
+        Assert.All(services.Starts, start => Assert.Equal("3306", start.Subject.ConfigurationValues["port"]));
+    }
+
+    [Fact]
+    public async Task A_server_that_does_not_start_again_after_a_repair_is_reported()
+    {
+        var (services, packages) = Server(ServiceRunState.Running, Problem.Error(ProblemCodes.ServiceStartFailed));
+
+        var outcome = await Build(packages: packages, services: services).RepairAsync(Command());
+
+        Assert.True(outcome.Verified);
+        Assert.False(outcome.Restarted!.IsRunning);
+    }
+
+    [Fact]
+    public async Task A_repair_that_fails_leaves_starting_the_server_to_the_package_manager()
+    {
+        var (services, _) = Server(ServiceRunState.Running);
+
+        var outcome = await Build(packages: new FakePackageOperations { Fails = Problem.Error(ProblemCodes.StepExtractFailed) }, services: services).RepairAsync(Command());
+
+        Assert.False(outcome.Result.IsSuccess);
+        Assert.Empty(services.Starts);
+    }
+
+    [Fact]
+    public async Task A_repair_that_failed_half_way_is_not_called_put_back_as_it_was()
+    {
+        var packages = new FakePackageOperations { Fails = Problem.Error(ProblemCodes.StepExtractFailed), FailsHalfWay = true };
+
+        var outcome = await Build(packages: packages).RepairAsync(Command());
+
+        Assert.True(outcome.Result.IsPartial);
+        Assert.Equal(ProblemCodes.StepExtractFailed, outcome.Result.Problems[0].Code);
+        Assert.DoesNotContain(outcome.Result.Problems, problem => problem.Code == ProblemCodes.RepairRolledBack);
     }
 
     // ---------------------------------------------------------------------------------

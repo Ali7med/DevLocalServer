@@ -62,6 +62,20 @@ public sealed class PageLifeTests
     });
 
     [Fact]
+    public void A_page_that_is_replaced_by_another_of_its_kind_is_left_and_the_other_shown() => OnWindowThread(() =>
+    {
+        // WPF keeps the view of the first and gives it the data of the second, without a word about either.
+        Told.Clear();
+        var place = new ContentControl { ContentTemplate = new DataTemplate { VisualTree = new FrameworkElementFactory(typeof(Page)) }, Content = "first" };
+        using var window = new HwndSource(new HwndSourceParameters("test") { WindowStyle = 0, Width = 100, Height = 100 }) { RootVisual = place };
+        Settle();
+
+        place.Content = "second";
+        Settle();
+        Assert.Equal(["first shown", "first left", "second shown"], Told);
+    });
+
+    [Fact]
     public void No_page_does_it_by_itself()
     {
         var views = Path.Combine(SolutionRoot(), "src", "DevServer.App", "Views");

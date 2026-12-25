@@ -1,9 +1,11 @@
 using DevServer.App.Resources;
+using DevServer.App.Services;
 using DevServer.App.ViewModels;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.HealthManager;
 using DevServer.Core.Modules.RepairManager;
+using DevServer.Core.Modules.ServiceManager;
 using DevServer.Core.Results;
 using DevServer.Tests.Support;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -55,7 +57,10 @@ public sealed class DiagnosticsViewModelTests
         FakePackageOperationPlanner? planner = null,
         FakeVersionManager? versions = null,
         FakePackageConfigurationStore? configuration = null,
-        FakeFixes? fixes = null) =>
+        FakeFixes? fixes = null,
+        FakeProblemReports? reports = null,
+        FakeDialogService? dialogs = null,
+        ProblemsWatch? watch = null) =>
         new(
             health ?? new FakeHealthMonitor(),
             repair ?? new FakeRepairOperations(),
@@ -64,7 +69,11 @@ public sealed class DiagnosticsViewModelTests
             versions ?? new FakeVersionManager(),
             configuration ?? new FakePackageConfigurationStore(),
             new ScreenPaths(),
-            fixes ?? new FakeFixes(), NullLogger<DiagnosticsViewModel>.Instance);
+            fixes ?? new FakeFixes(),
+            reports ?? new FakeProblemReports(),
+            dialogs ?? new FakeDialogService(),
+            NullLogger<DiagnosticsViewModel>.Instance,
+            watch);
 
     // ==========================================================================
     // Running.
@@ -85,6 +94,21 @@ public sealed class DiagnosticsViewModelTests
         Assert.False(row.HasRepair);
         Assert.True(screen.HasRun);
         Assert.False(screen.IsClean);
+    }
+
+    /// <remarks>
+    /// Counted as well, it stayed in the menu after the server was started again on another page, until somebody thought
+    /// of checking everything once more.
+    /// </remarks>
+    [Fact]
+    public async Task A_server_that_is_not_well_is_left_to_the_mark_that_sees_it_by_itself()
+    {
+        using var watch = new ProblemsWatch(new MenuTests.Health());
+        var screen = Screen(new FakeHealthMonitor { Findings = [Finding(DiagnosticCategory.UnavailableService), Finding()] }, watch: watch);
+
+        await screen.RunCommand.ExecuteAsync(null);
+        Assert.Equal(2, screen.Findings.Count);
+        Assert.Equal(Strings.Format(nameof(Strings.Nav_Problems_Found), 1), watch.Text);
     }
 
     [Fact]
@@ -238,6 +262,37 @@ public sealed class DiagnosticsViewModelTests
     // Repair — configuration reset.
     // ==========================================================================
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task What_a_repair_could_not_do_is_said(bool halfWay)
+    {
+        var finding = Finding(repair: new RecommendedRepair { Action = RepairAction.RepairInstallation, Target = "alpha", Version = "1.0.0" });
+        var versions = new FakeVersionManager { Installed = new Dictionary<PackageId, IReadOnlyList<InstallationRecord>> { [Id("alpha")] = [Record()] } };
+        var down = await new FakeServiceOperations().Declaring(Record(), ServiceRunState.Stopped).StatusAsync(new ServiceSubject { Installation = Record() });
+        var repair = new FakeRepairOperations
+        {
+            Outcome = new RepairOutcome
+            {
+                Finding = finding,
+                Approved = true,
+                Verified = !halfWay,
+                RolledBack = halfWay,
+                Restarted = halfWay ? null : down,
+                Result = halfWay ? OperationResult.Partial([], ["1:extractArchive"], Problem.Error(ProblemCodes.StepExtractFailed)) : OperationResult.Success(),
+            },
+        };
+        var screen = Screen(new FakeHealthMonitor { Findings = [finding] }, repair, versions: versions);
+        await screen.RunCommand.ExecuteAsync(null);
+
+        await screen.RepairCommand.ExecuteAsync(screen.Findings[0]);
+
+        Assert.Contains(
+            halfWay ? Strings.Get("Packages_Outcome_Partial") : Strings.Packages_Outcome_Repaired_NotRestarted,
+            screen.StatusMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain(Strings.Diagnostics_Repair_RolledBack, screen.StatusMessage, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Repairing_a_configuration_reset_plans_through_install_for_the_declared_defaults()
     {
@@ -298,7 +353,7 @@ public sealed class DiagnosticsViewModelTests
         {
             Requires = new DeclaredValues
             {
-                Values = [new DeclaredValue { Name = "port", DefaultValue = null }],
+                Values = [FakeDeclaredValueSource.Value("port", null)],
                 RequiresDataDirectory = false,
             },
         };
@@ -313,6 +368,64 @@ public sealed class DiagnosticsViewModelTests
 
         Assert.Empty(repair.Commands);
         Assert.NotEqual(string.Empty, screen.StatusMessage);
+    }
+
+    // ---- the problem report ----
+
+    [Fact]
+    public async Task A_problem_report_is_shown_whole_before_anything_is_saved()
+    {
+        var reports = new FakeProblemReports();
+        var dialogs = new FakeDialogService { PickedFolder = @"D:\help" };
+        var screen = Screen(reports: reports, dialogs: dialogs);
+
+        await screen.ShowReportCommand.ExecuteAsync(null);
+
+        Assert.True(screen.HasReport);
+        Assert.All(reports.Report.Parts, part =>
+        {
+            Assert.Contains(part.Name, screen.ReportText, StringComparison.Ordinal);
+            Assert.Contains(part.Text, screen.ReportText, StringComparison.Ordinal);
+        });
+        Assert.Empty(reports.Saved);
+
+        await screen.SaveReportCommand.ExecuteAsync(null);
+
+        // The very one that was shown, not another one put together meanwhile.
+        Assert.Equal([(reports.Report, @"D:\help")], reports.Saved);
+        Assert.False(screen.HasReport);
+        Assert.Contains(@"D:\help\report.zip", screen.StatusMessage, StringComparison.Ordinal);
+        Assert.Equal([@"D:\help"], dialogs.OpenedFolders);
+    }
+
+    [Fact]
+    public async Task A_report_that_is_closed_or_has_no_folder_is_not_saved()
+    {
+        var reports = new FakeProblemReports();
+        var screen = Screen(reports: reports);
+
+        await screen.ShowReportCommand.ExecuteAsync(null);
+        await screen.SaveReportCommand.ExecuteAsync(null);
+        Assert.True(screen.HasReport);
+
+        screen.CloseReportCommand.Execute(null);
+        await screen.SaveReportCommand.ExecuteAsync(null);
+
+        Assert.False(screen.HasReport);
+        Assert.Empty(reports.Saved);
+    }
+
+    [Fact]
+    public async Task A_report_that_cannot_be_saved_stays_and_says_so()
+    {
+        var reports = new FakeProblemReports { Refusal = Problem.Error(ProblemCodes.ReportNotSaved) };
+        var screen = Screen(reports: reports, dialogs: new FakeDialogService { PickedFolder = @"D:\help" });
+
+        await screen.ShowReportCommand.ExecuteAsync(null);
+        await screen.SaveReportCommand.ExecuteAsync(null);
+
+        Assert.True(screen.HasReport);
+        Assert.Equal(Strings.Get("Problem_ReportNotSaved"), screen.StatusMessage);
     }
 
     private sealed class ScreenPaths : IAppPaths

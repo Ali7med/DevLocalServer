@@ -84,30 +84,50 @@ public sealed class PackagesViewModelTests
         IReadOnlyList<RuntimeAddress>? runtimes = null,
         IPackageModules? modules = null,
         IProjectUpdates? projects = null,
-        LiveWork? live = null) =>
-        new(
+        LiveWork? live = null,
+        CopiesElsewhere? copies = null)
+    {
+        packages ??= new FakePackageOperations();
+        planner ??= new FakePackageOperationPlanner();
+        dialogs ??= new FakeDialogService();
+        copies ??= new CopiesElsewhere(planner, packages, NullLogger<CopiesElsewhere>.Instance);
+
+        // What is installed is read from the same fakes the module contracts answer from.
+        var installed = new InstalledServices(
+            new FakePackageIndexSource { Packages = [.. (repositories?.Found ?? []).Select(found => FakePackageIndexSource.Summary(found.PackageId.Value) with { Name = found.Name })] },
+            versions ?? new FakeVersionManager(),
+            configuration ?? new FakePackageConfigurationStore());
+
+        return new(
             repositories ?? new FakeRepositoryOperations(),
-            packages ?? new FakePackageOperations(),
-            planner ?? new FakePackageOperationPlanner(),
+            packages,
+            planner,
             releases ?? new FakeProviderReleases(),
-            runtimeAddresses ?? new FakeDeclaredRuntimeAddressSource(),
             versions ?? new FakeVersionManager(),
             configuration ?? new FakePackageConfigurationStore(),
-            ports ?? new FakePortProbe(),
+            installed,
             new ScreenPaths(),
-            settings ?? new FakeApplicationSettingsService(),
             userPath ?? new FakeUserPathRegistry(),
             machinePath ?? new FakeMachinePathRegistry(),
             navigation ?? new FakeNavigationService(),
             tools ?? new FakeWebTools(),
-            dialogs ?? new FakeDialogService(),
+            dialogs,
             services ?? new FakeServiceOperations(),
-            new Runtimes(runtimes ?? []),
             new EveryFileIsTheUsers(),
-            modules ?? new Modules([]),
             projects ?? new FakeProjectUpdates(),
             live ?? LiveWorks.Quiet(),
+            copies,
+            new PackageList(settings ?? new FakeApplicationSettingsService(), copies),
+            new PackageSettingsForm(
+                planner,
+                runtimeAddresses ?? new FakeDeclaredRuntimeAddressSource(),
+                new Runtimes(runtimes ?? []),
+                new FreePorts(installed, new FakeDeclaredValueSource(), ports ?? new FakePortProbe()),
+                modules ?? new Modules([]),
+                dialogs,
+                NullLogger<PackageSettingsForm>.Instance),
             NullLogger<PackagesViewModel>.Instance);
+    }
 
     /// <summary>
     /// A Package with one declared version, one installed version, and a record for it.
@@ -563,132 +583,67 @@ public sealed class PackagesViewModelTests
     // Selection
     // ==========================================================================
 
+    /// <summary>
+    /// The list and the settings are classes of their own. The views bind to the page, so what those say
+    /// has to be said by it too, and under the same names.
+    /// </summary>
     [Fact]
-    public async Task A_loaded_list_selects_something_so_the_detail_is_never_blank()
-    {
-        var screen = Screen(new FakeRepositoryOperations { Found = [Found("php"), Found("git", "Git")] });
-
-        await screen.LoadCommand.ExecuteAsync(null);
-
-        Assert.True(screen.HasSelection);
-        Assert.NotNull(screen.SelectedPackage);
-    }
-
-    [Fact]
-    public async Task An_empty_list_selects_nothing()
-    {
-        var screen = Screen();
-
-        await screen.LoadCommand.ExecuteAsync(null);
-
-        Assert.False(screen.HasSelection);
-        Assert.Null(screen.SelectedPackage);
-    }
-
-    [Fact]
-    public async Task A_refresh_keeps_the_user_where_they_were()
-    {
-        // The rows are rebuilt by a read, so the previous selection can only be found again
-        // by identity. Without that, refreshing throws the user back to the top of the list
-        // — which is the one thing that makes a refresh button unusable.
-        var screen = Screen(new FakeRepositoryOperations { Found = [Found("php"), Found("git", "Git")] });
-
-        await screen.LoadCommand.ExecuteAsync(null);
-
-        screen.SelectedPackage = screen.Packages.Single(row => row.PackageId == Id("git"));
-
-        await screen.LoadCommand.ExecuteAsync(null);
-
-        Assert.Equal(Id("git"), screen.SelectedPackage!.PackageId);
-    }
-
-    [Fact]
-    public async Task A_typed_search_term_narrows_the_list_to_matching_packages()
-    {
-        var screen = Screen(new FakeRepositoryOperations
-        {
-            Found = [Found("php"), Found("git", "Git"), Found("node", "Node.js")],
-        });
-
-        screen.SearchTerm = "git";
-
-        await screen.LoadCommand.ExecuteAsync(null);
-
-        var row = Assert.Single(screen.Packages);
-        Assert.Equal(Id("git"), row.PackageId);
-    }
-
-    [Fact]
-    public async Task The_list_follows_what_is_typed_and_the_chosen_row_stays()
-    {
-        var repositories = new FakeRepositoryOperations { Found = [Found("php"), Found("git", "Git"), Found("node", "Node.js")] };
-        var screen = Screen(repositories);
-        await screen.LoadCommand.ExecuteAsync(null);
-        screen.SelectedPackage = screen.Packages[2];
-        var chosen = screen.SelectedPackage;
-
-        screen.SearchTerm = " NODE ";
-        Assert.Same(chosen, Assert.Single(screen.Packages));
-        Assert.Same(chosen, screen.SelectedPackage);
-
-        screen.SearchTerm = "nothing like it";
-        Assert.Empty(screen.Packages);
-        Assert.True(screen.NothingMatches);
-        Assert.False(screen.IsEmpty);
-
-        screen.SearchTerm = string.Empty;
-        Assert.Equal(["php", "git", "node"], screen.Packages.Select(row => row.PackageId.Value));
-        Assert.False(screen.NothingMatches);
-    }
-
-    [Fact]
-    public async Task The_list_can_show_what_is_installed_or_what_has_an_update()
+    public async Task What_the_list_and_the_settings_say_is_said_by_the_page_the_views_bind_to()
     {
         var packages = new FakePackageOperations
         {
-            Installed = new Dictionary<PackageId, IReadOnlyList<string>> { [Id("php")] = ["8.5.9"], [Id("git")] = ["2.55.0"] },
+            Installed = new Dictionary<PackageId, IReadOnlyList<string>> { [Id("php")] = ["8.3.14"] },
             Updates = new Dictionary<PackageId, UpdateAvailability>
             {
-                [Id("php")] = new() { PackageId = Id("php"), InstalledVersion = "8.5.9", SelectedVersion = "8.5.14", NextLineVersion = "8.6.1", Reason = UpdateAvailabilityReason.UpdateAvailable, Newer = [] },
+                [Id("php")] = new() { PackageId = Id("php"), InstalledVersion = "8.3.14", SelectedVersion = "8.3.20", NextLineVersion = "8.6.1", Reason = UpdateAvailabilityReason.UpdateAvailable, Newer = [] },
             },
         };
-        var screen = Screen(new FakeRepositoryOperations { Found = [Found("php"), Found("git", "Git"), Found("node", "Node.js")] }, packages);
-        await screen.LoadCommand.ExecuteAsync(null);
+        var screen = Screen(
+            new FakeRepositoryOperations { Found = [Found("php"), Found("node", "Node.js")] },
+            packages,
+            new FakePackageOperationPlanner { Requires = new DeclaredValues { Values = [FakeDeclaredValueSource.Value("port", "80"), FakeDeclaredValueSource.Value("extensions", "gd")], RequiresDataDirectory = false } },
+            new FakeVersionManager { Installed = new Dictionary<PackageId, IReadOnlyList<InstallationRecord>> { [Id("php")] = [FakeVersionManager.Record(Id("php"), "8.3.14")] } },
+            InstalledOnPort("9000"),
+            modules: new Modules([Module("gd"), Downloadable("3.5.3")]));
+        var said = new HashSet<string?>();
+        screen.PropertyChanged += (_, e) => said.Add(e.PropertyName);
 
-        Assert.True(screen.ShowsAll);
-        Assert.Equal(3, screen.Packages.Count);
-        Assert.Equal(Strings.Format(nameof(Strings.Packages_Filter_UpdatesCount), 1), screen.UpdatesFilterText);
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.ShowingDetails;
+
+        Assert.Equal(Id("php"), screen.SelectedPackage!.PackageId);
+        Assert.Contains("8.6.1", screen.NextLineButtonText, StringComparison.Ordinal);
+        Assert.Contains("8.3.20", screen.UpdateButtonText, StringComparison.Ordinal);
+        Assert.True(screen is { HasCatalog: true, HasSelection: true, ShowsAll: true, HasRequiredValues: true, AreValuesSupplied: true, HasModules: true, HasAdditions: true });
+        Said("HasCatalog", "UpdatesFilterText", "SelectedPackage", "HasSelection", "ShowInstall", "ShowUpdate", "UpdateButtonText", "NextLineButtonText",
+            "HasSeveralInstalled", "OffersDiscovery", "HasRequiredValues", "HasModules", "HasAdditions", "ModulesHeading");
+
+        screen.RequiredValues[0].Text = string.Empty;
+        Assert.False(screen.AreValuesSupplied);
+        Assert.False(screen.RepairCommand.CanExecute(null));
+        Said("AreValuesSupplied", "HasChanges");
+
+        Assert.True(screen.UndoSettingsCommand.CanExecute(null));
+        screen.UndoSettingsCommand.Execute(null);
+        Assert.False(screen.HasChanges);
+        Assert.True(screen.RepairCommand.CanExecute(null));
+
+        screen.ShowModules = true;
+        Said("ShowModules");
 
         screen.ShowsInstalled = true;
-        Assert.Equal(["php", "git"], screen.Packages.Select(row => row.PackageId.Value));
+        Assert.Equal((PackageFilter.Installed, 1), (screen.Filter, screen.Packages.Count));
+        Said("Filter", "ShowsAll", "ShowsInstalled", "ShowsUpdates");
 
-        screen.ShowsUpdates = true;
-        var php = Assert.Single(screen.Packages);
-        Assert.Equal("8.5.9 \u2192 8.5.14", php.RowVersion);
+        screen.SearchTerm = "nothing like it";
+        Assert.True(screen is { NothingMatches: true, IsEmpty: false, HasSelection: false });
+        Said("SearchTerm", "NothingMatches", "SelectedPackage");
 
-        // The newer line is offered, and not as an update.
-        Assert.True(php.HasNextLine);
-        Assert.Contains("8.6.1", php.NextLineText, StringComparison.Ordinal);
-        Assert.Contains("8.6.1", screen.NextLineButtonText, StringComparison.Ordinal);
-        Assert.Contains("8.5.14", screen.UpdateButtonText, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task An_empty_search_term_lists_every_package_again()
-    {
-        var screen = Screen(new FakeRepositoryOperations
+        void Said(params string[] names)
         {
-            Found = [Found("php"), Found("git", "Git")],
-        });
-
-        screen.SearchTerm = "git";
-        await screen.LoadCommand.ExecuteAsync(null);
-        Assert.Single(screen.Packages);
-
-        screen.SearchTerm = string.Empty;
-        await screen.LoadCommand.ExecuteAsync(null);
-
-        Assert.Equal(2, screen.Packages.Count);
+            Assert.Empty(names.Except(said));
+            said.Clear();
+        }
     }
 
     [Fact]
@@ -824,7 +779,7 @@ public sealed class PackagesViewModelTests
         {
             Requires = new DeclaredValues
             {
-                Values = [new() { Name = "port", DefaultValue = "8025" }, new() { Name = "mailPort", DefaultValue = "8025" }],
+                Values = [FakeDeclaredValueSource.Value("port", "8025"), FakeDeclaredValueSource.Value("mailPort", "8025")],
                 RequiresDataDirectory = false,
             },
         };
@@ -836,6 +791,40 @@ public sealed class PackagesViewModelTests
 
         var values = Assert.Single(planner.Installs).SuppliedValues;
         Assert.Equal(("8026", "8027"), (values["port"], values["mailPort"]));
+    }
+
+    /// <summary>A Package that listens on a second port, which its declaration gives a place.</summary>
+    private static FakePackageOperationPlanner AlsoOn(string name, string place) => new()
+    {
+        Requires = new DeclaredValues
+        {
+            Values = [FakeDeclaredValueSource.Value("port", "8025"), FakeDeclaredValueSource.Value(name, "1025", place)],
+            RequiresDataDirectory = false,
+        },
+    };
+
+    [Fact]
+    public async Task A_port_with_a_place_nobody_has_described_is_shown_under_the_name_of_its_setting()
+    {
+        // A new tool is a declaration: what has no text yet is still shown.
+        var (repositories, packages, versions) = Installed();
+        var store = new FakePackageConfigurationStore().With(
+            new PackageConfiguration
+            {
+                PackageId = Id("php"),
+                Version = "8.3.14",
+                DeclarationRevision = "1",
+                Values = new Dictionary<string, string> { ["port"] = "8025", ["adminPort"] = "9443" },
+            },
+            "packages/php/8.3.14");
+        var screen = Screen(repositories, packages, versions: versions, configuration: store, planner: AlsoOn("adminPort", "administration"));
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.ShowingDetails;
+
+        var place = Assert.Single(screen.Places, place => place.Value == "127.0.0.1:9443");
+        Assert.Equal(("adminPort", ""), (place.Label, place.Hint));
+        Assert.Equal(DeclaredValueKind.Port, screen.RequiredValues[1].Kind);
     }
 
     [Fact]
@@ -852,7 +841,7 @@ public sealed class PackagesViewModelTests
             },
             "packages/php/8.3.14");
         var screen = Screen(
-            repositories, packages, versions: versions, configuration: store, tools: new FakeWebTools { Pages = { Id("php") } });
+            repositories, packages, versions: versions, configuration: store, tools: new FakeWebTools { Pages = { Id("php") } }, planner: AlsoOn("mailPort", "mail"));
 
         await screen.LoadCommand.ExecuteAsync(null);
         await screen.ShowingPage;
@@ -876,7 +865,7 @@ public sealed class PackagesViewModelTests
             },
             "packages/rustfs/1.1.0");
         var screen = Screen(
-            repositories, packages, versions: versions, configuration: store, tools: new FakeWebTools { Pages = { Id("rustfs") } });
+            repositories, packages, versions: versions, configuration: store, tools: new FakeWebTools { Pages = { Id("rustfs") } }, planner: AlsoOn("filesPort", "files"));
 
         await screen.LoadCommand.ExecuteAsync(null);
         await screen.ShowingPage;
@@ -900,7 +889,7 @@ public sealed class PackagesViewModelTests
         var (repositories, packages, versions) = Installed("php", "8.3.14");
         var planner = new FakePackageOperationPlanner
         {
-            Requires = new DeclaredValues { Values = [new DeclaredValue { Name = "port", DefaultValue = suggested }], RequiresDataDirectory = false },
+            Requires = new DeclaredValues { Values = [FakeDeclaredValueSource.Value("port", suggested)], RequiresDataDirectory = false },
         };
 
         var installing = new FakePackageOperations
@@ -966,6 +955,19 @@ public sealed class PackagesViewModelTests
         Hash = new string('a', 64),
     };
 
+    /// <remarks>All of them at once pushed the title and the button beside it off the page.</remarks>
+    [Fact]
+    public async Task Without_the_internet_the_heading_says_how_many_could_not_be_checked()
+    {
+        var releases = new FakeProviderReleases { Checking = () => new ProviderCheck { Unread = ["Apache", "MariaDB", "MySQL", "nginx", "PHP"] } };
+        var screen = Screen(new FakeRepositoryOperations { Found = [Found("node")] }, releases: releases);
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        await screen.CheckVersionsCommand.ExecuteAsync(null);
+
+        Assert.Equal(Strings.Format(nameof(Strings.Packages_Check_Unread_Many), 5), screen.VersionCheckText);
+    }
+
     [Fact]
     public async Task Asking_the_providers_says_what_was_found_and_reads_the_list_again()
     {
@@ -1003,6 +1005,86 @@ public sealed class PackagesViewModelTests
         releases.LastChecked = now - TimeSpan.FromHours(7);
         await screen.CheckVersionsWhenDueAsync(now);
         Assert.Equal(2, releases.Checks);
+    }
+
+    [Fact]
+    public async Task Copies_are_looked_for_once_however_often_the_list_is_read_and_again_with_Refresh()
+    {
+        var packages = AlreadyHaving("node", "26.1");
+        var releases = new FakeProviderReleases();
+        var screen = Screen(new FakeRepositoryOperations { Found = [Found("node")] }, packages, releases: releases);
+
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.LookingElsewhere;
+
+        // By itself, because the last answer of the providers is old: the list is read twice when the page opens.
+        await screen.CheckVersionsWhenDueAsync(DateTimeOffset.UnixEpoch);
+        await screen.LookingElsewhere;
+        Assert.Equal(1, releases.Checks);
+        Assert.Single(packages.Discoveries);
+        Assert.Equal(PackageInstallState.Elsewhere, Assert.Single(screen.Packages).InstallState);
+
+        await screen.CheckVersionsCommand.ExecuteAsync(null);
+        await screen.LookingElsewhere;
+        Assert.Equal(2, packages.Discoveries.Count);
+    }
+
+    [Fact]
+    public async Task The_catalog_page_knows_what_this_page_found()
+    {
+        var packages = AlreadyHaving("node", "26.1");
+        var copies = new CopiesElsewhere(new FakePackageOperationPlanner(), packages, NullLogger<CopiesElsewhere>.Instance);
+        var repositories = new FakeRepositoryOperations { Found = [Found("node")] };
+        var screen = Screen(repositories, packages, copies: copies);
+        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.LookingElsewhere;
+
+        var page = new PackageBrowserViewModel(
+            repositories, packages, copies, new FakeApplicationSettingsService(), new FakeNavigationService(), LiveWorks.Quiet(),
+            NullLogger<PackageBrowserViewModel>.Instance);
+        await page.LoadCommand.ExecuteAsync(null);
+        await page.LookingElsewhere;
+
+        Assert.Equal(PackageInstallState.Elsewhere, Assert.Single(Assert.Single(page.Categories).Entries).InstallState);
+        Assert.Single(packages.Discoveries);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Leaving_stops_the_search_for_copies(bool catalog)
+    {
+        var began = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var packages = new FakePackageOperations
+        {
+            Discovering = async (_, token) =>
+            {
+                began.TrySetResult();
+                await Task.Delay(Timeout.Infinite, token);
+                throw new InvalidOperationException("It was not stopped.");
+            },
+        };
+        var repositories = new FakeRepositoryOperations { Found = [Found("node")] };
+        var copies = new CopiesElsewhere(new FakePackageOperationPlanner(), packages, NullLogger<CopiesElsewhere>.Instance);
+        var screen = Screen(repositories, packages, copies: copies);
+        var page = new PackageBrowserViewModel(
+            repositories, packages, copies, new FakeApplicationSettingsService(), new FakeNavigationService(), LiveWorks.Quiet(),
+            NullLogger<PackageBrowserViewModel>.Instance);
+        Action attach = catalog ? page.Attach : screen.Attach;
+        Action detach = catalog ? page.Detach : screen.Detach;
+        Func<Task> load = () => (catalog ? page.LoadCommand : screen.LoadCommand).ExecuteAsync(null);
+        Func<Task> looking = () => catalog ? page.LookingElsewhere : screen.LookingElsewhere;
+
+        attach();
+        await load();
+        await began.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        detach();
+        await looking().WaitAsync(TimeSpan.FromSeconds(10));
+
+        // A list that was still being read when the page was left begins no new one.
+        await load();
+        Assert.Single(packages.Discoveries);
     }
 
     private static FakePackageOperations AlreadyHaving(string packageId, string? version) => new()
@@ -1337,7 +1419,7 @@ public sealed class PackagesViewModelTests
         {
             Requires = new DeclaredValues
             {
-                Values = [new DeclaredValue { Name = "port", DefaultValue = "9000" }],
+                Values = [FakeDeclaredValueSource.Value("port", "9000")],
                 RequiresDataDirectory = false,
             },
         };
@@ -2439,73 +2521,9 @@ public sealed class PackagesViewModelTests
     /// <summary>What a Package that substitutes a port and suggests one reports.</summary>
     private static DeclaredValues Suggesting(string name, string? suggestion, bool hostsData = false) => new()
     {
-        Values = [new DeclaredValue { Name = name, DefaultValue = suggestion }],
+        Values = [FakeDeclaredValueSource.Value(name, suggestion)],
         RequiresDataDirectory = hostsData,
     };
-
-    [Fact]
-    public async Task A_package_that_needs_a_value_offers_it_with_whatever_the_declaration_suggests()
-    {
-        // The field exists at all, and it arrives filled in. A suggestion the user sees and
-        // can change before they approve anything is the difference between a default and a
-        // value nobody chose (CR-13).
-        var (repositories, packages, versions) = Installed();
-
-        var screen = Screen(
-            repositories,
-            packages,
-            new FakePackageOperationPlanner { Requires = Suggesting("port", "3307") },
-            versions);
-
-        await screen.LoadCommand.ExecuteAsync(null);
-
-        var value = Assert.Single(screen.RequiredValues);
-
-        Assert.Equal("port", value.Name);
-        Assert.Equal("3307", value.Text);
-        Assert.True(value.HasDefault);
-        Assert.True(screen.HasRequiredValues);
-        Assert.True(screen.AreValuesSupplied);
-    }
-
-    [Fact]
-    public async Task The_runtime_address_is_offered_from_the_installed_dependency()
-    {
-        // CR-39. A web server does not ask the developer for a fact the catalog states: the
-        // screen offers 127.0.0.1:{the runtime's port} for {runtimeAddress}, taken from the
-        // installed dependency's declared service. The declaration itself now suggests none,
-        // so the field arrives filled only because the projection offered the address.
-        var (repositories, packages, versions) = Installed();
-
-        var runtimeAddresses = new FakeDeclaredRuntimeAddressSource
-        {
-            Offer = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["runtimeAddress"] = "127.0.0.1:9000",
-            },
-        };
-
-        var screen = Screen(
-            repositories,
-            packages,
-            new FakePackageOperationPlanner { Requires = Suggesting("runtimeAddress", suggestion: null) },
-            versions,
-            runtimeAddresses: runtimeAddresses);
-
-        await screen.LoadCommand.ExecuteAsync(null);
-
-        var value = Assert.Single(screen.RequiredValues);
-
-        Assert.Equal("runtimeAddress", value.Name);
-        Assert.Equal("127.0.0.1:9000", value.Text);
-        Assert.True(value.HasDefault);
-        Assert.True(screen.AreValuesSupplied);
-
-        // Offered against what is installed rather than an empty set — the installed row is
-        // the dependency whose address is being proposed.
-        Assert.NotNull(runtimeAddresses.LastInstalled);
-        Assert.Contains(Id("php"), runtimeAddresses.LastInstalled!);
-    }
 
     /// <summary>PHP installed on 9090 and nginx beside it, which asks for <paramref name="wants"/>.</summary>
     private static (PackagesViewModel Screen, FakePackageOperationPlanner Planner, FakePackageOperations Packages) PhpAndNginx(
@@ -2627,85 +2645,6 @@ public sealed class PackagesViewModelTests
         await screen.SaveSettingsCommand.ExecuteAsync(null);
 
         Assert.Contains(screen.Outcome!.Details, line => line.Contains("nginx 1.0", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task The_runtime_address_field_is_empty_when_the_dependency_offers_nothing()
-    {
-        // CR-39, the other half: with nothing offered — the runtime not installed, or
-        // declaring no service — the field stays empty rather than filled with a fabricated
-        // address, and the CR-29b gate holds every operation closed until the developer
-        // supplies one. The declaration ships no runtimeAddress suggestion of its own, so
-        // there is nothing to fall back to.
-        var (repositories, packages, versions) = Installed();
-
-        var screen = Screen(
-            repositories,
-            packages,
-            new FakePackageOperationPlanner { Requires = Suggesting("runtimeAddress", suggestion: null) },
-            versions,
-            runtimeAddresses: new FakeDeclaredRuntimeAddressSource());
-
-        await screen.LoadCommand.ExecuteAsync(null);
-
-        var value = Assert.Single(screen.RequiredValues);
-
-        Assert.Equal("runtimeAddress", value.Name);
-        Assert.Equal(string.Empty, value.Text);
-        Assert.False(value.HasDefault);
-        Assert.False(value.IsSupplied);
-        Assert.False(screen.AreValuesSupplied);
-    }
-
-    [Fact]
-    public async Task The_offered_runtime_address_is_a_default_the_developer_can_replace()
-    {
-        // Offered, not imposed (CR-39): a developer may run the runtime somewhere this
-        // application did not put it, so the pre-filled address is a starting point they can
-        // overwrite — and the value they type is the one that stands.
-        var (repositories, packages, versions) = Installed();
-
-        var runtimeAddresses = new FakeDeclaredRuntimeAddressSource
-        {
-            Offer = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["runtimeAddress"] = "127.0.0.1:9000",
-            },
-        };
-
-        var screen = Screen(
-            repositories,
-            packages,
-            new FakePackageOperationPlanner { Requires = Suggesting("runtimeAddress", suggestion: null) },
-            versions,
-            runtimeAddresses: runtimeAddresses);
-
-        await screen.LoadCommand.ExecuteAsync(null);
-
-        var value = Assert.Single(screen.RequiredValues);
-        Assert.Equal("127.0.0.1:9000", value.Text);
-
-        value.Text = "127.0.0.1:9100";
-
-        Assert.True(value.IsSupplied);
-        Assert.Equal("127.0.0.1:9100", value.Text);
-        Assert.True(screen.AreValuesSupplied);
-    }
-
-    [Fact]
-    public async Task A_package_that_needs_nothing_offers_no_form_at_all()
-    {
-        // Empty is the answer for most of the shipped catalog, and an empty heading over no
-        // controls would invite the user to look for something that is not there.
-        var (repositories, packages, versions) = Installed();
-
-        var screen = Screen(repositories, packages, new FakePackageOperationPlanner(), versions);
-
-        await screen.LoadCommand.ExecuteAsync(null);
-
-        Assert.Empty(screen.RequiredValues);
-        Assert.False(screen.HasRequiredValues);
-        Assert.True(screen.AreValuesSupplied);
     }
 
     [Fact]
@@ -3111,20 +3050,6 @@ public sealed class PackagesViewModelTests
         Assert.False(Assert.Single(screen.Packages).HasInstalledVersions);
     }
 
-    [Fact]
-    public async Task Undo_goes_back_to_what_is_in_use_and_not_to_the_suggestion()
-    {
-        var (screen, _, _, _, _) = OnPort("9090");
-        await screen.LoadCommand.ExecuteAsync(null);
-
-        Assert.False(screen.UndoSettingsCommand.CanExecute(null));
-        Assert.Single(screen.RequiredValues).Text = "1";
-        screen.UndoSettingsCommand.Execute(null);
-
-        Assert.Equal("9090", Assert.Single(screen.RequiredValues).Text);
-        Assert.False(screen.HasChanges);
-    }
-
     [Theory]
     [InlineData("port", "0", false)]
     [InlineData("port", "65536", false)]
@@ -3153,44 +3078,6 @@ public sealed class PackagesViewModelTests
 
         // Never in the way of removing it: a folder deleted by hand would make that impossible.
         Assert.True(screen.RemoveCommand.CanExecute(null));
-    }
-
-    [Fact]
-    public async Task A_port_somebody_has_is_warned_about_and_can_still_be_chosen()
-    {
-        var (screen, _, _, _, _) = OnPort("9090", ports: new FakePortProbe { InUse = [9191, 9090], Listener = "somebody" });
-        await screen.LoadCommand.ExecuteAsync(null);
-        var field = Assert.Single(screen.RequiredValues);
-
-        // Its own port is in use by itself.
-        Assert.False(field.HasWarning);
-
-        field.Text = "9191";
-        await screen.CheckingPort;
-
-        Assert.Contains("somebody", field.Warning, StringComparison.Ordinal);
-        Assert.True(screen.SaveSettingsCommand.CanExecute(null));
-
-        field.Text = "9192";
-        await screen.CheckingPort;
-
-        Assert.False(field.HasWarning);
-    }
-
-    [Fact]
-    public async Task An_installed_runtime_is_offered_and_choosing_it_fills_the_field()
-    {
-        var (repositories, packages, versions) = Installed();
-        var screen = Screen(
-            repositories, packages, new FakePackageOperationPlanner { Requires = Suggesting("runtimeAddress", null) }, versions,
-            InstalledOnPort("9090"), runtimes: [new RuntimeAddress("PHP 8.5.9", "127.0.0.1:9005")]);
-        await screen.LoadCommand.ExecuteAsync(null);
-        await screen.ShowingChoices;
-
-        var field = Assert.Single(screen.RequiredValues);
-        screen.UseChoiceCommand.Execute(Assert.Single(field.Choices));
-
-        Assert.Equal("127.0.0.1:9005", field.Text);
     }
 
     [Fact]
@@ -3281,20 +3168,6 @@ public sealed class PackagesViewModelTests
     }
 
     [Fact]
-    public async Task Off_and_on_again_is_no_change()
-    {
-        var (screen, _) = await WithModules("curl,gd,zip", Module("curl"), Module("gd"), Module("zip"));
-
-        screen.Modules[0].IsOn = false;
-        screen.Modules[1].IsOn = false;
-        Assert.True(screen.HasChanges);
-
-        screen.Modules[1].IsOn = true;
-        screen.Modules[0].IsOn = true;
-        Assert.False(screen.HasChanges);
-    }
-
-    [Fact]
     public async Task Everything_off_can_be_saved_and_undone()
     {
         var (screen, _) = await WithModules("curl", Module("curl"));
@@ -3304,27 +3177,6 @@ public sealed class PackagesViewModelTests
 
         screen.UndoSettingsCommand.Execute(null);
         Assert.True(screen.Modules[0].IsOn);
-        Assert.False(screen.HasChanges);
-    }
-
-    [Fact]
-    public async Task An_installation_from_before_the_switches_has_nothing_to_save()
-    {
-        var (screen, _) = await WithModules(saved: null, Module("curl"), Module("gd"), Module("zip"));
-
-        Assert.Equal([true, true, false], screen.Modules.Select(module => module.IsOn));
-        Assert.False(screen.HasChanges);
-    }
-
-    [Fact]
-    public async Task One_the_user_turned_on_in_the_file_is_shown_on_and_cannot_be_switched()
-    {
-        var (screen, _) = await WithModules("curl", Module("redis", byUser: true));
-
-        var module = Assert.Single(screen.Modules);
-        Assert.True(module.IsOn);
-        Assert.False(module.CanSwitch);
-        Assert.NotEmpty(module.Note);
         Assert.False(screen.HasChanges);
     }
 

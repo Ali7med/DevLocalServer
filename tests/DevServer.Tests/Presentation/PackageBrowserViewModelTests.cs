@@ -53,11 +53,12 @@ public sealed class PackageBrowserViewModelTests
         FakePackageOperationPlanner? planner = null,
         FakeApplicationSettingsService? settings = null,
         FakeNavigationService? navigation = null,
-        LiveWork? live = null) =>
+        LiveWork? live = null,
+        CopiesElsewhere? copies = null) =>
         new(
             repositories ?? new FakeRepositoryOperations(),
             packages ?? new FakePackageOperations(),
-            planner ?? new FakePackageOperationPlanner(),
+            copies ?? new CopiesElsewhere(planner ?? new FakePackageOperationPlanner(), packages ?? new FakePackageOperations(), NullLogger<CopiesElsewhere>.Instance),
             settings ?? new FakeApplicationSettingsService(),
             navigation ?? new FakeNavigationService(),
             live ?? LiveWorks.Quiet(),

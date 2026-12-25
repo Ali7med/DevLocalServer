@@ -25,29 +25,21 @@ namespace DevServer.Core.Modules.HealthManager.Workflow;
 /// </remarks>
 internal sealed class ConfigurationRule : IDiagnosticRule
 {
-    private readonly IInstalledPackageStore _installed;
-    private readonly IPackageConfigurationStore _configuration;
+    private readonly IInstalledServices _installed;
 
-    public ConfigurationRule(IInstalledPackageStore installed, IPackageConfigurationStore configuration)
-    {
-        _installed = installed;
-        _configuration = configuration;
-    }
+    public ConfigurationRule(IInstalledServices installed) => _installed = installed;
 
     public DiagnosticCategory Category => DiagnosticCategory.InvalidConfiguration;
 
     public async Task<RuleOutcome> RunAsync(CancellationToken cancellationToken)
     {
-        var records = await _installed.GetAllAsync(cancellationToken).ConfigureAwait(false);
         var findings = new List<DiagnosticFinding>();
 
-        foreach (var record in records)
+        foreach (var entry in await _installed.ListAsync(cancellationToken).ConfigureAwait(false))
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var read = await _configuration
-                .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
-                .ConfigureAwait(false);
+            var (record, read) = (entry.Record, entry.Settings);
 
             if (!read.IsSuccess || read.Value is null)
             {

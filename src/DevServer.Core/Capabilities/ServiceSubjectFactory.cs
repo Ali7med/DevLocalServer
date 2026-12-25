@@ -25,14 +25,15 @@ namespace DevServer.Core.Capabilities;
 /// one of them learned about a default version and the other did not.
 /// </para>
 /// <para>
-/// <b>It was proved from the presentation layer first.</b> <c>ServicesViewModel</c> and
-/// <c>ServiceHealthWatcher</c> both assemble a subject exactly this way; what CR-43 changed is
-/// that the Core may now hold the same assembly behind a contract, instead of it being
-/// something only a ViewModel could do.
+/// <b>Who wants everything that is installed asks <see cref="IInstalledServices"/></b>, which
+/// assembles its subjects here too.
 /// </para>
 /// </remarks>
 internal static class ServiceSubjectFactory
 {
+    /// <summary>The value that says where a server is that somebody else installed.</summary>
+    public const string ServerValue = "server";
+
     /// <summary>
     /// The subject for one installed version, or a reported reason there is not one.
     /// </summary>
@@ -71,19 +72,29 @@ internal static class ServiceSubjectFactory
                 detail: $"{packageId.Value} {version}"));
         }
 
+        if (record.Outside is not null)
+        {
+            return OperationResult<ServiceSubject>.Success(Of(record, configuration: null));
+        }
+
         var values = await configuration
             .ReadAsync(packageId, record.Version, record.InstallRoot, cancellationToken)
             .ConfigureAwait(false);
 
-        var subject = new ServiceSubject
-        {
-            Installation = record,
-            ConfigurationValues = values.Value?.Values
-                ?? new Dictionary<string, string>(StringComparer.Ordinal),
-        };
+        var subject = Of(record, values.Value);
 
         return values.Problems.Count > 0
             ? OperationResult<ServiceSubject>.SuccessWithProblems(subject, [.. values.Problems])
             : OperationResult<ServiceSubject>.Success(subject);
     }
+
+    /// <summary>The subject for one installation and what was read of its settings.</summary>
+    public static ServiceSubject Of(InstallationRecord record, PackageConfiguration? configuration) => new()
+    {
+        Installation = record,
+        ConfigurationValues = configuration?.Values ?? (record.Outside is { } outside
+            // Its settings are its own. What a Project has to be told is where it is.
+            ? new Dictionary<string, string>(StringComparer.Ordinal) { [ServerValue] = outside.Address }
+            : new Dictionary<string, string>(StringComparer.Ordinal)),
+    };
 }

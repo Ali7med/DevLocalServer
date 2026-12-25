@@ -16,7 +16,7 @@ namespace DevServer.Tests.Support;
 internal sealed class FakeApplicationSettingsService : IApplicationSettingsService
 {
     /// <inheritdoc />
-    public ApplicationSettings Current { get; private set; } = ApplicationSettings.Defaults;
+    public ApplicationSettings Current { get; set; } = ApplicationSettings.Defaults;
 
     /// <summary>When set, every write fails with it and <see cref="Current"/> is unchanged.</summary>
     public Problem? WriteFailure { get; init; }

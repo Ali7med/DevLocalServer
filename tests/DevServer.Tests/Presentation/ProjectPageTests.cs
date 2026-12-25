@@ -186,7 +186,7 @@ public sealed class ProjectPageTests : IDisposable
         [
             page.StartCommand, page.StopCommand, page.RestartCommand, page.ShareCommand, page.OpenSiteCommand, page.OpenTerminalCommand,
             page.SaveBlueprintCommand, page.BuildCommand, page.RemoveCommand, page.VerifyCommand, page.AssignEnvironmentCommand,
-            page.SaveProjectConfigurationCommand, page.MakeAgainCommand, page.RemoveUnfinishedCommand,
+            page.ChoosePublicFolderCommand, page.FindPublicFolderCommand, page.MakeAgainCommand, page.RemoveUnfinishedCommand,
         ];
         Assert.All(useless, command => Assert.False(command.CanExecute(row)));
         Assert.True(page.StopMakingCommand.CanExecute(row));

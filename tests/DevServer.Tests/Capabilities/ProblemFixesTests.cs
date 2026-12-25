@@ -40,11 +40,11 @@ public sealed class ProblemFixesTests
                 FakePackageIndexSource.Summary("web", PackageType.WebServer) with { Name = "Web" },
             ],
         };
-        var versions = new FakeVersionManager { Installed = _installed };
+        var installed = new InstalledServices(catalog, new FakeVersionManager { Installed = _installed }, _configuration);
 
         return new ProblemFixes(
-            catalog, versions, _configuration, new Listening(), new Needs(), _services, _packages, _planner, _installer, _setup, _settings,
-            new FreePorts(catalog, versions, _configuration, new FakePortProbe { InUse = _busy }));
+            catalog, installed, new Listening(), new Needs(), _services, _packages, _planner, _installer, _setup, _settings,
+            new FreePorts(installed, new FakeDeclaredValueSource(), new FakePortProbe { InUse = _busy }), new Modules());
     }
 
     private ServiceSubject Install(PackageId id, string version, int port, bool running = false, string? data = null, params (string Name, string Value)[] more)
@@ -226,6 +226,31 @@ public sealed class ProblemFixesTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_module_is_switched_on_beside_the_others_and_what_runs_is_started_again(bool runs)
+    {
+        var subject = Install(Runtime, "1", 9000, running: runs, more: ("modules", "one,two"));
+
+        Assert.True((await Fixes().ApplyAsync(new ProblemFix.TurnOnModule(subject, "Runtime 1", "three", IsFetched: true))).IsSuccess);
+
+        var written = Assert.Single(_planner.Repairs);
+        Assert.Equal(("one,two,three", "9000", true), (written.SuppliedValues["modules"], written.SuppliedValues["port"], written.SettingsOnly));
+        Assert.Equal(["three"], written.ModulesToFetch);
+        Assert.Equal(runs ? ["restart:runtime"] : [], _services.Operations);
+
+        // It was switched on in the meantime.
+        Assert.True((await Fixes().ApplyAsync(new ProblemFix.TurnOnModule(subject, "Runtime 1", "TWO", IsFetched: false))).IsSuccess);
+        Assert.Single(_planner.Repairs);
+    }
+
+    private sealed class Modules : IPackageModules
+    {
+        public Task<PackageModules?> ReadAsync(InstallationRecord record, CancellationToken cancellationToken = default) =>
+            Task.FromResult<PackageModules?>(new PackageModules("modules", []));
+    }
+
+    [Theory]
     [InlineData(ProblemCodes.DatabaseCommandFailed)]
     [InlineData(ProblemCodes.ProjectFolderTaken)]
     [InlineData(ProblemCodes.EnvironmentPackageNotInstalled)]
@@ -269,6 +294,9 @@ public sealed class ProblemFixesTests
 
     private sealed class Installer : IPackageInstaller
     {
+        public Task<OperationResult<IReadOnlyList<ApprovalItem>>> PreviewAsync(
+            IReadOnlyList<WantedPackage> wanted, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         public IReadOnlyList<WantedPackage> Wanted { get; private set; } = [];
 
         public Task<OperationResult<IReadOnlyList<InstallationRecord>>> InstallAsync(

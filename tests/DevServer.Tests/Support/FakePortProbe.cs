@@ -22,14 +22,21 @@ internal sealed class FakePortProbe : IPortProbe
     /// <summary>How many questions find every port free first: a service opens its port only once it runs.</summary>
     public int FreeAtFirst { get; init; }
 
+    /// <summary>After how many questions every port is free: Windows gives one back a moment after its program ended.</summary>
+    public int FreeAfter { get; init; } = int.MaxValue;
+
     /// <summary>Ports asked about, in order.</summary>
     public List<int> Asked { get; } = [];
 
     public Task<bool> IsInUseAsync(int port, CancellationToken cancellationToken = default)
     {
         Asked.Add(port);
-        return Task.FromResult(Asked.Count > FreeAtFirst && InUse.Contains(port));
+        OnAsked?.Invoke();
+        return Task.FromResult(Asked.Count > FreeAtFirst && Asked.Count <= FreeAfter && InUse.Contains(port));
     }
+
+    /// <summary>What happens on the machine while a port is looked at.</summary>
+    public Action? OnAsked { get; init; }
 
     /// <summary>Whether what listens does so on <c>::1</c> only.</summary>
     public bool OnIpv6 { get; set; }

@@ -12,34 +12,53 @@
         { "id": "vite", "command": "npm run dev", "when": { "file": "package.json", "script": "dev" } },
         { "id": "reverb", "command": "php artisan reverb:start", "when": { "file": "composer.json", "package": "laravel/reverb" } }
       ],
-      "uses": [["mariadb", "mysql", "postgresql"], ["mailpit"], ["garnet"], ["node"]],
+      "uses": [["mariadb", "mysql", "postgresql", "sqlserver"], ["mailpit"], ["garnet"], ["node"]],
       "settings": {
         "file": ".env",
         "from": ".env.example",
         "format": "env",
         "values": { "APP_NAME": "{name}", "APP_URL": "{address}" },
         "moved": { "APP_URL": "{address}" },
+        "key": "APP_KEY",
+        "fileDatabases": [
+          { "values": { "DB_CONNECTION": "sqlite" }, "unless": ["DB_DATABASE"], "file": "database/database.sqlite" }
+        ],
         "with": [
           {
             "packages": ["mariadb", "mysql"],
+            "same": { "DB_CONNECTION": "mariadb" },
+            "usualPort": 3306,
             "values": {
               "DB_CONNECTION": "mysql",
               "DB_HOST": "127.0.0.1",
               "DB_PORT": "{port}",
               "DB_DATABASE": "{database}",
               "DB_USERNAME": "{user}",
-              "DB_PASSWORD": ""
+              "DB_PASSWORD": "{password}"
             }
           },
           {
             "packages": ["postgresql"],
+            "usualPort": 5432,
             "values": {
               "DB_CONNECTION": "pgsql",
               "DB_HOST": "127.0.0.1",
               "DB_PORT": "{port}",
               "DB_DATABASE": "{database}",
               "DB_USERNAME": "{user}",
-              "DB_PASSWORD": ""
+              "DB_PASSWORD": "{password}"
+            }
+          },
+          {
+            "packages": ["sqlserver"],
+            "module": { "package": "php", "name": "pdo_sqlsrv" },
+            "values": {
+              "DB_CONNECTION": "sqlsrv",
+              "DB_HOST": "{server}",
+              "DB_PORT": "",
+              "DB_DATABASE": "{database}",
+              "DB_USERNAME": "{user}",
+              "DB_PASSWORD": "{password}"
             }
           },
           {
@@ -66,6 +85,7 @@
           }
         ]
       },
+      "logs": [{ "file": "storage/logs/*.log" }],
       "create": {
         "needs": [["composer"]],
         "fetch": [
@@ -83,11 +103,56 @@
         ],
         "restore": {
           "files": [
-            { "run": "composer", "arguments": ["install", "--no-interaction", "--prefer-dist", "--no-progress"] }
+            {
+              "run": "composer",
+              "arguments": ["install", "--no-interaction", "--prefer-dist", "--no-progress"],
+              "gives": ["vendor/autoload.php"],
+              "by": "composer"
+            },
+            {
+              "run": "pnpm",
+              "arguments": ["install", "--frozen-lockfile"],
+              "where": { "any": ["pnpm-lock.yaml"], "file": "package.json", "lists": ["dependencies", "devDependencies", "optionalDependencies", "workspaces"] },
+              "gives": ["node_modules/.package-lock.json", "node_modules/.modules.yaml", "node_modules/.yarn-integrity", "node_modules/.yarn-state.yml", ".pnp.cjs"],
+              "anywhere": true,
+              "places": [{ "folder": "ApplicationData", "relative": "npm" }], "hint": "npm install --global pnpm",
+              "minutes": 30
+            },
+            {
+              "run": "yarn",
+              "arguments": ["install"],
+              "where": { "any": ["yarn.lock"], "file": "package.json", "lists": ["dependencies", "devDependencies", "optionalDependencies", "workspaces"] },
+              "gives": ["node_modules/.package-lock.json", "node_modules/.modules.yaml", "node_modules/.yarn-integrity", "node_modules/.yarn-state.yml", ".pnp.cjs"],
+              "anywhere": true,
+              "places": [{ "folder": "ApplicationData", "relative": "npm" }], "hint": "npm install --global yarn",
+              "minutes": 30
+            },
+            {
+              "run": "npm",
+              "arguments": ["ci", "--no-fund", "--no-audit"],
+              "where": { "any": ["package-lock.json", "npm-shrinkwrap.json"], "file": "package.json", "lists": ["dependencies", "devDependencies", "optionalDependencies", "workspaces"] },
+              "gives": ["node_modules/.package-lock.json", "node_modules/.modules.yaml", "node_modules/.yarn-integrity", "node_modules/.yarn-state.yml", ".pnp.cjs"],
+              "anywhere": true,
+              "by": "node",
+              "minutes": 30
+            }
           ],
           "finish": [
-            { "run": "php", "arguments": ["artisan", "key:generate", "--no-interaction"], "when": "newSettings" },
-            { "run": "php", "arguments": ["artisan", "migrate", "--force", "--no-interaction"], "when": "newDatabase" }
+            { "run": "php", "arguments": ["artisan", "key:generate", "--no-interaction"], "when": "noKey" },
+            { "run": "php", "arguments": ["artisan", "migrate", "--force", "--no-interaction"], "when": "newDatabase" },
+            {
+              "run": "npm",
+              "arguments": ["run", "build"],
+              "where": {
+                "any": ["pnpm-lock.yaml", "yarn.lock", "package-lock.json", "npm-shrinkwrap.json"],
+                "file": "package.json", "lists": ["scripts"], "named": "build"
+              },
+              "gives": ["public/build/manifest.json", "public/hot"],
+              "instead": "vite",
+              "anywhere": true,
+              "by": "node",
+              "minutes": 30
+            }
           ]
         }
       }
@@ -106,10 +171,11 @@
         "with": [
           {
             "packages": ["mariadb", "mysql"],
+            "usualPort": 3306,
             "values": {
               "DB_NAME": "{database}",
               "DB_USER": "{user}",
-              "DB_PASSWORD": "",
+              "DB_PASSWORD": "{password}",
               "DB_HOST": "127.0.0.1:{port}"
             }
           }
@@ -119,6 +185,9 @@
           "AUTH_SALT", "SECURE_AUTH_SALT", "LOGGED_IN_SALT", "NONCE_SALT"
         ]
       },
+      "logs": [
+        { "file": "wp-content/debug.log", "needs": ["WP_DEBUG", "WP_DEBUG_LOG"], "off": ["WP_DEBUG_DISPLAY"] }
+      ],
       "create": {
         "fetch": [
           {
@@ -134,7 +203,18 @@
       "name": "PHP",
       "any": ["index.php", "public/index.php", "composer.json"],
       "needs": [["php"], ["nginx", "apache"]],
-      "uses": [["mariadb", "mysql", "postgresql"], ["mailpit"]]
+      "uses": [["mariadb", "mysql", "postgresql"], ["mailpit"]],
+      "restore": {
+        "files": [
+          {
+            "run": "composer",
+            "arguments": ["install", "--no-interaction", "--prefer-dist", "--no-progress"],
+            "where": { "any": ["composer.json"] },
+            "gives": ["vendor/autoload.php"],
+            "by": "composer"
+          }
+        ]
+      }
     },
     {
       "id": "laravel-rust",
@@ -155,6 +235,13 @@
         "format": "env",
         "values": { "APP_NAME": "{name}", "APP_URL": "{address}" },
         "moved": { "APP_URL": "{address}" },
+        "key": "APP_KEY",
+        "fileDatabases": [
+          {
+            "values": { "DATABASE_URL": "sqlite://storage/app/database.sqlite?mode=rwc" },
+            "file": "storage/app/database.sqlite"
+          }
+        ],
         "without": {
           "DB_CONNECTION": "sqlite",
           "DATABASE_URL": "sqlite://storage/app/database.sqlite?mode=rwc"
@@ -162,15 +249,18 @@
         "with": [
           {
             "packages": ["postgresql"],
-            "values": { "DB_CONNECTION": "postgres", "DATABASE_URL": "postgres://{user}@127.0.0.1:{port}/{database}" }
+            "usualPort": 5432,
+            "values": { "DB_CONNECTION": "postgres", "DATABASE_URL": "postgres://{login}@127.0.0.1:{port}/{database}" }
           },
           {
             "packages": ["mysql"],
-            "values": { "DB_CONNECTION": "mysql", "DATABASE_URL": "mysql://{user}@127.0.0.1:{port}/{database}" }
+            "usualPort": 3306,
+            "values": { "DB_CONNECTION": "mysql", "DATABASE_URL": "mysql://{login}@127.0.0.1:{port}/{database}" }
           },
           {
             "packages": ["mariadb"],
-            "values": { "DB_CONNECTION": "mariadb", "DATABASE_URL": "mariadb://{user}@127.0.0.1:{port}/{database}" }
+            "usualPort": 3306,
+            "values": { "DB_CONNECTION": "mariadb", "DATABASE_URL": "mariadb://{login}@127.0.0.1:{port}/{database}" }
           },
           {
             "packages": ["garnet"],
@@ -197,10 +287,16 @@
         ],
         "restore": {
           "files": [
-            { "run": "npm", "arguments": ["install", "--no-fund", "--no-audit"] }
+            {
+              "run": "npm",
+              "arguments": ["install", "--no-fund", "--no-audit"],
+              "where": { "file": "package.json", "lists": ["dependencies", "devDependencies", "optionalDependencies", "workspaces"] },
+              "gives": ["node_modules/.package-lock.json", "node_modules/.modules.yaml", "node_modules/.yarn-integrity", "node_modules/.yarn-state.yml", ".pnp.cjs"],
+              "minutes": 30
+            }
           ],
           "finish": [
-            { "run": "laravel", "arguments": ["key:generate"], "when": "newSettings", "minutes": 90 },
+            { "run": "laravel", "arguments": ["key:generate"], "when": "noKey", "minutes": 90 },
             { "run": "laravel", "arguments": ["migrate", "--force"], "when": "newDatabase", "minutes": 90 }
           ]
         }
@@ -213,6 +309,42 @@
       "app": true,
       "needs": [["nginx", "apache"]],
       "uses": [["node"]],
+      "restore": {
+        "runs": [{ "program": "node", "by": "node" }],
+        "files": [
+          {
+            "run": "pnpm",
+            "arguments": ["install", "--frozen-lockfile"],
+            "where": { "any": ["pnpm-lock.yaml"], "file": "package.json", "lists": ["dependencies", "devDependencies", "optionalDependencies", "workspaces"] },
+            "gives": ["node_modules/.package-lock.json", "node_modules/.modules.yaml", "node_modules/.yarn-integrity", "node_modules/.yarn-state.yml", ".pnp.cjs"],
+            "anywhere": true,
+            "places": [{ "folder": "ApplicationData", "relative": "npm" }], "hint": "npm install --global pnpm",
+            "minutes": 30
+          },
+          {
+            "run": "yarn",
+            "arguments": ["install"],
+            "where": { "any": ["yarn.lock"], "file": "package.json", "lists": ["dependencies", "devDependencies", "optionalDependencies", "workspaces"] },
+            "gives": ["node_modules/.package-lock.json", "node_modules/.modules.yaml", "node_modules/.yarn-integrity", "node_modules/.yarn-state.yml", ".pnp.cjs"],
+            "anywhere": true,
+            "places": [{ "folder": "ApplicationData", "relative": "npm" }], "hint": "npm install --global yarn",
+            "minutes": 30
+          },
+          {
+            "run": "npm",
+            "arguments": ["ci", "--no-fund", "--no-audit"],
+            "where": { "any": ["package-lock.json", "npm-shrinkwrap.json"], "file": "package.json", "lists": ["dependencies", "devDependencies", "optionalDependencies", "workspaces"] },
+            "gives": ["node_modules/.package-lock.json", "node_modules/.modules.yaml", "node_modules/.yarn-integrity", "node_modules/.yarn-state.yml", ".pnp.cjs"],
+            "anywhere": true,
+            "by": "node",
+            "minutes": 30
+          },
+          {
+            "where": { "file": "package.json", "lists": ["dependencies", "devDependencies", "optionalDependencies", "workspaces"] },
+            "gives": ["node_modules"]
+          }
+        ]
+      },
       "processes": [
         {
           "id": "app",
@@ -259,6 +391,31 @@
       "name": "Static website",
       "any": ["index.html", "public/index.html"],
       "needs": [["nginx", "apache"]]
+    }
+  ],
+
+  "editors": [
+    {
+      "id": "vscode",
+      "name": "Visual Studio Code",
+      "program": "Code.exe",
+      "places": ["%LOCALAPPDATA%/Programs/Microsoft VS Code", "%ProgramFiles%/Microsoft VS Code"]
+    },
+    {
+      "id": "phpstorm",
+      "name": "PhpStorm",
+      "program": "phpstorm64.exe",
+      "places": [
+        "%LOCALAPPDATA%/Programs/PhpStorm*/bin",
+        "%ProgramFiles%/JetBrains/PhpStorm*/bin",
+        "%LOCALAPPDATA%/JetBrains/Toolbox/apps/PhpStorm*/ch-*/*/bin"
+      ]
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "program": "Cursor.exe",
+      "places": ["%LOCALAPPDATA%/Programs/cursor", "%ProgramFiles%/cursor"]
     }
   ],
 

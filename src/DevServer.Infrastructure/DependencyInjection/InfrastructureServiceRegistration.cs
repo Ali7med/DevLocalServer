@@ -1,4 +1,5 @@
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Infrastructure.Certificates;
 using DevServer.Infrastructure.Configuration;
 using DevServer.Infrastructure.Discovery;
@@ -54,6 +55,7 @@ public static class InfrastructureServiceRegistration
         services.TryAddSingleton<IApplicationSettingsService, ApplicationSettingsService>();
         services.TryAddSingleton<IOperationalStore, SqliteOperationalStore>();
         services.TryAddSingleton<IInstalledPackageStore, SqliteInstalledPackageStore>();
+        services.TryAddSingleton<IInstalledChanges, InstalledChanges>();
         services.TryAddSingleton<IDownloadHistory, SqliteDownloadHistory>();
 
         // SQLite for the same reason as Registered Projects (`10`): a record the
@@ -109,16 +111,28 @@ public static class InfrastructureServiceRegistration
         // forbids human-editable configuration in SQLite.
         services.TryAddSingleton<IPackageConfigurationStore, JsonPackageConfigurationStore>();
         services.TryAddSingleton<IUserSettingsFiles, UserSettingsFiles>();
+        services.TryAddSingleton<IWindowsPreferences, WindowsPreferences>();
+        services.TryAddSingleton<IStartWithWindows, StartWithWindows>();
+        services.TryAddSingleton<IEditors, InstalledEditors>();
         services.TryAddSingleton<IPackageModules, InstalledModules>();
         services.TryAddSingleton<ILogFiles, Logging.LogFiles>();
+        services.TryAddSingleton<IProblemReports, Reports.ProblemReports>();
         services.TryAddSingleton<ITunnels, Sharing.Tunnels>();
         services.TryAddSingleton<IPublicNames, Sharing.PublicNames>();
         services.TryAddSingleton<IDumpListener, Debugging.DumpListener>();
+        services.TryAddSingleton<IPageVisitor, Debugging.PageVisitor>();
 
 
         // CR-65. What making a new Project does on disk.
         services.TryAddSingleton<IDatabaseCommands, Databases.DatabaseCommands>();
+        services.TryAddSingleton<IRescueFiles, Databases.RescueFiles>();
+
+        // CR-109. How the user signs in to the servers, and those the user added.
+        services.TryAddSingleton<IDatabaseConnections, Databases.DatabaseConnections>();
+        services.TryAddSingleton<IAddressProbe, AddressProbe>();
         services.TryAddSingleton<IProjectBuilder, ProjectBuilder>();
+        services.TryAddSingleton<IProjectFolder, ProjectFolder>();
+        services.TryAddSingleton<IProjectLogFiles, ProjectLogFiles>();
         services.TryAddSingleton<IProjectBlueprintFile, ProjectBlueprintFile>();
         services.TryAddSingleton<IOtherToolReader, OtherToolReader>();
         services.TryAddSingleton<IDatabaseBackupFiles, Databases.DatabaseBackupFiles>();
@@ -159,7 +173,13 @@ public static class InfrastructureServiceRegistration
         services.TryAddSingleton<IHostNames, WindowsHostNames>();
 
         // CR-49. Services are the user's own programs: no member of this elevates or prompts.
-        services.TryAddSingleton<IServiceRegistry, UserServiceRegistry>();
+        services.TryAddSingleton<UserServiceRegistry>();
+
+        // CR-107. And the servers Windows runs, which somebody else installed: for those Windows asks.
+        services.TryAddSingleton<IWindowsServices, WindowsServices>();
+        services.TryAddSingleton<IServiceRegistry>(provider => provider.GetService<IOutsideServers>() is { } outside
+            ? new OutsideServiceRegistry(provider.GetRequiredService<UserServiceRegistry>(), outside, provider.GetRequiredService<IWindowsServices>())
+            : provider.GetRequiredService<UserServiceRegistry>());
 
         // Port-conflict detection, `07`. Reads the machine's listener table and binds
         // nothing — a probe that bound the port to test it would become the conflict.

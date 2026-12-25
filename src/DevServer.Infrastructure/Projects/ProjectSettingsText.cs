@@ -63,12 +63,12 @@ internal static class ProjectSettingsText
         foreach (var name in names)
         {
             var found = format == ProjectSettingsFormat.Env
-                ? Regex.Match(text, $@"^[ \t]*{Regex.Escape(name)}[ \t]*=[ \t]*(?<value>[^\r\n]*?)[ \t]*\r?$", RegexOptions.Multiline)
+                ? Regex.Match(text, $@"^[ \t]*{Regex.Escape(name)}[ \t]*=(?<value>[^\r\n]*)", RegexOptions.Multiline)
                 : DefineOf(text, name);
 
             if (found.Success)
             {
-                values[name] = Unquoted(found.Groups["value"].Value);
+                values[name] = Unquoted(found.Groups["value"].Value.Trim(' ', '\t'));
             }
         }
 
@@ -82,7 +82,7 @@ internal static class ProjectSettingsText
 
     private static Match DefineOf(string text, string name) => Regex.Match(
         text,
-        $@"^[ \t]*define\(\s*(['""]){Regex.Escape(name)}\1\s*,\s*(?<value>'(?:[^'\\]|\\.)*'|""(?:[^""\\]|\\.)*""|[^)\r\n]*?)\s*\)\s*;",
+        $@"^[ \t]*define\(\s*(['""]){Regex.Escape(name)}\1\s*,(?>\s*)(?<value>'(?:[^'\\]|\\.)*'|""(?:[^""\\]|\\.)*""|[^)\s](?:[^)\r\n]*[^)\s])?|)\s*\)\s*;",
         RegexOptions.Multiline);
 
     private static string WriteDefine(string text, string name, string value, string line)
@@ -101,6 +101,14 @@ internal static class ProjectSettingsText
         var entry = $"define( '{name}', '{escaped}' );{line}";
         var start = Regex.Match(text, @"^[ \t]*require_once\b", RegexOptions.Multiline);
 
-        return start.Success ? text.Insert(start.Index, entry) : $"{text.TrimEnd()}{line}{entry}";
+        if (start.Success)
+        {
+            return text.Insert(start.Index, entry);
+        }
+
+        // Behind the mark that ends the code it would be a text that every page begins with.
+        var code = text.TrimEnd();
+
+        return code.EndsWith("?>", StringComparison.Ordinal) ? $"{code[..^2].TrimEnd()}{line}{entry}?>{line}" : $"{code}{line}{entry}";
     }
 }

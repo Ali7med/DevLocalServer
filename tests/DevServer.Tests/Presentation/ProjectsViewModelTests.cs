@@ -58,7 +58,16 @@ public sealed class ProjectsViewModelTests
         FakeProjectProcesses? processes = null,
         FakeProjectImporter? importer = null,
         LiveProjects? live = null,
-        FakePackageIndexSource? packages = null) =>
+        FakePackageIndexSource? packages = null,
+        IProjectPreparation? preparation = null,
+        INavigationService? navigation = null,
+        IPackageInstaller? installer = null,
+        FakeApprovalService? approval = null,
+        ProjectEditor? editor = null,
+        LatestProjects? latest = null,
+        FakeProjectDatabases? databases = null,
+        SiteChecks? checks = null,
+        ServersViewModel? running = null) =>
         new(
             projects,
             environments ?? new FakeEnvironmentOperations(),
@@ -72,10 +81,36 @@ public sealed class ProjectsViewModelTests
             new ImportViewModel(
                 importer ?? new FakeProjectImporter(), new FakeApplicationSettingsService(), new FakeDialogService(), fixes ?? new FakeFixes(), NullLogger<ImportViewModel>.Instance),
             fixes ?? new FakeFixes(), blueprints ?? new FakeProjectBlueprints(), names ?? new FakeSiteNames(), sharing ?? new FakeSharedSites(),
+            databases ?? new FakeProjectDatabases(),
             new ProjectProcessesViewModel(
                 processes ?? new FakeProjectProcesses(), new FakeProjectProcesses.Logs(), dialogs ?? new FakeDialogService(), NullLogger<ProjectProcessesViewModel>.Instance),
             live ?? new LiveProjects(new ProjectActivity()), new FakeProjectTypes(), packages ?? new FakePackageIndexSource(),
-            NullLogger<ProjectsViewModel>.Instance);
+            NullLogger<ProjectsViewModel>.Instance, preparation, navigation, running, installer: installer,
+            approval: approval ?? new FakeApprovalService(() => dialogs?.ConfirmResult == true), editor: editor, latest: latest, checks: checks);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Removing_a_project_names_its_database_and_offers_to_delete_it_unless_another_uses_it(bool isShared)
+    {
+        Assert.True(PackageId.TryCreate("acme", out var acme));
+        var project = SampleProject();
+        var projects = new FakeProjectOperations { DeletesBelonging = true };
+        projects.With(project);
+        var databases = new FakeProjectDatabases { Use = new ProjectDatabaseUse(new ProjectDatabase(acme.Value, "1", "shop"), "Acme 1", isShared) };
+        var screen = Screen(projects, databases: databases);
+        await screen.LoadCommand.ExecuteAsync(null);
+        screen.Selected = screen.Projects[0];
+
+        await screen.RemoveCommand.ExecuteAsync(null);
+
+        var belonging = Assert.Single(projects.Removals).Belonging!;
+        Assert.Equal("shop (Acme 1)", belonging.Kept.Target);
+        Assert.Equal(isShared ? ApprovalEffectKind.KeepSharedDatabase : ApprovalEffectKind.KeepDatabase, belonging.Kept.Kind);
+        Assert.Equal(isShared, belonging.DeleteAsync is null);
+        Assert.Equal(isShared ? [] : ["shop"], databases.Deleted);
+        Assert.Equal(isShared ? string.Empty : Strings.Format(nameof(Strings.Projects_DatabaseDeleted), "shop"), screen.PageNotice);
+    }
 
     [Fact]
     public async Task A_project_that_will_not_start_offers_what_would_fix_it()
@@ -584,7 +619,11 @@ public sealed class ProjectsViewModelTests
     public async Task Registering_says_what_the_project_uses()
     {
         var setup = new FakeProjectEnvironmentSetup { Outcome = new() { EnvironmentName = "PHP 8.5.9, nginx 1.31.3" } };
-        var screen = Screen(new FakeProjectOperations(), setup: setup);
+        var projects = new FakeProjectOperations();
+        var environments = new FakeEnvironmentOperations();
+        var given = (await environments.CreateAsync(new CreateEnvironmentRequest { Name = "PHP 8.5.9, nginx 1.31.3" })).Value!;
+        projects.OnRegistered = project => projects.AssignEnvironmentAsync(project.Id, given.Id);
+        var screen = Screen(projects, environments, setup: setup);
         screen.NewProjectLocation = @"D:\work\shop";
         screen.NewProjectType = "laravel";
 
@@ -759,102 +798,86 @@ public sealed class ProjectsViewModelTests
         Assert.Equal(string.Empty, screen.IdentificationMessage);
     }
 
-    // ---- Per-project configuration (T-305; `05`, CR-5) ----
+    // ---- The folder the browser opens ----
 
-    [Fact]
-    public async Task Selecting_a_project_loads_its_configuration()
+    private static async Task<(ProjectsViewModel Screen, FakeProjectOperations Projects, ProjectId Id)> WithFolderAsync(string? picked, bool isRunning = false)
     {
         var project = SampleProject();
         var projects = new FakeProjectOperations().With(project);
+
+        if (isRunning)
+        {
+            projects.Elsewhere(project.Id, running: true);
+        }
 
         await projects.ConfigureAsync(new ConfigureProjectRequest
         {
             ProjectId = project.Id,
-            Values = new Dictionary<string, string>(StringComparer.Ordinal) { ["port"] = "3307" },
+            Values = new Dictionary<string, string>(StringComparer.Ordinal) { ["publicFolder"] = "web", ["kept"] = "as it was" },
         });
 
-        var screen = Screen(projects);
+        var screen = Screen(projects, dialogs: new FakeDialogService { PickedFolder = picked is null ? null : Path.Combine(project.Location, picked) });
         await screen.LoadCommand.ExecuteAsync(null);
-
         screen.Selected = screen.Projects[0];
 
-        var entry = Assert.Single(screen.ProjectConfigurationValues);
-        Assert.Equal("port", entry.Key);
-        Assert.Equal("3307", entry.Value);
+        return (screen, projects, project.Id);
     }
 
     [Fact]
-    public async Task Adding_and_saving_a_configuration_value_persists_it()
+    public async Task The_folder_the_browser_opens_is_chosen_and_nothing_else_that_was_saved_is_lost()
     {
-        var project = SampleProject();
-        var projects = new FakeProjectOperations().With(project);
+        var (screen, projects, id) = await WithFolderAsync(Path.Combine("site", "dist"));
+        Assert.Contains("web", screen.PublicFolderText, StringComparison.Ordinal);
 
-        var screen = Screen(projects);
-        await screen.LoadCommand.ExecuteAsync(null);
+        await screen.ChoosePublicFolderCommand.ExecuteAsync(null);
 
-        screen.Selected = screen.Projects[0];
+        var values = (await projects.GetConfigurationAsync(id)).Value!.Values;
+        Assert.Equal(("site/dist", "as it was"), (values["publicFolder"], values["kept"]));
+        Assert.Equal("site/dist", screen.PublicFolder);
 
-        screen.NewProjectConfigKey = "port";
-        screen.NewProjectConfigValue = "3307";
-        screen.AddProjectConfigurationValueCommand.Execute(null);
+        await screen.FindPublicFolderCommand.ExecuteAsync(null);
 
-        Assert.Single(screen.ProjectConfigurationValues);
+        Assert.Equal(["kept"], (await projects.GetConfigurationAsync(id)).Value!.Values.Keys);
+        Assert.Equal(Strings.Projects_PublicFolder_Found, screen.PublicFolderText);
+        Assert.False(screen.FindPublicFolderCommand.CanExecute(null));
+    }
 
-        await screen.SaveProjectConfigurationCommand.ExecuteAsync(null);
+    [Theory]
+    [InlineData("..", true)]
+    [InlineData(null, false)]
+    public async Task A_folder_outside_the_project_or_none_changes_nothing(string? picked, bool isSaid)
+    {
+        var (screen, projects, id) = await WithFolderAsync(picked);
 
-        var read = await projects.GetConfigurationAsync(project.Id);
-        Assert.Equal("3307", read.Value!.Values["port"]);
+        await screen.ChoosePublicFolderCommand.ExecuteAsync(null);
+
+        Assert.Equal("web", (await projects.GetConfigurationAsync(id)).Value!.Values["publicFolder"]);
+        Assert.Equal(isSaid ? Strings.Projects_PublicFolder_Outside : string.Empty, screen.StatusMessage);
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task A_project_that_runs_is_started_again_so_that_its_web_server_reads_it(bool isRunning, int starts)
+    {
+        var (screen, projects, id) = await WithFolderAsync("dist", isRunning);
+        var before = projects.Operations.Count(entry => entry == $"start:{id.Value}");
+
+        await screen.ChoosePublicFolderCommand.ExecuteAsync(null);
+
+        Assert.Equal(starts, projects.Operations.Count(entry => entry == $"start:{id.Value}") - before);
     }
 
     [Fact]
-    public async Task Removing_a_staged_value_before_saving_drops_it()
+    public async Task The_folder_of_one_project_is_not_shown_for_another()
     {
-        var project = SampleProject();
-        var projects = new FakeProjectOperations().With(project);
-
-        await projects.ConfigureAsync(new ConfigureProjectRequest
-        {
-            ProjectId = project.Id,
-            Values = new Dictionary<string, string>(StringComparer.Ordinal) { ["port"] = "3307" },
-        });
-
-        var screen = Screen(projects);
+        var (screen, projects, _) = await WithFolderAsync("dist");
+        projects.With(SampleProject("second"));
         await screen.LoadCommand.ExecuteAsync(null);
 
-        screen.Selected = screen.Projects[0];
+        screen.Selected = screen.Projects.Single(row => row.Name == "second");
 
-        var entry = Assert.Single(screen.ProjectConfigurationValues);
-        screen.RemoveProjectConfigurationValueCommand.Execute(entry);
-
-        Assert.Empty(screen.ProjectConfigurationValues);
-
-        await screen.SaveProjectConfigurationCommand.ExecuteAsync(null);
-
-        var read = await projects.GetConfigurationAsync(project.Id);
-        Assert.Empty(read.Value!.Values);
-    }
-
-    [Fact]
-    public async Task Selecting_a_different_project_reloads_configuration_rather_than_carrying_it_across()
-    {
-        var first = SampleProject("first");
-        var second = SampleProject("second");
-        var projects = new FakeProjectOperations().With(first).With(second);
-
-        await projects.ConfigureAsync(new ConfigureProjectRequest
-        {
-            ProjectId = first.Id,
-            Values = new Dictionary<string, string>(StringComparer.Ordinal) { ["port"] = "3307" },
-        });
-
-        var screen = Screen(projects);
-        await screen.LoadCommand.ExecuteAsync(null);
-
-        screen.Selected = screen.Projects.Single(p => p.Name == "first");
-        Assert.Single(screen.ProjectConfigurationValues);
-
-        screen.Selected = screen.Projects.Single(p => p.Name == "second");
-        Assert.Empty(screen.ProjectConfigurationValues);
+        Assert.Empty(screen.PublicFolder);
     }
 
     // ---- Starting, stopping and restarting (T-308; `04`, CR-43, CR-46) ----
@@ -969,12 +992,12 @@ public sealed class ProjectsViewModelTests
         var row = screen.Projects[0];
         screen.ToggleDetailsCommand.Execute(row);
         Assert.Same(row, screen.Selected);
-        screen.NewProjectConfigKey = "half-typed";
+        screen.EditedName = "half-typed";
 
         await screen.LoadCommand.ExecuteAsync(null);
         Assert.Same(row, screen.Selected);
         Assert.Same(row, screen.Projects[0]);
-        Assert.Equal("half-typed", screen.NewProjectConfigKey);
+        Assert.Equal("half-typed", screen.EditedName);
 
         screen.ToggleDetailsCommand.Execute(row);
         Assert.Null(screen.Selected);

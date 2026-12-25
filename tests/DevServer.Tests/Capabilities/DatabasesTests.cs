@@ -15,9 +15,7 @@ public sealed class DatabasesTests
     private readonly Commands _commands = new();
 
     private Databases Databases() => new(
-        new FakePackageIndexSource(),
-        new FakeVersionManager(),
-        new FakePackageConfigurationStore(),
+        new InstalledServices(new FakePackageIndexSource(), new FakeVersionManager(), new FakePackageConfigurationStore()),
         new FakeServiceOperations(),
         new Nothing(),
         _commands);
@@ -47,6 +45,23 @@ public sealed class DatabasesTests
 
         Assert.Equal(expected, result.Value);
         Assert.Equal($"create {expected}", _commands.Ran[^1]);
+    }
+
+    /// <summary>Making one would leave something in it that nobody asked for (CR-110).</summary>
+    [Fact]
+    public async Task Where_a_database_makes_itself_nothing_is_done_and_the_right_to_it_can_still_be_tried()
+    {
+        var server = FakeDatabases.Server(Acme, "1");
+        server = server with { Declared = server.Declared with { MakesItself = true } };
+
+        Assert.True((await Databases().MakeAsync(server, "shop")).IsSuccess);
+        Assert.Empty(_commands.Ran);
+
+        Assert.True((await Databases().MayMakeAsync(server)).IsSuccess);
+        Assert.Equal(["create devserver_check", "remove devserver_check"], _commands.Ran.Select(ran => ran[..ran.LastIndexOf('_')]));
+
+        _commands.Refused = "remove";
+        Assert.False((await Databases().MayMakeAsync(server)).IsSuccess);
     }
 
     [Fact]
@@ -82,6 +97,9 @@ public sealed class DatabasesTests
     [InlineData("--all-databases")]
     [InlineData("متجر")]
     [InlineData("")]
+    [InlineData("shop.")]
+    [InlineData("shop ")]
+    [InlineData("..")]
     [InlineData("system")]
     public async Task A_name_the_programs_could_misread_never_reaches_them(string name)
     {
@@ -92,6 +110,84 @@ public sealed class DatabasesTests
         Assert.Equal(ProblemCodes.DatabaseNameUnusable, Assert.Single((await databases.SaveAsync(server, name, "x")).Problems).Code);
         Assert.Equal(ProblemCodes.DatabaseNameUnusable, Assert.Single((await databases.LoadAsync(server, name, "x")).Problems).Code);
         Assert.Empty(_commands.Ran);
+    }
+
+    [Fact]
+    public async Task Before_a_file_is_read_the_server_is_made_ready_for_what_it_gave_out_itself()
+    {
+        var server = FakeDatabases.Server(Acme, "1");
+        server = server with
+        {
+            Declared = server.Declared with
+            {
+                Ready = new DatabaseCommand("client.exe", ["ready"]),
+                Import = new DeclaredDatabaseImport { Program = new DatabaseCommand("client.exe", ["import", "{database}"]) },
+            },
+        };
+
+        await Databases().LoadAsync(server, "shop", "x");
+        await Databases().ImportAsync(server, "shop", "x");
+        Assert.Equal(["ready", "load shop", "ready", "import shop"], _commands.Ran);
+
+        // One that cannot be made ready says itself what it does not take.
+        _commands.Refused = "ready";
+        Assert.True((await Databases().LoadAsync(server, "shop", "x")).IsSuccess);
+    }
+
+    [Theory]
+    [InlineData("shop", true)]
+    [InlineData("Client_2-a", true)]
+    [InlineData("2026", true)]
+    [InlineData("", false)]
+    [InlineData("-shop", false)]
+    [InlineData("_shop", false)]
+    [InlineData("my shop", false)]
+    [InlineData("shop.old", false)]
+    [InlineData("shop`; DROP", false)]
+    [InlineData("متجر", false)]
+    [InlineData("nul", false)]
+    [InlineData("COM1", false)]
+    public void A_name_the_user_types_is_plain(string name, bool isNew)
+    {
+        Assert.Equal(isNew, DatabaseName.IsNew(name));
+        Assert.False(DatabaseName.IsNew(new string('a', DatabaseName.Longest + 1)));
+        Assert.True(DatabaseName.IsNew(new string('a', DatabaseName.Longest)));
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("\r\n", true)]
+    [InlineData("users\n", false)]
+    public async Task A_database_is_empty_when_the_server_names_nothing_in_it(string answer, bool isEmpty)
+    {
+        var server = FakeDatabases.Server(Acme, "1");
+        _commands.Answer = answer;
+
+        // One that cannot be asked is not called empty: something could be lost.
+        Assert.False((await Databases().IsEmptyAsync(server, "shop")).Value);
+
+        server = server with { Declared = server.Declared with { Content = new DatabaseCommand("client.exe", ["content {database}"]) } };
+        Assert.Equal(isEmpty, (await Databases().IsEmptyAsync(server, "shop")).Value);
+        Assert.Equal("content shop", _commands.Ran[^1]);
+        Assert.Equal(ProblemCodes.DatabaseNameUnusable, (await Databases().IsEmptyAsync(server, "a'b")).Problems[0].Code);
+    }
+
+    [Fact]
+    public async Task A_file_is_imported_with_the_program_for_that_and_only_where_there_is_one()
+    {
+        var server = FakeDatabases.Server(Acme, "1");
+        Assert.Equal(ProblemCodes.DatabaseImportUnsupported, (await Databases().ImportAsync(server, "shop", "a.sql")).Problems[0].Code);
+        Assert.Equal(ProblemCodes.DatabaseImportUnsupported, (await Databases().InspectAsync(server, "a.sql")).Problems[0].Code);
+
+        server = server with
+        {
+            Declared = server.Declared with { Import = new DeclaredDatabaseImport { Program = new DatabaseCommand("client.exe", ["import {database}"]) } },
+        };
+
+        Assert.True((await Databases().InspectAsync(server, "a.sql")).IsSuccess);
+        Assert.True((await Databases().ImportAsync(server, "shop", "a.sql")).IsSuccess);
+        Assert.Equal(["import shop"], _commands.Ran);
+        Assert.Equal(ProblemCodes.DatabaseNameUnusable, (await Databases().ImportAsync(server, "system", "a.sql")).Problems[0].Code);
     }
 
     private static DatabaseServer Knowing(params string[] ways)
@@ -192,6 +288,14 @@ public sealed class DatabasesTests
 
     private sealed class Commands : IDatabaseCommands
     {
+        public Task<OperationResult<DatabaseFileContent>> InspectAsync(
+            DeclaredDatabaseImport import, string file, IProgress<DatabaseFileProgress>? progress = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(OperationResult<DatabaseFileContent>.Success(new DatabaseFileContent([], [])));
+
+        public Task<OperationResult> ImportAsync(
+            DatabaseCommandRequest request, DeclaredDatabaseImport import, string file, IProgress<DatabaseFileProgress>? progress = null, CancellationToken cancellationToken = default) =>
+            Note(request);
+
         public string Answer { get; set; } = string.Empty;
 
         public List<string> Ran { get; } = [];
@@ -238,5 +342,12 @@ public sealed class DatabasesTests
     private sealed class Nothing : IDeclaredDatabaseSource
     {
         public DeclaredDatabaseServer? Server(InstallationRecord record, IReadOnlyDictionary<string, string> configurationValues) => null;
+
+        public DeclaredDatabaseServer? Server(
+            InstallationRecord record, IReadOnlyDictionary<string, string> configurationValues, DatabaseConnection? connection) => null;
+
+        public DeclaredDatabaseServer? Elsewhere(DatabaseConnection connection) => null;
+
+        public IReadOnlyList<DatabaseKind> Kinds() => [];
     }
 }

@@ -68,9 +68,11 @@ public static class PackagesServiceRegistration
 
         // CR-26. The kinds of Project the application recognises.
         services.TryAddSingleton<IProjectTypeSource, DeclaredProjectTypes>();
+        services.TryAddSingleton<IPageProblemSource, DeclaredPageProblems>();
 
         // CR-67. The tools a Project can come from.
         services.TryAddSingleton<IOtherToolSource, DeclaredOtherTools>();
+        services.TryAddSingleton<IEditorSource, DeclaredEditors>();
 
         // CR-56. Which Packages are pages to open in a browser.
         services.TryAddSingleton<IDeclaredToolSource, DeclaredToolSource>();
@@ -80,6 +82,10 @@ public static class PackagesServiceRegistration
 
         // CR-65. The programs a database brings for working with what is inside it.
         services.TryAddSingleton<IDeclaredDatabaseSource, DeclaredDatabaseSource>();
+
+        // CR-107. The servers with an installer of their own.
+        services.TryAddSingleton<DeclaredOutsideServers>();
+        services.TryAddSingleton<IOutsideServers>(provider => provider.GetRequiredService<DeclaredOutsideServers>());
 
         // CR-63. Which logs a Package writes.
         services.TryAddSingleton<IDeclaredLogSource, DeclaredLogSource>();

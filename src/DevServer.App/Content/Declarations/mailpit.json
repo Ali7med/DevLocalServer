@@ -24,6 +24,10 @@
     "port": "8025",
     "mailPort": "1025"
   },
+  "values": {
+    "port": { "kind": "port" },
+    "mailPort": { "kind": "port", "place": "mail" }
+  },
   "page": "/",
   "discovery": {
     "path": [

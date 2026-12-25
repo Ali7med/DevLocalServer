@@ -40,6 +40,12 @@ public interface IInstallationRemover
     Task<RemovalOutcome> DeleteAsync(
         InstallationRecord record,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether there is a folder at the place this installation goes. Asked before its files are
+    /// written: only a folder an unfinished installation made itself is taken away again.
+    /// </summary>
+    bool HasRoot(InstallationRecord record);
 }
 
 /// <summary>What a removal deleted, what it kept, and why.</summary>

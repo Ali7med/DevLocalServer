@@ -9,10 +9,13 @@ using DevServer.Core.Abstractions;
 namespace DevServer.App.ViewModels;
 
 /// <summary>What is downloaded now, how fast, and what was downloaded before (CR-85).</summary>
-public sealed partial class DownloadsViewModel(IDownloads downloads, IPackageIndexSource packages, IDialogService dialogs) : ObservableObject
+public sealed partial class DownloadsViewModel(IDownloads downloads, IPackageIndexSource packages, IDialogService dialogs, KeptDownloadsViewModel? kept = null) : ObservableObject, ITabPage
 {
     private Dictionary<string, string> _names = [];
     private SynchronizationContext? _screen;
+
+    /// <summary>The files that stayed behind. Null for a test that is not about them.</summary>
+    public KeptDownloadsViewModel? Kept { get; } = kept;
 
     public ObservableCollection<CurrentDownloadItem> Current { get; } = [];
 
@@ -48,7 +51,10 @@ public sealed partial class DownloadsViewModel(IDownloads downloads, IPackageInd
             .ToDictionary(package => package.PackageId.Value, package => package.Name, StringComparer.Ordinal);
         Look();
         await ReadEarlierAsync().ConfigureAwait(true);
+        await ReadKeptAsync().ConfigureAwait(true);
     }
+
+    private Task ReadKeptAsync() => Kept?.ReadAsync(name => _names.GetValueOrDefault(name, name)) ?? Task.CompletedTask;
 
     public void Detach() => downloads.Changed -= OnChanged;
 
@@ -129,7 +135,8 @@ public sealed partial class DownloadsViewModel(IDownloads downloads, IPackageInd
     [RelayCommand(CanExecute = nameof(HasEarlier))]
     private async Task ClearAsync()
     {
-        if (!dialogs.Confirm(Strings.Downloads_Clear, Strings.Downloads_Clear_Confirm))
+        if (!dialogs.Ask(new DialogContent(
+            Strings.Downloads_Clear, Strings.Downloads_Clear_Confirm, Strings.Downloads_Clear_Do, Strings.Common_Cancel, IsDestructive: true)))
         {
             return;
         }
@@ -180,5 +187,8 @@ public sealed partial class DownloadsViewModel(IDownloads downloads, IPackageInd
     {
         Look();
         await ReadEarlierAsync().ConfigureAwait(true);
+
+        // A download that ended has left a file.
+        await ReadKeptAsync().ConfigureAwait(true);
     }
 }

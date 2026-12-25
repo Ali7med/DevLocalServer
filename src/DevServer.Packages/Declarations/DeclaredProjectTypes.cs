@@ -66,7 +66,13 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
                 !TryReadPackages(entry.Uses, out var uses) ||
                 !TryReadSettings(entry.Settings, out var settings) ||
                 !TryReadRecipe(entry.Create, out var recipe) ||
-                !TryReadProcesses(entry.Processes, out var processes))
+                !TryReadRestore(entry.Restore, out var restore) ||
+                !TryReadLogs(entry.Logs, settings, out var logs) ||
+                !TryReadProcesses(entry.Processes, out var processes) ||
+
+                // One that nobody can turn on would leave what it stands for unsaid for ever.
+                (restore ?? recipe?.Restore) is { } brought && brought.Files.Concat(brought.Finish)
+                    .Any(work => work.Instead is { } instead && processes.All(process => process.Id != instead)))
             {
                 return Refused(entry.Id ?? "?");
             }
@@ -82,6 +88,8 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
                 Uses = uses,
                 Settings = settings,
                 Create = recipe,
+                Restore = restore,
+                Logs = logs,
                 Processes = processes,
                 IsApp = entry.App,
                 Environment = entry.Environment ?? NoValues,
@@ -111,10 +119,29 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
                 return false;
             }
 
-            with.Add(new PackageSettings(packages[0], part.Values ?? NoValues));
+            PackageId? runtime = null;
+
+            if (part.Module is { } module && (string.IsNullOrEmpty(module.Name) || !PackageId.TryCreate(module.Package, out runtime)))
+            {
+                return false;
+            }
+
+            with.Add(new PackageSettings(packages[0], part.Values ?? NoValues)
+            {
+                Same = part.Same ?? NoValues,
+                UsualPort = part.UsualPort,
+                Module = runtime is { } needed ? new NeededModule(needed, part.Module!.Name!) : null,
+            });
         }
 
+        var databases = (entry.FileDatabases ?? [])
+            .Select(database => new ProjectFileDatabase(database.Values ?? NoValues, database.Unless ?? [], database.File ?? string.Empty))
+            .ToList();
+
         if (!IsInsideTheProject(entry.File) ||
+
+            // One without a condition would be taken for every Project's.
+            databases.Any(database => database.Values.Count == 0 || !IsInsideTheProject(database.File)) ||
             (entry.From is not null && !IsInsideTheProject(entry.From)) ||
             !Enum.TryParse<ProjectSettingsFormat>(entry.Format, ignoreCase: true, out var format))
         {
@@ -130,6 +157,8 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
             Moved = entry.Moved ?? NoValues,
             Secrets = entry.Secrets ?? [],
             Without = entry.Without ?? NoValues,
+            Key = entry.Key,
+            FileDatabases = databases,
             With = with,
         };
 
@@ -172,8 +201,7 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
             // Its database is made after its files, so nothing before that can depend on one.
             fetch.Any(work => work.With is not null) ||
             !TryReadWork(entry.Finish, out var finish) ||
-            !TryReadWork(entry.Restore?.Files, out var files) ||
-            !TryReadWork(entry.Restore?.Finish, out var last))
+            !TryReadRestore(entry.Restore, out var restore))
         {
             return false;
         }
@@ -183,19 +211,63 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
             Needs = needs,
             Fetch = fetch,
             Finish = finish,
-            Restore = entry.Restore is null ? null : new ProjectRestore(files, last),
+            Restore = restore,
         };
         return true;
     }
 
-    private static bool TryReadWork(IReadOnlyList<WorkEntry>? entries, out IReadOnlyList<ProjectWork> pieces)
+    private static bool TryReadRestore(RestoreEntry? entry, out ProjectRestore? restore)
+    {
+        restore = null;
+
+        if (entry is null)
+        {
+            return true;
+        }
+
+        var runs = new List<NeededProgram>();
+
+        foreach (var needed in entry.Runs ?? [])
+        {
+            if (!IsProgram(needed.Program) || !PackageId.TryCreate(needed.By, out var by))
+            {
+                return false;
+            }
+
+            runs.Add(new NeededProgram(needed.Program!, by.Value));
+        }
+
+        if (!TryReadWork(entry.Files, out var files, mayOnlySay: true) || !TryReadWork(entry.Finish, out var last))
+        {
+            return false;
+        }
+
+        restore = new ProjectRestore(files, last) { Runs = runs };
+        return true;
+    }
+
+    /// <summary>A name in a folder of the Project. Only the name may hold a star.</summary>
+    private static bool TryReadLogs(IReadOnlyList<LogEntry>? entries, ProjectSettingsFile? settings, out IReadOnlyList<ProjectLogMark> logs)
+    {
+        logs = [.. (entries ?? []).Select(entry => new ProjectLogMark(entry.File ?? string.Empty, entry.Needs ?? [], entry.Off ?? []))];
+
+        return logs.All(log => IsInsideTheProject(log.File) && !log.File.EndsWith('/') &&
+            !log.File[..(log.File.LastIndexOf('/') + 1)].Contains('*') &&
+
+            // What has to be on is written in the settings file, and only one kind of file has switches.
+            (log.Needs.Count == 0 || settings is { Format: ProjectSettingsFormat.Defines }));
+    }
+
+    private static bool IsProgram(string? name) => name is { Length: > 0 } && name.All(char.IsAsciiLetterOrDigit);
+
+    private static bool TryReadWork(IReadOnlyList<WorkEntry>? entries, out IReadOnlyList<ProjectWork> pieces, bool mayOnlySay = false)
     {
         var read = new List<ProjectWork>();
         pieces = read;
 
         foreach (var entry in entries ?? [])
         {
-            if (!TryReadWork(entry, out var work))
+            if (!TryReadWork(entry, mayOnlySay, out var work))
             {
                 return false;
             }
@@ -206,13 +278,22 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
         return true;
     }
 
-    /// <summary>One or the other: a program known by its plain name, or an archive over HTTPS.</summary>
-    private static bool TryReadWork(WorkEntry? entry, out ProjectWork? work)
+    /// <summary>
+    /// One or the other: a program known by its plain name, or an archive over HTTPS. Neither only where it may
+    /// say no more than what has to be there.
+    /// </summary>
+    private static bool TryReadWork(WorkEntry? entry, bool mayOnlySay, out ProjectWork? work)
     {
         work = null;
+        PackageId? by = null;
 
-        if (entry is null || (entry.Run is null) == (entry.Download is null) || entry.Strip < 0 ||
-            entry.Run?.All(char.IsAsciiLetterOrDigit) == false || entry.Run?.Length == 0 ||
+        if (entry is null || (entry.Run is not null && entry.Download is not null) || entry.Strip < 0 ||
+            (entry.Run is null && entry.Download is null && (!mayOnlySay || entry.Gives is not { Count: > 0 })) ||
+            (entry.Run is not null && !IsProgram(entry.Run)) ||
+            entry.Gives?.All(IsInsideTheProject) == false ||
+            (entry.Where is { } place && (place.Any?.All(IsInsideTheProject) == false || (place.File is not null && !IsInsideTheProject(place.File)))) ||
+            entry.Places?.All(where => !string.IsNullOrEmpty(where.Folder) && IsInsideTheProject(where.Relative)) == false ||
+            (entry.By is not null && !PackageId.TryCreate(entry.By, out by)) ||
             !TryReadTime(entry.When, out var when) ||
             !TryReadPackages(entry.With is { Count: > 0 } named ? [named] : [], out var with) ||
             entry.Minutes is < 0 or > LongestMinutes ||
@@ -233,6 +314,15 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
             Makes = entry.Makes,
             With = entry.With is null ? null : with.SelectMany(group => group).ToArray(),
             Patience = entry.Minutes > 0 ? TimeSpan.FromMinutes(entry.Minutes) : null,
+            Where = entry.Where is { } known
+                ? new ProjectWorkPlace { Any = known.Any ?? [], File = known.File, Lists = known.Lists ?? [], Named = known.Named }
+                : null,
+            Gives = entry.Gives ?? [],
+            By = by,
+            Anywhere = entry.Anywhere,
+            Places = [.. (entry.Places ?? []).Select(where => new UsualPlace(where.Folder!, where.Relative!))],
+            Hint = entry.Hint,
+            Instead = entry.Instead,
         };
 
         return true;
@@ -303,6 +393,8 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
         IReadOnlyList<IReadOnlyList<string>>? Uses,
         SettingsEntry? Settings,
         CreateEntry? Create,
+        RestoreEntry? Restore,
+        IReadOnlyList<LogEntry>? Logs,
         IReadOnlyList<ProcessEntry>? Processes,
         IReadOnlyDictionary<string, string>? Environment,
         bool App);
@@ -317,9 +409,22 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
         IReadOnlyDictionary<string, string>? Moved,
         IReadOnlyList<string>? Secrets,
         IReadOnlyDictionary<string, string>? Without,
+        string? Key,
+        IReadOnlyList<FileDatabaseEntry>? FileDatabases,
         IReadOnlyList<PackageSettingsEntry>? With);
 
-    private sealed record PackageSettingsEntry(IReadOnlyList<string>? Packages, IReadOnlyDictionary<string, string>? Values);
+    private sealed record FileDatabaseEntry(IReadOnlyDictionary<string, string>? Values, IReadOnlyList<string>? Unless, string? File);
+
+    private sealed record PackageSettingsEntry(
+        IReadOnlyList<string>? Packages,
+        IReadOnlyDictionary<string, string>? Values,
+        IReadOnlyDictionary<string, string>? Same,
+        int? UsualPort,
+        ModuleDocument? Module);
+
+    private sealed record ModuleDocument(string? Package, string? Name);
+
+    private sealed record LogEntry(string? File, IReadOnlyList<string>? Needs, IReadOnlyList<string>? Off);
 
     private sealed record CreateEntry(
         IReadOnlyList<IReadOnlyList<string>>? Needs,
@@ -327,7 +432,13 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
         IReadOnlyList<WorkEntry>? Finish,
         RestoreEntry? Restore);
 
-    private sealed record RestoreEntry(IReadOnlyList<WorkEntry>? Files, IReadOnlyList<WorkEntry>? Finish);
+    private sealed record RestoreEntry(IReadOnlyList<RunsEntry>? Runs, IReadOnlyList<WorkEntry>? Files, IReadOnlyList<WorkEntry>? Finish);
+
+    private sealed record RunsEntry(string? Program, string? By);
+
+    private sealed record PlaceEntry(string? File, IReadOnlyList<string>? Any, IReadOnlyList<string>? Lists, string? Named);
+
+    private sealed record FolderEntry(string? Folder, string? Relative);
 
     private sealed record WorkEntry(
         string? Run,
@@ -338,5 +449,12 @@ public sealed class DeclaredProjectTypes : IProjectTypeSource
         string? When,
         string? Makes,
         IReadOnlyList<string>? With,
-        int Minutes);
+        int Minutes,
+        PlaceEntry? Where,
+        IReadOnlyList<string>? Gives,
+        string? By,
+        bool Anywhere,
+        IReadOnlyList<FolderEntry>? Places,
+        string? Hint,
+        string? Instead);
 }

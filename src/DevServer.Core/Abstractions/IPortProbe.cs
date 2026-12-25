@@ -32,6 +32,29 @@ public interface IPortProbe
     Task<bool> IsInUseAsync(int port, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Whether nothing is listening on the port any more, asked again for up to two seconds.
+    /// </summary>
+    /// <remarks>
+    /// Windows gives a port back a moment after the program that had it is gone.
+    /// </remarks>
+    async Task<bool> IsReleasedAsync(int port, CancellationToken cancellationToken = default)
+    {
+        const int looks = 8;
+
+        for (var look = 0; look < looks; look++)
+        {
+            if (!await IsInUseAsync(port, cancellationToken).ConfigureAwait(false))
+            {
+                return true;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken).ConfigureAwait(false);
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// What is listening, when the platform will say. Null when it will not.
     /// </summary>
     /// <remarks>

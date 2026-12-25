@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace DevServer.Core.Capabilities;
 
 /// <summary>Makes, restores and thins out the backups of the user's databases (CR-66).</summary>
-public sealed class DatabaseBackups : IDatabaseBackups, IDisposable
+public sealed partial class DatabaseBackups : IDatabaseBackups, IDisposable
 {
     private const string FolderName = "backups";
 
@@ -15,7 +15,13 @@ public sealed class DatabaseBackups : IDatabaseBackups, IDisposable
     private const string MarksName = "unfinished-restores.json";
 
     /// <summary>What a restore replaced is kept a few times over, in case the first restore was the mistake.</summary>
-    private const int KeptBeforeRestore = 5;
+    private const int KeptBeforeReplacing = 5;
+
+    /// <summary>
+    /// Of those, the oldest of these days stays too. Whoever tries one file after another replaces the database each
+    /// time, and only the first copy holds what was in it before.
+    /// </summary>
+    private static readonly TimeSpan FirstIsKept = TimeSpan.FromDays(7);
 
     /// <summary>One that failed is not tried again at every look, or its error would fill the log.</summary>
     private static readonly TimeSpan RetryAfter = TimeSpan.FromHours(1);
@@ -32,6 +38,8 @@ public sealed class DatabaseBackups : IDatabaseBackups, IDisposable
     // One at a time. A scheduled backup must not read a database that is being replaced.
     private readonly SemaphoreSlim _one = new(1, 1);
     private readonly Dictionary<string, DateTimeOffset> _failedAt = new(StringComparer.Ordinal);
+
+    private DateTimeOffset _addedLookedAt = DateTimeOffset.MinValue;
 
     public DatabaseBackups(
         IDatabases databases,
@@ -80,7 +88,11 @@ public sealed class DatabaseBackups : IDatabaseBackups, IDisposable
 
         try
         {
-            return await MakeAsync(server, database, BackupReason.Asked, cancellationToken).ConfigureAwait(false);
+            var there = await _databases.ListAsync(server, cancellationToken).ConfigureAwait(false);
+
+            return there.Value is { } names && Twin(names, database) is { } twin
+                ? OperationResult<DatabaseBackup>.Failure(twin)
+                : await MakeAsync(server, database, BackupReason.Asked, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -123,11 +135,16 @@ public sealed class DatabaseBackups : IDatabaseBackups, IDisposable
                 return OperationResult.Failure([.. there.Problems]);
             }
 
+            if (Twin(names, backup.Database) is { } twin)
+            {
+                return OperationResult.Failure(twin);
+            }
+
             DatabaseBackup? replaced = null;
 
             if (names.Contains(backup.Database, StringComparer.OrdinalIgnoreCase))
             {
-                var saved = await MakeAsync(server, backup.Database, BackupReason.BeforeRestore, cancellationToken).ConfigureAwait(false);
+                var saved = await MakeAsync(server, backup.Database, BackupReason.BeforeRestore, cancellationToken, backup.File).ConfigureAwait(false);
 
                 if (saved.Value is null)
                 {
@@ -135,6 +152,11 @@ public sealed class DatabaseBackups : IDatabaseBackups, IDisposable
                 }
 
                 replaced = saved.Value;
+
+                if (await MayNotCreateAsync(server, cancellationToken).ConfigureAwait(false) is { } refused)
+                {
+                    return refused;
+                }
             }
 
             // From here on it is finished whatever the user presses: stopped half way, the database
@@ -251,14 +273,37 @@ public sealed class DatabaseBackups : IDatabaseBackups, IDisposable
                 return OperationResult.Failure([.. there.Problems]);
             }
 
+            if (Twin(names, unfinished.Database) is { } twin)
+            {
+                return OperationResult.Failure(twin);
+            }
+
+            var exists = names.Contains(unfinished.Database, StringComparer.OrdinalIgnoreCase);
+
+            // What is there now was half of something when it was marked. It may have been made anew and worked in since.
+            if (exists)
+            {
+                var kept = await MakeAsync(server, unfinished.Database, BackupReason.BeforeRestore, cancellationToken, saved).ConfigureAwait(false);
+
+                if (kept.IsCancelled)
+                {
+                    return OperationResult.Cancelled();
+                }
+
+                if (!kept.IsSuccess)
+                {
+                    // Half of something can be too broken to be saved, and must not stand in the way of what was whole.
+                    _log.LogWarning("What is in {Database} could not be saved before the copy is put back", unfinished.Database);
+                }
+            }
+
             if (!work.Commit())
             {
                 return OperationResult.Cancelled();
             }
 
-            // What is there now is half of something, so no copy of it is made. The mark stays until this is done.
-            var filled = await FillAsync(
-                server, unfinished.Database, saved, names.Contains(unfinished.Database, StringComparer.OrdinalIgnoreCase)).ConfigureAwait(false);
+            // The mark stays until this is done.
+            var filled = await FillAsync(server, unfinished.Database, saved, exists).ConfigureAwait(false);
 
             if (!filled.IsSuccess)
             {
@@ -336,8 +381,7 @@ public sealed class DatabaseBackups : IDatabaseBackups, IDisposable
             var failed = new List<Problem>();
             var kept = await ListAsync(cancellationToken).ConfigureAwait(false);
 
-            // A server that is not running has not changed since it last was.
-            foreach (var server in (await _databases.ServersAsync(cancellationToken).ConfigureAwait(false)).Where(server => server.IsRunning))
+            foreach (var server in await ScheduledAsync(cancellationToken).ConfigureAwait(false))
             {
                 var listed = await _databases.ListAsync(server, cancellationToken).ConfigureAwait(false);
 
@@ -350,7 +394,7 @@ public sealed class DatabaseBackups : IDatabaseBackups, IDisposable
                 foreach (var name in names)
                 {
                     var key = $"{server.PackageId.Value} {server.Version} {name}";
-                    var last = kept.FirstOrDefault(backup => IsOf(backup, server, name) && backup.Reason != BackupReason.BeforeRestore);
+                    var last = kept.FirstOrDefault(backup => IsOf(backup, server, name) && backup.Reason is BackupReason.Asked or BackupReason.Scheduled);
 
                     if (_clock.UtcNow - last?.TakenAt < interval)
                     {
@@ -359,6 +403,12 @@ public sealed class DatabaseBackups : IDatabaseBackups, IDisposable
 
                     if (_failedAt.TryGetValue(key, out var when) && _clock.UtcNow - when < RetryAfter)
                     {
+                        continue;
+                    }
+
+                    if (Twin(names, name) is { } twin)
+                    {
+                        Failed(key, [twin]);
                         continue;
                     }
 
@@ -401,6 +451,23 @@ public sealed class DatabaseBackups : IDatabaseBackups, IDisposable
         }
     }
 
+    /// <summary>
+    /// The servers to look at now. One that is not running has not changed since it last was. One the user added is looked
+    /// at once an hour: each look signs in to somebody's computer.
+    /// </summary>
+    private async Task<IReadOnlyList<DatabaseServer>> ScheduledAsync(CancellationToken cancellationToken)
+    {
+        var servers = (await _databases.ServersAsync(cancellationToken).ConfigureAwait(false)).ToList();
+
+        if (_clock.UtcNow - _addedLookedAt >= RetryAfter)
+        {
+            _addedLookedAt = _clock.UtcNow;
+            servers.AddRange(await _databases.AddedAsync(cancellationToken).ConfigureAwait(false));
+        }
+
+        return [.. servers.Where(server => server is { IsRunning: true, HasPrograms: true, BacksUp: true })];
+    }
+
     /// <inheritdoc />
     public void Dispose() => _one.Dispose();
 
@@ -418,13 +485,25 @@ public sealed class DatabaseBackups : IDatabaseBackups, IDisposable
         }
     }
 
+    /// <summary>
+    /// Why nothing is done with a database when another one is called the same but for its capital letters, which some
+    /// servers allow. Their backups would be in one folder, and one would be restored over the other.
+    /// </summary>
+    private static Problem? Twin(IReadOnlyList<string> names, string database) =>
+        names.FirstOrDefault(name => name != database && IsSame(name, database)) is { } twin && names.Contains(database, StringComparer.Ordinal)
+            ? Problem.Error(ProblemCodes.DatabaseNameTwin, database, twin)
+            : null;
+
+    /// <param name="needed">A file that is about to be read, and so is not thinned out now.</param>
     private async Task<OperationResult<DatabaseBackup>> MakeAsync(
         DatabaseServer server,
         string database,
         BackupReason reason,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? needed = null)
     {
-        var file = _files.PathFor(Folder, server.PackageId, server.Version, database, _clock.UtcNow, reason);
+        var file = _files.PathFor(
+            Folder, server.PackageId, server.Version, database, _clock.UtcNow, reason, server.Declared.Format?.Extension ?? "sql");
         var saved = await _databases.SaveAsync(server, database, file, cancellationToken).ConfigureAwait(false);
 
         if (!saved.IsSuccess)
@@ -442,30 +521,54 @@ public sealed class DatabaseBackups : IDatabaseBackups, IDisposable
         _log.LogInformation("{Database} was backed up, {Reason}, {Size} bytes", database, reason, backup.SizeInBytes);
 
         // Only once the new one is there, and only those that nobody asked for. That one stays, whoever stops this now.
-        await ThinOutAsync(server, database, reason, CancellationToken.None).ConfigureAwait(false);
+        await ThinOutAsync(server, database, reason, needed, CancellationToken.None).ConfigureAwait(false);
 
         return OperationResult<DatabaseBackup>.Success(backup);
     }
 
-    private async Task ThinOutAsync(DatabaseServer server, string database, BackupReason reason, CancellationToken cancellationToken)
+    private async Task ThinOutAsync(DatabaseServer server, string database, BackupReason reason, string? needed, CancellationToken cancellationToken)
     {
         var kept = reason switch
         {
             BackupReason.Scheduled => Math.Max(1, _settings.Current.BackupsKept),
-            BackupReason.BeforeRestore => KeptBeforeRestore,
+            BackupReason.BeforeRestore or BackupReason.BeforeImport => KeptBeforeReplacing,
             _ => int.MaxValue,
         };
 
         // What the next start will offer to put back is never one too many.
-        var offered = (await MarksAsync().ConfigureAwait(false)).Select(mark => mark.Saved).ToList();
+        var offered = (await MarksAsync().ConfigureAwait(false)).Select(mark => mark.Saved).Append(needed).ToList();
+        var made = (await ListAsync(cancellationToken).ConfigureAwait(false)).Where(backup => backup.Reason == reason && IsOf(backup, server, database)).ToList();
 
-        foreach (var old in (await ListAsync(cancellationToken).ConfigureAwait(false))
-            .Where(backup => backup.Reason == reason && IsOf(backup, server, database))
+        if (reason is BackupReason.BeforeRestore or BackupReason.BeforeImport)
+        {
+            offered.Add(made.LastOrDefault(backup => _clock.UtcNow - backup.TakenAt < FirstIsKept)?.File);
+        }
+
+        foreach (var old in made
             .Skip(kept)
             .Where(backup => !offered.Contains(backup.File, StringComparer.OrdinalIgnoreCase)))
         {
             _files.Delete(old.File);
         }
+    }
+
+    /// <summary>
+    /// Why nothing is replaced with the account the user gave, or null. A database is replaced by deleting it and making
+    /// it anew, and an account can be allowed the one and not the other. So one with a name nobody has is made first.
+    /// </summary>
+    private async Task<OperationResult?> MayNotCreateAsync(DatabaseServer server, CancellationToken cancellationToken)
+    {
+        if (server.Connection is not ({ User.Length: > 0 } or { IsAdded: true }))
+        {
+            return null;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var made = await _databases.MayMakeAsync(server).ConfigureAwait(false);
+
+        return made.IsSuccess ? null : OperationResult.Failure([Problem.Error(
+            ProblemCodes.DatabaseMayNotCreate, server.Declared.User.Length > 0 ? server.Declared.User : Environment.UserName), .. made.Problems]);
     }
 
     /// <summary>Empties the database by making it anew, and reads the file into it.</summary>

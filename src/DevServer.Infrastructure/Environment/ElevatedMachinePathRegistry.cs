@@ -23,7 +23,6 @@ namespace DevServer.Infrastructure.Discovery;
 public sealed class ElevatedMachinePathRegistry : IMachinePathRegistry
 {
     private const string Variable = "PATH";
-    private const string HelperName = "DevServer.Elevation.exe";
 
     /// <summary>The helper's exit codes. Mirrored here because nothing is shared between them.</summary>
     private const int Ok = 0;

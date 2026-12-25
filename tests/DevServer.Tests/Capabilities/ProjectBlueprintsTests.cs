@@ -15,7 +15,11 @@ public sealed class ProjectBlueprintsTests
 
     private readonly FakeDatabases _databases = new();
     private readonly RunningWork _work = new();
+    private readonly Dictionary<string, string> _settings = [];
+    private readonly List<string> _ran = [];
+    private readonly FakeProjectConfigurationStore _marks = new();
     private bool _isStopped;
+    private bool _wasMarked;
 
     private Task<OperationResult<BlueprintOutcome>> BuildAsync()
     {
@@ -27,12 +31,20 @@ public sealed class ProjectBlueprintsTests
         {
             During = program =>
             {
+                _ran.Add(program);
+                _wasMarked = _marks.Written[project.Id] is { IsUnfinished: true, IsPreparing: true, UnfilledDatabase: "shop" };
+
                 if (program == "tables" && _isStopped)
                 {
                     _work.Stop(_work.Current.Single().Id);
                 }
             },
         };
+        foreach (var (name, value) in _settings)
+        {
+            builder.Settings[name] = value;
+        }
+
         var versions = new FakeVersionManager
         {
             Installed = new Dictionary<PackageId, IReadOnlyList<InstallationRecord>> { [Store] = [FakeVersionManager.Record(Store, "1")] },
@@ -41,7 +53,7 @@ public sealed class ProjectBlueprintsTests
         return new ProjectBlueprints(
             new File(), new FakeProjectOperations().With(project), new FakeEnvironmentOperations(), versions, new FakePackageIndexSource(),
             new FakePackageConfigurationStore(), null!, new Installer(), null!, null!, new Types(), new FakeProjectTools(), builder,
-            new Settings(), _databases, new FakeSuppliedServiceControl(), new ProjectActivity(), _work).BuildAsync(project.Id);
+            new Settings(), _databases, new FakeSuppliedServiceControl(), new ProjectActivity(), _work, _marks).BuildAsync(project.Id);
     }
 
     [Fact]
@@ -69,6 +81,38 @@ public sealed class ProjectBlueprintsTests
         Assert.Empty(_databases.Operations);
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("", true)]
+    [InlineData("base64:mine", false)]
+    public async Task Settings_that_were_written_before_it_was_stopped_still_get_their_key(string? key, bool isMade)
+    {
+        // The settings are there already, so by them alone it would pass for complete.
+        _databases.Add(Store, "1", running: true, "shop");
+        _settings["DB"] = "shop";
+
+        if (key is not null)
+        {
+            _settings["KEY"] = key;
+        }
+
+        Assert.True((await BuildAsync()).IsSuccess);
+
+        Assert.Equal(isMade, _ran.Contains("makekey"));
+        Assert.DoesNotContain("tables", _ran.Take(isMade ? 2 : 1));
+    }
+
+    [Fact]
+    public async Task It_is_written_down_while_it_goes_on_and_not_after()
+    {
+        _databases.Add(Store, "1", running: true);
+        Assert.True((await BuildAsync()).IsSuccess);
+
+        Assert.True(_wasMarked);
+        var after = Assert.Single(_marks.Written.Values);
+        Assert.Equal((false, false, null), (after.IsUnfinished, after.IsPreparing, after.UnfilledDatabase));
+    }
+
     private sealed class File : IProjectBlueprintFile
     {
         public string Name => "file";
@@ -82,6 +126,9 @@ public sealed class ProjectBlueprintsTests
 
     private sealed class Installer : IPackageInstaller
     {
+        public Task<OperationResult<IReadOnlyList<ApprovalItem>>> PreviewAsync(
+            IReadOnlyList<WantedPackage> wanted, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         public Task<OperationResult<IReadOnlyList<InstallationRecord>>> InstallAsync(
             IReadOnlyList<WantedPackage> wanted, IProgress<InstallProgress>? progress = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(OperationResult<IReadOnlyList<InstallationRecord>>.Success([]));
@@ -106,10 +153,14 @@ public sealed class ProjectBlueprintsTests
                 {
                     Type = Kind,
                     Name = "Acme",
+                    Settings = new ProjectSettingsFile
+                    {
+                        File = "settings", Format = ProjectSettingsFormat.Env, Key = "KEY", Values = new Dictionary<string, string> { ["DB"] = "{database}" },
+                    },
                     Create = new ProjectRecipe
                     {
                         Fetch = [],
-                        Restore = new ProjectRestore([], [new ProjectWork { Run = "always" }, new ProjectWork { Run = "tables", When = WorkTime.NewDatabase }, new ProjectWork { Run = "tables" }]),
+                        Restore = new ProjectRestore([], [new ProjectWork { Run = "always" }, new ProjectWork { Run = "makekey", When = WorkTime.NoKey }, new ProjectWork { Run = "tables", When = WorkTime.NewDatabase }, new ProjectWork { Run = "tables" }]),
                     },
                 },
             ]));

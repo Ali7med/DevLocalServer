@@ -21,6 +21,7 @@ public sealed partial class LiveWork : ObservableObject, IDisposable
     private readonly IPackageIndexSource _packages;
     private readonly INavigationService _navigation;
     private readonly SynchronizationContext? _screen;
+    private readonly TimeProvider _time;
     private readonly List<Follower> _followers = [];
     private readonly Dictionary<PackageId, PackageOperationOutcome> _unread = [];
     private Dictionary<PackageId, PackageOperationProgress> _working = [];
@@ -34,13 +35,15 @@ public sealed partial class LiveWork : ObservableObject, IDisposable
         IPackageActivity activity,
         IPackageIndexSource packages,
         INavigationService navigation,
-        SynchronizationContext? screen = null)
+        SynchronizationContext? screen = null,
+        TimeProvider? time = null)
     {
         _downloads = downloads;
         _activity = activity;
         _packages = packages;
         _navigation = navigation;
         _screen = screen;
+        _time = time ?? TimeProvider.System;
         _downloads.Changed += OnChanged;
         _downloads.Ended += OnDownloadEnded;
         _activity.Changed += OnChanged;
@@ -186,7 +189,7 @@ public sealed partial class LiveWork : ObservableObject, IDisposable
 
         if (rows.Count > 0 || _followers.Any(follower => follower.Over.Count > 0))
         {
-            _everySecond ??= TimeProvider.System.CreateTimer(_ => OnChanged(null, EventArgs.Empty), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+            _everySecond ??= _time.CreateTimer(_ => OnChanged(null, EventArgs.Empty), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         }
         else
         {

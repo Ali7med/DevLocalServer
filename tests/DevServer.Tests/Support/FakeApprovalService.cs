@@ -23,7 +23,16 @@ internal sealed class FakeApprovalService : IApprovalService
         _stepsExecuted = stepsExecuted;
     }
 
+    /// <summary>One whose user answers what a test arranged for its other questions.</summary>
+    public FakeApprovalService(Func<bool> answers)
+        : this(ApprovalDecision.Approved) => _answers = answers;
+
+    private readonly Func<bool>? _answers;
+
     public int RequestCount { get; private set; }
+
+    /// <summary>What the user says from now on. No is no, whatever was arranged before.</summary>
+    public bool Answer { get; set; } = true;
 
     public ApprovalRequest? LastRequest { get; private set; }
 
@@ -38,7 +47,24 @@ internal sealed class FakeApprovalService : IApprovalService
     /// <summary>Chooses what the question offers beside plain approval as well.</summary>
     public static FakeApprovalService ApprovingEverything() => new(ApprovalDecision.ApprovedWithOptional);
 
+    /// <summary>Whether what is kept otherwise is chosen to go too, where that is offered.</summary>
+    public bool TakesKept { get; init; }
+
+    public async Task<ApprovalAnswer> AskAsync(ApprovalRequest request, CancellationToken cancellationToken = default) =>
+        new(await RequestAsync(request, cancellationToken), TakesKept);
+
+    public static FakeApprovalService TakingWhatIsKept() => new(ApprovalDecision.Approved) { TakesKept = true };
+
     public static FakeApprovalService Refusing() => new(ApprovalDecision.Declined);
+
+    /// <summary>The questions that covered several operations.</summary>
+    public List<ApprovalBundle> Bundles { get; } = [];
+
+    public Task<IDisposable?> RequestTogetherAsync(ApprovalBundle bundle, CancellationToken cancellationToken = default)
+    {
+        Bundles.Add(bundle);
+        return Task.FromResult<IDisposable?>((_answers?.Invoke() ?? Answer) && _decision != ApprovalDecision.Declined ? new System.IO.MemoryStream() : null);
+    }
 
     public Task<ApprovalDecision> RequestAsync(
         ApprovalRequest request,
@@ -48,6 +74,6 @@ internal sealed class FakeApprovalService : IApprovalService
         LastRequest = request;
         StepsExecutedWhenAsked = _stepsExecuted?.Invoke() ?? 0;
 
-        return Task.FromResult(_decision);
+        return Task.FromResult(Answer ? _decision : ApprovalDecision.Declined);
     }
 }

@@ -30,12 +30,16 @@ public abstract partial class ServiceRowItem : ObservableObject
         ServiceName = DevServer.Core.Domain.ServiceName
             .Derive(subject.Installation.PackageId, subject.Installation.Version).Value;
 
-        PortText = subject.ConfigurationValues.GetValueOrDefault(PortName) is { Length: > 0 } port
+        PortText = IsOutside ? Strings.Services_Outside
+            : subject.ConfigurationValues.GetValueOrDefault(PortName) is { Length: > 0 } port
             ? Strings.Format(nameof(Strings.Services_Port), port)
             : string.Empty;
     }
 
     public ServiceSubject Subject { get; }
+
+    /// <summary>Whether somebody else installed it and Windows runs it, so that Windows asks before it is started or stopped (CR-107).</summary>
+    public bool IsOutside => Subject.Installation.Outside is not null;
 
     public string PackageName { get; }
 
@@ -43,6 +47,9 @@ public abstract partial class ServiceRowItem : ObservableObject
     public string IconKey { get; }
 
     public string Version { get; }
+
+    /// <summary>Which one it is, in one line. The name first in both languages, or an Arabic line would turn the two around.</summary>
+    public string Label => $"\u200E{PackageName} {Version}\u200E";
 
     /// <summary>The name it is registered under.</summary>
     public string ServiceName { get; }
@@ -84,8 +91,15 @@ public abstract partial class ServiceRowItem : ObservableObject
     [ObservableProperty]
     private FixItem? fix;
 
+    /// <summary>More about <see cref="Failure"/> when that is that it did not start, or null.</summary>
+    [ObservableProperty]
+    private ServerFailureItem? explanation;
+
     /// <summary>What the last control reported, for whoever looks for a fix.</summary>
     internal IReadOnlyList<Problem> LastProblems { get; private set; } = [];
+
+    /// <summary>Whether a start failed, and nobody has looked yet for what the server said about it.</summary>
+    private bool _isStartUnexplained;
 
     public bool HasNotices => Notices.Count > 0;
 
@@ -108,7 +122,17 @@ public abstract partial class ServiceRowItem : ObservableObject
 
         // One line per kind of problem: the same sentence twice says nothing more.
         Notices = [.. report.Problems.DistinctBy(problem => problem.Code).Select(ProblemText.Describe)];
+
+        // It runs again, or was stopped: why it had ended is no longer about it.
+        if (_isEndExplained && !report.TerminatedUnexpectedly)
+        {
+            _isEndExplained = false;
+            (Failure, Explanation, LastProblems) = (string.Empty, null, []);
+        }
     }
+
+    /// <summary>Whether what is said is why it ended by itself, and not the answer to something the user pressed.</summary>
+    private bool _isEndExplained;
 
     /// <summary>
     /// Starts or stops this service, saying so on the row while it happens and afterwards when it
@@ -118,6 +142,7 @@ public abstract partial class ServiceRowItem : ObservableObject
     {
         Failure = string.Empty;
         Fix = null;
+        Explanation = null;
         LastProblems = [];
         Indicator = ServiceIndicator.Settling;
         State = activity;
@@ -135,6 +160,7 @@ public abstract partial class ServiceRowItem : ObservableObject
                     ? ProblemText.Describe(reason)
                     : Strings.Services_ControlFailed;
                 LastProblems = report.Problems;
+                _isStartUnexplained = shouldRun;
             }
         }
         catch (OperationCanceledException)
@@ -154,6 +180,31 @@ public abstract partial class ServiceRowItem : ObservableObject
     internal async Task OfferAsync(IFixes fixes)
     {
         ArgumentNullException.ThrowIfNull(fixes);
+
+        // Once for each attempt: a page asks again and again, and what the server said does not change.
+        if (_isStartUnexplained && Failure.Length > 0)
+        {
+            _isStartUnexplained = false;
+            var attempt = LastProblems;
+
+            if (await ServerFailureItem.ForAsync(fixes, attempt, Subject).ConfigureAwait(true) is { } known && ReferenceEquals(attempt, LastProblems))
+            {
+                Explanation = known;
+                Failure = known.Text;
+            }
+        }
+
+        // One that ran and then ended is explained in the same way, though nobody pressed anything.
+        if (TerminatedUnexpectedly && Failure.Length == 0 && !_isEndExplained)
+        {
+            _isEndExplained = true;
+            Problem[] ended = [Problem.Error(ProblemCodes.ServiceTerminatedUnexpectedly, ServiceName)];
+
+            if (await ServerFailureItem.ForAsync(fixes, ended, Subject, hasRun: true).ConfigureAwait(true) is { } known && TerminatedUnexpectedly && Failure.Length == 0)
+            {
+                (LastProblems, Explanation, Failure) = (ended, known, known.Text);
+            }
+        }
 
         IReadOnlyList<Problem> problems = Failure.Length > 0 ? LastProblems
             : RequirementNotRunning ? [Problem.Warning(ProblemCodes.ServiceRequirementNotRunning, ServiceName)]
@@ -177,6 +228,7 @@ public abstract partial class ServiceRowItem : ObservableObject
 
         var before = (Indicator, State);
         Failure = string.Empty;
+        Explanation = null;
         (Indicator, State) = (ServiceIndicator.Settling, chosen.Doing);
 
         var reason = await fixes.ApplyAsync(chosen, activity => State = activity, cancellationToken).ConfigureAwait(true);
@@ -217,4 +269,7 @@ public abstract partial class ServiceRowItem : ObservableObject
             ? Strings.Format("Services_StartedBy_Project", requester.Reference)
             : Strings.Format("Services_StartedBy_Person", at.ToLocalTime().ToString("t", null));
     }
+
+    /// <summary>What a screen reader says of the row.</summary>
+    public override string ToString() => $"{PackageName} {Version}";
 }

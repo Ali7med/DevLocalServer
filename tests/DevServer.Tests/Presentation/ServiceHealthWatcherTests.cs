@@ -1,5 +1,6 @@
 using DevServer.App.Services;
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
 using DevServer.Tests.Support;
@@ -43,9 +44,8 @@ public sealed class ServiceHealthWatcherTests
         FakeVersionManager versions,
         FakeServiceOperations services) =>
         new(
-            catalog,
-            versions,
-            new FakePackageConfigurationStore(),
+            new InstalledServices(catalog, versions, new FakePackageConfigurationStore()),
+            new FakeInstalledChanges(),
             services,
             NullLogger<ServiceHealthWatcher>.Instance);
 
@@ -69,6 +69,165 @@ public sealed class ServiceHealthWatcherTests
         throw new TimeoutException(
             $"The watcher never reached the expected state. Last seen: IsHealthy={watcher.Current.IsHealthy}, " +
             $"Problem={watcher.Current.Problem}, Service={watcher.Current.ServiceDisplayName}.");
+    }
+
+    /// <summary>One server on a port, with everything that decides whether the list is read again.</summary>
+    private static (ServiceHealthWatcher Watcher, FakeVersionManager Versions, FakeServiceOperations Services, FakeInstalledChanges Changes) Kept(
+        bool readable = true, bool installed = true)
+    {
+        var record = FakeVersionManager.Record(Id("php"), "8.3.0");
+        var versions = new FakeVersionManager
+        {
+            Installed = new Dictionary<PackageId, IReadOnlyList<InstallationRecord>> { [Id("php")] = installed ? [record] : [] },
+        };
+        var settings = new FakePackageConfigurationStore { FailReads = !readable }.With(
+            new PackageConfiguration
+            {
+                PackageId = record.PackageId, Version = record.Version, DeclarationRevision = "1", Values = new Dictionary<string, string>(),
+            },
+            record.InstallRoot);
+        var services = new FakeServiceOperations().Declaring(record, ServiceRunState.Running);
+        var changes = new FakeInstalledChanges();
+
+        return (
+            new ServiceHealthWatcher(
+                new InstalledServices(new FakePackageIndexSource { Packages = [Summary("php", "PHP")] }, versions, settings),
+                changes, services, NullLogger<ServiceHealthWatcher>.Instance),
+            versions, services, changes);
+    }
+
+    [Fact]
+    public async Task What_is_installed_is_read_again_only_after_something_was_written_and_the_state_is_asked_every_time()
+    {
+        var (watcher, versions, services, changes) = Kept();
+
+        await watcher.PollOnceAsync(default);
+        await watcher.PollOnceAsync(default);
+        await watcher.PollOnceAsync(default);
+
+        // Twice at first: which files to look at is known only from the first reading.
+        Assert.Equal(2, versions.AllAsked);
+        Assert.Empty(versions.Queries);
+        Assert.True(watcher.Current.IsHealthy);
+
+        // The state of the server is no part of what is kept.
+        services.Declaring(FakeVersionManager.Record(Id("php"), "8.3.0"), ServiceRunState.Stopped, terminatedUnexpectedly: true);
+        await watcher.PollOnceAsync(default);
+        Assert.False(watcher.Current.IsHealthy);
+        Assert.Equal(2, versions.AllAsked);
+
+        changes.Write();
+        await watcher.PollOnceAsync(default);
+        await watcher.PollOnceAsync(default);
+        Assert.Equal(3, versions.AllAsked);
+    }
+
+    [Fact]
+    public async Task A_setting_that_is_saved_while_the_list_is_read_is_seen_at_the_next_look()
+    {
+        // By hand or by the program AI tools start, in the moment between the reading of the file and
+        // the look at when it was written. The old port was then asked about until something else changed.
+        var installed = new OneInstallation();
+        using var watcher = new ServiceHealthWatcher(
+            installed, installed, new FakeServiceOperations().Declaring(OneInstallation.Record, ServiceRunState.Running), NullLogger<ServiceHealthWatcher>.Instance);
+
+        installed.WhenRead = () => installed.File = "9001";
+        await watcher.PollOnceAsync(default);
+        installed.WhenRead = () => installed.File = "9002";
+        await watcher.PollOnceAsync(default);
+        installed.WhenRead = null;
+        await watcher.PollOnceAsync(default);
+        Assert.Equal(["9000", "9001", "9002"], installed.Read);
+
+        // And now it is known, and not read any more.
+        await watcher.PollOnceAsync(default);
+        await watcher.PollOnceAsync(default);
+        Assert.Equal(3, installed.Read.Count);
+    }
+
+    /// <summary>One installation and its settings file, which is written when a test says so.</summary>
+    private sealed class OneInstallation : IInstalledServices, IInstalledChanges
+    {
+        public static readonly InstallationRecord Record = FakeVersionManager.Record(Id("php"), "8.3.0");
+
+        public string File { get; set; } = "9000";
+
+        public List<string> Read { get; } = [];
+
+        /// <summary>Called when the file has been read and nobody knows its content yet.</summary>
+        public Action? WhenRead { get; set; }
+
+        public InstalledStamp Stamp(IReadOnlyList<InstallationRecord> records) => new("1", records.Count == 0 ? string.Empty : File);
+
+        public Task<IReadOnlyList<InstalledService>> ListAsync(CancellationToken cancellationToken = default)
+        {
+            Read.Add(File);
+            WhenRead?.Invoke();
+
+            return Task.FromResult<IReadOnlyList<InstalledService>>(
+            [
+                new InstalledService
+                {
+                    Subject = new Core.Modules.ServiceManager.ServiceSubject { Installation = Record },
+                    Settings = OperationResult<PackageConfiguration>.Success(new PackageConfiguration
+                    {
+                        PackageId = Record.PackageId, Version = Record.Version, DeclarationRevision = "1", Values = new Dictionary<string, string>(),
+                    }),
+                },
+            ]);
+        }
+
+        public Task<IReadOnlyList<InstalledService>> OfAsync(PackageId package, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task A_server_that_ends_by_itself_is_told_of_once_for_each_time_and_not_when_it_had_ended_before()
+    {
+        var (watcher, _, services, _) = Kept();
+        var told = new List<string>();
+        watcher.Ended += (_, names) => told.AddRange(names);
+        var record = FakeVersionManager.Record(Id("php"), "8.3.0");
+
+        async Task LookAsync(ServiceRunState state, bool terminated)
+        {
+            services.Declaring(record, state, terminatedUnexpectedly: terminated);
+            await watcher.PollOnceAsync(default);
+            await watcher.PollOnceAsync(default);
+        }
+
+        // It had ended when DevServer was opened. The menu says so, and nothing has just happened.
+        await LookAsync(ServiceRunState.Stopped, terminated: true);
+        Assert.Empty(told);
+
+        await LookAsync(ServiceRunState.Running, terminated: false);
+        await LookAsync(ServiceRunState.Stopped, terminated: true);
+        Assert.Single(told);
+
+        // Stopped by the user is no news either.
+        await LookAsync(ServiceRunState.Running, terminated: false);
+        await LookAsync(ServiceRunState.Stopped, terminated: false);
+        Assert.Single(told);
+
+        await LookAsync(ServiceRunState.Running, terminated: false);
+        await LookAsync(ServiceRunState.Stopped, terminated: true);
+        Assert.Equal(2, told.Count);
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, true)]
+    public async Task A_list_that_may_be_wrong_only_for_now_is_not_kept(bool readable, bool installed, bool unknown)
+    {
+        // The store answers with nothing when it could not be read, and the light would stay green for good.
+        var (watcher, versions, _, changes) = Kept(readable, installed);
+        changes.Unknown = unknown;
+
+        await watcher.PollOnceAsync(default);
+        await watcher.PollOnceAsync(default);
+
+        Assert.Equal(2, versions.AllAsked);
     }
 
     [Fact]

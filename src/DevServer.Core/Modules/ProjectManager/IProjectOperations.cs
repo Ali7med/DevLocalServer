@@ -110,6 +110,19 @@ public interface IProjectOperations
         ProjectRegistrationRequest request,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Gives a Project another name and another kind. Its folder, its database and what it runs on stay; its address
+    /// follows from its name, and is the new one when it is started again.
+    /// </summary>
+    Task<OperationResult> ChangeAsync(
+        ProjectId projectId, string name, ProjectType type, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The Projects in the folders directly inside this one, for whoever chose the folder that holds them all. Only of a
+    /// kind that is known, and not those that are on the list already. Changes nothing.
+    /// </summary>
+    Task<IReadOnlyList<ProjectTypeIdentification>> FindInsideAsync(string folder, CancellationToken cancellationToken = default);
+
     /// <summary>Works out what kind of Project a folder holds, from its files (`04`, CR-26).</summary>
     /// <remarks>
     /// A suggestion for the user to accept or replace before registering. It reads and changes
@@ -329,6 +342,13 @@ public interface IProjectOperations
         ProjectId projectId,
         EnvironmentId environmentId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes an Environment that no Project uses. Refused with
+    /// <see cref="ProblemCodes.EnvironmentInUse"/> while one does, which would be left with nothing to run on.
+    /// </summary>
+    /// <remarks>Here and not in the Environment Manager, which does not know the Projects (CR-24).</remarks>
+    Task<OperationResult> RemoveEnvironmentAsync(EnvironmentId environmentId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Starts the Project (`04`, Project Operations) — every service its Environment supplies,
@@ -604,7 +624,19 @@ public sealed record RemoveProjectRequest
     /// It runs once the user has agreed and before anything else changes.
     /// </summary>
     public Func<CancellationToken, Task>? EndFirst { get; init; }
+
+    /// <summary>
+    /// Something of the Project's that is not this module's either, such as its database. It is kept, and the question
+    /// says so.
+    /// </summary>
+    public ProjectBelonging? Belonging { get; init; }
 }
+
+/// <param name="Kept">How the question names it.</param>
+/// <param name="DeleteAsync">
+/// Takes it away, once the Project is gone and only when the user chose that. Null when it cannot be chosen.
+/// </param>
+public sealed record ProjectBelonging(ApprovalEffect Kept, Func<CancellationToken, Task<OperationResult>>? DeleteAsync);
 
 /// <summary>What a removal removed, and what it left alone.</summary>
 public sealed record ProjectRemovalReport
@@ -631,4 +663,7 @@ public sealed record ProjectRemovalReport
     /// from the application and every file the user wrote is exactly where they left it.
     /// </remarks>
     public required bool ProjectFilesDeleted { get; init; }
+
+    /// <summary>True only when the user chose that <see cref="RemoveProjectRequest.Belonging"/> goes too, and it did.</summary>
+    public bool BelongingDeleted { get; init; }
 }

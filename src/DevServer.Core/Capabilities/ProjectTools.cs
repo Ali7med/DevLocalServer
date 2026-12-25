@@ -46,6 +46,7 @@ public sealed class ProjectTools : IProjectTools
 
         var listed = await _packages.ReadAsync(cancellationToken).ConfigureAwait(false);
         var tools = new List<(int Order, ProjectTool Tool)>();
+        var others = new List<string>();
 
         foreach (var package in listed.Value ?? [])
         {
@@ -59,8 +60,12 @@ public sealed class ProjectTools : IProjectTools
                 continue;
             }
 
-            if (await InstalledAsync(package.PackageId, supplied?.Version, cancellationToken).ConfigureAwait(false) is { } record &&
-                _commands.DirectoryOf(record) is { } directory)
+            var installed = await _versions.InstalledAsync(package.PackageId, cancellationToken).ConfigureAwait(false);
+            var record = await ChooseAsync(package.PackageId, installed, supplied?.Version, cancellationToken).ConfigureAwait(false);
+
+            others.AddRange(installed.Where(other => other.Version != record?.Version).Select(other => other.InstallRoot));
+
+            if (record is not null && _commands.DirectoryOf(record) is { } directory)
             {
                 // The Environment first. What brings programs with everyday names comes last.
                 var order = package.OnlyWhereUsed ? 3 : package.Type == PackageType.DatabaseServer ? 2 : supplied is null ? 1 : 0;
@@ -72,13 +77,13 @@ public sealed class ProjectTools : IProjectTools
         {
             Location = known.Location,
             Tools = [.. tools.OrderBy(entry => entry.Order).ThenBy(entry => entry.Tool.Name, StringComparer.Ordinal).Select(entry => entry.Tool)],
+            OtherVersions = others,
         });
     }
 
-    private async Task<InstallationRecord?> InstalledAsync(PackageId package, string? version, CancellationToken cancellationToken)
+    private async Task<InstallationRecord?> ChooseAsync(
+        PackageId package, IReadOnlyList<InstallationRecord> installed, string? version, CancellationToken cancellationToken)
     {
-        var installed = await _versions.InstalledAsync(package, cancellationToken).ConfigureAwait(false);
-
         if (version is not null)
         {
             // Never another version: the terminal would then disagree with the site.

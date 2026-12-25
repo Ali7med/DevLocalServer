@@ -84,6 +84,13 @@ public interface IEnvironmentOperations
         EnvironmentStatusRequest request,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Takes the definition away. The Packages in it and what runs stay as they are.</summary>
+    /// <remarks>
+    /// Whether a Project uses it is not known here (CR-24). A person deletes one through
+    /// <c>IProjectOperations.RemoveEnvironmentAsync</c>, which knows.
+    /// </remarks>
+    Task<OperationResult> RemoveAsync(EnvironmentId environmentId, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Reports whether a Project's requirements can be met by this Environment (CR-15).
     /// </summary>
@@ -163,6 +170,12 @@ public sealed record DevelopmentEnvironment
 
     /// <summary>When it was created, from the injected clock (Rule 12).</summary>
     public required DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>
+    /// Whether this application made it for a Project and nobody has given it a name since. One like that goes
+    /// when the last Project leaves it, because it can be made again at any time and says nothing to anybody.
+    /// </summary>
+    public bool IsAutomatic { get; init; }
 }
 
 /// <summary>One Package an Environment supplies, at one version.</summary>
@@ -191,6 +204,9 @@ public sealed record CreateEnvironmentRequest
     public required string Name { get; init; }
 
     public IReadOnlyList<SuppliedPackage> Supplies { get; init; } = [];
+
+    /// <inheritdoc cref="DevelopmentEnvironment.IsAutomatic"/>
+    public bool IsAutomatic { get; init; }
 }
 
 /// <summary>What is being asked about, and what its services are doing.</summary>

@@ -1,6 +1,7 @@
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
 using DevServer.Packages.Declarations;
+using DevServer.Tests.Support;
 using Xunit;
 
 namespace DevServer.Tests.Packages;
@@ -14,22 +15,9 @@ namespace DevServer.Tests.Packages;
 /// </summary>
 public sealed class DeclaredDependencySourceTests
 {
-    private static string ContentDirectory => Path.Combine(AppContext.BaseDirectory, "Content");
-
     private static DeclaredDependencySource Shipped()
     {
-        var directory = Path.Combine(ContentDirectory, "Declarations");
-
-        Assert.True(
-            Directory.Exists(directory),
-            $"Shipped declarations were not copied to the output at {directory}.");
-
-        var catalog = PackageCatalog.Load(
-            Directory.EnumerateFiles(directory, "*.json")
-                .ToDictionary(file => Path.GetFileName(file) ?? file, File.ReadAllText, StringComparer.Ordinal));
-
-        var provider = new PackageCatalogProvider();
-        provider.Set(catalog);
+        var provider = ShippedDeclarations.Provider();
 
         return new DeclaredDependencySource(provider);
     }

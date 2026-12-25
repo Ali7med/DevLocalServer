@@ -133,8 +133,8 @@ public sealed class DumpsTests : IDisposable
         await File.WriteAllTextAsync(ready.Script, "");
         var settings = new FakeApplicationSettingsService();
         using var dumps = new Dumps(
-            _listener, new Hooks(record => Hook(record.Version)), new FakePackageIndexSource { Packages = [FakePackageIndexSource.Summary("runtime")] },
-            new FakeVersionManager { Installed = new Dictionary<PackageId, IReadOnlyList<InstallationRecord>> { [id.Value] = [Record("2.0"), Record("1.0")] } }, new FakePackageConfigurationStore(), settings, NullLogger<Dumps>.Instance);
+            _listener, new Hooks(record => Hook(record.Version)), new InstalledServices(new FakePackageIndexSource { Packages = [FakePackageIndexSource.Summary("runtime")] },
+            new FakeVersionManager { Installed = new Dictionary<PackageId, IReadOnlyList<InstallationRecord>> { [id.Value] = [Record("2.0"), Record("1.0")] } }, new FakePackageConfigurationStore()), settings, NullLogger<Dumps>.Instance);
 
         await dumps.RestoreAsync();
         Assert.False(dumps.IsOn);

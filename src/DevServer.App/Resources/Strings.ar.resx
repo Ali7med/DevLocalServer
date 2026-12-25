@@ -24,9 +24,6 @@
     <value>مدير بيئة التطوير المحلية</value>
   </data>
 
-  <data name="Nav_Home" xml:space="preserve">
-    <value>الرئيسية</value>
-  </data>
   <data name="Nav_Packages" xml:space="preserve">
     <value>الحزم</value>
   </data>
@@ -34,86 +31,23 @@
     <value>الإعدادات</value>
   </data>
 
-  <data name="Home_Title" xml:space="preserve">
-    <value>الرئيسية</value>
-  </data>
-  <data name="Home_Description" xml:space="preserve">
-    <value>مشاريعك وما تعمل عليه.</value>
-  </data>
   <data name="Home_Refresh" xml:space="preserve">
     <value>تحديث</value>
   </data>
-  <data name="Home_CancelLoad" xml:space="preserve">
-    <value>إيقاف</value>
-  </data>
-  <data name="Home_Loading" xml:space="preserve">
-    <value>تُقرأ الحزم المثبَّتة، ويُسأل الجهاز عمّا تفعله كل خدمة…</value>
-  </data>
   <data name="Home_LoadFailed" xml:space="preserve">
-    <value>تعذّرت قراءة النظرة العامة. سُجِّلت التفاصيل في السجلّ.</value>
+    <value>تعذّرت قراءة الخوادم. التفاصيل في السجل.</value>
   </data>
   <data name="Home_Notices_Heading" xml:space="preserve">
     <value>ما أُبلغ عنه أثناء القراءة</value>
   </data>
-  <data name="Home_Services_Heading" xml:space="preserve">
-    <value>الخدمات النشطة</value>
-  </data>
-  <data name="Home_Services_StopAll" xml:space="preserve">
-    <value>أوقف كل الخدمات</value>
-  </data>
-  <data name="Home_Services_Empty" xml:space="preserve">
-    <value>لا شيء ممّا هو مثبَّت هنا يُعلن خدمة يمكن التحكّم بها.</value>
-  </data>
   <data name="Home_Services_StopFailed" xml:space="preserve">
     <value>تعذّر إيقاف بعض الخدمات. وما تفعله كل واحدة الآن معروض أعلاه.</value>
-  </data>
-  <data name="Home_Services_Info" xml:space="preserve">
-    <value>إظهار التفاصيل</value>
   </data>
   <data name="Home_Services_Terminated" xml:space="preserve">
     <value>بُدئت من هنا، ولم تعد تعمل.</value>
   </data>
   <data name="Home_Services_RequirementNotRunning" xml:space="preserve">
     <value>تعمل، لكن خدمةً تحتاجها ليست مُشغَّلة. ستفشل الصفحات التي تُحيلها إليها حتى تُشغَّل تلك الخدمة أيضاً.</value>
-  </data>
-  <data name="Home_Tools_Heading" xml:space="preserve">
-    <value>الأدوات المثبَّتة</value>
-  </data>
-  <data name="Home_Tools_Empty" xml:space="preserve">
-    <value>لا شيء مثبَّت بعد. الكتالوج هو المكان الذي تختار منه.</value>
-  </data>
-  <data name="Home_Tools_Installed" xml:space="preserve">
-    <value>المثبَّت</value>
-  </data>
-  <data name="Home_Tools_Resolved" xml:space="preserve">
-    <value>طرفيتك تشغّل</value>
-  </data>
-  <data name="Home_Tools_ResolvedNone" xml:space="preserve">
-    <value>لا يوجد إصدار مثبَّت على مسار البحث لديك، فكتابة اسم هذه الأداة لا تشغّل شيئاً ممّا ثبّته DevServer.</value>
-  </data>
-  <data name="Home_Tools_Switch" xml:space="preserve">
-    <value>اجعل أحد هذه الإصدارات هو الذي تشغّله طرفيتك</value>
-  </data>
-  <data name="Home_Tools_DefaultRefused" xml:space="preserve">
-    <value>تعذّر جعل ذلك الإصدار هو الذي تشغّله طرفيتك. سُجِّلت التفاصيل في السجلّ.</value>
-  </data>
-  <data name="Home_Tools_Manage" xml:space="preserve">
-    <value>افتح إعدادات الحزم</value>
-  </data>
-  <data name="Home_Actions_Heading" xml:space="preserve">
-    <value>إجراءات سريعة</value>
-  </data>
-  <data name="Home_Action_Packages" xml:space="preserve">
-    <value>إدارة الحزم</value>
-  </data>
-  <data name="Home_Action_Catalog" xml:space="preserve">
-    <value>تصفّح الكتالوج</value>
-  </data>
-  <data name="Home_Action_Services" xml:space="preserve">
-    <value>إدارة الخدمات</value>
-  </data>
-  <data name="Home_Action_Settings" xml:space="preserve">
-    <value>إعدادات التطبيق</value>
   </data>
   <data name="Home_Storage_Heading" xml:space="preserve">
     <value>أين تُحفظ الأشياء</value>
@@ -122,10 +56,7 @@
     <value>الحزم المثبَّتة</value>
   </data>
   <data name="Home_Location_Cache" xml:space="preserve">
-    <value>الملفات المنزَّلة</value>
-  </data>
-  <data name="Home_Storage_Used" xml:space="preserve">
-    <value>المساحة المستخدمة</value>
+    <value>الملفات المنزّلة</value>
   </data>
   <data name="Home_Storage_NotMeasured" xml:space="preserve">
     <value>لم تُقَس بعد</value>
@@ -149,25 +80,22 @@
     <value>{0} جيجابايت</value>
   </data>
   <data name="Home_Status_Heading" xml:space="preserve">
-    <value>البنية التحتية الأساسية</value>
+    <value>البرنامج نفسه</value>
   </data>
   <data name="Home_Status_Configuration" xml:space="preserve">
-    <value>الإعدادات</value>
+    <value>إعداداته</value>
   </data>
   <data name="Home_Status_Storage" xml:space="preserve">
-    <value>مخزن البيانات التشغيلية</value>
+    <value>قاعدة بياناته الخاصة</value>
   </data>
   <data name="Home_Status_Logging" xml:space="preserve">
-    <value>السجلّ</value>
+    <value>سجلّه</value>
   </data>
   <data name="Home_Status_Ready" xml:space="preserve">
     <value>جاهز</value>
   </data>
   <data name="Home_Status_Degraded" xml:space="preserve">
     <value>يعمل جزئياً</value>
-  </data>
-  <data name="Home_Locations_Heading" xml:space="preserve">
-    <value>المواقع</value>
   </data>
   <data name="Home_Location_Configuration" xml:space="preserve">
     <value>مجلد الإعدادات</value>
@@ -183,9 +111,6 @@
   </data>
   <data name="Home_StartupNotices_Heading" xml:space="preserve">
     <value>ملاحظات بدء التشغيل</value>
-  </data>
-  <data name="Home_StartupNotices_None" xml:space="preserve">
-    <value>اكتمل بدء التشغيل دون أي حالة تستدعي الإبلاغ.</value>
   </data>
 
   <data name="Settings_Title" xml:space="preserve">
@@ -208,6 +133,9 @@
   </data>
   <data name="Settings_Theme" xml:space="preserve">
     <value>السمة</value>
+  </data>
+  <data name="Settings_Theme_Windows" xml:space="preserve">
+    <value>كما في ويندوز</value>
   </data>
   <data name="Settings_Theme_Light" xml:space="preserve">
     <value>فاتحة</value>
@@ -305,6 +233,9 @@
   </data>
   <data name="Problem_HistoryReadFailed" xml:space="preserve">
     <value>تعذّرت قراءة سجلّ العمليات.</value>
+  </data>
+  <data name="Problem_ReportNotSaved" xml:space="preserve">
+    <value>تعذّر حفظ التقرير في هذا المجلد. اختر مجلدًا آخر.</value>
   </data>
   <data name="Problem_HistoryPruneFailed" xml:space="preserve">
     <value>تعذّر حذف المدخلات القديمة من سجلّ العمليات. السجلّ أطول ممّا ينبغي، ولا أثر لذلك على شيء آخر.</value>
@@ -701,20 +632,11 @@
   </data>
 
 
-  <data name="Approval_Title" xml:space="preserve">
-    <value>تأكيد التغييرات</value>
-  </data>
-  <data name="Approval_Component" xml:space="preserve">
-    <value>المكوّن: {0}</value>
-  </data>
   <data name="Approval_Effects_Heading" xml:space="preserve">
     <value>ستُجرى التغييرات التالية:</value>
   </data>
   <data name="Approval_Optional_Heading" xml:space="preserve">
     <value>فقط إن اخترت ذلك:</value>
-  </data>
-  <data name="Approval_Question" xml:space="preserve">
-    <value>هل تريد المتابعة؟</value>
   </data>
   <data name="Approval_Effect_Create" xml:space="preserve">
     <value>• إنشاء: {0}</value>
@@ -730,6 +652,15 @@
   </data>
   <data name="Approval_Effect_Recycle" xml:space="preserve">
     <value>• نقل إلى سلة المحذوفات: {0}</value>
+  </data>
+  <data name="Approval_Effect_KeepDatabase" xml:space="preserve">
+    <value>تبقى قاعدة بياناته ‎{0}‎.</value>
+  </data>
+  <data name="Approval_Effect_KeepSharedDatabase" xml:space="preserve">
+    <value>تبقى قاعدة بياناته ‎{0}‎ لأن مشروعاً آخر يستخدمها أيضاً.</value>
+  </data>
+  <data name="Approval_TakeKept_KeepDatabase" xml:space="preserve">
+    <value>نسخ قاعدة البيانات احتياطياً ثم حذفها أيضاً</value>
   </data>
   <data name="Approval_Effect_StopService" xml:space="preserve">
     <value>• إيقاف: {0}</value>
@@ -747,19 +678,19 @@
     <value>• لن يُحتفظ به — الإصدار الجديد لم يعد لديه هذا الإعداد، لذا ستُفقد القيمة التي ضبطتها له: {0}</value>
   </data>
   <data name="Approval_Operation_PackageRemove" xml:space="preserve">
-    <value>سيؤدي هذا إلى إزالة حزمة مثبَّتة.</value>
+    <value>يُزال البرنامج من هذا الجهاز. ويبقى ما خزّنه، مثل قواعد بياناتك.</value>
   </data>
   <data name="Approval_Operation_PackageInstall" xml:space="preserve">
-    <value>سيؤدي هذا إلى تثبيت حزمة على جهازك.</value>
+    <value>يُثبَّت ضمن حسابك أنت.</value>
   </data>
   <data name="Approval_Operation_PackageUpdate" xml:space="preserve">
-    <value>سيؤدي هذا إلى تثبيت إصدار أحدث. أما الإصدار الموجود لديك الآن فيبقى كما هو.</value>
+    <value>يثبّت هذا إصداراً أحدث. أما الإصدار الموجود لديك الآن فيبقى كما هو.</value>
   </data>
   <data name="Approval_Operation_PackageRepair" xml:space="preserve">
-    <value>سيؤدي هذا إلى إصلاح حزمة مثبَّتة.</value>
+    <value>تُعاد ملفاته كما كانت، ويبقى ما كتبته في إعداداته.</value>
   </data>
   <data name="Approval_Operation_EnvironmentRepair" xml:space="preserve">
-    <value>سيؤدي هذا إلى إصلاح بيئة التطوير.</value>
+    <value>تُعاد ملفاته كما كانت، ويبقى ما كتبته في إعداداته.</value>
   </data>
   <data name="Approval_Operation_ProjectRemove" xml:space="preserve">
     <value>سيُزيل DevServer هذا المشروع من قائمته ويحذف إعداداته، بعد أن يوقف عنوانه العام وأوامره وخوادمه. أما الخوادم التي تحتاجها مشاريع أخرى قيد التشغيل فتبقى تعمل.</value>
@@ -778,7 +709,7 @@
     العملية نفسها، فيعيد استخدام المفتاح ذاته بدل اسم ثانٍ للشيء الواحد.
   -->
   <data name="Approval_Operation_ConfigurationReset" xml:space="preserve">
-    <value>إعادة ضبط إعدادات هذه الحزمة</value>
+    <value>تعود إعداداته إلى ما يقترحه DevServer، ويضيع ما ضبطته بنفسك.</value>
   </data>
 
   <!-- التشخيص والإصلاح — `07`، الموجة 5. -->
@@ -912,7 +843,7 @@
     <value>يحتاج هذا المشروع إلى تحديد نوعه قبل تسجيله. اختر النوع ثم أعد المحاولة.</value>
   </data>
   <data name="Problem_ProjectTypeIdentificationUnavailable" xml:space="preserve">
-    <value>تعذّر استنتاج نوع المشروع من محتويات المجلد. اختر النوع بنفسك للمتابعة.</value>
+    <value>لا يستطيع DevServer أن يعرف نوع المشروع من هذا المجلد. اختر النوع بنفسك.</value>
   </data>
   <data name="Problem_ProjectNotFound" xml:space="preserve">
     <value>لم يعد هذا المشروع مسجّلاً. ربما أُزيل منذ آخر مرة فُتحت فيها القائمة.</value>
@@ -1092,6 +1023,9 @@
   </data>
   <data name="Packages_Check_Unread" xml:space="preserve">
     <value>تعذّر فحص: {0}.</value>
+  </data>
+  <data name="Packages_Check_Unread_Many" xml:space="preserve">
+    <value>عدد الحزم التي تعذّر فحصها: {0}. تحقّق من اتصالك بالإنترنت.</value>
   </data>
   <data name="Packages_Check_Failed" xml:space="preserve">
     <value>تعذّر سؤال المزوّدين عن الإصدارات الجديدة.</value>
@@ -1429,7 +1363,7 @@
     <value>ما تعرضه قائمة الحزم</value>
   </data>
   <data name="Browse_Choose_Explanation" xml:space="preserve">
-    <value>تظهر الحزم المؤشَّرة في القائمة على شاشة الحزم. وإبقاء الجميع مؤشَّراً يُبقي عرضها كلها، بما في ذلك ما يضيفه إصدار لاحق من هذا التطبيق.</value>
+    <value>تظهر الحزم المؤشَّرة في قائمة صفحة الحزم. وإبقاء الجميع مؤشَّراً يُبقي عرضها كلها، بما في ذلك ما يضيفه إصدار لاحق من هذا التطبيق.</value>
   </data>
   <data name="Browse_Choose_Installed" xml:space="preserve">
     <value>الحزم المثبَّتة تُعرض دائماً، حتى يبقى تحديثها أو إزالتها ممكناً.</value>
@@ -1491,7 +1425,7 @@
     <value>لم يعد هذا موجوداً: {0}</value>
   </data>
   <data name="Problem_WebToolDatabaseMissing" xml:space="preserve">
-    <value>تحتاج هذه الصفحة إلى قاعدة بيانات تستطيع إدارتها، ولا توجد واحدة مثبّتة. ثبّت واحدة من الحزم.</value>
+    <value>تحتاج هذه الصفحة إلى قاعدة بيانات تستطيع إدارتها، ولا توجد واحدة مثبّتة. ثبّت واحدة من صفحة الحزم.</value>
   </data>
   <data name="Packages_Places_Heading" xml:space="preserve">
     <value>العناوين والمجلدات</value>
@@ -1581,7 +1515,7 @@
     <value>افتح</value>
   </data>
   <data name="Approval_Operation_PackageConfigure" xml:space="preserve">
-    <value>ستُطبَّق إعداداتك الجديدة. إن كان يعمل فسيُعاد تشغيله.</value>
+    <value>تُطبَّق إعداداتك الجديدة. وإن كان يعمل فسيُعاد تشغيله.</value>
   </data>
   <data name="Packages_Update_To" xml:space="preserve">
     <value>حدّث إلى {0}</value>
@@ -1623,13 +1557,13 @@
     <value>يصف تعريف إحدى الحزم طريقة فتح صفحتها بشكل غير صحيح.</value>
   </data>
   <data name="Problem_WebToolServerMissing" xml:space="preserve">
-    <value>تحتاج هذه الصفحة إلى خادم ويب. ثبّت nginx أو Apache من الحزم.</value>
+    <value>تحتاج هذه الصفحة إلى خادم ويب. ثبّت nginx أو Apache من صفحة الحزم.</value>
   </data>
   <data name="Problem_WebToolServerOutdated" xml:space="preserve">
-    <value>ثُبّت {0} قبل أن يتمكن من عرض هذه الصفحة. اختره في الحزم واضغط إصلاح، ثم افتح الصفحة من جديد.</value>
+    <value>ثُبّت {0} قبل أن يتمكن من عرض هذه الصفحة. اختره في صفحة الحزم واضغط إصلاح، ثم افتح الصفحة من جديد.</value>
   </data>
   <data name="Problem_WebToolRuntimeMissing" xml:space="preserve">
-    <value>تحتاج هذه الصفحة إلى إصدار PHP تدعمه. ثبّت واحداً من الحزم.</value>
+    <value>تحتاج هذه الصفحة إلى إصدار PHP تدعمه. ثبّت واحداً من صفحة الحزم.</value>
   </data>
   <data name="PackageDescription_MySql" xml:space="preserve">
     <value>خادم قواعد بيانات MySQL العلائقية، للتطوير المحلي.</value>
@@ -1667,12 +1601,6 @@
   <data name="Problem_ServiceBeingRepaired" xml:space="preserve">
     <value>يجري الآن إصلاح هذه الحزمة أو حفظ إعداداتها. شغّلها بعد أن ينتهي ذلك.</value>
   </data>
-  <data name="Problem_ServiceAlreadyRegistered" xml:space="preserve">
-    <value>هناك خدمة مسجَّلة بالفعل بالاسم الذي يستخدمه هذا الإصدار، وعلى الأرجح خلَّفتها عملية إزالة لم تكتمل.</value>
-  </data>
-  <data name="Problem_ServiceRegistrationFailed" xml:space="preserve">
-    <value>تعذَّر تسجيل الخدمة. أما بقية التثبيت فهي في مكانها وتعمل.</value>
-  </data>
   <data name="Problem_ServiceRegistrationRolledBack" xml:space="preserve">
     <value>لم يكتمل تسجيل الخدمة، وتعذَّر التراجع عن المُدخل الناقص. أزِل الحزمة ثم ثبِّتها من جديد.</value>
   </data>
@@ -1680,10 +1608,25 @@
     <value>تعذَّرت إزالة تسجيل الخدمة، فلم يُحذف شيء. أوقف الخدمة ثم حاول مجدداً.</value>
   </data>
   <data name="Problem_ServiceStartFailed" xml:space="preserve">
-    <value>لم يقم ويندوز بتشغيل الخدمة.</value>
+    <value>تعذّر تشغيل الخادم.</value>
   </data>
   <data name="Problem_ServiceStopFailed" xml:space="preserve">
     <value>لم يوقف ويندوز الخدمة خلال المدة المسموح بها، وقد تُركت وشأنها بدل إجبارها على التوقف.</value>
+  </data>
+  <data name="Problem_ProjectRuntimeModuleMissing" xml:space="preserve">
+    <value>لا توجد إضافة لخادم قاعدة البيانات المختار في إصدار PHP هذا. استخدم PHP ‏8.4 أو أحدث، أو اختر خادماً آخر.</value>
+  </data>
+  <data name="Problem_ProjectRuntimeTooOld" xml:space="preserve">
+    <value>تحتاج إضافة خادم قاعدة البيانات هذا إلى إصدار PHP أحدث من الذي سيستخدمه هذا المشروع. حدّث PHP من صفحة الحزم أو اجعل إصداراً أحدث مثبّتاً هو الافتراضي، ثم أنشئ المشروع مرة أخرى.</value>
+  </data>
+  <data name="Problem_ServiceWindowsDeclined" xml:space="preserve">
+    <value>لم يتغيّر شيء، لأنك اخترت "لا" عندما طلب Windows الإذن.</value>
+  </data>
+  <data name="Problem_ServiceWindowsNotStopped" xml:space="preserve">
+    <value>لم يتمكن Windows من إيقافه. ربما ما زال مشغولاً. حاول مجدداً بعد لحظات.</value>
+  </data>
+  <data name="Problem_ServiceWindowsNotStarted" xml:space="preserve">
+    <value>لم يتمكن Windows من تشغيله. يوضّح سجله وسجل أحداث Windows السبب.</value>
   </data>
   <data name="Problem_ServiceNotReady" xml:space="preserve">
     <value>الخدمة تعمل ولم يُجب شيء على المنفذ الذي يُفترض أن تخدم عليه.</value>
@@ -1704,7 +1647,7 @@
     <value>الخدمات</value>
   </data>
   <data name="Services_Title" xml:space="preserve">
-    <value>الخدمات</value>
+    <value>كل الخدمات</value>
   </data>
   <data name="Services_Description" xml:space="preserve">
     <value>شغِّل وأوقف الخوادم التي توفرها الحزم المثبَّتة لديك. لا شيء يبدأ من تلقاء نفسه.</value>
@@ -1805,20 +1748,17 @@
   <data name="Nav_Environments" xml:space="preserve">
     <value>البيئات</value>
   </data>
-  <data name="Nav_Diagnostics" xml:space="preserve">
-    <value>التشخيص</value>
-  </data>
   <data name="Diagnostics_Title" xml:space="preserve">
-    <value>التشخيص</value>
+    <value>فحص كل شيء</value>
   </data>
   <data name="Diagnostics_Description" xml:space="preserve">
-    <value>يفحص الحزم المثبَّتة وإعداداتها والمنافذ التي تحتاجها خدماتها والخدمات نفسها — ويصلح ما يستطيع، بموافقتك أولاً.</value>
+    <value>ينظر في ما هو مثبّت وإعداداته، وفي المنافذ التي تحتاجها خوادمه، وفي الخوادم نفسها. ويصلح ما يستطيع بعد أن يسألك.</value>
   </data>
   <data name="Diagnostics_Run" xml:space="preserve">
-    <value>تشغيل التشخيص</value>
+    <value>افحص من جديد</value>
   </data>
   <data name="Diagnostics_RunFailed" xml:space="preserve">
-    <value>تعذّر تشغيل التشخيص.</value>
+    <value>تعذّر إجراء الفحص.</value>
   </data>
   <data name="Diagnostics_Clean" xml:space="preserve">
     <value>لم يُعثر على شيء. كل ما فحصه هذا التشغيل يبدو سليماً.</value>
@@ -1838,11 +1778,32 @@
   <data name="Diagnostics_Repair_Succeeded" xml:space="preserve">
     <value>تم الإصلاح، وتأكّد ذلك بإعادة الفحص.</value>
   </data>
+  <data name="Diagnostics_Report" xml:space="preserve">
+    <value>حفظ تقرير عن المشكلة</value>
+  </data>
+  <data name="Diagnostics_Report_Heading" xml:space="preserve">
+    <value>محتوى التقرير</value>
+  </data>
+  <data name="Diagnostics_Report_Explanation" xml:space="preserve">
+    <value>هذا هو كل ما فيه. اقرأه قبل حفظه: حُذفت منه كلمات المرور والمفاتيح واسمك وعناوين البريد، لكن قد يبقى في السجلات ما لا تريد أن يراه غيرك. لا يرسل DevServer شيئًا، وأنت من يقرر لمن تعطي الملف.</value>
+  </data>
+  <data name="Diagnostics_Report_Save" xml:space="preserve">
+    <value>حفظ في ملف zip</value>
+  </data>
+  <data name="Diagnostics_Report_Folder" xml:space="preserve">
+    <value>اختر مكان حفظ التقرير</value>
+  </data>
+  <data name="Diagnostics_Report_Failed" xml:space="preserve">
+    <value>تعذّر إعداد التقرير، والسبب مذكور في السجل.</value>
+  </data>
+  <data name="Diagnostics_Report_Saved" xml:space="preserve">
+    <value>حُفظ التقرير في {0}، ولم يُرسَل أي شيء.</value>
+  </data>
   <data name="Diagnostics_NotAssessed_Heading" xml:space="preserve">
     <value>لم يُفحص هذا التشغيل</value>
   </data>
   <data name="Diagnostics_RecentRuns_Heading" xml:space="preserve">
-    <value>التشغيلات الأخيرة</value>
+    <value>الفحوص السابقة</value>
   </data>
   <data name="Diagnostics_RecentRuns_Findings" xml:space="preserve">
     <value>ملاحظة(ملاحظات)،</value>
@@ -1869,7 +1830,7 @@
     <value>المشاريع</value>
   </data>
   <data name="Projects_Description" xml:space="preserve">
-    <value>أنشئ مشروعاً جديداً أو اختر مجلد مشروع، فيمنحه DevServer ما يحتاجه من الحزم التي ثبّتها، وعنواناً خاصاً به.</value>
+    <value>أنشئ مشروعاً جديداً أو اختر مجلد مشروع، فيمنحه DevServer عنواناً خاصاً به وما يحتاجه ليعمل، ويسألك قبل أن يثبّت أي شيء.</value>
   </data>
   <data name="Projects_Refresh" xml:space="preserve">
     <value>تحديث</value>
@@ -1896,7 +1857,7 @@
     <value>النوع</value>
   </data>
   <data name="Projects_Field_Type_Help" xml:space="preserve">
-    <value>يُملأ تلقائياً لمشاريع Laravel وWordPress وPHP وNode.js والمواقع الثابتة. لغير ذلك اكتب اسماً قصيراً بأحرف لاتينية صغيرة وأرقام وشرطات، مثل "my-app".</value>
+    <value>يحدد ما يُشغَّل مع المشروع وكيف يُجهَّز. يمكن تغييره لاحقاً.</value>
   </data>
   <data name="Projects_Register" xml:space="preserve">
     <value>إضافة مجلد</value>
@@ -1904,14 +1865,11 @@
   <data name="Projects_RegisterFailed" xml:space="preserve">
     <value>تعذّرت إضافة المشروع.</value>
   </data>
-  <data name="Projects_Empty" xml:space="preserve">
-    <value>لا توجد مشاريع بعد. أنشئ مشروعاً جديداً، أو أضف مجلداً موجوداً لديك.</value>
-  </data>
   <data name="Projects_Field_Environment" xml:space="preserve">
     <value>البيئة</value>
   </data>
   <data name="Projects_NoEnvironment" xml:space="preserve">
-    <value>لم تُعيَّن بيئة بعد.</value>
+    <value>لا شيء بعد. يُختار عند تجهيز المشروع أو تشغيله.</value>
   </data>
   <data name="Projects_AssignEnvironment" xml:space="preserve">
     <value>استخدم هذه البيئة</value>
@@ -1939,6 +1897,9 @@
   </data>
   <data name="Projects_RemoveFailed" xml:space="preserve">
     <value>تعذّرت إزالة المشروع.</value>
+  </data>
+  <data name="Projects_DatabaseDeleted" xml:space="preserve">
+    <value>نُسخت قاعدة البيانات {0} احتياطياً ثم حُذفت. يمكن استعادتها من صفحة قواعد البيانات.</value>
   </data>
   <data name="ProjectStatus_Registered" xml:space="preserve">
     <value>مسجَّل</value>
@@ -2010,19 +1971,28 @@
     <value>{0}: غير مثبَّتة.</value>
   </data>
   <data name="Projects_Identification_ManualRequired" xml:space="preserve">
-    <value>تعذّر تحديد نوع هذا المشروع تلقائياً. اكتبه بنفسك أدناه.</value>
+    <value>لا يعرف DevServer نوع هذا المشروع. اختره أدناه.</value>
   </data>
-  <data name="Projects_Configuration_Heading" xml:space="preserve">
-    <value>الإعدادات</value>
+  <data name="Projects_PublicFolder_Heading" xml:space="preserve">
+    <value>المجلد الذي يفتحه المتصفح</value>
   </data>
-  <data name="Projects_Configuration_Key" xml:space="preserve">
-    <value>المفتاح</value>
+  <data name="Projects_PublicFolder_Hint" xml:space="preserve">
+    <value>لموقع لا توجد صفحته الأولى في مجلد المشروع نفسه، مثل «web» أو «dist». يجده DevServer بنفسه في العادة.</value>
   </data>
-  <data name="Projects_Configuration_Value" xml:space="preserve">
-    <value>القيمة</value>
+  <data name="Projects_PublicFolder_Found" xml:space="preserve">
+    <value>يُعثر عليه تلقائيًا</value>
   </data>
-  <data name="Projects_Configuration_Save" xml:space="preserve">
-    <value>حفظ الإعدادات</value>
+  <data name="Projects_PublicFolder_Title" xml:space="preserve">
+    <value>اختر مجلدًا داخل المشروع</value>
+  </data>
+  <data name="Projects_PublicFolder_Choose" xml:space="preserve">
+    <value>اختر مجلدًا</value>
+  </data>
+  <data name="Projects_PublicFolder_Find" xml:space="preserve">
+    <value>اعثر عليه تلقائيًا</value>
+  </data>
+  <data name="Projects_PublicFolder_Outside" xml:space="preserve">
+    <value>هذا المجلد ليس داخل المشروع. اختر مجلدًا داخله.</value>
   </data>
   <data name="Projects_ConfigurationSaveFailed" xml:space="preserve">
     <value>تعذّر حفظ الإعدادات.</value>
@@ -2090,6 +2060,18 @@
   <data name="Update_Tooltip" xml:space="preserve">
     <value>يتوفر إصدار أحدث من DevServer</value>
   </data>
+  <data name="Update_Found" xml:space="preserve">
+    <value>يتوفر الإصدار {0}.</value>
+  </data>
+  <data name="Update_Newest" xml:space="preserve">
+    <value>لا يوجد إصدار أحدث. آخر بحث في {0}.</value>
+  </data>
+  <data name="Update_Checking" xml:space="preserve">
+    <value>جارٍ البحث عن إصدار أحدث…</value>
+  </data>
+  <data name="Update_CheckNow" xml:space="preserve">
+    <value>البحث عن تحديثات</value>
+  </data>
   <data name="Update_Confirm_Title" xml:space="preserve">
     <value>هل تريد تحديث DevServer إلى {0}؟</value>
   </data>
@@ -2102,6 +2084,9 @@
   <data name="Problem_ApplicationUpdateCheckFailed" xml:space="preserve">
     <value>تعذّر على DevServer البحث عن إصدار أحدث. تحقّق من اتصالك بالإنترنت.</value>
   </data>
+  <data name="Problem_ApplicationStartWithWindowsUnwritable" xml:space="preserve">
+    <value>لم يقبل Windows هذا التغيير، ولم يتغيّر شيء.</value>
+  </data>
   <data name="Problem_ApplicationUpdateNotInstallable" xml:space="preserve">
     <value>لا يمكن تثبيت هذا الإصدار من هنا. نزّله من صفحة الإصدار.</value>
   </data>
@@ -2112,7 +2097,7 @@
     <value>تعذّر تنزيل التحديث أو تشغيله، ولم يتغيّر شيء. تحقّق من اتصالك بالإنترنت ثم حاول مجدداً.</value>
   </data>
   <data name="Projects_NoAddress" xml:space="preserve">
-    <value>لا يوجد عنوان بعد. عيّن بيئة تتضمن خادم ويب.</value>
+    <value>لا يوجد عنوان بعد. يحصل عليه عند تجهيزه أو تشغيله.</value>
   </data>
   <data name="Projects_OpenSite" xml:space="preserve">
     <value>فتح الموقع</value>
@@ -2204,6 +2189,9 @@
   <data name="Services_Port" xml:space="preserve">
     <value>المنفذ {0}</value>
   </data>
+  <data name="Services_Outside" xml:space="preserve">
+    <value>خدمة في Windows</value>
+  </data>
   <data name="Services_Summary" xml:space="preserve">
     <value>يعمل {0} من {1}</value>
   </data>
@@ -2217,7 +2205,19 @@
     <value>جارٍ إعادة التشغيل…</value>
   </data>
   <data name="Services_ControlFailed" xml:space="preserve">
-    <value>لم ينجح ذلك. حاول مجدداً، أو راجع صفحة التشخيص.</value>
+    <value>لم ينجح ذلك. حاول مجدداً، أو انظر في المشكلات.</value>
+  </data>
+  <data name="Services_DidNotStart" xml:space="preserve">
+    <value>تعذّر تشغيل {0}. وهذا ما ذكره عن السبب: {1}</value>
+  </data>
+  <data name="Services_DidNotStart_Silent" xml:space="preserve">
+    <value>تعذّر تشغيل {0}، ولم يذكر السبب.</value>
+  </data>
+  <data name="Services_ShowLog" xml:space="preserve">
+    <value>اعرض السجل</value>
+  </data>
+  <data name="Services_OpenSettingsFile" xml:space="preserve">
+    <value>افتح ملف الإعدادات</value>
   </data>
   <data name="Services_ShowDetails" xml:space="preserve">
     <value>التفاصيل</value>
@@ -2261,14 +2261,11 @@
   <data name="Problem_DeclarationLogInvalid" xml:space="preserve">
     <value>يشير تعريف إحدى الحزم إلى ملف سجل في مكان غير مسموح به.</value>
   </data>
-  <data name="Nav_Logs" xml:space="preserve">
-    <value>السجلات</value>
-  </data>
   <data name="Logs_Title" xml:space="preserve">
-    <value>السجلات</value>
+    <value>الأخطاء والسجلات</value>
   </data>
   <data name="Logs_Description" xml:space="preserve">
-    <value>ما تكتبه خوادمك: الأخطاء والطلبات وكل تشغيل وإيقاف. تظهر الأسطر الجديدة تلقائيًا.</value>
+    <value>ما تكتبه مشاريعك وخوادمك: الأخطاء والطلبات وكل تشغيل وإيقاف. تظهر الأسطر الجديدة تلقائيًا.</value>
   </data>
   <data name="Logs_Kind_Errors" xml:space="preserve">
     <value>الأخطاء</value>
@@ -2316,7 +2313,7 @@
     <value>الانتقال إلى أحدث سطر</value>
   </data>
   <data name="Logs_Empty" xml:space="preserve">
-    <value>لا توجد سجلات بعد. ثبّت خادمًا وشغّله، وسيظهر هنا ما يكتبه.</value>
+    <value>لا توجد سجلات بعد. أضف مشروعًا أو ثبّت خادمًا، وسيظهر هنا ما يكتبه.</value>
   </data>
   <data name="Logs_ReadFailed" xml:space="preserve">
     <value>تعذّرت قراءة هذا السجل.</value>
@@ -2348,8 +2345,41 @@
   <data name="Problem_DatabaseProgramMissing" xml:space="preserve">
     <value>أحد برامج خادم قواعد البيانات غير موجود. أصلح خادم قواعد البيانات ثم حاول مجدداً.</value>
   </data>
+  <data name="Problem_DatabaseRescueInUse" xml:space="preserve">
+    <value>يعمل إصدار آخر من هذا الخادم ويستخدم الملفات نفسها. أوقفه ثم حاول مجدداً.</value>
+  </data>
+  <data name="Problem_DatabaseRescueUndone" xml:space="preserve">
+    <value>تمت قراءة قواعد البيانات، لكن تعذّر وضعها في ملفات جديدة. بقي مجلد البيانات كما كان، وما تمت قراءته موجود بين النسخ الاحتياطية.</value>
+  </data>
+  <data name="Problem_DatabaseRescueNothing" xml:space="preserve">
+    <value>تعذّرت قراءة أي شيء من الملفات التالفة، وبقيت كما كانت. إذا كانت لديك نسخة احتياطية، فاحتفظ بنسخة من مجلد البيانات ثم استعدها.</value>
+  </data>
+  <data name="Problem_DatabaseRescueNoRoom" xml:space="preserve">
+    <value>لا توجد مساحة كافية على هذا القرص لإنقاذ قواعد البيانات. يحتاج الإنقاذ إلى نحو ثلاثة أضعاف مساحتها.</value>
+  </data>
+  <data name="Problem_DatabaseFileOtherKind" xml:space="preserve">
+    <value>هذا الملف ليس نسخة احتياطية من هذا النوع من الخوادم. اختر ملفاً أُنشئ بالنسخ الاحتياطي الخاص به.</value>
+  </data>
   <data name="Problem_DatabaseCommandFailed" xml:space="preserve">
     <value>رفض خادم قواعد البيانات الطلب. جوابه موجود في سجل DevServer.</value>
+  </data>
+  <data name="Problem_DatabaseServerUnreachable" xml:space="preserve">
+    <value>لا أحد يجيب على {0}. تأكد من العنوان والمنفذ، ومن أن الخادم يسمح بالاتصال من هذا الحاسوب.</value>
+  </data>
+  <data name="Problem_DatabaseServerHungUp" xml:space="preserve">
+    <value>أنهى الخادم الاتصال. إن كان يطلب التشفير ففعّل الاتصال المشفّر (TLS) ثم حاول مجدداً.</value>
+  </data>
+  <data name="Problem_DatabaseFolderMissing" xml:space="preserve">
+    <value>لا يمكن فتح المجلد {0} من هذا الحاسوب. تأكد من أنه مشترك ومن أن لك صلاحية الكتابة فيه.</value>
+  </data>
+  <data name="Problem_DatabaseProgramsNotInstalled" xml:space="preserve">
+    <value>برامجه غير مثبّتة. ثبّت خادم قواعد بيانات من النوع نفسه من صفحة الحزم ثم اضغط تحديث.</value>
+  </data>
+  <data name="Problem_DatabaseMayNotCreate" xml:space="preserve">
+    <value>لا يملك {0} صلاحية إنشاء قواعد البيانات على هذا الخادم، فلم يتغير شيء. استبدال القاعدة يحذفها أولاً، ولن يمكن إنشاؤها من جديد. استخدم مستخدماً له صلاحية إنشاء القواعد.</value>
+  </data>
+  <data name="Problem_DatabaseConnectionsUnwritable" xml:space="preserve">
+    <value>تعذّر حفظ الاتصال. تأكد من أن القرص غير ممتلئ ثم حاول مجدداً.</value>
   </data>
   <data name="Problem_DatabaseFileUnwritable" xml:space="preserve">
     <value>تعذّر حفظ النسخة الاحتياطية. تحقق من المساحة الفارغة ومن مجلد النسخ.</value>
@@ -2382,7 +2412,7 @@
     <value>مكان الإنشاء</value>
   </data>
   <data name="NewProject_Help" xml:space="preserve">
-    <value>ينشئ DevServer هنا مجلداً باسم المشروع، وقاعدة بيانات إن كان أحد خوادمها مثبّتاً، ثم يفتح الموقع عندما يجهز.</value>
+    <value>ينشئ DevServer هنا مجلداً باسم المشروع، ثم يفتح الموقع عندما يجهز.</value>
   </data>
   <data name="NewProject_Browse_Title" xml:space="preserve">
     <value>اختر مكان المشروع الجديد</value>
@@ -2459,6 +2489,12 @@
   <data name="Databases_None" xml:space="preserve">
     <value>لا توجد قواعد بيانات بعد.</value>
   </data>
+  <data name="Databases_NeedsTools" xml:space="preserve">
+    <value>لأخذ النسخ الاحتياطية واستعادتها يحتاج DevServer إلى {0}.</value>
+  </data>
+  <data name="Databases_None_MakesItself" xml:space="preserve">
+    <value>لا توجد قواعد بعد. يُنشئ {0} القاعدة تلقائياً حين يكتب فيها برنامج لأول مرة.</value>
+  </data>
   <data name="Databases_NoBackup" xml:space="preserve">
     <value>لا توجد نسخة بعد</value>
   </data>
@@ -2494,6 +2530,15 @@
   </data>
   <data name="Databases_Reason_BeforeRestore" xml:space="preserve">
     <value>قبل استرجاع</value>
+  </data>
+  <data name="Databases_Reason_BeforeImport" xml:space="preserve">
+    <value>قبل استيراد</value>
+  </data>
+  <data name="Databases_Reason_BeforeDelete" xml:space="preserve">
+    <value>قبل حذفها</value>
+  </data>
+  <data name="Databases_Reason_Rescued" xml:space="preserve">
+    <value>مقروءة من ملفات تالفة</value>
   </data>
   <data name="Databases_Starting" xml:space="preserve">
     <value>جارٍ تشغيل {0}…</value>
@@ -2534,8 +2579,307 @@
   <data name="Databases_DeleteFailed" xml:space="preserve">
     <value>تعذّر حذف النسخة.</value>
   </data>
+  <data name="Databases_DeletingBackup" xml:space="preserve">
+    <value>جارٍ حذف النسخة…</value>
+  </data>
   <data name="Databases_LoadFailed" xml:space="preserve">
     <value>تعذّرت قراءة قواعد البيانات. السبب موجود في سجل DevServer.</value>
+  </data>
+  <data name="Databases_New" xml:space="preserve">
+    <value>قاعدة بيانات جديدة</value>
+  </data>
+  <data name="Databases_Import" xml:space="preserve">
+    <value>استيراد ملف</value>
+  </data>
+  <data name="Databases_New_Heading" xml:space="preserve">
+    <value>قاعدة بيانات جديدة على {0}</value>
+  </data>
+  <data name="Databases_Import_Heading" xml:space="preserve">
+    <value>استيراد ملف إلى {0}</value>
+  </data>
+  <data name="Databases_Name" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="Databases_Name_Help" xml:space="preserve">
+    <value>استخدم الحروف الإنجليزية والأرقام و _ و - على أن يبدأ الاسم بحرف أو رقم، وبحد أقصى {0} حرفاً.</value>
+  </data>
+  <data name="Databases_Name_Taken" xml:space="preserve">
+    <value>توجد قاعدة بيانات بهذا الاسم.</value>
+  </data>
+  <data name="Databases_Create" xml:space="preserve">
+    <value>إنشاء</value>
+  </data>
+  <data name="Databases_Creating" xml:space="preserve">
+    <value>جارٍ إنشاء {0}…</value>
+  </data>
+  <data name="Databases_Created" xml:space="preserve">
+    <value>تم الإنشاء.</value>
+  </data>
+  <data name="Databases_CreateFailed" xml:space="preserve">
+    <value>تعذّر إنشاء قاعدة البيانات.</value>
+  </data>
+  <data name="Databases_Import_File" xml:space="preserve">
+    <value>الملف</value>
+  </data>
+  <data name="Databases_Import_OtherFile" xml:space="preserve">
+    <value>اختيار ملف آخر</value>
+  </data>
+  <data name="Databases_Import_Into" xml:space="preserve">
+    <value>الاستيراد إلى</value>
+  </data>
+  <data name="Databases_Import_Note" xml:space="preserve">
+    <value>لا تُستورد الحسابات والمالكون المذكورون في الملف. لا تستورد ملفاً إلا إذا كنت تثق بمن أنشأه.</value>
+  </data>
+  <data name="Databases_Import_IntoNew" xml:space="preserve">
+    <value>قاعدة بيانات جديدة</value>
+  </data>
+  <data name="Databases_Import_Start" xml:space="preserve">
+    <value>استيراد</value>
+  </data>
+  <data name="Databases_Import_Title" xml:space="preserve">
+    <value>اختر ملفاً فيه قاعدة بيانات</value>
+  </data>
+  <data name="Databases_Import_Filter" xml:space="preserve">
+    <value>قواعد بيانات بصيغة SQL (*.sql, *.sql.gz, *.zip)|*.sql;*.gz;*.zip|كل الملفات (*.*)|*.*</value>
+  </data>
+  <data name="Databases_Import_OwnFilter" xml:space="preserve">
+    <value>نسخ قواعد البيانات (‎*.{0}, *.{0}.gz)|*.{0};*.gz|كل الملفات (*.*)|*.*</value>
+  </data>
+  <data name="Databases_Import_Ask_Title" xml:space="preserve">
+    <value>قاعدة البيانات {0} ليست فارغة</value>
+  </data>
+  <data name="Databases_Import_Ask_Message" xml:space="preserve">
+    <value>يُنسخ محتوى {0} الحالي احتياطياً أولاً. وإذا فشل الاستيراد أو أوقفته تُعاد تلك النسخة.
+
+هل تريد أن يحل الملف محل كل ما فيها، أم أن يُضاف إلى الموجود؟ الملف الذي يُنشئ جدولاً موجوداً لا يمكن إلا أن يحل محل المحتوى.</value>
+  </data>
+  <data name="Databases_Import_Replace" xml:space="preserve">
+    <value>استبدال الكل</value>
+  </data>
+  <data name="Databases_Import_Add" xml:space="preserve">
+    <value>إضافة إلى الموجود</value>
+  </data>
+  <data name="Databases_Import_Checking" xml:space="preserve">
+    <value>جارٍ فحص الملف: {0} من {1}. لم يتغيّر شيء بعد.</value>
+  </data>
+  <data name="Databases_Import_Saving" xml:space="preserve">
+    <value>جارٍ نسخ {0} احتياطياً أولاً…</value>
+  </data>
+  <data name="Databases_Import_Importing" xml:space="preserve">
+    <value>جارٍ الاستيراد إلى {0}: ‏{1} من {2}</value>
+  </data>
+  <data name="Databases_Import_Undoing" xml:space="preserve">
+    <value>جارٍ إعادة {0} كما كانت قبل الاستيراد…</value>
+  </data>
+  <data name="Databases_ImportDone" xml:space="preserve">
+    <value>تم استيراد الملف.</value>
+  </data>
+  <data name="Databases_ImportFailed" xml:space="preserve">
+    <value>تعذّر استيراد الملف.</value>
+  </data>
+  <data name="Databases_ServerSaid" xml:space="preserve">
+    <value>قال خادم قواعد البيانات: {0}</value>
+  </data>
+  <data name="Databases_Stopping" xml:space="preserve">
+    <value>جارٍ الإيقاف والتراجع عمّا بدأ…</value>
+  </data>
+  <data name="Databases_More" xml:space="preserve">
+    <value>خيارات أخرى لقاعدة البيانات {0}</value>
+  </data>
+  <data name="Databases_ImportInto" xml:space="preserve">
+    <value>استيراد ملف إليها…</value>
+  </data>
+  <data name="Databases_Export" xml:space="preserve">
+    <value>تصدير إلى ملف…</value>
+  </data>
+  <data name="Databases_Export_Title" xml:space="preserve">
+    <value>تصدير {0}: الاسم المنتهي بـ ‎.sql نص عادي، والمنتهي بـ ‎.sql.gz أصغر حجماً</value>
+  </data>
+  <data name="Databases_Export_Filter" xml:space="preserve">
+    <value>SQL ‏(*.sql, *.sql.gz)|*.sql;*.gz</value>
+  </data>
+  <data name="Databases_Export_OwnFilter" xml:space="preserve">
+    <value>نسخة قاعدة بيانات (‎*.{0}, *.{0}.gz)|*.{0};*.gz</value>
+  </data>
+  <data name="Databases_Exporting" xml:space="preserve">
+    <value>جارٍ تصدير {0}…</value>
+  </data>
+  <data name="Databases_ExportDone" xml:space="preserve">
+    <value>تم التصدير إلى {0}</value>
+  </data>
+  <data name="Databases_ExportFailed" xml:space="preserve">
+    <value>تعذّر تصدير قاعدة البيانات.</value>
+  </data>
+  <data name="Databases_Drop" xml:space="preserve">
+    <value>حذف…</value>
+  </data>
+  <data name="Databases_Drop_Title" xml:space="preserve">
+    <value>هل تريد حذف قاعدة البيانات {0}؟</value>
+  </data>
+  <data name="Databases_Drop_Message" xml:space="preserve">
+    <value>تُنسخ {0} احتياطياً أولاً ثم تُحذف من {1}. ويمكنك إعادتها باسترجاع النسخة من هذه الصفحة.</value>
+  </data>
+  <data name="Databases_Drop_Used" xml:space="preserve">
+    <value>إنها مستخدمة. لن تعمل هذه المشاريع من دونها: {0}</value>
+  </data>
+  <data name="Databases_Drop_Confirm" xml:space="preserve">
+    <value>نسخ احتياطي ثم حذف</value>
+  </data>
+  <data name="Databases_Dropping" xml:space="preserve">
+    <value>جارٍ نسخ {0} احتياطياً ثم حذفها…</value>
+  </data>
+  <data name="Databases_Dropped" xml:space="preserve">
+    <value>تم الحذف. تبقى نسختها هنا إلى أن تحذفها.</value>
+  </data>
+  <data name="Databases_DropFailed" xml:space="preserve">
+    <value>تعذّر حذف قاعدة البيانات.</value>
+  </data>
+  <data name="Databases_OpenFailed" xml:space="preserve">
+    <value>تعذّر فتح الصفحة.</value>
+  </data>
+  <data name="Databases_Opening" xml:space="preserve">
+    <value>جارٍ فتح {0}…</value>
+  </data>
+  <data name="Databases_Connection_Add" xml:space="preserve">
+    <value>إضافة اتصال</value>
+  </data>
+  <data name="Databases_Connection_Add_Heading" xml:space="preserve">
+    <value>الاتصال بخادم قواعد بيانات آخر</value>
+  </data>
+  <data name="Databases_Connection_Change" xml:space="preserve">
+    <value>تعديل</value>
+  </data>
+  <data name="Databases_Connection_Change_Named" xml:space="preserve">
+    <value>تعديل الاتصال بـ {0}</value>
+  </data>
+  <data name="Databases_Connection_Change_Heading" xml:space="preserve">
+    <value>الاتصال بـ {0}</value>
+  </data>
+  <data name="Databases_Connection_Remove" xml:space="preserve">
+    <value>إزالة</value>
+  </data>
+  <data name="Databases_Connection_Remove_Named" xml:space="preserve">
+    <value>إزالة الاتصال بـ {0}</value>
+  </data>
+  <data name="Databases_Connection_Remove_Title" xml:space="preserve">
+    <value>إزالة الاتصال {0}؟</value>
+  </data>
+  <data name="Databases_Connection_Remove_Message" xml:space="preserve">
+    <value>ينسى DevServer العنوان وكلمة المرور. لا يتغير شيء على الخادم، وتبقى النسخ التي أخذتها منه في مجلد النسخ الاحتياطي.</value>
+  </data>
+  <data name="Databases_Connection_Kind" xml:space="preserve">
+    <value>نوع الخادم</value>
+  </data>
+  <data name="Databases_Connection_NotYet" xml:space="preserve">
+    <value>غير مثبّت</value>
+  </data>
+  <data name="Databases_Connection_NotInstalled" xml:space="preserve">
+    <value>{0} غير مثبّت على هذا الحاسوب. يحتاج DevServer إلى برامجه للاتصال وأخذ النسخ الاحتياطية.</value>
+  </data>
+  <data name="Databases_Connection_Install" xml:space="preserve">
+    <value>تثبيت {0}</value>
+  </data>
+  <data name="Databases_Connection_InstallFailed" xml:space="preserve">
+    <value>تعذّر التثبيت. جرّب من صفحة الحزم حيث يمكنك اختيار إصدار آخر.</value>
+  </data>
+  <data name="Databases_Connection_Programs" xml:space="preserve">
+    <value>للاتصال بـ {0} يحتاج DevServer إلى {1}. ثبّته ثم اضغط إضافة اتصال من جديد.</value>
+  </data>
+  <data name="Databases_Connection_Needs" xml:space="preserve">
+    <value>للاتصال بـ {0} وأخذ النسخ الاحتياطية يحتاج DevServer إلى {1}. تنزيله صغير ولا يُثبَّت معه أي خادم.</value>
+  </data>
+  <data name="Databases_Connection_Host_Instance" xml:space="preserve">
+    <value>اكتب الحاسوب، مثل 192.168.1.20، أو الحاسوب واسم النسخة، مثل ‎OFFICE-PC\SQLEXPRESS‎.</value>
+  </data>
+  <data name="Databases_Connection_Host_Port" xml:space="preserve">
+    <value>مع اسم النسخة لا يُستخدم المنفذ.</value>
+  </data>
+  <data name="Databases_Connection_Folder" xml:space="preserve">
+    <value>المجلد المشترك</value>
+  </data>
+  <data name="Databases_Connection_Folder_Help" xml:space="preserve">
+    <value>هذا الخادم يكتب نسخه بنفسه، لذلك يحتاج إلى مجلد يستطيع هو وهذا الحاسوب فتحه. إن كان الخادم على هذا الحاسوب فاتركه فارغاً.</value>
+  </data>
+  <data name="Databases_Connection_Folder_Needed" xml:space="preserve">
+    <value>اكتب المسار الكامل لمجلد مشترك، مثل ‎\\OFFICE-PC\backups‎.</value>
+  </data>
+  <data name="Databases_Connection_Folder_Choose" xml:space="preserve">
+    <value>اختيار مجلد</value>
+  </data>
+  <data name="Databases_Connection_Name" xml:space="preserve">
+    <value>الاسم</value>
+  </data>
+  <data name="Databases_Connection_Name_Taken" xml:space="preserve">
+    <value>لديك اتصال بهذا الاسم.</value>
+  </data>
+  <data name="Databases_Connection_Host" xml:space="preserve">
+    <value>العنوان</value>
+  </data>
+  <data name="Databases_Connection_Host_Help" xml:space="preserve">
+    <value>استخدم الحروف والأرقام والنقاط والشرطات، مثل db.example.com أو 192.168.1.20. وللمنفذ حقله الخاص.</value>
+  </data>
+  <data name="Databases_Connection_Port" xml:space="preserve">
+    <value>المنفذ</value>
+  </data>
+  <data name="Databases_Connection_Port_Help" xml:space="preserve">
+    <value>المنفذ رقم من 1 إلى 65535.</value>
+  </data>
+  <data name="Databases_Connection_Port_Elsewhere" xml:space="preserve">
+    <value>لتغيير منفذه افتح صفحة الحزم.</value>
+  </data>
+  <data name="Databases_Connection_User" xml:space="preserve">
+    <value>اسم المستخدم</value>
+  </data>
+  <data name="Databases_Connection_User_Help" xml:space="preserve">
+    <value>لا يمكن أن يبدأ اسم المستخدم بشرطة أو شرطة مائلة.</value>
+  </data>
+  <data name="Databases_Connection_User_Windows" xml:space="preserve">
+    <value>اترك اسم المستخدم فارغاً للدخول بمستخدم Windows الحالي.</value>
+  </data>
+  <data name="Databases_Connection_User_None" xml:space="preserve">
+    <value>اتركه فارغاً إن كان الخادم لا يطلب مستخدماً.</value>
+  </data>
+  <data name="Databases_Connection_Password" xml:space="preserve">
+    <value>كلمة المرور</value>
+  </data>
+  <data name="Databases_Connection_Password_Help" xml:space="preserve">
+    <value>تُحفظ مشفّرة على هذا الحاسوب لمستخدم Windows الحالي. هذا لا يغيّر كلمة المرور على الخادم.</value>
+  </data>
+  <data name="Databases_Connection_BacksUp" xml:space="preserve">
+    <value>تضمينه في النسخ التلقائي</value>
+  </data>
+  <data name="Databases_Connection_Encrypted" xml:space="preserve">
+    <value>استخدام اتصال مشفّر (TLS)</value>
+  </data>
+  <data name="Databases_Connection_Save" xml:space="preserve">
+    <value>اتصال وحفظ</value>
+  </data>
+  <data name="Databases_Connection_SaveAnyway" xml:space="preserve">
+    <value>حفظ على أي حال</value>
+  </data>
+  <data name="Databases_Connection_Usual" xml:space="preserve">
+    <value>العودة إلى الدخول الأصلي</value>
+  </data>
+  <data name="Databases_Connection_Trying" xml:space="preserve">
+    <value>جارٍ الاتصال بـ {0}…</value>
+  </data>
+  <data name="Databases_Connection_Failed" xml:space="preserve">
+    <value>تعذّر على DevServer الاتصال.</value>
+  </data>
+  <data name="Databases_Connection_SaveFailed" xml:space="preserve">
+    <value>تعذّر حفظ الاتصال.</value>
+  </data>
+  <data name="Databases_Connection_Windows" xml:space="preserve">
+    <value>{0}، بمستخدم Windows الحالي</value>
+  </data>
+  <data name="Databases_Connection_Answers" xml:space="preserve">
+    <value>متصل</value>
+  </data>
+  <data name="Databases_Connection_Silent" xml:space="preserve">
+    <value>غير متصل</value>
+  </data>
+  <data name="Databases_Connection_Careful" xml:space="preserve">
+    <value>هذه على {0} ({1})، وهو خادم أضفته أنت. وقد يستخدمه أشخاص آخرون.</value>
   </data>
   <data name="Problem_DatabaseRestoreUndone" xml:space="preserve">
     <value>تعذّر استرجاع النسخة، فأُعيدت قاعدة البيانات كما كانت. السبب موجود في سجل DevServer.</value>
@@ -2548,6 +2892,69 @@
   </data>
   <data name="Problem_DatabaseOptionsNotKept" xml:space="preserve">
     <value>تعذّر ضبط مجموعة المحارف وترتيب الفرز كما كانا في قاعدة البيانات هذه، لذلك ستأخذ جداولها الجديدة إعدادات الخادم.</value>
+  </data>
+  <data name="Problem_DatabaseNameTaken" xml:space="preserve">
+    <value>توجد قاعدة بيانات بهذا الاسم.</value>
+  </data>
+  <data name="Problem_DatabaseNameTwin" xml:space="preserve">
+    <value>لا يختلف اسما قاعدتي البيانات {0} و{1} إلا في الأحرف الكبيرة والصغيرة، فلا يمكن التمييز بين نسخهما الاحتياطية. لذلك لا يمسّ DevServer أياً منهما. غيّر اسم إحداهما أولاً.</value>
+  </data>
+  <data name="Problem_DatabaseGone" xml:space="preserve">
+    <value>لم تعد قاعدة البيانات هذه موجودة على الخادم.</value>
+  </data>
+  <data name="Problem_DatabaseImportUnsupported" xml:space="preserve">
+    <value>لا يستطيع DevServer استيراد ملفات إلى خادم قواعد البيانات هذا.</value>
+  </data>
+  <data name="Problem_DatabaseFileOtherFormat" xml:space="preserve">
+    <value>هذا الملف بصيغة النسخ الخاصة بخادم قواعد البيانات وليس نص SQL. اطلبه بصيغة SQL عادية، وفي pg_dump تكون بالخيار ‎--format=plain.</value>
+  </data>
+  <data name="Problem_DatabaseFileNotText" xml:space="preserve">
+    <value>هذا الملف ليس نص SQL، لذلك لا يمكن استيراده.</value>
+  </data>
+  <data name="Problem_DatabaseFileEmpty" xml:space="preserve">
+    <value>لا يوجد في هذا الملف ما يمكن استيراده.</value>
+  </data>
+  <data name="Problem_DatabaseFileCutShort" xml:space="preserve">
+    <value>ينتهي هذا الملف قبل اكتماله، أي أن جزءاً منه ناقص. نزّله أو انسخه مرة أخرى. لم يتغيّر شيء.</value>
+  </data>
+  <data name="Problem_DatabaseZipNotOne" xml:space="preserve">
+    <value>يجب أن يحوي ملف zip ملف ‎.sql واحداً فقط. فك ضغطه واختر الملف الذي تريده.</value>
+  </data>
+  <data name="Problem_DatabaseFileCommands" xml:space="preserve">
+    <value>يحوي هذا الملف أمراً يعمل على حاسوبك وليس داخل قاعدة البيانات. لا ينفّذه DevServer، ولم يتغيّر شيء.</value>
+  </data>
+  <data name="Problem_DatabaseFileBeyond" xml:space="preserve">
+    <value>في هذا الملف أمر يتجاوز قاعدة البيانات هذه، أو لا يمكن معرفة أثره مسبقاً: {0}. لا ينفّذه DevServer، ولم يتغيّر شيء. إذا كنت تثق بالملف فأنشئ قاعدة بيانات فارغة وافتحها من قائمتها واستورد الملف من هناك.</value>
+  </data>
+  <data name="Problem_DatabaseFileSeveral" xml:space="preserve">
+    <value>يحوي هذا الملف أكثر من قاعدة بيانات: {0}. صدّر كل واحدة إلى ملف خاص بها ثم استوردها واحدة تلو الأخرى.</value>
+  </data>
+  <data name="Problem_DatabaseFileTied" xml:space="preserve">
+    <value>يكتب هذا الملف في قاعدة البيانات {0} باسمها، لذلك لا يمكن استيراده إلا إلى قاعدة بيانات اسمها {0}. لم يتغيّر شيء.</value>
+  </data>
+  <data name="Problem_DatabaseFileFromAnother" xml:space="preserve">
+    <value>أُنشئ الملف من قاعدة بيانات اسمها {0}. محتواه الآن في قاعدة البيانات هذه، ولم تُنشأ أو تتغيّر أي قاعدة باسم {0}.</value>
+  </data>
+  <data name="Problem_DatabaseFileAccounts" xml:space="preserve">
+    <value>لم يُستورد ما في الملف عن الحسابات والمالكين والصلاحيات وإعدادات الخادم. كل ما في {0} ملك لحساب الخادم نفسه.</value>
+  </data>
+  <data name="Problem_DatabaseImportUndone" xml:space="preserve">
+    <value>تعذّر استيراد الملف، فأُزيلت قاعدة البيانات الجديدة {0}.</value>
+  </data>
+  <data name="Problem_DatabaseImportPutBack" xml:space="preserve">
+    <value>تعذّر استيراد الملف، فأُعيدت {0} كما كانت.</value>
+  </data>
+  <data name="Problem_DatabaseImportLeft" xml:space="preserve">
+    <value>لم يكتمل الاستيراد، وتعذّرت إزالة قاعدة البيانات غير المكتملة {0}. احذفها قبل أن تحاول مرة أخرى.</value>
+  </data>
+  <data name="Problem_DatabaseImportIncomplete" xml:space="preserve">
+    <value>لم يكتمل الاستيراد و{0} غير مكتملة. محتواها السابق محفوظ في النسخة المعلّمة «قبل استيراد».</value>
+  </data>
+  <data name="Problem_DatabaseNotDeleted" xml:space="preserve">
+    <value>تعذّر نسخ {0} احتياطياً، لذلك لم تُحذف.</value>
+  </data>
+  <data name="Problem_ProjectDatabaseKept" xml:space="preserve">
+    <value>أُزيل المشروع. وتعذّر نسخ قاعدة بياناته {0} احتياطياً وحذفها، لذلك ما زالت موجودة.</value>
   </data>
   <data name="Problem_ImportToolRunning" xml:space="preserve">
     <value>خادم قواعد البيانات في البرنامج الآخر ما زال يعمل. أوقف MySQL هناك ثم حاول مجدداً.</value>
@@ -2678,6 +3085,50 @@
   <data name="Fix_Repair_Doing" xml:space="preserve">
     <value>جارٍ إصلاح {0}…</value>
   </data>
+  <data name="Fix_Rescue" xml:space="preserve">
+    <value>إنقاذ قواعد البيانات…</value>
+  </data>
+  <data name="Fix_Rescue_Doing" xml:space="preserve">
+    <value>جارٍ إنقاذ قواعد بيانات {0}. قد يستغرق ذلك دقائق…</value>
+  </data>
+  <data name="Rescue_Title" xml:space="preserve">
+    <value>إنقاذ قواعد بيانات {0}؟</value>
+  </data>
+  <data name="Rescue_Message" xml:space="preserve">
+    <value>ملفات هذا الخادم تالفة، لذلك لا يعمل. يفتح DevServer نسخة منها، ويقرأ كل قاعدة بيانات يستطيع قراءتها، ثم يضعها في ملفات جديدة.
+
+تبقى الملفات التالفة في مجلد خاص بها من دون تغيير. ستحتاج إلى إنشاء مستخدمي قواعد البيانات من جديد. قد يستغرق ذلك دقائق، ويحتاج إلى نحو ثلاثة أضعاف مساحة قواعد بياناتك.</value>
+  </data>
+  <data name="Rescue_Confirm" xml:space="preserve">
+    <value>إنقاذ قواعد البيانات</value>
+  </data>
+  <data name="Rescue_Copying" xml:space="preserve">
+    <value>جارٍ نسخ الملفات التالفة…</value>
+  </data>
+  <data name="Rescue_Reading" xml:space="preserve">
+    <value>جارٍ قراءة قواعد البيانات من الملفات التالفة…</value>
+  </data>
+  <data name="Rescue_Filling" xml:space="preserve">
+    <value>جارٍ وضع قواعد البيانات في ملفات جديدة…</value>
+  </data>
+  <data name="Rescue_Done_Title" xml:space="preserve">
+    <value>تم إنقاذ قواعد البيانات</value>
+  </data>
+  <data name="Rescue_Done_Whole" xml:space="preserve">
+    <value>عادت هذه القواعد: {0}.</value>
+  </data>
+  <data name="Rescue_Done_Part" xml:space="preserve">
+    <value>عادت {0} من دون هذه الجداول التي تعذّرت قراءتها: {1}.</value>
+  </data>
+  <data name="Rescue_Done_Lost" xml:space="preserve">
+    <value>تعذّرت قراءة: {0}. إذا كانت لديك نسخة احتياطية، فاستعدها من صفحة قواعد البيانات.</value>
+  </data>
+  <data name="Rescue_Done_Extras" xml:space="preserve">
+    <value>تعذّرت قراءة الإجراءات المخزّنة ومستخدمي قواعد البيانات، ويجب إنشاؤها من جديد.</value>
+  </data>
+  <data name="Rescue_Done_Folder" xml:space="preserve">
+    <value>ما زالت الملفات التالفة في {0}. احذف هذا المجلد عندما تتأكد من أن لا شيء ينقصك.</value>
+  </data>
   <data name="Fix_Install" xml:space="preserve">
     <value>ثبّت {0}</value>
   </data>
@@ -2723,12 +3174,6 @@
   <data name="Projects_Blueprint_Found" xml:space="preserve">
     <value>يذكر هذا المشروع ما يعمل عليه: {0}.</value>
   </data>
-  <data name="Projects_Blueprint_Confirm_Title" xml:space="preserve">
-    <value>هل تريد تجهيز {0} من ملفه؟</value>
-  </data>
-  <data name="Projects_Blueprint_Confirm_Message" xml:space="preserve">
-    <value>يثبّت DevServer ما ينقص من {0}، وينشئ قاعدة البيانات، ويشغّل أوامر الإعداد الخاصة بالمشروع. افعل ذلك فقط لمشروع تثق به.</value>
-  </data>
   <data name="Projects_Blueprint_Failed" xml:space="preserve">
     <value>تعذّر تجهيز المشروع من ملفه.</value>
   </data>
@@ -2765,6 +3210,9 @@
   <data name="PackageDescription_MongoDb" xml:space="preserve">
     <value>يخزّن MongoDB البيانات كمستندات بدلاً من الجداول. للتطوير المحلي، على هذا الجهاز فقط.</value>
   </data>
+  <data name="PackageDescription_MongoDbTools" xml:space="preserve">
+    <value>يأخذ نسخاً احتياطية من قواعد MongoDB ويستعيدها. يستخدمه DevServer في صفحة قواعد البيانات.</value>
+  </data>
   <data name="PackageDescription_Garnet" xml:space="preserve">
     <value>يعمل مكان Redis لمواقعك: الذاكرة المؤقتة والطوابير والجلسات. من Microsoft، لأن Redis نفسه ليس له إصدار رسمي لنظام Windows.</value>
   </data>
@@ -2790,6 +3238,9 @@
   </data>
   <data name="Problem_DeclarationDumpsInvalid" xml:space="preserve">
     <value>يذكر تعريف حزمة ملفاً لدالة ‎dump()‎ خارج مجلده.</value>
+  </data>
+  <data name="Problem_DeclarationValueInvalid" xml:space="preserve">
+    <value>في تعريف إحدى الحزم وصف غير صحيح لأحد إعداداتها.</value>
   </data>
   <data name="Problem_DumpsNotListening" xml:space="preserve">
     <value>تعذّر على DevServer بدء التقاط ‎dump()‎. شغّله مرة أخرى، أو أعد تشغيل DevServer.</value>
@@ -2948,21 +3399,6 @@ cloudflare.com/website-terms</value>
   </data>
   <data name="Packages_NextLine_Install" xml:space="preserve">
     <value>ثبّت {0} بجانبه</value>
-  </data>
-  <data name="Home_Projects_New" xml:space="preserve">
-    <value>مشروع جديد</value>
-  </data>
-  <data name="Home_Projects_All" xml:space="preserve">
-    <value>كل المشاريع</value>
-  </data>
-  <data name="Home_Projects_AllCount" xml:space="preserve">
-    <value>كل المشاريع ({0})</value>
-  </data>
-  <data name="Home_Projects_Empty" xml:space="preserve">
-    <value>لا يوجد مشروع بعد. أنشئ واحداً من هنا، أو أضف مجلداً أو استورد من XAMPP وLaragon من كل المشاريع.</value>
-  </data>
-  <data name="Home_Projects_Shared" xml:space="preserve">
-    <value>مشارَك على الإنترنت</value>
   </data>
   <data name="Packages_Filter_All" xml:space="preserve">
     <value>الكل</value>
@@ -3382,6 +3818,15 @@ cloudflare.com/website-terms</value>
   <data name="Running_MoveProjects" xml:space="preserve">
     <value>نقل مشاريعك إلى الإصدار الجديد من {0}</value>
   </data>
+  <data name="Running_ImportDatabase" xml:space="preserve">
+    <value>الاستيراد إلى قاعدة البيانات {0}</value>
+  </data>
+  <data name="Running_ExportDatabase" xml:space="preserve">
+    <value>تصدير قاعدة البيانات {0}</value>
+  </data>
+  <data name="Running_DeleteDatabase" xml:space="preserve">
+    <value>نسخ قاعدة البيانات {0} احتياطياً ثم حذفها</value>
+  </data>
   <data name="Leaving_Title" xml:space="preserve">
     <value>لم يُنهِ DevServer عمله بعد</value>
   </data>
@@ -3431,15 +3876,15 @@ cloudflare.com/website-terms</value>
 يبقى DevServer مفتوحاً كي لا يُترك شيء ناقصاً. انتظر حتى ينتهي ثم أغلق DevServer مجدداً.</value>
   </data>
   <data name="UnfinishedRestore_Title" xml:space="preserve">
-    <value>لم يكتمل استرجاع قاعدة بيانات</value>
+    <value>قاعدة بيانات غير مكتملة</value>
   </data>
   <data name="UnfinishedRestore_Message" xml:space="preserve">
-    <value>بدأ استرجاع قاعدة البيانات «{0}» ولم يكتمل، فقد لا تحوي إلا جزءاً من بياناتها.
+    <value>بدأ استرجاع أو استيراد إلى قاعدة البيانات «{0}» ولم يكتمل، فقد لا تحوي إلا جزءاً من بياناتها.
 
-كان DevServer قد أخذ نسخة مما كان فيها قبل ذلك. هل تريد إعادة تلك النسخة؟ إذا تركت قاعدة البيانات كما هي، تبقى النسخة في صفحة قواعد البيانات بعلامة «قبل استرجاع».</value>
+كان DevServer قد نسخ محتواها السابق. هل تريد إعادة تلك النسخة؟ إذا تركت قاعدة البيانات كما هي فستبقى النسخة بين نسخها في صفحة قواعد البيانات.</value>
   </data>
   <data name="UnfinishedRestore_NothingSaved" xml:space="preserve">
-    <value>بدأ استرجاع قاعدة البيانات «{0}» ولم يكتمل، فقد لا تحوي إلا جزءاً من بياناتها. لم تكن هناك قاعدة بيانات بهذا الاسم من قبل، فلا شيء يُعاد. استرجع النسخة مرة أخرى من صفحة قواعد البيانات.</value>
+    <value>بدأ استرجاع أو استيراد إلى قاعدة البيانات «{0}» ولم يكتمل، فقد لا تحوي إلا جزءاً من بياناتها. لم تكن هناك قاعدة بيانات بهذا الاسم من قبل، فلا شيء يُعاد. احذفها من صفحة قواعد البيانات ثم أعد الاسترجاع أو الاستيراد.</value>
   </data>
   <data name="UnfinishedRestore_PutBack" xml:space="preserve">
     <value>أعد النسخة</value>
@@ -3459,10 +3904,10 @@ cloudflare.com/website-terms</value>
     <value>عادت قاعدة البيانات</value>
   </data>
   <data name="UnfinishedRestore_Done" xml:space="preserve">
-    <value>عادت قاعدة البيانات «{0}» كما كانت قبل بدء الاسترجاع.</value>
+    <value>عادت قاعدة البيانات «{0}» كما كانت من قبل.</value>
   </data>
   <data name="Problem_ProjectBeingMade" xml:space="preserve">
-    <value>ما زال هذا المشروع قيد الإنشاء. يمكن تشغيله بعد اكتماله.</value>
+    <value>ما زال DevServer ينشئ هذا المشروع أو يجهّزه. انتظر حتى ينتهي، أو أوقف ذلك من صفحة المشروع.</value>
   </data>
   <data name="Problem_ProjectUnfinished" xml:space="preserve">
     <value>لم يكتمل هذا المشروع بعد، فلا يوجد ما يُشغَّل. تبيّن صفحة المشاريع ما يمكن فعله.</value>
@@ -3545,6 +3990,177 @@ cloudflare.com/website-terms</value>
   <data name="Projects_ShowLog" xml:space="preserve">
     <value>اعرض سجله</value>
   </data>
+  <data name="Projects_OpenPage" xml:space="preserve">
+    <value>افتح صفحته</value>
+  </data>
+  <data name="SiteCheck_Check" xml:space="preserve">
+    <value>افحص الموقع</value>
+  </data>
+  <data name="SiteCheck_Check_Hint" xml:space="preserve">
+    <value>يطلب الصفحة الأولى مرة واحدة ويخبرك بما يعود منها.</value>
+  </data>
+  <data name="SiteCheck_Label" xml:space="preserve">
+    <value>الصفحة الأولى</value>
+  </data>
+  <data name="SiteCheck_Checking" xml:space="preserve">
+    <value>جارٍ طلب الصفحة الأولى…</value>
+  </data>
+  <data name="SiteCheck_Ms" xml:space="preserve">
+    <value>{0} مللي ثانية</value>
+  </data>
+  <data name="SiteCheck_Seconds" xml:space="preserve">
+    <value>{0} ثانية</value>
+  </data>
+  <data name="SiteCheck_Answers" xml:space="preserve">
+    <value>يجيب خلال {0}.</value>
+  </data>
+  <data name="SiteCheck_Leads" xml:space="preserve">
+    <value>يجيب خلال {0} ويحوّل إلى {1}.</value>
+  </data>
+  <data name="SiteCheck_SignIn" xml:space="preserve">
+    <value>يجيب خلال {0} ويطلب تسجيل الدخول.</value>
+  </data>
+  <data name="SiteCheck_NoPage" xml:space="preserve">
+    <value>يجيب خلال {0} ويقول إنه لا توجد صفحة في عنوانه الأول. قد يكون هذا مقصودًا.</value>
+  </data>
+  <data name="SiteCheck_Declines" xml:space="preserve">
+    <value>يجيب خلال {0} بالرمز {1}. قد يكون هذا مقصودًا.</value>
+  </data>
+  <data name="SiteCheck_NotYet" xml:space="preserve">
+    <value>برنامجه الخاص يعمل ولا يجيب بعد. أعد الفحص عندما ينتهي من البناء.</value>
+  </data>
+  <data name="SiteCheck_Silent" xml:space="preserve">
+    <value>لا شيء يجيب على عنوانه.</value>
+  </data>
+  <data name="SiteCheck_TooLong" xml:space="preserve">
+    <value>لم يجب خلال دقيقة.</value>
+  </data>
+  <data name="SiteCheck_NotDone" xml:space="preserve">
+    <value>تعذّر فحص الصفحة الأولى.</value>
+  </data>
+  <data name="SiteCheck_Error" xml:space="preserve">
+    <value>خطأ {0}: {1}</value>
+  </data>
+  <data name="SiteCheck_ErrorInPage" xml:space="preserve">
+    <value>تتوقف الصفحة بسبب خطأ: {0}</value>
+  </data>
+  <data name="SiteCheck_ErrorUnsaid" xml:space="preserve">
+    <value>يجيب بالخطأ {0}، ولم يُكتب عنه شيء في أي سجل.</value>
+  </data>
+  <data name="SiteCheck_At" xml:space="preserve">
+    <value>{0} في {1}، السطر {2}.</value>
+  </data>
+  <data name="SiteCheck_Said" xml:space="preserve">
+    <value>{0} قال: {1}</value>
+  </data>
+  <data name="SiteCheck_Cause_StopsToShow" xml:space="preserve">
+    <value>توقف الصفحة نفسها لتعرض قيمة، كما يفعل dd().</value>
+  </data>
+  <data name="SiteCheck_Cause_StopsToShowItself" xml:space="preserve">
+    <value>توقف الصفحة نفسها لتعرض قيمة، كما يفعل dd().</value>
+  </data>
+  <data name="SiteCheck_Cause_Libraries" xml:space="preserve">
+    <value>تنقصه مكتبات يحتاج إليها: {0}.</value>
+  </data>
+  <data name="SiteCheck_Cause_Key" xml:space="preserve">
+    <value>لا يوجد مفتاح في إعداداته بعد.</value>
+  </data>
+  <data name="SiteCheck_Cause_Settings" xml:space="preserve">
+    <value>ليس له ملف إعدادات بعد، لذلك يفتح صفحة إعداده الخاصة.</value>
+  </data>
+  <data name="SiteCheck_Cause_FrontEnd" xml:space="preserve">
+    <value>لم تُبنَ النصوص البرمجية والأنماط التي تستخدمها صفحاته.</value>
+  </data>
+  <data name="SiteCheck_Cause_DatabaseStopped" xml:space="preserve">
+    <value>خادم قاعدة بياناته {0} متوقف.</value>
+  </data>
+  <data name="SiteCheck_Cause_DatabaseMissing" xml:space="preserve">
+    <value>قاعدة البيانات {0} غير موجودة.</value>
+  </data>
+  <data name="SiteCheck_Cause_DatabaseLogin" xml:space="preserve">
+    <value>يرفض خادم قاعدة البيانات المستخدم {0} أو كلمة المرور. كلاهما مضبوط في {1}.</value>
+  </data>
+  <data name="SiteCheck_Cause_DatabaseLogin_Unnamed" xml:space="preserve">
+    <value>يرفض خادم قاعدة البيانات المستخدم أو كلمة المرور. كلاهما مضبوط في {1}.</value>
+  </data>
+  <data name="SiteCheck_Cause_DatabaseLogin_Plain" xml:space="preserve">
+    <value>يرفض خادم قاعدة البيانات المستخدم أو كلمة المرور.</value>
+  </data>
+  <data name="SiteCheck_Cause_DatabasePlace" xml:space="preserve">
+    <value>لا يستطيع الوصول إلى خادم قاعدة بياناته. العنوان مضبوط في {1}.</value>
+  </data>
+  <data name="SiteCheck_Cause_DatabasePlace_Plain" xml:space="preserve">
+    <value>لا يستطيع الوصول إلى خادم قاعدة بياناته.</value>
+  </data>
+  <data name="SiteCheck_Cause_Tables" xml:space="preserve">
+    <value>الجدول {0} غير موجود في قاعدة بياناته.</value>
+  </data>
+  <data name="SiteCheck_Cause_Extension" xml:space="preserve">
+    <value>يحتاج برنامجه إلى الإضافة {0}، وهي غير مفعّلة في {1}.</value>
+  </data>
+  <data name="SiteCheck_Cause_Version" xml:space="preserve">
+    <value>تحتاج مكتباته إلى {0} أو أحدث، وهو يعمل على {1}.</value>
+  </data>
+  <data name="SiteCheck_Cause_Write" xml:space="preserve">
+    <value>لا يُسمح له بالكتابة في {0}.</value>
+  </data>
+  <data name="SiteCheck_Cause_ProgramStopped" xml:space="preserve">
+    <value>انتهى برنامجه الخاص، فلا شيء يجيب.</value>
+  </data>
+  <data name="SiteCheck_Cause_ProgramSilent" xml:space="preserve">
+    <value>برنامجه الخاص لا يجيب.</value>
+  </data>
+  <data name="SiteCheck_Cause_ServerStopped" xml:space="preserve">
+    <value>{0} متوقف، فلا شيء يجيب.</value>
+  </data>
+  <data name="SiteCheck_Cause_RuntimeStopped" xml:space="preserve">
+    <value>{0}، الذي ينشئ صفحاته، متوقف.</value>
+  </data>
+  <data name="SiteCheck_Cause_NoFirstPage" xml:space="preserve">
+    <value>لا توجد في المجلد المعروض صفحة أولى مثل index.php أو index.html.</value>
+  </data>
+  <data name="SiteCheck_Cause_NoAccess" xml:space="preserve">
+    <value>لا يُسمح لخادم الويب بقراءة {0}.</value>
+  </data>
+  <data name="SiteCheck_Do_Tables" xml:space="preserve">
+    <value>أنشئ الجداول</value>
+  </data>
+  <data name="SiteCheck_Do_Version" xml:space="preserve">
+    <value>استخدم {0} {1}</value>
+  </data>
+  <data name="SiteCheck_Do_FindVersion" xml:space="preserve">
+    <value>ثبّت إصدارًا آخر من {0}</value>
+  </data>
+  <data name="SiteCheck_Do_Settings" xml:space="preserve">
+    <value>افتح ملف الإعدادات</value>
+  </data>
+  <data name="SiteCheck_Tables_Title" xml:space="preserve">
+    <value>هل تريد إنشاء جداول {0}؟</value>
+  </data>
+  <data name="SiteCheck_Tables_Message" xml:space="preserve">
+    <value>يشغّل DevServer خطوة المشروع الخاصة التي تنشئ جداوله. ما تفعله بالجداول الموجودة يحدده المشروع نفسه، فانسخ قاعدة البيانات احتياطيًا أولًا إن كنت تحتاج إلى ما فيها. افعل ذلك فقط لمشروع تثق به.</value>
+  </data>
+  <data name="SiteCheck_Tables_Done" xml:space="preserve">
+    <value>أُنشئت جداول {0}.</value>
+  </data>
+  <data name="Fix_TurnOnModule" xml:space="preserve">
+    <value>فعّل {0}</value>
+  </data>
+  <data name="Fix_TurnOnModule_Doing" xml:space="preserve">
+    <value>جارٍ تفعيل {0} في {1}…</value>
+  </data>
+  <data name="Problem_PageProblemsUnreadable" xml:space="preserve">
+    <value>تعذّرت قراءة قائمة المشكلات المعروفة المرفقة مع DevServer.</value>
+  </data>
+  <data name="Settings_SiteCheck_Heading" xml:space="preserve">
+    <value>فحص الموقع بعد تشغيله</value>
+  </data>
+  <data name="Settings_SiteCheck_Description" xml:space="preserve">
+    <value>عندما تشغّل مشروعًا يطلب DevServer صفحته الأولى مرة واحدة كما يفعل المتصفح، ويخبرك في صفحة المشروع هل يجيب أو ما المشكلة. ولأجل ذلك يعمل كود المشروع. يبقى زر «افحص الموقع» في صفحة المشروع متاحًا في الحالتين.</value>
+  </data>
+  <data name="Settings_SiteCheck_Switch" xml:space="preserve">
+    <value>افحص الصفحة الأولى بعد كل تشغيل</value>
+  </data>
   <data name="Projects_AddCommand_Heading" xml:space="preserve">
     <value>أضف أمراً خاصاً بك</value>
   </data>
@@ -3589,5 +4205,536 @@ cloudflare.com/website-terms</value>
   </data>
   <data name="NewProject_ProgramFailed" xml:space="preserve">
     <value>توقّف أحد البرامج التي تُنشئ المشروع بخطأ. هذا آخر ما قاله:</value>
+  </data>
+  <data name="Projects_Prepare" xml:space="preserve">
+    <value>جهّزه</value>
+  </data>
+  <data name="Projects_NotReady" xml:space="preserve">
+    <value>هذا المشروع غير جاهز على هذا الجهاز بعد</value>
+  </data>
+  <data name="Projects_NotReady_Missing" xml:space="preserve">
+    <value>ما زال ينقصه:</value>
+  </data>
+  <data name="Projects_Prepared" xml:space="preserve">
+    <value>جُهّز {0} لهذا الجهاز.</value>
+  </data>
+  <data name="Projects_Prepared_Database" xml:space="preserve">
+    <value>قاعدة بياناته {0} جديدة، فلا شيء فيها من جهاز آخر.</value>
+  </data>
+  <data name="Projects_Added" xml:space="preserve">
+    <value>أُضيف {0}. يستخدم {1}.</value>
+  </data>
+  <data name="Projects_Added_Unknown" xml:space="preserve">
+    <value>أُضيف {0}. يستخدم {1}. لا يستطيع DevServer أن يعرف لهذا النوع من المشاريع هل كل ما يحتاج إليه موجود هنا.</value>
+  </data>
+  <data name="Projects_Need_Interrupted" xml:space="preserve">
+    <value>انقطع تجهيزه في المرة الماضية، فقد تكون بعض أجزائه غير مكتملة.</value>
+  </data>
+  <data name="Projects_Need_Package" xml:space="preserve">
+    <value>{0}، وهو غير مثبَّت</value>
+  </data>
+  <data name="Projects_Need_Program" xml:space="preserve">
+    <value>{0}، الذي يطلبه ملف القفل الخاص به. أحضره بنفسك بالأمر: {1}</value>
+  </data>
+  <data name="Projects_Need_Folder" xml:space="preserve">
+    <value>المجلد {0}</value>
+  </data>
+  <data name="Projects_Need_Folder_NoList" xml:space="preserve">
+    <value>المجلد {0}. لا يوجد ملف قفل يعرفه DevServer يحدد الإصدارات التي توضع فيه، فثبّتها بنفسك من طرفية المشروع.</value>
+  </data>
+  <data name="Projects_Need_Unbuilt" xml:space="preserve">
+    <value>لم يُبنَ {0} بعد. قد تحتاج إليه صفحات المشروع، إلا إذا كان الأمر الذي يقدّم نصوصها البرمجية وأنماطها أثناء التطوير يعمل.</value>
+  </data>
+  <data name="Projects_Need_Settings" xml:space="preserve">
+    <value>ملف إعداداته {0}</value>
+  </data>
+  <data name="Projects_Need_Settings_NoSource" xml:space="preserve">
+    <value>ملف إعداداته {0}. يُنشأ من {1}، وهو غير موجود أيضًا.</value>
+  </data>
+  <data name="Projects_Need_Key" xml:space="preserve">
+    <value>مفتاحه، {0} في {1}</value>
+  </data>
+  <data name="Projects_Need_Database" xml:space="preserve">
+    <value>قاعدة بيانات</value>
+  </data>
+  <data name="Projects_Need_Database_Named" xml:space="preserve">
+    <value>قاعدة بياناته {0}</value>
+  </data>
+  <data name="Projects_Need_DatabaseUnseen" xml:space="preserve">
+    <value>يمكن معرفة وجود قاعدة بياناته {0} عندما يعمل خادم قواعد البيانات الخاص به.</value>
+  </data>
+  <data name="Projects_Need_DatabaseElsewhere" xml:space="preserve">
+    <value>تشير إعداداته في {0} إلى خادم قواعد بيانات أو مستخدم أو كلمة مرور ليست من DevServer، لذلك لم يُبحث عن قاعدة بياناته.</value>
+  </data>
+  <data name="Projects_Logs" xml:space="preserve">
+    <value>السجلات</value>
+  </data>
+  <data name="Logs_Off" xml:space="preserve">
+    <value>لا يُكتب شيء في هذا السجل ما دامت المفاتيح التالية غير مفعّلة في {1}: {0}.</value>
+  </data>
+  <data name="Logs_NotYet" xml:space="preserve">
+    <value>لم يُكتب شيء في هذا السجل بعد. سيظهر هنا فور كتابة أول سطر فيه.</value>
+  </data>
+  <data name="Logs_TurnOn" xml:space="preserve">
+    <value>فعّله لهذا المشروع</value>
+  </data>
+  <data name="Logs_TurnOn_Hint" xml:space="preserve">
+    <value>يغيّر هذه المفاتيح فقط في ملف إعدادات المشروع. تُكتب الأخطاء بعدها في هذا السجل ولا تظهر في الصفحات، إلا إذا نصّ الملف على غير ذلك.</value>
+  </data>
+  <data name="Logs_TurnOn_ByHand" xml:space="preserve">
+    <value>فعّل {0} في {1} بنفسك.</value>
+  </data>
+  <data name="Logs_Trace_Show" xml:space="preserve">
+    <value>اعرض أسطر تتبع المكدس ({0})‏</value>
+  </data>
+  <data name="Logs_Trace_Hide" xml:space="preserve">
+    <value>أخفِ تتبع المكدس</value>
+  </data>
+  <data name="Problem_ProjectNotPrepared" xml:space="preserve">
+    <value>انقطع تجهيز هذا المشروع، فقد تنقصه أجزاء. جهّزه من جديد في صفحة المشاريع.</value>
+  </data>
+  <data name="Problem_ProjectLogNotTurnedOn" xml:space="preserve">
+    <value>يضبط ملف إعدادات المشروع ذلك بطريقته الخاصة، لذلك لم يغيّره DevServer.</value>
+  </data>
+  <data name="Projects_Prepare_ProgramFailed" xml:space="preserve">
+    <value>توقّف أحد البرامج التي تجهّز المشروع بسبب خطأ، وهو {0}. هذا آخر ما قاله:</value>
+  </data>
+  <data name="Problem_EnvironmentInUse" xml:space="preserve">
+    <value>يستخدم أحد المشاريع هذه البيئة. اختر للمشروع بيئة أخرى أولاً.</value>
+  </data>
+  <data name="Nav_Home" xml:space="preserve">
+    <value>الرئيسية</value>
+  </data>
+  <data name="Home_State_Looking" xml:space="preserve">
+    <value>يجري فحص خوادمك…</value>
+  </data>
+  <data name="Home_State_Good" xml:space="preserve">
+    <value>كل شيء على ما يرام</value>
+  </data>
+  <data name="Home_State_Good_Note" xml:space="preserve">
+    <value>الخوادم العاملة: {0} من {1}. المشاريع العاملة: {2} من {3}.</value>
+  </data>
+  <data name="Home_State_Attention" xml:space="preserve">
+    <value>هناك ما يحتاج إلى انتباهك</value>
+  </data>
+  <data name="Home_State_Resting" xml:space="preserve">
+    <value>لا شيء يعمل الآن</value>
+  </data>
+  <data name="Home_State_Resting_Note" xml:space="preserve">
+    <value>شغّل مشروعاً فيشغّل ما يحتاجه، أو شغّل خادماً من الأسفل.</value>
+  </data>
+  <data name="Home_State_Resting_Last" xml:space="preserve">
+    <value>آخر ما كان يعمل: {0}.</value>
+  </data>
+  <data name="Home_State_New" xml:space="preserve">
+    <value>جاهز للبدء</value>
+  </data>
+  <data name="Home_State_New_Note" xml:space="preserve">
+    <value>أنشئ مشروعاً أو افتح واحداً. يسألك DevServer قبل أن يثبّت أي شيء.</value>
+  </data>
+  <data name="Home_Projects_All" xml:space="preserve">
+    <value>كل المشاريع</value>
+  </data>
+  <data name="Home_Projects_AllCount" xml:space="preserve">
+    <value>كل المشاريع ({0})</value>
+  </data>
+  <data name="Home_Fact_Updates" xml:space="preserve">
+    <value>التحديثات</value>
+  </data>
+  <data name="Home_Fact_Updates_None" xml:space="preserve">
+    <value>كل شيء محدّث</value>
+  </data>
+  <data name="Home_Fact_Updates_Some" xml:space="preserve">
+    <value>{0} متاحة</value>
+  </data>
+  <data name="Home_Fact_Installed" xml:space="preserve">
+    <value>المثبّت: {0}</value>
+  </data>
+  <data name="Home_Fact_Backup" xml:space="preserve">
+    <value>آخر نسخة احتياطية للقواعد</value>
+  </data>
+  <data name="Home_Fact_Backup_None" xml:space="preserve">
+    <value>لا توجد بعد</value>
+  </data>
+  <data name="Home_Fact_Backup_Off" xml:space="preserve">
+    <value>النسخ التلقائي متوقف</value>
+  </data>
+  <data name="Home_Fact_Storage" xml:space="preserve">
+    <value>المساحة المستخدمة</value>
+  </data>
+  <data name="Home_Fact_Storage_Note" xml:space="preserve">
+    <value>منها ملفات منزّلة: {0}</value>
+  </data>
+  <data name="Nav_Mail" xml:space="preserve">
+    <value>البريد</value>
+  </data>
+  <data name="Nav_Problems" xml:space="preserve">
+    <value>المشكلات</value>
+  </data>
+  <data name="Nav_Problems_Server" xml:space="preserve">
+    <value>{0}: {1}.</value>
+  </data>
+  <data name="Nav_Problems_Found" xml:space="preserve">
+    <value>ما وجده آخر فحص: {0}</value>
+  </data>
+  <data name="Nav_Errors" xml:space="preserve">
+    <value>الأخطاء والسجلات</value>
+  </data>
+  <data name="Nav_Check" xml:space="preserve">
+    <value>فحص كل شيء</value>
+  </data>
+  <data name="Running_Heading" xml:space="preserve">
+    <value>يعمل الآن</value>
+  </data>
+  <data name="Running_All" xml:space="preserve">
+    <value>كل الخدمات</value>
+  </data>
+  <data name="Running_StopAll" xml:space="preserve">
+    <value>أوقف الكل</value>
+  </data>
+  <data name="Mail_Description" xml:space="preserve">
+    <value>كل رسالة ترسلها مشاريعك تبقى على هذا الجهاز ولا تصل إلى أحد. تقرؤها في المتصفح.</value>
+  </data>
+  <data name="Mail_Open" xml:space="preserve">
+    <value>افتح البريد</value>
+  </data>
+  <data name="Mail_Opened" xml:space="preserve">
+    <value>البريد مفتوح في متصفحك.</value>
+  </data>
+  <data name="Mail_SendTo" xml:space="preserve">
+    <value>ما ترسله الدالة mail() في PHP يصل إلى هنا دون إعداد. وللمشروع الذي له إعدادات بريد خاصة به: SMTP، ‎127.0.0.1، المنفذ {0}، دون اسم مستخدم أو كلمة مرور.</value>
+  </data>
+  <data name="Mail_Missing" xml:space="preserve">
+    <value>لم يعد مثبّتاً ما يلتقط البريد.</value>
+  </data>
+  <data name="Settings_Advanced_Heading" xml:space="preserve">
+    <value>للمستخدم المتقدم</value>
+  </data>
+  <data name="Settings_Advanced_Show" xml:space="preserve">
+    <value>إظهار الخيارات المتقدمة</value>
+  </data>
+  <data name="Settings_Advanced_Hint" xml:space="preserve">
+    <value>يضيف صفحة البيئات إلى القائمة. تحصل المشاريع على ما تحتاجه من دونها.</value>
+  </data>
+  <data name="Storage_Heading" xml:space="preserve">
+    <value>التخزين</value>
+  </data>
+  <data name="Storage_Version" xml:space="preserve">
+    <value>DevServer {0}</value>
+  </data>
+  <data name="Storage_FreeUp" xml:space="preserve">
+    <value>تحرير مساحة…</value>
+  </data>
+  <data name="Storage_FreeUp_Hint" xml:space="preserve">
+    <value>يحذف الملفات المنزّلة المحفوظة. لا يُحذف شيء مثبّت.</value>
+  </data>
+  <data name="Storage_FreeUp_Title" xml:space="preserve">
+    <value>هل تريد حذف الملفات المنزّلة؟</value>
+  </data>
+  <data name="Storage_FreeUp_Message" xml:space="preserve">
+    <value>يحرّر هذا {0}. يبقى كل ما هو مثبّت، وتبقى مشاريعك وقواعد بياناتك. وإذا احتيج إلى ملف مرة أخرى، للإصلاح مثلاً، يُنزَّل من جديد.</value>
+  </data>
+  <data name="Storage_FreeUp_Confirm" xml:space="preserve">
+    <value>احذف الملفات</value>
+  </data>
+  <data name="Storage_FreeUp_Done" xml:space="preserve">
+    <value>حُرّرت مساحة {0}.</value>
+  </data>
+  <data name="Storage_FreeUp_Busy" xml:space="preserve">
+    <value>يجري الآن تنزيل أو تثبيت. حاول مجدداً عند انتهائه.</value>
+  </data>
+  <data name="Storage_FreeUp_Failed" xml:space="preserve">
+    <value>تعذّر حذف الملفات. التفاصيل في السجل.</value>
+  </data>
+  <data name="Environments_Rename" xml:space="preserve">
+    <value>غيّر الاسم</value>
+  </data>
+  <data name="Environments_RenameFailed" xml:space="preserve">
+    <value>تعذّر تغيير الاسم.</value>
+  </data>
+  <data name="Environments_Delete" xml:space="preserve">
+    <value>حذف</value>
+  </data>
+  <data name="Environments_Delete_Title" xml:space="preserve">
+    <value>هل تريد حذف البيئة {0}؟</value>
+  </data>
+  <data name="Environments_Delete_Message" xml:space="preserve">
+    <value>لا يستخدمها أي مشروع. تبقى البرامج التي فيها مثبّتة.</value>
+  </data>
+  <data name="Environments_DeleteFailed" xml:space="preserve">
+    <value>تعذّر حذف البيئة.</value>
+  </data>
+  <data name="Dialog_Details" xml:space="preserve">
+    <value>عرض التفاصيل</value>
+  </data>
+  <data name="Install_Comma" xml:space="preserve">
+    <value>‏، ‏</value>
+  </data>
+  <data name="Install_About" xml:space="preserve">
+    <value>نحو {0}</value>
+  </data>
+  <data name="Install_MoreThan" xml:space="preserve">
+    <value>أكثر من {0}</value>
+  </data>
+  <data name="NewProject_AlsoInstalls" xml:space="preserve">
+    <value>سيُثبَّت أيضاً: {0}</value>
+  </data>
+  <data name="NewProject_WithDatabase" xml:space="preserve">
+    <value>مع قاعدة بيانات: {0}</value>
+  </data>
+  <data name="NewProject_Database" xml:space="preserve">
+    <value>خادم قاعدة البيانات</value>
+  </data>
+  <data name="NewProject_DatabaseModule" xml:space="preserve">
+    <value>يحتاج {0} إلى إضافة PHP ‏{1}. ينزّلها DevServer (حوالي 4 MB) ويفعّلها.</value>
+  </data>
+  <data name="NewProject_InstallAndCreate" xml:space="preserve">
+    <value>ثبّت وأنشئ</value>
+  </data>
+  <data name="Approval_Install_One" xml:space="preserve">
+    <value>هل تريد تثبيت {0}؟</value>
+  </data>
+  <data name="Approval_Install_Several" xml:space="preserve">
+    <value>هل تريد تثبيت هذه البرامج؟</value>
+  </data>
+  <data name="Approval_Installs" xml:space="preserve">
+    <value>سيُثبَّت ما يلي:</value>
+  </data>
+  <data name="Approval_Title_NewProject" xml:space="preserve">
+    <value>هل تريد تثبيت ما يحتاجه {0}؟</value>
+  </data>
+  <data name="Approval_Message_NewProject" xml:space="preserve">
+    <value>يُنشأ المشروع بعد ذلك.</value>
+  </data>
+  <data name="Approval_Title_ProjectPrepare" xml:space="preserve">
+    <value>هل تريد تجهيز {0}؟</value>
+  </data>
+  <data name="Approval_Message_ProjectPrepare" xml:space="preserve">
+    <value>ولأجل ذلك يشغّل أوامر الإعداد الخاصة بالمشروع. افعل ذلك فقط لمشروع تثق به. وتبقى الإعدادات والمفاتيح وقواعد البيانات الموجودة كما هي.</value>
+  </data>
+  <data name="Approval_Title_ProjectBlueprint" xml:space="preserve">
+    <value>هل تريد تجهيز {0} من ملفه؟</value>
+  </data>
+  <data name="Approval_Message_ProjectBlueprint" xml:space="preserve">
+    <value>ينشئ DevServer قاعدة بياناته ويشغّل أوامر الإعداد الخاصة به. افعل ذلك فقط لمشروع تثق به.</value>
+  </data>
+  <data name="Approval_Confirm_Install" xml:space="preserve">
+    <value>تثبيت</value>
+  </data>
+  <data name="Approval_Confirm_NewProject" xml:space="preserve">
+    <value>تثبيت</value>
+  </data>
+  <data name="Approval_Confirm_ProjectPrepare" xml:space="preserve">
+    <value>جهّزه</value>
+  </data>
+  <data name="Approval_Confirm_ProjectBlueprint" xml:space="preserve">
+    <value>جهّزه</value>
+  </data>
+  <data name="Approval_Title_PackageInstall" xml:space="preserve">
+    <value>هل تريد تثبيت {0}؟</value>
+  </data>
+  <data name="Approval_Title_PackageUpdate" xml:space="preserve">
+    <value>هل تريد تحديث {0}؟</value>
+  </data>
+  <data name="Approval_Title_PackageRepair" xml:space="preserve">
+    <value>هل تريد إصلاح {0}؟</value>
+  </data>
+  <data name="Approval_Title_PackageRemove" xml:space="preserve">
+    <value>هل تريد إزالة {0}؟</value>
+  </data>
+  <data name="Approval_Title_PackageConfigure" xml:space="preserve">
+    <value>هل تريد تغيير إعدادات {0}؟</value>
+  </data>
+  <data name="Approval_Title_EnvironmentRepair" xml:space="preserve">
+    <value>هل تريد إصلاح {0}؟</value>
+  </data>
+  <data name="Approval_Title_ConfigurationReset" xml:space="preserve">
+    <value>هل تريد إعادة إعدادات {0} إلى أصلها؟</value>
+  </data>
+  <data name="Approval_Confirm_PackageInstall" xml:space="preserve">
+    <value>تثبيت</value>
+  </data>
+  <data name="Approval_Confirm_PackageUpdate" xml:space="preserve">
+    <value>تحديث</value>
+  </data>
+  <data name="Approval_Confirm_PackageRepair" xml:space="preserve">
+    <value>إصلاح</value>
+  </data>
+  <data name="Approval_Confirm_PackageRemove" xml:space="preserve">
+    <value>إزالة</value>
+  </data>
+  <data name="Approval_Confirm_PackageConfigure" xml:space="preserve">
+    <value>تطبيق</value>
+  </data>
+  <data name="Approval_Confirm_EnvironmentRepair" xml:space="preserve">
+    <value>إصلاح</value>
+  </data>
+  <data name="Approval_Confirm_ConfigurationReset" xml:space="preserve">
+    <value>إعادة الضبط</value>
+  </data>
+  <data name="Projects_Prepare_Brings" xml:space="preserve">
+    <value>يجلب DevServer ما ينقص ويمكن جلبه:</value>
+  </data>
+  <data name="Projects_Share_Confirm" xml:space="preserve">
+    <value>مشاركة</value>
+  </data>
+  <data name="Packages_Install_Beside_Confirm" xml:space="preserve">
+    <value>ثبّت على أي حال</value>
+  </data>
+  <data name="Downloads_Clear_Do" xml:space="preserve">
+    <value>أفرغ القائمة</value>
+  </data>
+  <data name="Kept_Heading" xml:space="preserve">
+    <value>الملفات المُنزّلة على هذا الجهاز</value>
+  </data>
+  <data name="Kept_Unreadable" xml:space="preserve">
+    <value>تعذّرت قراءة المجلد. التفاصيل في السجل.</value>
+  </data>
+  <data name="Kept_Unused" xml:space="preserve">
+    <value>غير مثبّت</value>
+  </data>
+  <data name="Kept_Used" xml:space="preserve">
+    <value>مثبّت</value>
+  </data>
+  <data name="Kept_DeleteOne_Title" xml:space="preserve">
+    <value>حذف الملف المُنزّل لـ {0}؟</value>
+  </data>
+  <data name="Kept_DeleteOne" xml:space="preserve">
+    <value>حذف هذا الملف</value>
+  </data>
+  <data name="Kept_DeleteAll" xml:space="preserve">
+    <value>حذف الكل…</value>
+  </data>
+  <data name="Kept_DeleteUnused_Message" xml:space="preserve">
+    <value>يحرّر هذا {0}. تعود هذه الملفات إلى إصدارات غير مثبّتة. يبقى ما هو مثبّت ومشاريعك وقواعد بياناتك كما هي.</value>
+  </data>
+  <data name="Kept_DeleteUnused_None" xml:space="preserve">
+    <value>لا توجد ملفات غير مستخدمة</value>
+  </data>
+  <data name="Kept_DeleteUnused" xml:space="preserve">
+    <value>حذف غير المستخدمة ({0})</value>
+  </data>
+  <data name="Kept_Description" xml:space="preserve">
+    <value>يحتفظ DevServer بما نزّله حتى لا ينزّله مرة أخرى عند الإصلاح أو التثبيت من جديد. لا تحتاج حزمك ومشاريعك وقواعد بياناتك إلى هذه الملفات كي تعمل.</value>
+  </data>
+  <data name="Kept_None" xml:space="preserve">
+    <value>لا توجد ملفات مُنزّلة محفوظة.</value>
+  </data>
+  <data name="Kept_Summary" xml:space="preserve">
+    <value>{0} من الملفات المحفوظة</value>
+  </data>
+  <data name="Projects_OpenFolder" xml:space="preserve">
+    <value>افتح مجلداً</value>
+  </data>
+  <data name="Projects_Kind_Other" xml:space="preserve">
+    <value>غير ذلك</value>
+  </data>
+  <data name="Projects_AddAll_Title" xml:space="preserve">
+    <value>هل تريد إضافة المشاريع الموجودة في هذا المجلد؟</value>
+  </data>
+  <data name="Projects_AddAll_Message" xml:space="preserve">
+    <value>تبقى ملفاتها في مكانها، ولا يُشغَّل أي منها الآن.</value>
+  </data>
+  <data name="Projects_AddAll_Confirm" xml:space="preserve">
+    <value>أضف الكل ({0})</value>
+  </data>
+  <data name="Projects_AddAll_More" xml:space="preserve">
+    <value>و{0} غيرها</value>
+  </data>
+  <data name="Projects_AddAll_Done" xml:space="preserve">
+    <value>عدد المشاريع المضافة: {0}</value>
+  </data>
+  <data name="Projects_AddAll_None" xml:space="preserve">
+    <value>لم يُعثر هناك على مشروع ليس في القائمة.</value>
+  </data>
+  <data name="Projects_Gone" xml:space="preserve">
+    <value>لم يعد هذا المشروع موجوداً في DevServer.</value>
+  </data>
+  <data name="Projects_FolderWaits" xml:space="preserve">
+    <value>يُفتح {0} حالما ينتهي DevServer مما يعمله هنا.</value>
+  </data>
+  <data name="Projects_Inside_Title" xml:space="preserve">
+    <value>هل هذا المجلد جزء من {0}؟</value>
+  </data>
+  <data name="Projects_Inside_Message" xml:space="preserve">
+    <value>يقع {0} داخل المشروع {1} الموجود في القائمة.</value>
+  </data>
+  <data name="Projects_Inside_Open" xml:space="preserve">
+    <value>افتح {0}</value>
+  </data>
+  <data name="Projects_Inside_Add" xml:space="preserve">
+    <value>أضفه كمشروع آخر</value>
+  </data>
+  <data name="Projects_AddedAndStarted" xml:space="preserve">
+    <value>أُضيف {0} وهو يعمل. يستخدم {1}.</value>
+  </data>
+  <data name="Projects_Changing" xml:space="preserve">
+    <value>جارٍ تغييره…</value>
+  </data>
+  <data name="Projects_ChangeFailed" xml:space="preserve">
+    <value>تعذّر تغيير المشروع.</value>
+  </data>
+  <data name="Projects_Identity" xml:space="preserve">
+    <value>الاسم والنوع</value>
+  </data>
+  <data name="Projects_Identity_Hint" xml:space="preserve">
+    <value>يتغيّر عنوانه تبعاً لاسمه. وإن كان يعمل فسيُعاد تشغيله.</value>
+  </data>
+  <data name="Projects_Identity_Save" xml:space="preserve">
+    <value>احفظ</value>
+  </data>
+  <data name="Projects_StartAnyway" xml:space="preserve">
+    <value>شغّله على أي حال</value>
+  </data>
+  <data name="Projects_OpenEditor" xml:space="preserve">
+    <value>افتح في المحرر</value>
+  </data>
+  <data name="Projects_OpenEditor_In" xml:space="preserve">
+    <value>افتح في {0}</value>
+  </data>
+  <data name="Projects_EditorFailed" xml:space="preserve">
+    <value>تعذّر تشغيل المحرر.</value>
+  </data>
+  <data name="Tray_Project_Running" xml:space="preserve">
+    <value>{0} (يعمل)</value>
+  </data>
+  <data name="Tray_Ended_One" xml:space="preserve">
+    <value>توقف {0} من تلقاء نفسه</value>
+  </data>
+  <data name="Tray_Ended_Several" xml:space="preserve">
+    <value>توقفت خوادم من تلقاء نفسها</value>
+  </data>
+  <data name="Tray_Ended_Text" xml:space="preserve">
+    <value>انقر لمعرفة السبب وما يمكن فعله.</value>
+  </data>
+  <data name="Settings_Tray_Heading" xml:space="preserve">
+    <value>عند إغلاق النافذة</value>
+  </data>
+  <data name="Settings_Tray_Keep" xml:space="preserve">
+    <value>أبقِ DevServer يعمل بجانب الساعة عند إغلاق النافذة</value>
+  </data>
+  <data name="Settings_Tray_Hint" xml:space="preserve">
+    <value>انقر أيقونته بجانب الساعة لفتحه من جديد. ولإنهائه انقر الأيقونة بالزر الأيمن واختر «خروج».</value>
+  </data>
+  <data name="Settings_Startup_Heading" xml:space="preserve">
+    <value>عند بدء تشغيل Windows</value>
+  </data>
+  <data name="Settings_Startup_Switch" xml:space="preserve">
+    <value>تشغيل DevServer عند تسجيل دخولي إلى Windows</value>
+  </data>
+  <data name="Settings_Startup_Hint" xml:space="preserve">
+    <value>يفتح بهدوء بجانب الساعة من دون نافذة. تبقى خوادمك متوقفة إلى أن تشغّلها.</value>
+  </data>
+  <data name="Settings_Editor_Heading" xml:space="preserve">
+    <value>افتح المشاريع في</value>
+  </data>
+  <data name="Settings_Editor_Hint" xml:space="preserve">
+    <value>يستخدمه الأمر «افتح في المحرر» في المشروع وفي القائمة بجانب الساعة.</value>
+  </data>
+  <data name="Services_Ended" xml:space="preserve">
+    <value>توقف {0} من تلقاء نفسه. وآخر ما كتبه: {1}</value>
+  </data>
+  <data name="Services_Ended_Silent" xml:space="preserve">
+    <value>توقف {0} من تلقاء نفسه، ولم يذكر السبب.</value>
   </data>
 </root>

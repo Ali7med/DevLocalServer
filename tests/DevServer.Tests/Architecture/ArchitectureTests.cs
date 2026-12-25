@@ -73,6 +73,22 @@ public sealed class ArchitectureTests
         Assert.Empty(ToolNamesIn(Packages));
     }
 
+    [Fact]
+    public void No_text_in_the_core_or_the_package_definition_layer_names_a_shipped_tool()
+    {
+        // The two tests above read the names of types and members. A branch on a tool is written with a text,
+        // `if (id == "nginx")`, and passed them both. What is asked for is every tool there is a description of.
+        Assert.Contains("nginx", ToolNames.All);
+        Assert.Contains("wordpress", ToolNames.All);
+        Assert.True(ToolNames.IsNamedIn("nginx-site") && ToolNames.IsNamedIn("GitFolder") && ToolNames.IsNamedIn("use MySQL") && !ToolNames.IsNamedIn("digits"));
+
+        // That it finds them where they are allowed, in what AI tools are told, says that it can find them.
+        Assert.Contains(ToolNames.TextsIn(typeof(DevServer.Mcp.Tools).Assembly), ToolNames.IsNamedIn);
+
+        Assert.DoesNotContain(ToolNames.TextsIn(Core), ToolNames.IsNamedIn);
+        Assert.DoesNotContain(ToolNames.TextsIn(Packages), ToolNames.IsNamedIn);
+    }
+
     /// <summary>Type and member names in <paramref name="assembly"/> that name a development tool.</summary>
     private static string[] ToolNamesIn(Assembly assembly)
     {
@@ -88,7 +104,7 @@ public sealed class ArchitectureTests
         }
 
         return names
-            .Where(name => ForbiddenTechnologies.Any(t => name.Contains(t, StringComparison.Ordinal)))
+            .Where(name => ForbiddenTechnologies.Any(t => name.Contains(t, StringComparison.Ordinal)) || ToolNames.IsNamedIn(name))
             .Distinct()
             .ToArray();
     }

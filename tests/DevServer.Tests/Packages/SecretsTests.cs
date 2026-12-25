@@ -15,14 +15,7 @@ public sealed class SecretsTests
 
     private static PackageId Id(string value) => PackageId.TryCreate(value, out var id) ? id.Value : default;
 
-    private static PackageCatalogProvider Shipped()
-    {
-        var provider = new PackageCatalogProvider();
-        provider.Set(PackageCatalog.Load(Directory
-            .GetFiles(Path.Combine(AppContext.BaseDirectory, "Content", "Declarations"), "*.json")
-            .ToDictionary(file => Path.GetFileName(file), File.ReadAllText)));
-        return provider;
-    }
+    private static PackageCatalogProvider Shipped() => ShippedDeclarations.Provider();
 
     private static InstallRequest Plan(PackageCatalogProvider provider, params (string Name, string Value)[] supplied) =>
         new DeclaredOperationPlanner(provider, new DeclaredValueSource(provider)).PlanInstall(new InstallPlanRequest

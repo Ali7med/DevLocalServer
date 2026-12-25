@@ -19,6 +19,12 @@ public sealed record ProjectToolset
     public required string Location { get; init; }
 
     public required IReadOnlyList<ProjectTool> Tools { get; init; }
+
+    /// <summary>
+    /// Where the other installed versions of these tools are. They are not searched, not even when the
+    /// user's own search path names them: a tool would take files of theirs for its own.
+    /// </summary>
+    public IReadOnlyList<string> OtherVersions { get; init; } = [];
 }
 
 /// <summary>One installed tool and the folder its program is in.</summary>

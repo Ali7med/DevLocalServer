@@ -5,6 +5,7 @@ using DevServer.Core.Modules.HealthManager;
 // interpret: the declared repair work. `02` draws Repair Manager → Package Manager, and
 // restating that request shape here would be a second description of it (§6.14 rule 3a).
 using DevServer.Core.Modules.PackageManager;
+using DevServer.Core.Modules.ServiceManager;
 using DevServer.Core.Results;
 
 namespace DevServer.Core.Modules.RepairManager;
@@ -141,6 +142,12 @@ public sealed record RepairOutcome
     /// True when the repair failed and the captured state was put back.
     /// </summary>
     public bool RolledBack { get; init; }
+
+    /// <summary>
+    /// The server after it was started again, or null when it did not run before the repair or the repair
+    /// did not succeed.
+    /// </summary>
+    public ServiceReport? Restarted { get; init; }
 
     /// <summary>The verification run, for the caller to show and for the history.</summary>
     public DiagnosticReport? Verification { get; init; }

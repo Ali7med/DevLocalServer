@@ -28,9 +28,9 @@ public sealed class HealthManagerModule : IHealthMonitor
     private readonly ILogger<HealthManagerModule> _log;
 
     public HealthManagerModule(
-        IInstalledPackageStore installed,
+        IInstalledPackageStore records,
+        IInstalledServices installed,
         IInstallationVerifier verifier,
-        IPackageConfigurationStore configuration,
         IServiceEndpointSource endpoints,
         IPortProbe ports,
         IServiceOperations services,
@@ -45,13 +45,13 @@ public sealed class HealthManagerModule : IHealthMonitor
         // arrive by registration, which is exactly the review nobody would perform.
         _rules =
         [
-            new InstallationIntegrityRule(installed, verifier),
-            new ConfigurationRule(installed, configuration),
-            new PortConflictRule(installed, configuration, endpoints, ports, services),
+            new InstallationIntegrityRule(records, verifier),
+            new ConfigurationRule(installed),
+            new PortConflictRule(installed, endpoints, ports, services),
             new UnavailableSubjectRule(
                 DiagnosticCategory.MissingProjectDependency,
                 ProblemCodes.DiagnosticProjectSystemUnavailable),
-            new UnavailableServiceRule(installed, configuration, services),
+            new UnavailableServiceRule(installed, services),
         ];
     }
 

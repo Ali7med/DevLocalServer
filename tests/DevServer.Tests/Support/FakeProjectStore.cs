@@ -191,6 +191,20 @@ internal sealed class FakeProjectStore : IProjectStore, IStartedProjects
     /// as in the real store, this removes a row and nothing else — there is no directory to
     /// reach from here.
     /// </remarks>
+    public Task<OperationResult> ChangeAsync(ProjectId projectId, string name, ProjectType type, CancellationToken cancellationToken = default)
+    {
+        var at = _projects.FindIndex(project => project.Id == projectId);
+
+        if (at < 0 || FailWrites)
+        {
+            return Task.FromResult(OperationResult.Failure(Problem.Error(
+                at < 0 ? ProblemCodes.ProjectNotFound : ProblemCodes.ProjectWriteFailed, component: Component, detail: projectId.Value)));
+        }
+
+        _projects[at] = _projects[at] with { Name = name, Type = type };
+        return Task.FromResult(OperationResult.Success());
+    }
+
     public Task<OperationResult> RemoveAsync(
         ProjectId projectId,
         CancellationToken cancellationToken = default)

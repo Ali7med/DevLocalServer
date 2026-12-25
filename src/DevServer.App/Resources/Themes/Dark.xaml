@@ -165,6 +165,9 @@
         control before the pointer arrives — an input, an outlined button.
     -->
     <SolidColorBrush x:Key="DividerBrush" Color="#FF3A393E"/>
+    <!-- The edge of something that is filled in. It is all that shows where an empty field is, so it stands out
+         by 3:1 from the field itself and from every surface a field is on. A test counts it. -->
+    <SolidColorBrush x:Key="FieldBorderBrush" Color="#FF88858D"/>
     <SolidColorBrush x:Key="BorderStrongBrush" Color="#FF4A484F"/>
 
     <!-- Keyboard focus. The accent, at full strength, and never removed: a keyboard user

@@ -18,6 +18,7 @@ public sealed class LiveWorkTests : IDisposable
 
     private readonly Downloads _downloads = new();
     private readonly PackageActivity _activity = new();
+    private readonly TestTime _time = new();
     private readonly LiveWork _live;
 
     public LiveWorkTests()
@@ -26,7 +27,7 @@ public sealed class LiveWorkTests : IDisposable
         _live = LiveWorks.Over(_downloads, _activity, new FakePackageIndexSource
         {
             Packages = [new PackageSummary { PackageId = Id("acme"), Name = "Acme Server", Type = PackageType.WebServer, Revision = "1", Versions = [] }],
-        });
+        }, time: _time);
     }
 
     private static PackageId Id(string value) => PackageId.TryCreate(value, out var id) ? id.Value : default;
@@ -80,14 +81,22 @@ public sealed class LiveWorkTests : IDisposable
         _activity.Begin(Id("acme"), PackageWorkKind.Remove).Dispose();
         Assert.Equal([Id("acme")], asked);
 
+        // By itself, and only for as long as the page is busy.
+        Assert.Equal(1, _time.Timers);
+        _time.Pass(TimeSpan.FromSeconds(1));
+        Assert.Equal(2, asked.Count);
+
         free = true;
+        _time.Pass(TimeSpan.FromSeconds(1));
+        Assert.Equal([Id("acme"), Id("acme"), Id("acme")], asked);
+        Assert.Equal(0, _time.Timers);
+
         _live.Look();
-        _live.Look();
-        Assert.Equal([Id("acme"), Id("acme")], asked);
+        Assert.Equal(3, asked.Count);
 
         following.Dispose();
         await Download("other").DisposeAsync();
-        Assert.Equal(2, asked.Count);
+        Assert.Equal(3, asked.Count);
     }
 
     [Fact]
@@ -107,7 +116,7 @@ public sealed class LiveWorkTests : IDisposable
     {
         var navigation = new Navigation();
         using var shell = new ShellViewModel(navigation, new UpdateViewModel(new NoUpdates(), new FakeDialogService()), _live);
-        var item = shell.NavigationItems.Single(entry => entry.ViewModelType == typeof(DownloadsViewModel));
+        var item = Downloads(shell);
         Assert.Equal((false, false, Strings.Nav_Downloads), (item.IsRunning, item.HasNews, item.ToString()));
 
         var first = Download(received: 50);
@@ -130,7 +139,7 @@ public sealed class LiveWorkTests : IDisposable
         // Neither is it gone when the window is built again for another language.
         using (var again = new ShellViewModel(navigation, new UpdateViewModel(new NoUpdates(), new FakeDialogService()), _live))
         {
-            Assert.Equal("2", again.NavigationItems.Single(entry => entry.ViewModelType == typeof(DownloadsViewModel)).News);
+            Assert.Equal("2", Downloads(again).News);
         }
 
         navigation.Show(new DownloadsViewModel(_downloads, new FakePackageIndexSource(), new FakeDialogService()));
@@ -153,12 +162,15 @@ public sealed class LiveWorkTests : IDisposable
         download.From(Address, null);
         _live.Look();
 
-        var item = shell.NavigationItems.Single(entry => entry.ViewModelType == typeof(DownloadsViewModel));
+        var item = Downloads(shell);
         Assert.Equal(("1", Strings.Format(nameof(Strings.Nav_Downloads_Running), 1)), (item.Running, item.RunningHint));
         Assert.Equal("latest.zip", Assert.Single(_live.Items).Name);
     }
 
     public void Dispose() => _live.Dispose();
+
+    private static NavigationItem Downloads(ShellViewModel shell) =>
+        shell.NavigationItems.Single(entry => entry.ViewModelType == typeof(DownloadsViewModel));
 
     private sealed class Other : ObservableObject;
 

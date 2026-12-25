@@ -134,8 +134,8 @@ if ($missing.Count -gt 0) {
     Fail ("The publish folder is missing required item(s): " + ($missing -join ', ') + `
           "`n       The app resolves these by path at runtime; shipping without them breaks it on the user's machine.")
 }
-# The self-contained host must carry its own runtime — the SCM launches it as its own
-# process and sets no DOTNET_ROOT, so a framework-dependent host could not find one.
+# The self-contained host must carry its own runtime — it runs as a process of its own and
+# nothing sets DOTNET_ROOT for it, so a framework-dependent host could not find one.
 if (-not (Test-Path (Join-Path $PublishDir 'ServiceHost\coreclr.dll'))) {
     Fail "ServiceHost\coreclr.dll is missing: the service host was not published self-contained and would fail to start on a clean machine."
 }

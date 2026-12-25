@@ -20,6 +20,12 @@ dotnet run --project tests/DevServer.EndToEnd -- --cache D:\devserver-cache
 | `--sites` | The run for project addresses instead: PHP twice, nginx and Apache. See below. |
 | `--new <db>` | The run for new projects instead: Laravel and WordPress from nothing, on `mysql`, `mariadb` or `postgresql`. Needs the internet, and takes 5 to 10 minutes. |
 | `--databases` | The run for backups instead: a database on each of the three servers is saved, damaged, restored and scheduled. About 3 minutes. |
+| `--database-files` | The run for files instead: on MySQL and MariaDB a database is created, filled from a `.sql`, a `.sql.gz` and a `.zip`, put back after an import that fails or is stopped half way, exported, imported again and deleted with its backup. About two minutes. |
+| `--connections <db>` | The run for passwords and added servers instead: the account of a real `mysql` or `mariadb` is given a password, and the server is added by its address with an account that may do everything and two that may not. Half a minute. |
+| `--mongodb` | The run for MongoDB instead: its databases are listed, saved, restored, moved in files and deleted, without accounts, with both ways to sign in, by its address, and on an encrypted connection. Needs 860 MB in the cache. |
+| `--rescue <db>` | The run for damaged files instead: a real `mysql` or `mariadb` is filled, its files are damaged as a power cut damages them, and the databases are brought back with what is offered. About two minutes. |
+| `--sql-server` | The run for an SQL Server instead: with LocalDB, which has to be installed, it makes an instance of its own, works with its databases as the application does, and removes it. Ten seconds. An SQL Server that is on the computer is not touched, by this run or any other. |
+| `--sql-server-laravel` | The run for a project on such an SQL Server instead: PHP gets the extension of Microsoft, a new Laravel project is made with its tables there, and its first page is opened. Needs the internet for Laravel, or a filled cache of Composer. |
 | `--import <dir>` | The run for importing instead, from an unpacked portable XAMPP. It is copied first. The preparation takes a few minutes. |
 | `--blueprint` | The run for `devserver.json` instead: a Laravel project is described, everything is removed, and a copy as a repository would hold it is set up from the file. Needs the internet, about 5 minutes. |
 | `--data` | The run for the other data servers instead: a page keeps things in Garnet and MongoDB, which are stopped, killed and started again. MongoDB is a download of about 1 GB. |
@@ -33,6 +39,9 @@ dotnet run --project tests/DevServer.EndToEnd -- --cache D:\devserver-cache
 | `--apps` | The run for what is not PHP instead: Node.js in two versions, and each project on its own. Under a minute once cached. |
 | `--fixes` | The run for the button beside a failure instead: a taken port, a missing file, a stopped PHP and nothing installed at all. About a minute. |
 | `--making` | The run for projects that are still being made instead: they are looked at, started too early and stopped, while a PHP script stands in for a compiler. About half a minute. |
+| `--prepare` | The run for projects that came from a repository instead: a Laravel, a Node.js and a WordPress project lack what a repository leaves out, are prepared, stopped in between and prepared again. Then their own logs are read as the Logs page and an AI tool read them. Their libraries are folders beside them, so once the packages are cached nothing is fetched. |
+| `--check` | The run for checking a site instead: first pages of a PHP and of a Laravel project fail in the known ways, with the real nginx, PHP and MariaDB. What is said about each is compared with what was broken, and what can be mended is mended with what is offered. About a minute once cached. |
+| `--window` | The run for the window instead: the application is opened as Windows opens it, on a desktop nobody sees, and used by its buttons, its keys and the menu beside the clock, in English and in Arabic. A minute and a half once cached. See below. |
 | `--keep` | Keep the root folder: logs, database files, settings. The packages are still removed. |
 
 It takes 15 to 25 seconds once the archives are in the cache. The first run also downloads about
@@ -66,15 +75,32 @@ With `--sites` it proves this instead, in about 25 seconds once cached:
 - Typing `php` and `composer` in a project runs that project's PHP version.
 - A page answers while three slow ones run, and PHP restarts five times under load.
 
-Everything is composed as the application composes it, except the approval prompt, which always
-answers yes, and the two PATH registries, which do nothing.
+With `--window` it proves this instead:
+
+- From nothing to a site that answers with one folder, one question and one button, while the whole menu is gone through.
+- What is offered when a page has an error or PHP is stopped, and that the mark in the menu goes when it is put right.
+- The language and the theme are changed while a server is installed, and every page and tab is found again.
+- A database is made, filled from a file and deleted, and a project is removed with its files and its database.
+- Folders dropped on the window: one after another, inside a project, already there, and a file.
+- Closing the window, keeping it behind its icon, the commands of its menu, and Quit while something is imported and installed.
+
+The application's own start, window, questions, menus and end are the real ones. Replaced are only the windows of Windows
+(choosing a folder, the browser, the editor, the terminal, the clipboard), the Recycle Bin, PATH, the names of sites, the trusted
+certificates, and the search for copies of other programs. It runs under another name than the installed DevServer, which can stay
+open, and takes ports from 21000 on. The taskbar is not there on that desktop, so the icon itself is not shown: its window and
+its menu are. With `--keep` a picture of every step is in the folder `pictures`.
+
+Everything else is composed as the application composes it, except the approval prompt, which always
+answers yes, the two PATH registries, which do nothing, and the list of trusted certificates, which
+is the run's own.
 
 ## What it does not cover
 
-- The application's screens. Nothing here opens a window or clicks a button.
+- The application's screens, but for `--window`: how the icon beside the clock looks, Windows' own windows, the real pointer, and
+  dragging out of File Explorer, whose folders are handed to the window as Windows does.
 - The installer, and a clean machine. This one has the .NET SDK, and may have the Visual C++
   runtime that PHP and MariaDB need.
-- Updating a package, and the other packages.
+- An update from an earlier version of DevServer, with the data it left.
 - PATH changes.
 
 If the program is killed outright, Windows ends everything it started, but the folder stays.

@@ -94,6 +94,11 @@ public interface IPackageOperations
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// What the user would be asked to approve by <see cref="InstallAsync"/>, for a question that covers several.
+    /// </summary>
+    ApprovalRequest DescribeInstall(InstallRequest request);
+
+    /// <summary>
     /// Answers whether a newer version of an installed Package can be had, and which one an
     /// update would take.
     /// </summary>

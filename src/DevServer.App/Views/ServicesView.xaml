@@ -72,18 +72,19 @@
         <!-- One application after the other, each with its versions under it (CR-83). -->
         <CollectionViewSource x:Key="ByPackage" Source="{Binding Services}">
             <CollectionViewSource.GroupDescriptions>
-                <PropertyGroupDescription PropertyName="PackageName"/>
+                <PropertyGroupDescription PropertyName="Package"/>
             </CollectionViewSource.GroupDescriptions>
         </CollectionViewSource>
 
         <DataTemplate x:Key="PackageHeader">
             <StackPanel Orientation="Horizontal" Margin="{StaticResource Space.ItemGap}">
-                <Path DataContext="{Binding Items[0]}"
+                <Path DataContext="{Binding Name, Mode=OneTime}"
                       Style="{StaticResource PackageIcon}"
                       VerticalAlignment="Center"
                       Margin="{StaticResource Space.InlineGapEnd}"/>
-                <TextBlock Text="{Binding Name, Mode=OneTime}"
+                <TextBlock Text="{Binding Name.Name, Mode=OneTime}"
                            Style="{StaticResource BodyText}"
+                           AutomationProperties.HeadingLevel="Level3"
                            FontWeight="SemiBold"
                            VerticalAlignment="Center"/>
                 <TextBlock Text="{Binding ItemCount, StringFormat={x:Static res:Strings.Home_Services_Versions}}"
@@ -156,7 +157,9 @@
                                 Style="{StaticResource StopServiceButton}"/>
                         <Button Command="{Binding DataContext.ToggleDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                 CommandParameter="{Binding}"
-                                Style="{StaticResource DetailsButton}"/>
+                                Style="{StaticResource DetailsButton}"
+                                ToolTip="{x:Static res:Strings.Services_ShowDetails}"
+                                AutomationProperties.Name="{x:Static res:Strings.Services_ShowDetails}"/>
                     </StackPanel>
 
                     <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2">
@@ -168,7 +171,11 @@
                                    Style="{StaticResource WhenImpaired}"
                                    Margin="{StaticResource Space.TightGap}"/>
                         <TextBlock Text="{Binding Failure}" Style="{StaticResource ServiceFailure}"/>
-                        <Button Style="{StaticResource FixButton}"/>
+                        <WrapPanel>
+                            <Button Style="{StaticResource SettingsFileButton}"/>
+                            <Button Style="{StaticResource FixButton}"/>
+                            <Button Style="{StaticResource ShowLogButton}"/>
+                        </WrapPanel>
 
                         <StackPanel Style="{StaticResource WhenChosen}">
 
@@ -301,6 +308,7 @@
                                 Content="{x:Static res:Strings.Services_Refresh}"
                                 pres:Glyph.Data="{StaticResource Icon.Refresh}"
                                 Command="{Binding LoadCommand}"
+                                pres:Shortcut.Action="Refresh"
                                 Style="{StaticResource SubtleButton}"/>
                     </Grid>
 

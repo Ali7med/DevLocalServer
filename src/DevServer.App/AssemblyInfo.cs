@@ -8,6 +8,9 @@ using System.Windows;
 // with itself while the shell showed the generic fallback.
 [assembly: InternalsVisibleTo("DevServer.Tests")]
 
+// Opens the real window over a folder of its own, and uses it as a person does.
+[assembly: InternalsVisibleTo("DevServer.EndToEnd")]
+
 [assembly:ThemeInfo(
     ResourceDictionaryLocation.None,            //where theme specific resource dictionaries are located
                                                 //(used if a resource is not found in the page,

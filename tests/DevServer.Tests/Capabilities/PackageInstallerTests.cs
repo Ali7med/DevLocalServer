@@ -48,7 +48,7 @@ public sealed class PackageInstallerTests
             RefusesInstall = Problem.Error(ProblemCodes.PlanValueNotSupplied),
             Requires = new DeclaredValues
             {
-                Values = [new DeclaredValue { Name = "port", DefaultValue = page }, new DeclaredValue { Name = "filesPort", DefaultValue = files }],
+                Values = [FakeDeclaredValueSource.Value("port", page), FakeDeclaredValueSource.Value("filesPort", files)],
                 RequiresDataDirectory = false,
             },
         };
@@ -63,12 +63,44 @@ public sealed class PackageInstallerTests
                 },
             },
             versions, catalog, new FakeDeclaredRuntimeAddressSource(), new NoRuntimes(),
-            new FreePorts(catalog, versions, configuration, new FakePortProbe()), new FakeProjectBuilder(), TestAppPaths.At(@"C:\DevServer"));
+            new FreePorts(new InstalledServices(catalog, versions, configuration), new FakeDeclaredValueSource(), new FakePortProbe()), new FakeProjectBuilder(), TestAppPaths.At(@"C:\DevServer"),
+            FakeApprovalService.Approving());
 
         await installer.InstallAsync([new WantedPackage(Files)]);
 
         var given = Assert.Single(planner.Installs).SuppliedValues;
         Assert.Equal((givenPage, givenFiles), (given["port"], given["filesPort"]));
+    }
+
+    [Theory]
+    [InlineData(ProblemCodes.PackageVersionAlreadyInstalled, true)]
+    [InlineData(ProblemCodes.StepExtractFailed, false)]
+    public async Task What_somebody_else_has_installed_meanwhile_is_there(string code, bool isThere)
+    {
+        var catalog = new FakePackageIndexSource { Packages = [FakePackageIndexSource.Summary("files")] };
+        var versions = new FakeVersionManager();
+        var packages = new FakePackageOperations
+        {
+            Installing = (request, _) => Task.FromResult(new InstallReport
+            {
+                PackageId = request.PackageId, Version = request.Version, Result = OperationResult.Failure(Problem.Error(code)),
+            }),
+        };
+        var installer = new PackageInstaller(
+            packages, new FakePackageOperationPlanner { Requires = new DeclaredValues { Values = [], RequiresDataDirectory = false } },
+            new FakeRepositoryOperations
+            {
+                Versions = new Dictionary<PackageId, IReadOnlyList<AvailableVersion>>
+                {
+                    [Files] = [new AvailableVersion { Version = "1.1", InLocalCache = true, Availability = VersionAvailability.Cached }],
+                },
+            },
+            versions, catalog, new FakeDeclaredRuntimeAddressSource(), new NoRuntimes(),
+            new FreePorts(new InstalledServices(catalog, versions, new FakePackageConfigurationStore()), new FakeDeclaredValueSource(), new FakePortProbe()),
+            new FakeProjectBuilder(), TestAppPaths.At(@"C:\DevServer"), FakeApprovalService.Approving());
+
+        Assert.Equal(isThere, (await installer.InstallAsync([new WantedPackage(Files)])).IsSuccess);
+        Assert.Single(packages.Installs);
     }
 
     private sealed class NoRuntimes : IRuntimeAddresses

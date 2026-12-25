@@ -7,6 +7,7 @@ using DevServer.App.Presentation;
 using DevServer.App.Resources;
 using DevServer.App.Services;
 using DevServer.Core.Abstractions;
+using DevServer.Core.Configuration;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Modules.ProjectManager;
@@ -21,6 +22,8 @@ public sealed partial class ProjectsViewModel
     private readonly LiveProjects _live;
     private readonly IProjectTypeSource _types;
     private readonly IPackageIndexSource _packages;
+    private readonly IProjectPreparation? _preparation;
+    private readonly INavigationService? _navigation;
 
     private Dictionary<string, ProjectTypeMarks> _kinds = new(StringComparer.Ordinal);
     private Dictionary<PackageId, string> _packageNames = [];
@@ -68,17 +71,51 @@ public sealed partial class ProjectsViewModel
     }
 
     /// <summary>Opens a Project's own page once the list has it. For another page that leads here.</summary>
-    internal void OpenWhenListed(ProjectId project)
+    /// <param name="start">Whether it is started there too, as soon as the page is free for it.</param>
+    internal void OpenWhenListed(ProjectId project, bool start = false)
     {
+        // Said of another one.
+        if (StatusMessage == Strings.Projects_Gone)
+        {
+            About(null);
+        }
+
         _toOpen = project;
+        _toStart = start ? project : null;
         OpenListed();
+
+        if (_toOpen is not null && HasLoaded && IsIdle)
+        {
+            // Somebody else may have added it since the list was read, or have removed it.
+            _ = ReadAsync(CancellationToken.None);
+        }
+
+        OpenWaiting();
     }
+
+    /// <summary>The menu beside the clock can name one that was removed while it was open.</summary>
+    /// <param name="sought">What was wanted before the list was read: only that must be on it.</param>
+    private void SayWhenGone(ProjectId? sought)
+    {
+        if (sought is not null && _toOpen == sought)
+        {
+            (_toOpen, _toStart) = (null, null);
+            About(null);
+            StatusMessage = Strings.Projects_Gone;
+        }
+    }
+
+    /// <summary>The Project to start once its page is open.</summary>
+    private ProjectId? _toStart;
 
     private void OpenListed()
     {
         if (_toOpen is { } wanted && Projects.FirstOrDefault(row => row.Id == wanted) is { } row)
         {
             _toOpen = null;
+
+            // Asked for by its name from somewhere else. What was typed in the form stays in it.
+            New.IsOpen = false;
             Selected = row;
 
             if (_isInTheWay && row.Making is { } making)
@@ -124,6 +161,44 @@ public sealed partial class ProjectsViewModel
                 About(null);
                 Selected = null;
                 break;
+        }
+    }
+
+    // ----- what stands beside the list: this is the page DevServer opens with -------------
+
+    private readonly IApplicationSettingsService? _settings;
+
+    /// <summary>What runs now, under the projects. Null for a test that is not about it.</summary>
+    public ServersViewModel? Running { get; }
+
+    /// <summary>The page is shown, or was asked to be read again: the list, and what runs under it.</summary>
+    [RelayCommand]
+    internal void Refresh()
+    {
+        if (LoadCommand.CanExecute(null))
+        {
+            LoadCommand.Execute(null);
+        }
+
+        if (Running?.LoadCommand.CanExecute(null) == true)
+        {
+            Running.LoadCommand.Execute(null);
+        }
+    }
+
+    public bool IsEnglish => _settings?.Current.Language != AppLanguage.Arabic;
+
+    public bool IsArabic => !IsEnglish;
+
+    /// <summary>Offered here only until the first project is there: whoever cannot read this page cannot find Settings either.</summary>
+    [RelayCommand]
+    private async Task SetLanguageAsync(AppLanguage language)
+    {
+        if (_settings is not null && language != _settings.Current.Language)
+        {
+            await _settings.UpdateAsync(current => current with { Language = language }).ConfigureAwait(true);
+            OnPropertyChanged(nameof(IsEnglish));
+            OnPropertyChanged(nameof(IsArabic));
         }
     }
 
@@ -182,10 +257,10 @@ public sealed partial class ProjectsViewModel
         }
     }
 
-    /// <summary>Leaves the forms to the next page while they are at work.</summary>
+    /// <summary>Leaves the forms to the next page while they are at work, or while something was typed and not used yet.</summary>
     public void DetachForms()
     {
-        if (New.IsWorking || Import.IsWorking)
+        if (New.IsWorking || Import.IsWorking || (New.IsOpen && New.Name.Trim().Length > 0))
         {
             _live.Forms = new ProjectForms(New, Import, LetGo);
         }
@@ -285,10 +360,14 @@ public sealed partial class ProjectsViewModel
         BuildCommand.NotifyCanExecuteChanged();
         OpenTerminalCommand.NotifyCanExecuteChanged();
         OpenSiteCommand.NotifyCanExecuteChanged();
+        CheckSiteCommand.NotifyCanExecuteChanged();
+        FixSiteCommand.NotifyCanExecuteChanged();
         RemoveCommand.NotifyCanExecuteChanged();
         AssignEnvironmentCommand.NotifyCanExecuteChanged();
         VerifyCommand.NotifyCanExecuteChanged();
-        SaveProjectConfigurationCommand.NotifyCanExecuteChanged();
+        ChoosePublicFolderCommand.NotifyCanExecuteChanged();
+        FindPublicFolderCommand.NotifyCanExecuteChanged();
+        SaveIdentityCommand.NotifyCanExecuteChanged();
         StopMakingCommand.NotifyCanExecuteChanged();
         MakeAgainCommand.NotifyCanExecuteChanged();
         RemoveUnfinishedCommand.NotifyCanExecuteChanged();
@@ -310,6 +389,9 @@ public sealed partial class ProjectsViewModel
         try
         {
             var rows = Projects.ToArray();
+
+            // The user may bring by hand what is missing, in a terminal.
+            var lacking = Selected is { IsNotReady: true, IsAtWork: false } open ? open : null;
             var (listed, reports, addresses) = await Task.Run(SeeAsync).ConfigureAwait(true);
 
             // Something was pressed, or the list was read again, while the machine was asked.
@@ -332,6 +414,9 @@ public sealed partial class ProjectsViewModel
                 {
                     row.ApplyStatus(report);
 
+                    // What it runs on was started or stopped, and only a server that runs says which databases it has.
+                    row.IsLookedAt = false;
+
                     // It runs, so what kept it from running is no longer true.
                     if (row.IsRunning && _subject == row.Id && StatusMessage.Length > 0)
                     {
@@ -340,6 +425,15 @@ public sealed partial class ProjectsViewModel
                 }
             }
 
+            ShowSites();
+
+            if (lacking is not null)
+            {
+                lacking.IsLookedAt = false;
+            }
+
+            LookAtTheRest();
+            await Looking.ConfigureAwait(true);
             Summarise();
             await Processes.LookAgainAsync(Selected is { IsRunning: true }).ConfigureAwait(true);
         }
@@ -381,11 +475,12 @@ public sealed partial class ProjectsViewModel
     private void StopMaking(ProjectListItem? item)
     {
         if (item?.Making is { } making &&
-            (!making.IsNew || _dialogs.Confirm(
+            (!making.IsNew || _dialogs.Ask(new DialogContent(
                 Strings.Format(nameof(Strings.Projects_Making_Stop_Title), item.Name),
                 Strings.Projects_Making_Stop_Message,
                 Strings.Projects_Making_Stop,
-                Strings.Projects_Making_Stop_No)))
+                Strings.Projects_Making_Stop_No,
+                IsDestructive: true))))
         {
             _live.Stop(making.JobId);
         }
@@ -425,8 +520,10 @@ public sealed partial class ProjectsViewModel
         {
             // What a compiler left takes a while to delete.
             using var showing = project.Showing(Strings.Projects_TakingAway);
+            var database = await DatabaseOfAsync(project.Id).ConfigureAwait(true);
             var report = await _projects
-                .RemoveAsync(new RemoveProjectRequest { ProjectId = project.Id, AsksUser = true }, CancellationToken.None)
+                .RemoveAsync(
+                    new RemoveProjectRequest { ProjectId = project.Id, AsksUser = true, Belonging = BelongingOf(database) }, CancellationToken.None)
                 .ConfigureAwait(true);
 
             // Nothing can be made in its place while its folder is there, which the user may have wanted to keep.
@@ -437,6 +534,8 @@ public sealed partial class ProjectsViewModel
                 _subject = null;
                 StatusMessage = OperationText.Describe(report.Result, Strings.Projects_RemoveFailed);
             }
+
+            SayDeleted(report, database);
         }
         catch (Exception ex)
         {
@@ -497,6 +596,8 @@ public sealed partial class ProjectsViewModel
                 .ToDictionary(kind => kind.Type.Value, StringComparer.Ordinal);
         }
 
+        ShowKinds();
+
         if (_packageNames.Count == 0)
         {
             _packageNames = ((await _packages.ReadAsync(cancellationToken).ConfigureAwait(true)).Value ?? [])
@@ -517,9 +618,37 @@ public sealed partial class ProjectsViewModel
     [RelayCommand]
     private void OpenFailureLog(ProjectListItem? item)
     {
-        if (item is { FailedProcess.Length: > 0 })
+        if (item is not { FailedProcess.Length: > 0 })
+        {
+            return;
+        }
+
+        if (Processes.LogOf(item.FailedProcess) is not { } path || !ShowLogs(item, path))
         {
             Processes.OpenLogOf(item.FailedProcess);
         }
+    }
+
+    /// <summary>Opens the Logs page on what this Project writes.</summary>
+    [RelayCommand]
+    private void OpenLogs(ProjectListItem? item)
+    {
+        if ((item ?? Selected) is { } project)
+        {
+            ShowLogs(project, path: null);
+        }
+    }
+
+    private bool ShowLogs(ProjectListItem project, string? path)
+    {
+        _navigation?.NavigateTo(typeof(LogsViewModel));
+
+        if (_navigation?.Current is not LogsViewModel page)
+        {
+            return false;
+        }
+
+        page.OpenWhenListed(project.Id, path, project.AssignedEnvironmentId is { } environment ? _supplies.GetValueOrDefault(environment) ?? [] : []);
+        return true;
     }
 }

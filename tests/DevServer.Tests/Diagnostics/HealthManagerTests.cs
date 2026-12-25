@@ -1,8 +1,10 @@
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.HealthManager;
 using DevServer.Core.Modules.HealthManager.Workflow;
 using DevServer.Core.Modules.ServiceManager;
+using DevServer.Core.Modules.VersionManager.Workflow;
 using DevServer.Core.Results;
 using DevServer.Tests.Support;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -75,14 +77,27 @@ public sealed class HealthManagerTests
         FakeServiceEndpointSource? endpoints = null,
         FakePortProbe? ports = null,
         IServiceOperations? services = null) =>
-        new HealthManagerModule(
-            installed ?? new FakeInstalledPackageStore(),
+        Monitor(installed ?? new FakeInstalledPackageStore(), verifier, configuration, endpoints, ports, services, new TestClock());
+
+    private static HealthManagerModule Monitor(
+        IInstalledPackageStore installed,
+        FakeInstallationVerifier? verifier,
+        IPackageConfigurationStore? configuration,
+        FakeServiceEndpointSource? endpoints,
+        FakePortProbe? ports,
+        IServiceOperations? services,
+        TestClock clock) =>
+        new(
+            installed,
+            new InstalledServices(
+                new FakePackageIndexSource(),
+                new VersionManagerModule(installed, new FakeDeclaredRequirementSource(), new FakeUserPathRegistry()),
+                configuration ?? new FakePackageConfigurationStore()),
             verifier ?? new FakeInstallationVerifier(),
-            configuration ?? new FakePackageConfigurationStore(),
             endpoints ?? new FakeServiceEndpointSource(),
             ports ?? new FakePortProbe(),
             services ?? new FakeServiceOperations(),
-            new TestClock(),
+            clock,
             NullLogger<HealthManagerModule>.Instance);
 
     // ---------------------------------------------------------------------------------

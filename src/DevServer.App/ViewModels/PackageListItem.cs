@@ -373,4 +373,7 @@ public sealed partial class PackageListItem : ObservableObject
         UpdateText = Strings.Packages_Elsewhere_Update;
         ElsewhereNote = Strings.Format(nameof(Strings.Packages_Elsewhere_Note), copy.Root);
     }
+
+    /// <summary>What a screen reader says of the row.</summary>
+    public override string ToString() => $"{Name}, {InstallStateText}";
 }

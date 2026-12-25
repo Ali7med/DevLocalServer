@@ -168,6 +168,9 @@ public sealed record AvailableVersion
     /// <inheritdoc cref="Abstractions.PackageVersionSummary.Ended" />
     public bool Ended { get; init; }
 
+    /// <summary>How large its download is, or null when its provider does not say.</summary>
+    public long? SizeInBytes { get; init; }
+
     public required string Version { get; init; }
 
     /// <summary>True when the artifact is already on this machine.</summary>

@@ -80,7 +80,7 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
     /// </remarks>
     private const string SelectEnvironments =
         """
-        SELECT e.EnvironmentId, e.Name, e.CreatedAt, s.PackageId, s.Version
+        SELECT e.EnvironmentId, e.Name, e.CreatedAt, s.PackageId, s.Version, e.IsAutomatic
         FROM DevelopmentEnvironment e
         LEFT JOIN EnvironmentSuppliedPackage s
             ON s.EnvironmentId = e.EnvironmentId
@@ -307,7 +307,8 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
         return new Header(
             environmentId.Value,
             reader.GetString(1),
-            StoredTime.Parse(reader.GetString(2)));
+            StoredTime.Parse(reader.GetString(2)),
+            reader.IsDBNull(5) ? null : reader.GetInt32(5) != 0);
     }
 
     private static SuppliedPackage ReadSuppliedPackage(SqliteDataReader reader)
@@ -464,13 +465,14 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
 
         command.CommandText =
             """
-            INSERT INTO DevelopmentEnvironment (EnvironmentId, Name, CreatedAt)
-            VALUES ($EnvironmentId, $Name, $CreatedAt);
+            INSERT INTO DevelopmentEnvironment (EnvironmentId, Name, CreatedAt, IsAutomatic)
+            VALUES ($EnvironmentId, $Name, $CreatedAt, $IsAutomatic);
             """;
 
         command.Parameters.AddWithValue("$EnvironmentId", environment.Id.Value);
         command.Parameters.AddWithValue("$Name", environment.Name);
         command.Parameters.AddWithValue("$CreatedAt", StoredTime.Format(environment.CreatedAt));
+        command.Parameters.AddWithValue("$IsAutomatic", environment.IsAutomatic ? 1 : 0);
 
         command.ExecuteNonQuery();
     }
@@ -489,12 +491,13 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
 
         command.CommandText =
             """
-            UPDATE DevelopmentEnvironment SET Name = $Name WHERE EnvironmentId = $EnvironmentId;
+            UPDATE DevelopmentEnvironment SET Name = $Name, IsAutomatic = $IsAutomatic WHERE EnvironmentId = $EnvironmentId;
             DELETE FROM EnvironmentSuppliedPackage WHERE EnvironmentId = $EnvironmentId;
             """;
 
         command.Parameters.AddWithValue("$EnvironmentId", environment.Id.Value);
         command.Parameters.AddWithValue("$Name", environment.Name);
+        command.Parameters.AddWithValue("$IsAutomatic", environment.IsAutomatic ? 1 : 0);
 
         command.ExecuteNonQuery();
     }
@@ -619,7 +622,8 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
     private readonly record struct Header(
         EnvironmentId Id,
         string Name,
-        DateTimeOffset CreatedAt)
+        DateTimeOffset CreatedAt,
+        bool? IsAutomatic)
     {
         /// <summary>Completes the Environment with what it was found to supply.</summary>
         public DevelopmentEnvironment ToEnvironment(IReadOnlyList<SuppliedPackage> supplies) => new()
@@ -628,6 +632,19 @@ internal sealed class SqliteEnvironmentStore : IEnvironmentStore
             Name = Name,
             Supplies = supplies,
             CreatedAt = CreatedAt,
+            IsAutomatic = IsAutomatic ?? HasNameOfItsParts(Name, supplies),
         };
+    }
+
+    /// <summary>
+    /// Whether it is called by everything in it, "PHP 8.6.1, nginx 1.31.3", which is how this application names one
+    /// and how nobody else would.
+    /// </summary>
+    internal static bool HasNameOfItsParts(string name, IReadOnlyList<SuppliedPackage> supplies)
+    {
+        var parts = name.Split(", ");
+
+        return supplies.Count > 0 && parts.Length == supplies.Count &&
+            parts.Zip(supplies).All(pair => pair.First.EndsWith($" {pair.Second.Version}", StringComparison.Ordinal));
     }
 }

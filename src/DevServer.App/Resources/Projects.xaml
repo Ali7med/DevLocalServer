@@ -85,20 +85,30 @@
             <DataTrigger Binding="{Binding CanBeStarted}" Value="True">
                 <Setter Property="Visibility" Value="Visible"/>
             </DataTrigger>
+            <!-- It is prepared first. Whoever knows better starts it on its page. -->
+            <DataTrigger Binding="{Binding CanBuild}" Value="True">
+                <Setter Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="PrepareProjectButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+        <Setter Property="Margin" Value="{StaticResource Space.InlineGap}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Visibility" Value="Collapsed"/>
+        <Style.Triggers>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding CanBeStarted}" Value="True"/>
+                    <Condition Binding="{Binding CanBuild}" Value="True"/>
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Visibility" Value="Visible"/>
+            </MultiDataTrigger>
         </Style.Triggers>
     </Style>
 
     <Style x:Key="StopProjectButton" TargetType="Button" BasedOn="{StaticResource StopServiceButton}">
         <Setter Property="Margin" Value="{StaticResource Space.InlineGap}"/>
-    </Style>
-
-    <Style x:Key="WhenMaking" TargetType="StackPanel">
-        <Setter Property="Visibility" Value="Collapsed"/>
-        <Style.Triggers>
-            <DataTrigger Binding="{Binding IsMaking}" Value="True">
-                <Setter Property="Visibility" Value="Visible"/>
-            </DataTrigger>
-        </Style.Triggers>
     </Style>
 
     <!-- ===================== How far the making of it is ===================== -->

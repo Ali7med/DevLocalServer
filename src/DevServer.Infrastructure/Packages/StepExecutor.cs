@@ -174,10 +174,10 @@ internal sealed class StepExecutor : IStepExecutor
         var skip = step.Parameters.GetValueOrDefault(StepParameters.Skip, string.Empty)
             .Split('|', StringSplitOptions.RemoveEmptyEntries);
 
-        var problem = ArchiveExtractor.Extract(archive, root, strip, step.Label, _log, cancellationToken, skip);
+        var problem = ArchiveExtractor.Extract(archive, root, strip, step.Label, _log, cancellationToken, out var hasWritten, skip);
 
-        return problem is null
-            ? OperationResult.Success()
+        return problem is null ? OperationResult.Success()
+            : hasWritten ? HalfDone(step, problem)
             : OperationResult.Failure(problem);
     }
 
@@ -227,6 +227,8 @@ internal sealed class StepExecutor : IStepExecutor
             return OutsideRoot(step, StepParameters.Target, target, root);
         }
 
+        var isReplacing = File.Exists(destination);
+
         if (!File.Exists(artifact))
         {
             _log.LogError("Step {Step} names artifact {Artifact}, which is not on disk", step.Label, artifact);
@@ -267,8 +269,8 @@ internal sealed class StepExecutor : IStepExecutor
                 _log.LogError("Step {Step} placed {Destination}, which needs a newer {Missing}", step.Label, destination, missing);
                 File.Delete(destination);
 
-                return OperationResult.Failure(
-                    Problem.Error(ProblemCodes.StepLibraryNeedsNewer, Path.GetFileNameWithoutExtension(destination), missing));
+                var problem = Problem.Error(ProblemCodes.StepLibraryNeedsNewer, Path.GetFileNameWithoutExtension(destination), missing);
+                return isReplacing ? HalfDone(step, problem) : OperationResult.Failure(problem);
             }
 
             _log.LogInformation("Step {Step} placed the artifact at {Destination}", step.Label, destination);
@@ -286,10 +288,12 @@ internal sealed class StepExecutor : IStepExecutor
         {
             _log.LogError(ex, "Step {Step} could not place the artifact at {Destination}", step.Label, destination);
 
-            return OperationResult.Failure(Problem.Error(
+            var problem = Problem.Error(
                 ProblemCodes.StepArtifactPlaceFailed,
                 step.Label,
-                $"{destination}: {ex.GetType().Name}"));
+                $"{destination}: {ex.GetType().Name}");
+
+            return isReplacing && !ArchiveExtractor.WasNotOpened(ex) ? HalfDone(step, problem) : OperationResult.Failure(problem);
         }
     }
 
@@ -708,7 +712,7 @@ internal sealed class StepExecutor : IStepExecutor
                     outcome.ExitCode,
                     outcome.Output);
 
-                return OperationResult.Failure(Problem.Error(
+                return HalfDone(step, Problem.Error(
                     ProblemCodes.StepProcessExitCode,
                     step.Label,
                     string.Create(
@@ -723,7 +727,7 @@ internal sealed class StepExecutor : IStepExecutor
                     step.Timeout,
                     outcome.Output);
 
-                return OperationResult.Failure(Problem.Error(
+                return HalfDone(step, Problem.Error(
                     ProblemCodes.StepProcessTimedOut,
                     step.Label,
                     string.Create(
@@ -742,6 +746,13 @@ internal sealed class StepExecutor : IStepExecutor
                     $"{executable}: {outcome.StartFailure}"));
         }
     }
+
+    /// <summary>
+    /// A step that failed after it had begun to change things. A program that ran is one: what it did
+    /// before it gave up is not known here.
+    /// </summary>
+    private static OperationResult HalfDone(ResolvedStep step, Problem problem) =>
+        OperationResult.Partial([], [step.Label], problem);
 
     /// <summary>True when the step names <paramref name="kind"/>.</summary>
     /// <param name="step">The resolved step.</param>

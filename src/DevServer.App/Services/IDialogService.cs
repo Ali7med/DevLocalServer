@@ -27,29 +27,17 @@ public interface IDialogService
     void ShowMessage(string title, string message);
 
     /// <summary>
-    /// Asks the user to confirm an action, returning true only on an explicit yes.
+    /// Asks a question whose buttons say what they do: blue for what brings something, and red only for what takes
+    /// something away. It can have a second way to act, one that does more, and something to choose beside the answer.
     /// </summary>
     /// <remarks>
-    /// Every path that is not an explicit yes — dismissing the dialog, closing it, or
-    /// pressing escape — returns false. C23 requires approval to be explicit, so silence
-    /// is a refusal and never a default.
+    /// Whatever is not an explicit yes (closing the dialog, or pressing escape) is a refusal and never a default: C23
+    /// requires approval to be explicit.
     /// </remarks>
-    bool Confirm(string title, string message);
+    DialogReply Choose(DialogContent question);
 
-    /// <summary>Asks a question that has up to three answers, each in its own words.</summary>
-    /// <param name="alternativeLabel">The second way to act, or null when there is only one.</param>
-    /// <param name="declineLabel">The answer that changes nothing.</param>
-    DialogAnswer Choose(string title, string message, string confirmLabel, string? alternativeLabel, string declineLabel);
-
-    /// <summary>
-    /// Asks one question with two ways to say yes. The further one does more than the other, and is drawn
-    /// as the one that takes something away.
-    /// </summary>
-    /// <remarks>As with <see cref="Confirm"/>, silence is a refusal.</remarks>
-    DialogAnswer Choose(string title, string message, string confirmLabel, string furtherLabel);
-
-    /// <summary>The same, with buttons that say what each of them does.</summary>
-    bool Confirm(string title, string message, string accept, string decline) => Confirm(title, message);
+    /// <summary>The same with one way to say yes. True only for that one.</summary>
+    bool Ask(DialogContent question) => Choose(question).Answer == DialogAnswer.Confirmed;
 
     /// <summary>
     /// Asks the user to choose a folder, returning its path or <see langword="null"/> if
@@ -61,6 +49,15 @@ public interface IDialogService
     /// the Project Manager's own inspector, never by this service.
     /// </remarks>
     string? PickFolder(string title, string? initialDirectory = null);
+
+    /// <summary>Asks for a file that is there, or null when none was chosen.</summary>
+    /// <param name="filter">Names and patterns, as Windows wants them: <c>Text|*.txt</c>.</param>
+    string? PickFile(string title, string filter);
+
+    /// <summary>
+    /// Asks where to write a file, or null when that was not chosen. Windows asks before one that is there is replaced.
+    /// </summary>
+    string? PickNewFile(string title, string filter, string suggestedName, string extension);
 
     /// <summary>Opens a web page in the user's own browser.</summary>
     void OpenPage(Uri page);

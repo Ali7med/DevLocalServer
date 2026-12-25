@@ -225,6 +225,82 @@ public sealed class ProjectBuilderTests
         Assert.Equal(2, Directory.GetFiles(directory.Path).Length);
     }
 
+    private static readonly ProjectSettingsFile Env = new() { File = ".env", From = ".env.example", Format = ProjectSettingsFormat.Env };
+
+    [Fact]
+    public async Task Letters_of_an_older_Windows_in_a_settings_file_stay_as_they_are()
+    {
+        using var directory = new TemporaryDirectory();
+        static byte[] With(char port) => System.Text.Encoding.Latin1.GetBytes($"# \u00E3\u00CA\u00CC\u00D1\r\nDB_PORT={port}\r\n");
+        await File.WriteAllBytesAsync(directory.File(".env"), With('1'));
+
+        Assert.True((await Builder().WriteSettingsAsync(directory.Path, Env, new Dictionary<string, string> { ["DB_PORT"] = "2" })).IsSuccess);
+        Assert.Equal(With('2'), await File.ReadAllBytesAsync(directory.File(".env")));
+
+        // What it cannot hold is refused, and the file is what it was.
+        var before = await File.ReadAllBytesAsync(directory.File(".env"));
+        Assert.False((await Builder().WriteSettingsAsync(directory.Path, Env, new Dictionary<string, string> { ["DB_PORT"] = "متجر" })).IsSuccess);
+        Assert.Equal(before, await File.ReadAllBytesAsync(directory.File(".env")));
+    }
+
+    [Fact]
+    public async Task What_a_link_leads_to_outside_the_project_is_neither_read_nor_written()
+    {
+        using var directory = new TemporaryDirectory();
+        var project = Directory.CreateDirectory(directory.File("project")).FullName;
+        var elsewhere = Directory.CreateDirectory(directory.File("elsewhere")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(elsewhere, "mine"), "SECRET=1\n");
+        await File.WriteAllTextAsync(Path.Combine(project, "example"), "A=\n");
+
+        // Everybody may make one of these. An archive can hold one.
+        using (var link = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            "cmd.exe", ["/c", "mklink", "/J", Path.Combine(project, "link"), elsewhere]) { CreateNoWindow = true, RedirectStandardOutput = true })!)
+        {
+            await link.WaitForExitAsync();
+        }
+
+        var values = new Dictionary<string, string> { ["A"] = "1" };
+        var mine = Env with { File = "link/mine", From = null };
+        Assert.Empty(await Builder().ReadSettingsAsync(project, mine, ["SECRET"]));
+        Assert.False((await Builder().WriteSettingsAsync(project, mine, values)).IsSuccess);
+        Assert.False((await Builder().WriteSettingsAsync(project, Env with { From = "link/mine" }, values)).IsSuccess);
+        Assert.False((await Builder().WriteSettingsAsync(project, Env with { File = "link/new", From = "example" }, values)).IsSuccess);
+
+        Assert.False(File.Exists(Path.Combine(project, ".env")));
+        Assert.Equal("SECRET=1\n", await File.ReadAllTextAsync(Path.Combine(elsewhere, "mine")));
+        Assert.Single(Directory.GetFiles(elsewhere));
+        Directory.Delete(Path.Combine(project, "link"));
+    }
+
+    [Fact]
+    public async Task What_was_left_when_DevServer_ended_while_writing_goes_with_the_next_write()
+    {
+        using var directory = new TemporaryDirectory();
+        await File.WriteAllTextAsync(directory.File(".env"), "A=1\n");
+        var old = directory.File(".env.devserver-0123.tmp");
+        var fresh = directory.File(".env.devserver-4567.tmp");
+        await File.WriteAllTextAsync(old, "A=half");
+        await File.WriteAllTextAsync(fresh, "A=other");
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddMinutes(-5));
+
+        Assert.True((await Builder().WriteSettingsAsync(directory.Path, Env, new Dictionary<string, string> { ["A"] = "2" })).IsSuccess);
+
+        Assert.Equal("A=2\n", await File.ReadAllTextAsync(directory.File(".env")));
+        Assert.False(File.Exists(old));
+
+        // Another program of DevServer may be writing that one now.
+        Assert.True(File.Exists(fresh));
+    }
+
+    [Fact]
+    public async Task A_file_that_is_too_long_for_settings_is_not_searched()
+    {
+        using var directory = new TemporaryDirectory();
+        await File.WriteAllTextAsync(directory.File(".env"), "A=1\n" + new string('x', SettingsFile.MostBytes));
+
+        Assert.Empty(await Builder().ReadSettingsAsync(directory.Path, Env, ["A"]));
+    }
+
     [Fact]
     public async Task A_site_is_copied_whole_and_the_original_stays()
     {

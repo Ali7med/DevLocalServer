@@ -14,17 +14,21 @@ internal sealed class FakeDialogService : IDialogService
 
     public IReadOnlyList<(string Title, string Message)> Errors => _errors;
 
-    /// <summary>What <see cref="Confirm"/> returns. Defaults to declining, per C23.</summary>
+    /// <summary>What <see cref="Ask"/> returns. Defaults to declining, per C23.</summary>
     public bool ConfirmResult { get; set; }
 
     /// <summary>What <see cref="PickFolder"/> returns. <see langword="null"/> means the user closed it.</summary>
-    public string? PickedFolder { get; init; }
+    public string? PickedFolder { get; set; }
 
     public void ShowError(string title, string message) => _errors.Add((title, message));
 
-    public bool Confirm(string title, string message)
+    /// <summary>The questions whose button says what it does, as they were shown.</summary>
+    public List<DialogContent> Asked { get; } = [];
+
+    public bool Ask(DialogContent question)
     {
-        Questions.Add($"{title} {message}");
+        Asked.Add(question);
+        Questions.Add($"{question.Title} {question.Message}");
 
         return ConfirmResult;
     }
@@ -37,12 +41,25 @@ internal sealed class FakeDialogService : IDialogService
     /// <summary>The last question with two ways to say yes, as it was shown.</summary>
     public (string Title, string Message, string Confirm, string Further) ChosenFurther { get; private set; }
 
-    public DialogAnswer Choose(string title, string message, string confirmLabel, string furtherLabel)
-    {
-        ChosenFurther = (title, message, confirmLabel, furtherLabel);
+    /// <summary>What can be chosen beside the last question, or empty, and whether a test chooses it.</summary>
+    public string Option { get; private set; } = string.Empty;
 
-        return Choice;
+    public bool ChoosesOption { get; set; }
+
+    /// <summary>What <see cref="PickFile"/> and <see cref="PickNewFile"/> return.</summary>
+    public string? PickedFile { get; set; }
+
+    public string? PickFile(string title, string filter) => PickedFile;
+
+    public string? PickNewFile(string title, string filter, string suggestedName, string extension)
+    {
+        Suggested = suggestedName;
+
+        return PickedFile;
     }
+
+    /// <summary>The name the last new file was offered under.</summary>
+    public string? Suggested { get; private set; }
 
     public List<(string Title, string Message)> Messages { get; } = [];
 
@@ -54,11 +71,19 @@ internal sealed class FakeDialogService : IDialogService
     /// <summary>What <see cref="Choose"/> returns, asked while its question is on the screen.</summary>
     public Func<DialogAnswer> Chosen { get; set; } = () => DialogAnswer.Declined;
 
-    public DialogAnswer Choose(string title, string message, string confirmLabel, string? alternativeLabel, string declineLabel)
+    public DialogReply Choose(DialogContent question)
     {
-        Choices.Add((message, confirmLabel, alternativeLabel, declineLabel));
+        if (question.FurtherLabel is { } further)
+        {
+            ChosenFurther = (question.Title, question.Message, question.ConfirmLabel, further);
+            Option = question.OptionLabel ?? string.Empty;
 
-        return Chosen();
+            return new DialogReply(Choice, question.OptionLabel is not null && ChoosesOption);
+        }
+
+        Choices.Add((question.Message, question.ConfirmLabel, question.AlternativeLabel, question.DeclineLabel!));
+
+        return new DialogReply(Chosen());
     }
 
     public string? PickFolder(string title, string? initialDirectory = null) => PickedFolder;
@@ -83,6 +108,11 @@ internal sealed class FakeDialogService : IDialogService
 
     bool IDialogService.OpenTextFile(string path)
     {
+        if (MissingFolders.Contains(path))
+        {
+            return false;
+        }
+
         OpenedFiles.Add(path);
 
         return true;

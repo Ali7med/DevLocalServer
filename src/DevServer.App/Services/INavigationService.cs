@@ -24,5 +24,11 @@ public interface INavigationService
 
     event EventHandler<ObservableObject>? Navigated;
 
+    /// <summary>Opens a page. One that is a tab is opened as it was left (<see cref="ITabPage"/>).</summary>
     void NavigateTo(Type viewModelType);
+
+    /// <summary>Lets go of the tabs that were left, because the language they were made in is another one now.</summary>
+    void Forget()
+    {
+    }
 }

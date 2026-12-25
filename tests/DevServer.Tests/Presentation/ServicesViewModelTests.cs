@@ -3,6 +3,7 @@ using DevServer.App.Resources;
 using DevServer.App.Services;
 using DevServer.App.ViewModels;
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.ServiceManager;
 using DevServer.Core.Results;
@@ -52,15 +53,36 @@ public sealed class ServicesViewModelTests
         FakeWebTools? tools = null,
         FakeDialogService? dialogs = null,
         FakeFixes? fixes = null,
-        LiveWork? live = null) =>
+        LiveWork? live = null,
+        FakePackageConfigurationStore? configuration = null) =>
         new(
             services,
-            versions,
-            catalog,
-            new FakePackageConfigurationStore(),
+            new InstalledServices(catalog, versions, configuration ?? new FakePackageConfigurationStore()),
+            new FakeDeclaredValueSource(),
             tools ?? new FakeWebTools(),
             dialogs ?? new FakeDialogService(),
             fixes ?? new FakeFixes(), live ?? LiveWorks.Quiet(), NullLogger<ServicesViewModel>.Instance);
+
+    [Fact]
+    public async Task The_folder_a_web_server_publishes_is_the_setting_that_is_a_folder()
+    {
+        var record = FakeVersionManager.Record(Id("nginx"), "1.30.4");
+        var screen = Screen(
+            new FakePackageIndexSource { Packages = [Summary("nginx", "nginx")] },
+            new FakeVersionManager { Installed = new Dictionary<PackageId, IReadOnlyList<InstallationRecord>> { [Id("nginx")] = [record] } },
+            new FakeServiceOperations().Declaring(record, ServiceRunState.Stopped),
+            configuration: new FakePackageConfigurationStore().With(
+                new PackageConfiguration
+                {
+                    PackageId = record.PackageId, Version = record.Version, DeclarationRevision = "1",
+                    Values = new Dictionary<string, string> { ["port"] = "80", ["documentRoot"] = @"D:\www" },
+                },
+                record.InstallRoot));
+
+        await screen.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal((@"D:\www", true), (screen.Services[0].RootFolder, screen.Services[0].HasRootFolder));
+    }
 
     [Fact]
     public async Task A_start_that_fails_offers_what_would_fix_it_and_then_starts()

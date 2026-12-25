@@ -142,22 +142,6 @@ internal static class PackageText
     /// <summary>What the value is for, in a sentence. Empty for one nobody has described.</summary>
     public static string ValueHint(string name) => ValueText(name, "_Hint") ?? string.Empty;
 
-    /// <summary>The setting that names the port mail is sent to.</summary>
-    internal const string MailPort = "mailPort";
-
-    /// <summary>The setting that names the port files are sent to.</summary>
-    internal const string FilesPort = "filesPort";
-
-    /// <summary>What can be checked about it, and which buttons belong beside it.</summary>
-    public static PackageValueKind ValueKind(string name) => name switch
-    {
-        "port" or MailPort or FilesPort => PackageValueKind.Port,
-        "documentRoot" => PackageValueKind.Folder,
-        "runtimeAddress" => PackageValueKind.Address,
-        "extensions" => PackageValueKind.Modules,
-        _ => PackageValueKind.Text,
-    };
-
     /// <summary>What a module is for, or empty.</summary>
     public static string ModuleHint(string name) => ValueText(name, "_Hint", "Packages_Module_") ?? string.Empty;
 
@@ -168,6 +152,18 @@ internal static class PackageText
     public static string AddressHint(string package, string port, string key = "") =>
         ValueText(package, "_Hint", "Packages_Place_Address_") is { Length: > 0 } text
             ? string.Format(CultureInfo.InvariantCulture, text, port, key)
+            : string.Empty;
+
+    /// <summary>
+    /// What to call an address a declaration gives a place of its own (`17` §3.18). Empty for a place nobody has
+    /// described, and the setting's own label serves then.
+    /// </summary>
+    public static string Place(string place) => ValueText(place, string.Empty, "Packages_Place_") ?? string.Empty;
+
+    /// <summary>What to do with that address, with the port in it. Empty for a place nobody has described.</summary>
+    public static string PlaceHint(string place, string port) =>
+        ValueText(place, "_Hint", "Packages_Place_") is { Length: > 0 } text
+            ? string.Format(CultureInfo.InvariantCulture, text, port)
             : string.Empty;
 
     private static string? ValueText(string name, string suffix, string prefix = "Packages_Value_")

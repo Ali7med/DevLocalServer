@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Hosting;
@@ -68,14 +69,20 @@ public sealed class ChildProcessSupervisor : BackgroundService
     /// The host's shutdown budget, and what the SCM is told to wait.
     /// </summary>
     /// <remarks>
-    /// <b>Must stay larger than <see cref="StopGrace"/> plus <see cref="TerminationWait"/>,
-    /// and the three are written next to each other so that it stays true.</b> If the
+    /// <b>Must stay larger than <see cref="StopGrace"/> plus <see cref="TerminationWait"/> plus
+    /// twice <see cref="LeftoverWait"/>, and they are written next to each other so that it stays true.</b> If the
     /// budget expired first, the host would return control to the SCM while its child was
     /// still alive — the service would read as Stopped with the tool still holding its
     /// port, which is the lie this image exists to prevent, arriving from the other
     /// direction.
     /// </remarks>
     public static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(25);
+
+    /// <summary>
+    /// How long programs the child started are given to end after it, and then to be gone once they
+    /// are terminated.
+    /// </summary>
+    public static readonly TimeSpan LeftoverWait = TimeSpan.FromSeconds(2);
 
     /// <summary>
     /// How long the console the stop relay needs is given to be obtained before the host
@@ -303,6 +310,117 @@ public sealed class ChildProcessSupervisor : BackgroundService
         base.Dispose();
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// The child has ended when the base returns, asked or not. The programs it started may not
+    /// have: a worker holds the port its parent opened, and Windows ends it only some time after this
+    /// host. Stop was then answered while the port was still taken, and the next start found it so.
+    /// </remarks>
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        // Held by handle from here on: one that is just ending has already left the job's list.
+        var descendants = new Dictionary<int, Process>();
+        Collect(descendants);
+
+        try
+        {
+            await base.StopAsync(cancellationToken).ConfigureAwait(false);
+            EndDescendants(descendants);
+        }
+        finally
+        {
+            foreach (var process in descendants.Values)
+            {
+                process.Dispose();
+            }
+        }
+    }
+
+    private void EndDescendants(Dictionary<int, Process> descendants)
+    {
+        var waited = Stopwatch.StartNew();
+        var isTerminating = false;
+
+        while (true)
+        {
+            Collect(descendants);
+
+            var left = descendants.Values.Where(process => !process.HasExited).ToArray();
+
+            if (left.Length == 0)
+            {
+                return;
+            }
+
+            if (waited.Elapsed > LeftoverWait)
+            {
+                if (isTerminating)
+                {
+                    _logger.LogError(
+                        "{Count} program(s) that '{Executable}' started could not be ended and may still hold its port.",
+                        left.Length,
+                        _arguments.ChildExecutablePath);
+                    return;
+                }
+
+                _logger.LogInformation(
+                    "'{Executable}' has ended and left {Count} program(s) running; terminating them.",
+                    _arguments.ChildExecutablePath,
+                    left.Length);
+                isTerminating = true;
+                waited.Restart();
+            }
+
+            if (isTerminating)
+            {
+                foreach (var process in left)
+                {
+                    try
+                    {
+                        process.Kill();
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+                    {
+                        // It ended in between, or Windows refuses. The next look tells which.
+                    }
+                }
+            }
+
+            left[0].WaitForExit(50);
+        }
+    }
+
+    /// <summary>Adds what is in the job now, except this host.</summary>
+    private void Collect(Dictionary<int, Process> descendants)
+    {
+        foreach (var id in _job?.ProcessIds() ?? [])
+        {
+            if (id == Environment.ProcessId || descendants.ContainsKey(id))
+            {
+                continue;
+            }
+
+            Process? process = null;
+
+            try
+            {
+                process = Process.GetProcessById(id);
+
+                if (_job!.Contains(process.Handle))
+                {
+                    descendants.Add(id, process);
+                    continue;
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                // Gone since the list was made.
+            }
+
+            process?.Dispose();
+        }
+    }
+
     private Process Start()
     {
         // Before the child, never after: the child inherits this console, and inheriting it
@@ -467,7 +585,7 @@ public sealed class ChildProcessSupervisor : BackgroundService
 
         _logger.LogWarning(
             "No console was obtained within {Timeout}, so this service is starting {Executable} without waiting " +
-            "any further for one. This is expected when running as a Windows service — Session 0 has no " +
+            "any further for one. This is expected where nobody is signed in — Session 0 has no " +
             "interactive window station for a console to attach to — and is not a fault in the tool itself.",
             ConsoleAllocationTimeout,
             _arguments.ChildExecutablePath);

@@ -4,14 +4,310 @@
              xmlns:pres="clr-namespace:DevServer.App.Presentation"
              xmlns:res="clr-namespace:DevServer.App.Resources"
              xmlns:cfg="clr-namespace:DevServer.Core.Configuration;assembly=DevServer.Core"
+             xmlns:sv="clr-namespace:DevServer.App.Services"
              xmlns:vm="clr-namespace:DevServer.App.ViewModels">
 
     <!--
-        CR-66. Each database is one row with the one thing done to it often, and its backups open
-        under it. How often they are made is above, because it is the same for all of them.
+        CR-66. Each database is one row with the one thing done to it often, its backups open under
+        it, and everything else is in a small menu. What a server is asked for opens in its own card,
+        and what is being done now is above all of them, because one thing is done at a time.
     -->
 
     <UserControl.Resources>
+
+        <BooleanToVisibilityConverter x:Key="Shown"/>
+
+        <!-- What makes something on a server is there while its list could be read. -->
+        <Style x:Key="ServerAction" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Margin" Value="{StaticResource Space.InlineGap}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <DataTemplate x:Key="TargetRow" DataType="{x:Type vm:DatabaseTarget}">
+            <TextBlock Text="{Binding Text, Mode=OneTime}"/>
+        </DataTemplate>
+
+        <DataTemplate x:Key="FormCard" DataType="{x:Type vm:DatabaseForm}">
+            <Border Style="{StaticResource ListRow}" Margin="{StaticResource Space.ItemGap}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Heading, Mode=OneTime}" Style="{StaticResource BodyText}" FontWeight="SemiBold"/>
+
+                    <StackPanel Visibility="{Binding IsImport, Mode=OneTime, Converter={StaticResource Shown}}">
+                        <TextBlock Text="{x:Static res:Strings.Databases_Import_File}" Style="{StaticResource ControlLabel}"/>
+                        <WrapPanel>
+                            <TextBlock Text="{Binding File}"
+                                       Style="{StaticResource PathText}"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center"
+                                       Margin="{StaticResource Space.InlineGapWideEnd}"/>
+                            <Button Content="{x:Static res:Strings.Databases_Import_OtherFile}"
+                                    Command="{Binding DataContext.ChooseOtherFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}"
+                                    Style="{StaticResource LinkButton}"/>
+                        </WrapPanel>
+                        <TextBlock Text="{x:Static res:Strings.Databases_Import_Into}" Style="{StaticResource ControlLabel}"/>
+                        <ComboBox ItemsSource="{Binding Targets, Mode=OneTime}"
+                                  SelectedItem="{Binding Target, Mode=TwoWay}"
+                                  ItemTemplate="{StaticResource TargetRow}"
+                                  Style="{StaticResource FluentComboBox}"
+                                  Width="{StaticResource Size.FormField}"
+                                  HorizontalAlignment="Left"
+                                  AutomationProperties.Name="{x:Static res:Strings.Databases_Import_Into}"/>
+                        <TextBlock Text="{x:Static res:Strings.Databases_Import_Note}"
+                                   Style="{StaticResource CaptionText}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource Space.StackGap}"/>
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding IsNew, Converter={StaticResource Shown}}">
+                        <TextBlock Text="{x:Static res:Strings.Databases_Name}" Style="{StaticResource ControlLabel}"/>
+                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{x:Static res:Strings.Databases_Name}"
+                                 HorizontalAlignment="Left"
+                                 Style="{StaticResource FormInput}"/>
+                        <TextBlock Text="{Binding NameProblem}"
+                                   Style="{StaticResource ServiceNote}"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+
+                    <StackPanel Style="{StaticResource ActionRow}">
+                        <Button Command="{Binding DataContext.SubmitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                IsEnabled="{Binding IsComplete}"
+                                IsDefault="True">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                    <Setter Property="Content" Value="{x:Static res:Strings.Databases_Create}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsImport, Mode=OneTime}" Value="True">
+                                            <Setter Property="Content" Value="{x:Static res:Strings.Databases_Import_Start}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="{x:Static res:Strings.Common_Cancel}"
+                                Command="{Binding DataContext.CloseFormCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="{StaticResource Space.InlineGap}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- CR-109. A server the user adds, or how an installed one is signed in to. -->
+        <DataTemplate x:Key="ConnectionCard" DataType="{x:Type vm:ConnectionForm}">
+            <Border Style="{StaticResource ListRow}" Margin="{StaticResource Space.ItemGap}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Heading, Mode=OneTime}" Style="{StaticResource BodyText}" FontWeight="SemiBold"/>
+
+                    <StackPanel Visibility="{Binding IsAdded, Mode=OneTime, Converter={StaticResource Shown}}">
+                        <TextBlock Text="{x:Static res:Strings.Databases_Connection_Kind}" Style="{StaticResource ControlLabel}"/>
+                        <ComboBox ItemsSource="{Binding Kinds}"
+                                  SelectedItem="{Binding Kind, Mode=TwoWay}"
+                                  IsEnabled="{Binding CanChooseKind, Mode=OneTime}"
+                                  Style="{StaticResource FluentComboBox}"
+                                  Width="{StaticResource Size.FormField}"
+                                  HorizontalAlignment="Left"
+                                  AutomationProperties.Name="{x:Static res:Strings.Databases_Connection_Kind}"/>
+                        <StackPanel>
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Missing}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <TextBlock Text="{Binding Missing}"
+                                       Style="{StaticResource ServiceNote}"
+                                       Foreground="{DynamicResource WarningBrush}"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                            <Button Content="{Binding InstallText}"
+                                    pres:Glyph.Data="{StaticResource Icon.Download}"
+                                    Command="{Binding DataContext.InstallKindCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}"
+                                    Visibility="{Binding CanInstall, Converter={StaticResource Shown}}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    HorizontalAlignment="Left"
+                                    Margin="{StaticResource Space.StackGap}"/>
+                        </StackPanel>
+                        <TextBlock Text="{x:Static res:Strings.Databases_Connection_Name}" Style="{StaticResource ControlLabel}"/>
+                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{x:Static res:Strings.Databases_Connection_Name}"
+                                 HorizontalAlignment="Left"
+                                 Style="{StaticResource FormTextInput}"/>
+                        <TextBlock Text="{Binding NameProblem}"
+                                   Style="{StaticResource ServiceNote}"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                        <TextBlock Text="{x:Static res:Strings.Databases_Connection_Host}" Style="{StaticResource ControlLabel}"/>
+                        <TextBox Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{x:Static res:Strings.Databases_Connection_Host}"
+                                 HorizontalAlignment="Left"
+                                 Style="{StaticResource FormInput}"/>
+                        <TextBlock Text="{x:Static res:Strings.Databases_Connection_Host_Instance}"
+                                   Style="{StaticResource CaptionText}"
+                                   TextWrapping="Wrap"
+                                   Visibility="{Binding IsOutside, Converter={StaticResource Shown}}"
+                                   Margin="{StaticResource Space.StackGap}"/>
+                        <TextBlock Text="{Binding HostProblem}"
+                                   Style="{StaticResource ServiceNote}"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                        <TextBlock Text="{x:Static res:Strings.Databases_Connection_Port}" Style="{StaticResource ControlLabel}"/>
+                        <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}"
+                                 IsEnabled="{Binding NeedsPort}"
+                                 AutomationProperties.Name="{x:Static res:Strings.Databases_Connection_Port}"
+                                 HorizontalAlignment="Left"
+                                 Style="{StaticResource FormInputNarrow}"/>
+                        <TextBlock Text="{x:Static res:Strings.Databases_Connection_Host_Port}"
+                                   Style="{StaticResource CaptionText}"
+                                   TextWrapping="Wrap"
+                                   Visibility="{Binding IsOutside, Converter={StaticResource Shown}}"
+                                   Margin="{StaticResource Space.StackGap}"/>
+                        <TextBlock Text="{Binding PortProblem}"
+                                   Style="{StaticResource ServiceNote}"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+
+                    <StackPanel>
+                        <TextBlock Text="{x:Static res:Strings.Databases_Connection_Port_Elsewhere}"
+                                   Style="{StaticResource CaptionText}"
+                                   TextWrapping="Wrap"
+                                   Visibility="{Binding HasPortElsewhere, Mode=OneTime, Converter={StaticResource Shown}}"
+                                   Margin="{StaticResource Space.StackGap}"/>
+                        <TextBlock Text="{x:Static res:Strings.Databases_Connection_User}" Style="{StaticResource ControlLabel}"/>
+                        <TextBox Text="{Binding User, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{x:Static res:Strings.Databases_Connection_User}"
+                                 HorizontalAlignment="Left"
+                                 Style="{StaticResource FormInput}"/>
+                        <TextBlock Text="{x:Static res:Strings.Databases_Connection_User_Windows}"
+                                   Style="{StaticResource CaptionText}"
+                                   TextWrapping="Wrap"
+                                   Visibility="{Binding HasWindowsUser, Converter={StaticResource Shown}}"
+                                   Margin="{StaticResource Space.StackGap}"/>
+                        <TextBlock Text="{x:Static res:Strings.Databases_Connection_User_None}"
+                                   Style="{StaticResource CaptionText}"
+                                   TextWrapping="Wrap"
+                                   Visibility="{Binding CanHaveNoUser, Converter={StaticResource Shown}}"
+                                   Margin="{StaticResource Space.StackGap}"/>
+                        <TextBlock Text="{Binding UserProblem}"
+                                   Style="{StaticResource ServiceNote}"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                        <TextBlock Text="{x:Static res:Strings.Databases_Connection_Password}" Style="{StaticResource ControlLabel}"/>
+                        <PasswordBox pres:Secret.Text="{Binding Password, Mode=TwoWay}"
+                                     AutomationProperties.Name="{x:Static res:Strings.Databases_Connection_Password}"
+                                     HorizontalAlignment="Left"
+                                     Style="{StaticResource FormPassword}"/>
+                        <TextBlock Text="{x:Static res:Strings.Databases_Connection_Password_Help}"
+                                   Style="{StaticResource CaptionText}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource Space.StackGap}"/>
+                        <StackPanel Visibility="{Binding IsOutside, Converter={StaticResource Shown}}">
+                            <TextBlock Text="{x:Static res:Strings.Databases_Connection_Folder}" Style="{StaticResource ControlLabel}"/>
+                            <WrapPanel>
+                                <TextBox Text="{Binding Folder, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="{x:Static res:Strings.Databases_Connection_Folder}"
+                                         Style="{StaticResource FormInput}"/>
+                                <Button Content="{x:Static res:Strings.Databases_Connection_Folder_Choose}"
+                                        Command="{Binding DataContext.ChooseSharedFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        Style="{StaticResource LinkButton}"
+                                        VerticalAlignment="Center"
+                                        Margin="{StaticResource Space.InlineGapWide}"/>
+                            </WrapPanel>
+                            <TextBlock Text="{x:Static res:Strings.Databases_Connection_Folder_Help}"
+                                       Style="{StaticResource CaptionText}"
+                                       TextWrapping="Wrap"
+                                       Margin="{StaticResource Space.StackGap}"/>
+                            <TextBlock Text="{Binding FolderProblem}"
+                                       Style="{StaticResource ServiceNote}"
+                                       Foreground="{DynamicResource WarningBrush}"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                        </StackPanel>
+                        <CheckBox Content="{x:Static res:Strings.Databases_Connection_Encrypted}"
+                                  IsChecked="{Binding IsEncrypted, Mode=TwoWay}"
+                                  Visibility="{Binding OffersEncryption, Converter={StaticResource Shown}}"
+                                  Style="{StaticResource FluentCheckBox}"
+                                  Margin="{StaticResource Space.ItemGap}"/>
+                        <CheckBox Content="{x:Static res:Strings.Databases_Connection_BacksUp}"
+                                  IsChecked="{Binding BacksUp, Mode=TwoWay}"
+                                  Style="{StaticResource FluentCheckBox}"
+                                  Margin="{StaticResource Space.ItemGap}"/>
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Failure}" Style="{StaticResource ServiceFailure}"/>
+                    <WrapPanel Margin="{StaticResource Space.ItemGap}">
+                        <Button Content="{x:Static res:Strings.Databases_Connection_Save}"
+                                Command="{Binding DataContext.SaveConnectionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource PrimaryButton}"
+                                IsEnabled="{Binding IsComplete}"
+                                IsDefault="True"/>
+                        <Button Content="{x:Static res:Strings.Databases_Connection_SaveAnyway}"
+                                Command="{Binding DataContext.SaveConnectionAnywayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="{StaticResource Space.InlineGap}"
+                                Visibility="{Binding HasFailed, Converter={StaticResource Shown}}"/>
+                        <Button Content="{x:Static res:Strings.Common_Cancel}"
+                                Command="{Binding DataContext.CloseConnectionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="{StaticResource Space.InlineGap}"/>
+                        <Button Content="{x:Static res:Strings.Databases_Connection_Usual}"
+                                Command="{Binding DataContext.ForgetConnectionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource LinkButton}"
+                                Margin="{StaticResource Space.InlineGap}"
+                                Visibility="{Binding CanForget, Mode=OneTime, Converter={StaticResource Shown}}"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <Style x:Key="WhenThere" TargetType="ContentControl">
+            <Setter Property="ContentTemplate" Value="{StaticResource ConnectionCard}"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Style.Triggers>
+                <Trigger Property="Content" Value="{x:Null}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate x:Key="JobCard" DataType="{x:Type sv:DatabaseJob}">
+            <Border Style="{StaticResource LeadCard}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Text}" Style="{StaticResource BodyText}"/>
+                        <ProgressBar Style="{StaticResource OperationProgress}"
+                                     Margin="{StaticResource Space.StackGap}"
+                                     Value="{Binding Percent, Mode=OneWay}"
+                                     IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                                     AutomationProperties.Name="{Binding Text}"/>
+                    </StackPanel>
+                    <Button Grid.Column="1"
+                            Content="{x:Static res:Strings.Projects_Stop}"
+                            pres:Glyph.Data="{StaticResource Icon.Stop}"
+                            Command="{Binding DataContext.StopJobCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            Visibility="{Binding CanStop, Converter={StaticResource Shown}}"
+                            Style="{StaticResource SecondaryButton}"
+                            VerticalAlignment="Center"
+                            Margin="{StaticResource Space.InlineGapWide}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
 
         <!-- Present only while the bound flag is set. -->
         <Style x:Key="WhenHasBackups" TargetType="Button" BasedOn="{StaticResource SubtleButton}">
@@ -65,6 +361,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Name, Mode=OneTime}"
@@ -95,6 +392,33 @@
                                     </Style.Triggers>
                                 </Style>
                             </Button.Style>
+                        </Button>
+                        <Button Grid.Column="3"
+                                pres:MenuButton.OpensMenu="True"
+                                ToolTip="{Binding MoreText, Mode=OneTime}"
+                                AutomationProperties.Name="{Binding MoreText, Mode=OneTime}"
+                                Visibility="{Binding CanBackUp, Mode=OneTime, Converter={StaticResource Shown}}"
+                                VerticalAlignment="Center"
+                                Margin="{StaticResource Space.InlineGap}"
+                                pres:Glyph.Data="{StaticResource Icon.More}"
+                                Style="{StaticResource IconButton}">
+                            <Button.ContextMenu>
+                                <!--
+                                    A menu is a window of its own, and finds its row and its reading direction by the button it
+                                    belongs to, also when the menu key or the right mouse button opens it.
+                                -->
+                                <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                                             FlowDirection="{Binding PlacementTarget.FlowDirection, RelativeSource={RelativeSource Self}}"
+                                             ItemsSource="{Binding Actions}">
+                                    <ContextMenu.ItemContainerStyle>
+                                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                            <Setter Property="Header" Value="{Binding Text}"/>
+                                            <Setter Property="CommandParameter" Value="{Binding Parameter}"/>
+                                            <Setter Property="Command" Value="{Binding Command}"/>
+                                        </Style>
+                                    </ContextMenu.ItemContainerStyle>
+                                </ContextMenu>
+                            </Button.ContextMenu>
                         </Button>
                     </Grid>
 
@@ -138,18 +462,93 @@
                                 <Border Style="{StaticResource ServiceDot}" Margin="{StaticResource Space.InlineGapEnd}"/>
                                 <TextBlock Text="{Binding State, Mode=OneTime}" Style="{StaticResource ServiceStateText}"/>
                             </StackPanel>
+                            <WrapPanel Margin="{StaticResource Space.TightGap}">
+                                <TextBlock Text="{Binding Connection, Mode=OneTime}"
+                                           Style="{StaticResource CaptionText}"
+                                           TextWrapping="Wrap"
+                                           VerticalAlignment="Center"/>
+                                <Button Content="{x:Static res:Strings.Databases_Connection_Change}"
+                                        Command="{Binding DataContext.ChangeConnectionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        AutomationProperties.Name="{Binding ChangeText, Mode=OneTime}"
+                                        Style="{StaticResource LinkButton}"
+                                        Margin="{StaticResource Space.InlineGapWide}"/>
+                                <Button Content="{x:Static res:Strings.Databases_Connection_Remove}"
+                                        Command="{Binding DataContext.RemoveConnectionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        AutomationProperties.Name="{Binding RemoveText, Mode=OneTime}"
+                                        Style="{StaticResource LinkButton}"
+                                        Margin="{StaticResource Space.InlineGapWide}"
+                                        Visibility="{Binding IsAdded, Mode=OneTime, Converter={StaticResource Shown}}"/>
+                            </WrapPanel>
                         </StackPanel>
-                        <Button Grid.Column="1"
-                                Content="{x:Static res:Strings.Projects_Start}"
-                                pres:Glyph.Data="{StaticResource Icon.Play}"
-                                Command="{Binding DataContext.StartServerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                CommandParameter="{Binding}"
-                                Style="{StaticResource StartServiceButton}"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="{x:Static res:Strings.Databases_New}"
+                                    pres:Glyph.Data="{StaticResource Icon.Add}"
+                                    Command="{Binding DataContext.NewDatabaseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}"
+                                    Visibility="{Binding CanMake, Mode=OneTime, Converter={StaticResource Shown}}"
+                                    Style="{StaticResource ServerAction}"/>
+                            <Button Content="{x:Static res:Strings.Databases_Import}"
+                                    pres:Glyph.Data="{StaticResource Icon.Import}"
+                                    Command="{Binding DataContext.ImportFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}"
+                                    Visibility="{Binding CanImport, Mode=OneTime, Converter={StaticResource Shown}}"
+                                    Style="{StaticResource ServerAction}"/>
+                            <Button Content="{x:Static res:Strings.Projects_Start}"
+                                    pres:Glyph.Data="{StaticResource Icon.Play}"
+                                    Command="{Binding DataContext.StartServerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource StartServiceButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsAdded, Mode=OneTime}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </StackPanel>
                     </Grid>
 
                     <TextBlock Text="{Binding Failure}" Style="{StaticResource ServiceFailure}"/>
-                    <Button Style="{StaticResource FixButton}"/>
+                    <WrapPanel>
+                        <Button Style="{StaticResource SettingsFileButton}"/>
+                        <Button Style="{StaticResource FixButton}"/>
+                        <Button Style="{StaticResource ShowLogButton}"/>
+                    </WrapPanel>
+                    <ContentControl Content="{Binding Connecting}" Style="{StaticResource WhenThere}"/>
+                    <ContentControl Content="{Binding Form}"
+                                    ContentTemplate="{StaticResource FormCard}"
+                                    Focusable="False">
+                        <ContentControl.Style>
+                            <Style TargetType="ContentControl">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Form}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ContentControl.Style>
+                    </ContentControl>
                     <TextBlock Text="{Binding Note}" Style="{StaticResource ServiceNote}"/>
+                    <Button Content="{Binding NeedsText, Mode=OneTime}"
+                            pres:Glyph.Data="{StaticResource Icon.Download}"
+                            Command="{Binding DataContext.InstallNeededCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            HorizontalAlignment="Left"
+                            Margin="{StaticResource Space.StackGap}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Needs, Mode=OneTime}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
 
                     <ItemsControl ItemsSource="{Binding Databases}"
                                   ItemTemplate="{StaticResource DatabaseRow}"
@@ -172,12 +571,18 @@
                 <TextBlock Grid.Column="0"
                            Text="{x:Static res:Strings.Nav_Databases}"
                            Style="{StaticResource PageTitle}"/>
-                <Button Grid.Column="1"
-                        Content="{x:Static res:Strings.Projects_Refresh}"
-                        pres:Glyph.Data="{StaticResource Icon.Refresh}"
-                        Command="{Binding LoadCommand}"
-                        Style="{StaticResource SubtleButton}"
-                        VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="{x:Static res:Strings.Projects_Refresh}"
+                            pres:Glyph.Data="{StaticResource Icon.Refresh}"
+                            Command="{Binding LoadCommand}"
+                            pres:Shortcut.Action="Refresh"
+                            Style="{StaticResource SubtleButton}"/>
+                    <Button Content="{x:Static res:Strings.Databases_Connection_Add}"
+                            pres:Glyph.Data="{StaticResource Icon.Add}"
+                            Command="{Binding AddConnectionCommand}"
+                            Style="{StaticResource SecondaryButton}"
+                            Margin="{StaticResource Space.InlineGap}"/>
+                </StackPanel>
             </Grid>
             <TextBlock Text="{x:Static res:Strings.Databases_Description}" Style="{StaticResource PageDescription}"/>
 
@@ -187,6 +592,21 @@
             <TextBlock Text="{Binding Activity}"
                        Style="{StaticResource StatusLine}"
                        AutomationProperties.LiveSetting="Polite"/>
+            <ContentControl Content="{Binding Job}"
+                            ContentTemplate="{StaticResource JobCard}"
+                            Focusable="False">
+                <ContentControl.Style>
+                    <Style TargetType="ContentControl">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Job}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ContentControl.Style>
+            </ContentControl>
+
+            <ContentControl Content="{Binding NewConnection}" Style="{StaticResource WhenThere}"/>
 
             <TextBlock Text="{x:Static res:Strings.Databases_Empty}">
                 <TextBlock.Style>
@@ -212,27 +632,27 @@
                                Style="{StaticResource CardHeading}"/>
 
                     <WrapPanel Margin="{StaticResource Space.ItemGap}">
-                        <RadioButton GroupName="Schedule"
-                                     Content="{x:Static res:Strings.Databases_Schedule_Daily}"
-                                     IsChecked="{Binding IsDaily, Mode=OneWay}"
-                                     Command="{Binding SetScheduleCommand}"
-                                     CommandParameter="{x:Static cfg:BackupSchedule.Daily}"
-                                     Style="{StaticResource SegmentedOption}"
-                                     Margin="{StaticResource Space.WrapItemGap}"/>
-                        <RadioButton GroupName="Schedule"
-                                     Content="{x:Static res:Strings.Databases_Schedule_Weekly}"
-                                     IsChecked="{Binding IsWeekly, Mode=OneWay}"
-                                     Command="{Binding SetScheduleCommand}"
-                                     CommandParameter="{x:Static cfg:BackupSchedule.Weekly}"
-                                     Style="{StaticResource SegmentedOption}"
-                                     Margin="{StaticResource Space.WrapItemGap}"/>
-                        <RadioButton GroupName="Schedule"
-                                     Content="{x:Static res:Strings.Databases_Schedule_Off}"
-                                     IsChecked="{Binding IsOff, Mode=OneWay}"
-                                     Command="{Binding SetScheduleCommand}"
-                                     CommandParameter="{x:Static cfg:BackupSchedule.Off}"
-                                     Style="{StaticResource SegmentedOption}"
-                                     Margin="{StaticResource Space.WrapItemGap}"/>
+                        <pres:OptionButton GroupName="Schedule"
+                                           Content="{x:Static res:Strings.Databases_Schedule_Daily}"
+                                           IsChecked="{Binding IsDaily, Mode=OneWay}"
+                                           Command="{Binding SetScheduleCommand}"
+                                           CommandParameter="{x:Static cfg:BackupSchedule.Daily}"
+                                           Style="{StaticResource SegmentedOption}"
+                                           Margin="{StaticResource Space.WrapItemGap}"/>
+                        <pres:OptionButton GroupName="Schedule"
+                                           Content="{x:Static res:Strings.Databases_Schedule_Weekly}"
+                                           IsChecked="{Binding IsWeekly, Mode=OneWay}"
+                                           Command="{Binding SetScheduleCommand}"
+                                           CommandParameter="{x:Static cfg:BackupSchedule.Weekly}"
+                                           Style="{StaticResource SegmentedOption}"
+                                           Margin="{StaticResource Space.WrapItemGap}"/>
+                        <pres:OptionButton GroupName="Schedule"
+                                           Content="{x:Static res:Strings.Databases_Schedule_Off}"
+                                           IsChecked="{Binding IsOff, Mode=OneWay}"
+                                           Command="{Binding SetScheduleCommand}"
+                                           CommandParameter="{x:Static cfg:BackupSchedule.Off}"
+                                           Style="{StaticResource SegmentedOption}"
+                                           Margin="{StaticResource Space.WrapItemGap}"/>
                     </WrapPanel>
                     <TextBlock Text="{x:Static res:Strings.Databases_Schedule_Help}"
                                Style="{StaticResource CaptionText}"

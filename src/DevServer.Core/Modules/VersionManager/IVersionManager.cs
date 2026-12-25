@@ -27,6 +27,11 @@ public interface IVersionManager
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Every installed version of every Package, asked once. Those of one Package are newest first.
+    /// </summary>
+    Task<IReadOnlyList<InstallationRecord>> AllInstalledAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The version a consumer resolves to, given an optional explicit choice.
     /// </summary>
     /// <remarks>

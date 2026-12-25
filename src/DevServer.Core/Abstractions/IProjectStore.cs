@@ -74,6 +74,13 @@ public interface IProjectStore
         Project project,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Writes another name and another kind over a Project that is stored. Everything else about it stays, and one that
+    /// is not there is reported.
+    /// </summary>
+    Task<OperationResult> ChangeAsync(
+        ProjectId projectId, string name, ProjectType type, CancellationToken cancellationToken = default);
+
     /// <summary>Removes a Project's registration.</summary>
     /// <remarks>
     /// <b>The registration only.</b> This deletes a row; it does not touch the directory the

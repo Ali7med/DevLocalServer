@@ -48,7 +48,41 @@ public interface IDeclaredValueSource
     /// explain.
     /// </remarks>
     OperationResult<DeclaredValues> Required(PackageId packageId, PackageOperation operation);
+
+    /// <summary>What kind of setting one of a Package's values is, and where its address is shown.</summary>
+    /// <remarks>
+    /// Always answered. What the declaration does not say, or no longer says because the catalog has
+    /// moved on, is told from the name as it was before a declaration could say it.
+    /// </remarks>
+    DeclaredSetting Setting(PackageId packageId, string name);
+
+    /// <summary>The names of the values that nobody else may see. Empty for a Package that is not in the catalog.</summary>
+    IReadOnlyList<string> Secrets(PackageId packageId);
 }
+
+/// <summary>What a value is, which decides how it is checked and what is offered beside it.</summary>
+public enum DeclaredValueKind
+{
+    Text,
+
+    /// <summary>A port on this computer. No two installations may have the same.</summary>
+    Port,
+
+    Folder,
+
+    /// <summary>A host and a port.</summary>
+    Address,
+
+    /// <summary>A list of names, changed with switches instead of being typed (CR-62).</summary>
+    Modules,
+}
+
+/// <summary>What a declaration says about one value.</summary>
+/// <param name="Place">
+/// Which of the Package's addresses this port is, when it is one the user needs besides the main one: a stable
+/// word, whose text the presentation boundary chooses. Null for any other.
+/// </param>
+public sealed record DeclaredSetting(DeclaredValueKind Kind, string? Place = null);
 
 /// <summary>Everything one operation needs a caller to decide.</summary>
 /// <remarks>
@@ -163,6 +197,9 @@ public sealed record DeclaredValue
     /// Arabic and in English without either layer knowing about the other.
     /// </remarks>
     public required string Name { get; init; }
+
+    /// <summary>What kind of value it is, and where its address is shown.</summary>
+    public required DeclaredSetting Setting { get; init; }
 
     /// <summary>The value the declaration suggests, or null when it suggests none.</summary>
     /// <remarks>

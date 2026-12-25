@@ -65,11 +65,11 @@ public sealed class IsolatedExecutableTests
 
         new(
             "DevServer.ServiceHost",
-            ["Microsoft.Extensions.Hosting.WindowsServices", "Microsoft.Extensions.Logging.EventLog"],
-            "it runs under whatever account the Service Control Manager starts it with, and " +
+            ["Microsoft.Extensions.Hosting"],
+            "it runs beside every server, long after the application's window has closed, and " +
             "its whole value is having no configuration surface and no dependency surface " +
             "beyond the base library plus the hosting package (CR-34). Its own project file " +
-            "names and justifies each of the two packages it is allowed"),
+            "names and justifies the one package it is allowed"),
     ];
 
     /// <summary>Projects that ARE referenced, and are therefore already covered by the type-graph checks.</summary>

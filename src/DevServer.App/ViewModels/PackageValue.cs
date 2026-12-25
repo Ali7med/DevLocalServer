@@ -1,21 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using DevServer.Core.Abstractions;
 
 namespace DevServer.App.ViewModels;
-
-/// <summary>What the presentation boundary knows about a value: how to check it, and what to offer beside it.</summary>
-public enum PackageValueKind
-{
-    Text,
-    Port,
-    Folder,
-
-    /// <summary>A host and a port.</summary>
-    Address,
-
-    /// <summary>A list of names, changed with switches instead of being typed (CR-62).</summary>
-    Modules,
-}
 
 /// <summary>A value that is known to work, offered under the field.</summary>
 public sealed record PackageValueChoice(PackageValue Field, string Name, string Value)
@@ -98,12 +85,16 @@ public sealed partial class PackageValue : CopyableItem
     /// </remarks>
     public bool IsSupplied => !string.IsNullOrWhiteSpace(Text);
 
-    public PackageValueKind Kind { get; init; }
+    /// <summary>How it is checked, and what is offered beside it.</summary>
+    public DeclaredValueKind Kind { get; init; }
+
+    /// <summary>Which of the Package's addresses this port is, when it is shown among the places. Null for any other.</summary>
+    public string? Place { get; init; }
 
     /// <summary>Whether it is shown as a field.</summary>
-    public bool IsTyped => Kind != PackageValueKind.Modules;
+    public bool IsTyped => Kind != DeclaredValueKind.Modules;
 
-    public bool IsFolder => Kind == PackageValueKind.Folder;
+    public bool IsFolder => Kind == DeclaredValueKind.Folder;
 
     /// <summary>What it is for, in a sentence, or empty.</summary>
     public string Hint { get; init; } = string.Empty;

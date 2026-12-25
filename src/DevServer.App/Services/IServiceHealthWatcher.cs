@@ -10,7 +10,7 @@ namespace DevServer.App.Services;
 /// <b>Not a second Service Manager.</b> Every fact this reads — <c>TerminatedUnexpectedly</c>,
 /// <c>RequirementNotRunning</c>, <c>IsRegistered</c> — is a member of
 /// <see cref="DevServer.Core.Modules.ServiceManager.ServiceReport"/>, the exact shape
-/// <c>ServicesViewModel</c> and <c>HomeViewModel</c> already read theirs from
+/// <c>ServicesViewModel</c> and <c>ServersViewModel</c> already read theirs from
 /// (<c>IServiceOperations.StatusAsync</c>). Nothing here re-derives what "impaired" means;
 /// it reads the same two booleans those screens already read off the same report.
 /// </para>
@@ -32,6 +32,12 @@ public interface IServiceHealthWatcher : IDisposable
     /// <see cref="TrayIconService"/> for the marshalling this requires.
     /// </summary>
     event EventHandler<ServiceHealthSnapshot>? HealthChanged;
+
+    /// <summary>
+    /// Raised once for each time servers end by themselves, with their names. Not for those that had ended before this
+    /// began to look, and not on the user-interface thread.
+    /// </summary>
+    event EventHandler<IReadOnlyList<string>>? Ended;
 
     /// <summary>The most recently observed answer.</summary>
     ServiceHealthSnapshot Current { get; }

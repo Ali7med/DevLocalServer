@@ -42,6 +42,14 @@ namespace DevServer.Tests.Support;
 /// </remarks>
 internal sealed class FakePackageOperations : IPackageOperations
 {
+    /// <summary>What a question for several operations is made of, told by the Package and its version.</summary>
+    public ApprovalRequest DescribeInstall(InstallRequest request) => new()
+    {
+        OperationCode = "PackageInstall",
+        Component = request.PackageId.Value,
+        Effects = [new ApprovalEffect { Kind = ApprovalEffectKind.Create, Target = $"{request.PackageId.Value}/{request.Version}" }],
+    };
+
     private const string Unreached =
         "Only RepairAsync, StatusAsync, AvailableUpdateAsync and the arranged operations are reached.";
 
@@ -133,6 +141,9 @@ internal sealed class FakePackageOperations : IPackageOperations
     /// <summary>When set, the repair reports this problem instead of succeeding.</summary>
     public Problem? Fails { get; init; }
 
+    /// <summary>Whether a repair that fails had begun to change files.</summary>
+    public bool FailsHalfWay { get; init; }
+
     /// <summary>Recorded paths the repair left absent, reported as the real one reports them.</summary>
     public IReadOnlyList<string> StillMissing { get; init; } = [];
 
@@ -151,9 +162,9 @@ internal sealed class FakePackageOperations : IPackageOperations
         {
             PackageId = record.PackageId,
             Version = record.Version,
-            Result = Fails is { } problem
-                ? OperationResult.Failure(problem)
-                : OperationResult.Success(),
+            Result = Fails is not { } problem ? OperationResult.Success()
+                : FailsHalfWay ? OperationResult.Partial([], ["1:extractArchive"], problem)
+                : OperationResult.Failure(problem),
             StillMissing = StillMissing,
         });
     }

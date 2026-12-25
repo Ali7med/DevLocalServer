@@ -39,9 +39,15 @@ internal sealed class FakeProjectOperations : IProjectOperations
     /// <summary>When set, every removal removes the Project and reports this as well.</summary>
     public Problem? RemoveNotice { get; init; }
 
+    /// <summary>When true, the user chose that what belongs to the Project goes too, where that is offered.</summary>
+    public bool DeletesBelonging { get; init; }
+
     public List<RemoveProjectRequest> Removals { get; } = [];
 
     public Dictionary<ProjectId, ProjectRequirementReport> VerifyReports { get; } = [];
+
+    /// <summary>What comes with a Project that is added, as its address.</summary>
+    public Action<Project>? OnRegistered { get; set; }
 
     public FakeProjectOperations With(Project project)
     {
@@ -80,6 +86,7 @@ internal sealed class FakeProjectOperations : IProjectOperations
         };
 
         _projects.Add(project);
+        OnRegistered?.Invoke(project);
 
         return Task.FromResult(OperationResult<Project>.Success(project));
     }
@@ -90,6 +97,20 @@ internal sealed class FakeProjectOperations : IProjectOperations
     /// that omitted it would let the presentation layer's "why" branch go untested against
     /// the one condition it exists for.
     /// </summary>
+    public Task<OperationResult> ChangeAsync(ProjectId projectId, string name, ProjectType type, CancellationToken cancellationToken = default)
+    {
+        var at = _projects.FindIndex(project => project.Id == projectId);
+        _projects[at] = _projects[at] with { Name = name, Type = type };
+
+        return Task.FromResult(OperationResult.Success());
+    }
+
+    /// <summary>What <see cref="FindInsideAsync"/> finds, by the folder it is asked about.</summary>
+    public Dictionary<string, string[]> Inside { get; } = [];
+
+    public async Task<IReadOnlyList<ProjectTypeIdentification>> FindInsideAsync(string folder, CancellationToken cancellationToken = default) =>
+        await Task.WhenAll((Inside.GetValueOrDefault(folder) ?? []).Select(found => IdentifyTypeAsync(found, cancellationToken)));
+
     public Task<ProjectTypeIdentification> IdentifyTypeAsync(
         string location,
         CancellationToken cancellationToken = default) =>
@@ -135,6 +156,9 @@ internal sealed class FakeProjectOperations : IProjectOperations
     /// <summary>The ones DevServer was closed on before they were finished.</summary>
     public HashSet<ProjectId> Unfinished { get; } = [];
 
+    /// <summary>Those of them of which only the preparing was cut short.</summary>
+    public HashSet<ProjectId> HalfPrepared { get; } = [];
+
     public Task<OperationResult<ProjectConfiguration>> GetConfigurationAsync(
         ProjectId projectId,
         CancellationToken cancellationToken = default) =>
@@ -142,7 +166,8 @@ internal sealed class FakeProjectOperations : IProjectOperations
             new ProjectConfiguration
             {
                 ProjectId = projectId,
-                IsUnfinished = Unfinished.Contains(projectId),
+                IsUnfinished = Unfinished.Contains(projectId) || HalfPrepared.Contains(projectId),
+                IsPreparing = HalfPrepared.Contains(projectId),
                 Values = _configurations.TryGetValue(projectId, out var values)
                     ? values
                     : new Dictionary<string, string>(StringComparer.Ordinal),
@@ -176,6 +201,21 @@ internal sealed class FakeProjectOperations : IProjectOperations
                     Problem.Error(ProblemCodes.ProjectNotFound, detail: request.ProjectId.Value)),
                 Location = string.Empty,
                 ProjectFilesDeleted = false,
+            };
+        }
+
+        if (request is { AsksUser: true, Belonging.DeleteAsync: { } delete } && DeletesBelonging)
+        {
+            await delete(cancellationToken);
+            _projects.Remove(found);
+
+            return new ProjectRemovalReport
+            {
+                ProjectId = request.ProjectId,
+                Result = OperationResult.Success(),
+                Location = found.Location,
+                ProjectFilesDeleted = false,
+                BelongingDeleted = true,
             };
         }
 
@@ -253,6 +293,20 @@ internal sealed class FakeProjectOperations : IProjectOperations
         CancellationToken cancellationToken = default) =>
         Task.FromResult(OperationResult<EnvironmentId?>.Success(
             _assignedEnvironments.TryGetValue(projectId, out var environmentId) ? environmentId : null));
+
+    /// <summary>The Environments that were asked to be deleted.</summary>
+    public List<EnvironmentId> RemovedEnvironments { get; } = [];
+
+    public Task<OperationResult> RemoveEnvironmentAsync(EnvironmentId environmentId, CancellationToken cancellationToken = default)
+    {
+        if (_assignedEnvironments.ContainsValue(environmentId))
+        {
+            return Task.FromResult(OperationResult.Failure(Problem.Error(ProblemCodes.EnvironmentInUse)));
+        }
+
+        RemovedEnvironments.Add(environmentId);
+        return Task.FromResult(OperationResult.Success());
+    }
 
     public Task<OperationResult> AssignEnvironmentAsync(
         ProjectId projectId,

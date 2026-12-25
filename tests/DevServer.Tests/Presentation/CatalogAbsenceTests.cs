@@ -1,6 +1,7 @@
 using System.Globalization;
 using DevServer.App.Resources;
 using DevServer.Packages.Declarations;
+using DevServer.Tests.Support;
 using Xunit;
 
 namespace DevServer.Tests.Presentation;
@@ -72,12 +73,7 @@ public sealed class CatalogAbsenceTests
     [Fact]
     public void No_package_is_called_what_it_is_not()
     {
-        var declarations = Path.Combine(AppContext.BaseDirectory, "Content", "Declarations");
-
-        Assert.True(Directory.Exists(declarations), $"Shipped declarations are not at {declarations}");
-
-        var catalog = PackageCatalog.Load(Directory.EnumerateFiles(declarations, "*.json")
-            .ToDictionary(file => Path.GetFileName(file), File.ReadAllText, StringComparer.Ordinal));
+        var catalog = ShippedDeclarations.Catalog;
 
         // A driver of PHP is named after what it speaks to, and is not listed as a Package.
         foreach (var declaration in catalog.Declarations.Where(declaration => declaration.PartOf is null))

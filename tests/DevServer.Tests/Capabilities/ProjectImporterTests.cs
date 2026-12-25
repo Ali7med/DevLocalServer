@@ -78,6 +78,18 @@ public sealed class ProjectImporterTests
     }
 
     [Fact]
+    public async Task Until_a_site_has_its_new_settings_nobody_starts_or_prepares_it()
+    {
+        var seen = new List<string>();
+        _settings.Writing = () => seen.AddRange(_activity.Current.Where(job => job.IsMaking && job.Project == _projects.Registered.Single().Id).Select(job => job.Name));
+
+        await Importer().ImportAsync(Request());
+
+        Assert.Equal(["shop"], seen);
+        Assert.Empty(_activity.Current);
+    }
+
+    [Fact]
     public async Task What_did_not_come_along_is_named()
     {
         _databases.Add(Store, "1", running: true);
@@ -195,8 +207,12 @@ public sealed class ProjectImporterTests
     {
         public (ProjectDatabase? Database, ProjectSettingsUse Use) Written { get; private set; }
 
+        /// <summary>Called at the moment they are written.</summary>
+        public Action? Writing { get; set; }
+
         public Task<OperationResult> WriteAsync(ProjectId projectId, ProjectDatabase? database, ProjectSettingsUse use, CancellationToken cancellationToken = default)
         {
+            Writing?.Invoke();
             Written = (database, use);
             return Task.FromResult(OperationResult.Success());
         }

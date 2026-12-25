@@ -17,6 +17,9 @@ internal sealed class NavigationService : INavigationService
     private readonly IServiceProvider _services;
     private readonly ILogger<NavigationService> _log;
 
+    /// <summary>The tabs that were opened, as they were left.</summary>
+    private readonly Dictionary<Type, ObservableObject> _tabs = [];
+
     public NavigationService(IServiceProvider services, ILogger<NavigationService> log)
     {
         _services = services;
@@ -33,11 +36,21 @@ internal sealed class NavigationService : INavigationService
 
         // A missing registration is a defect in the composition root, not a runtime
         // condition, so this is allowed to throw rather than degrade quietly.
-        var viewModel = (ObservableObject)_services.GetRequiredService(viewModelType);
+        if (!_tabs.TryGetValue(viewModelType, out var viewModel))
+        {
+            viewModel = (ObservableObject)_services.GetRequiredService(viewModelType);
+
+            if (viewModel is ITabPage)
+            {
+                _tabs[viewModelType] = viewModel;
+            }
+        }
 
         Current = viewModel;
         _log.LogDebug("Navigated to {ViewModel}", viewModelType.Name);
 
         Navigated?.Invoke(this, viewModel);
     }
+
+    public void Forget() => _tabs.Clear();
 }

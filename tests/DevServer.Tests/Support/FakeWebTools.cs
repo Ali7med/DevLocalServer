@@ -45,6 +45,20 @@ internal sealed class FakeWebTools : IWebTools, IWebToolSites, IDeclaredToolSour
         return Task.FromResult(Opening);
     }
 
+    /// <summary>The databases a page was opened on, by name.</summary>
+    public List<string> OpenedOn { get; } = [];
+
+    public Task<OperationResult<Uri>> OpenAsync(
+        PackageId tool,
+        ServiceSubject server,
+        string name,
+        CancellationToken cancellationToken = default)
+    {
+        OpenedOn.Add(name);
+
+        return OpenAsync(tool, server, cancellationToken);
+    }
+
     public Task<IReadOnlyList<WebToolSite>> PrepareAsync(CancellationToken cancellationToken = default)
     {
         Preparations++;

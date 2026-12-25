@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace DevServer.App.ViewModels;
 
 /// <summary>What pages show with dump() and dd(), newest first (CR-72).</summary>
-public sealed partial class DumpsViewModel : ObservableObject
+public sealed partial class DumpsViewModel : ObservableObject, ITabPage
 {
     private readonly IDumps _dumps;
     private readonly IFixes _fixes;

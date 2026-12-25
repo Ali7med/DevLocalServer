@@ -32,7 +32,20 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CheckNowCommand))]
     private bool isInstalling;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckNowCommand))]
+    private bool isChecking;
+
+    /// <summary>What the last look for a newer version came to, for the Settings page.</summary>
+    [ObservableProperty]
+    private string state = string.Empty;
+
+    /// <summary>Which DevServer this is.</summary>
+    public string Version { get; } = Strings.Format(
+        nameof(Strings.Storage_Version), typeof(UpdateViewModel).Assembly.GetName().Version?.ToString(3) ?? string.Empty);
 
     public UpdateViewModel(IApplicationUpdater updater, IDialogService dialogs)
     {
@@ -62,22 +75,42 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
     /// <summary>Asks once. A check that fails leaves the button as it was.</summary>
     public async Task CheckAsync()
     {
-        if (IsInstalling || _disposed)
+        if (IsInstalling || IsChecking || _disposed)
         {
             return;
         }
 
-        var found = await _updater.CheckAsync(_closing.Token).ConfigureAwait(true);
+        IsChecking = true;
+        State = Strings.Update_Checking;
 
-        if (!found.IsSuccess)
+        try
         {
-            return;
-        }
+            var found = await _updater.CheckAsync(_closing.Token).ConfigureAwait(true);
 
-        _update = found.Value;
-        IsAvailable = _update is not null;
-        Label = _update is null ? string.Empty : Offer(_update);
+            if (!found.IsSuccess)
+            {
+                State = found.Problems.Count > 0 ? ProblemText.Describe(found.Problems[0]) : string.Empty;
+                return;
+            }
+
+            _update = found.Value;
+            IsAvailable = _update is not null;
+            Label = _update is null ? string.Empty : Offer(_update);
+            State = _update is null
+                ? Strings.Format(nameof(Strings.Update_Newest), DateTime.Now.ToString("t", Strings.Display))
+                : Strings.Format(nameof(Strings.Update_Found), _update.Version);
+        }
+        finally
+        {
+            IsChecking = false;
+        }
     }
+
+    /// <summary>The same when the user asks for it.</summary>
+    [RelayCommand(CanExecute = nameof(CanCheck))]
+    private Task CheckNowAsync() => CheckAsync();
+
+    private bool CanCheck() => !IsChecking && !IsInstalling;
 
     [RelayCommand(CanExecute = nameof(CanInstall))]
     private async Task InstallAsync()
@@ -93,9 +126,12 @@ public sealed partial class UpdateViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (!_dialogs.Confirm(
+        if (!_dialogs.Ask(new DialogContent(
             Strings.Format(nameof(Strings.Update_Confirm_Title), update.Version),
-            Strings.Update_Confirm_Message))
+            Strings.Update_Confirm_Message,
+            Strings.Approval_Confirm_PackageUpdate,
+            Strings.Common_Cancel,
+            IsDestructive: false)))
         {
             return;
         }

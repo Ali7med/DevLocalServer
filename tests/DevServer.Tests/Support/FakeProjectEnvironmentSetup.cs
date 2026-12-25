@@ -18,8 +18,14 @@ internal sealed class FakeProjectEnvironmentSetup : IProjectEnvironmentSetup
 
     public List<string> Used { get; } = [];
 
-    public Task<OperationResult<ProjectEnvironmentOutcome>> ChooseAgainAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
-        SetUpAsync(projectId, cancellationToken);
+    public Task<OperationResult<ProjectEnvironmentOutcome>> ChooseAgainAsync(ProjectId projectId, CancellationToken cancellationToken = default)
+    {
+        ChosenAgain++;
+        return SetUpAsync(projectId, cancellationToken);
+    }
+
+    /// <summary>How often another one was chosen for a Project that had one.</summary>
+    public int ChosenAgain { get; private set; }
 
     /// <summary>One more, that the Project does not have yet.</summary>
     public ProjectRuntime? Unused { get; set; }
@@ -55,9 +61,13 @@ internal sealed class FakeProjectEnvironmentSetup : IProjectEnvironmentSetup
         return SetUpAsync(projectId, cancellationToken);
     }
 
-    public Task<OperationResult<ProjectEnvironmentOutcome>> SetUpAsync(ProjectId projectId, CancellationToken cancellationToken = default)
+    /// <summary>What it is still at. Nothing usually, and then it answers at once.</summary>
+    public Task Waits { get; set; } = Task.CompletedTask;
+
+    public async Task<OperationResult<ProjectEnvironmentOutcome>> SetUpAsync(ProjectId projectId, CancellationToken cancellationToken = default)
     {
         Asked.Add(projectId);
-        return Task.FromResult(OperationResult<ProjectEnvironmentOutcome>.Success(Outcome));
+        await Waits;
+        return OperationResult<ProjectEnvironmentOutcome>.Success(Outcome);
     }
 }

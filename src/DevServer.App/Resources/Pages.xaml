@@ -40,7 +40,10 @@
 
     <!-- ===================== Header ===================== -->
 
-    <Style x:Key="PageTitle" TargetType="TextBlock" BasedOn="{StaticResource DisplayText}"/>
+    <!-- The levels are for a screen reader, which goes from heading to heading as an eye does. -->
+    <Style x:Key="PageTitle" TargetType="TextBlock" BasedOn="{StaticResource DisplayText}">
+        <Setter Property="AutomationProperties.HeadingLevel" Value="Level1"/>
+    </Style>
 
     <!--
         The sentence under the title, saying what the screen is for.
@@ -63,6 +66,7 @@
         it, which is what separates it from whatever it follows.
     -->
     <Style x:Key="SectionHeading" TargetType="TextBlock" BasedOn="{StaticResource SubtitleText}">
+        <Setter Property="AutomationProperties.HeadingLevel" Value="Level2"/>
         <Setter Property="Margin" Value="{StaticResource Space.SectionGap}"/>
     </Style>
 
@@ -70,7 +74,9 @@
         A heading at the top of a card. No gap above it — the card's own padding is the gap,
         and adding a margin here would push the title away from the surface it names.
     -->
-    <Style x:Key="CardHeading" TargetType="TextBlock" BasedOn="{StaticResource SubtitleText}"/>
+    <Style x:Key="CardHeading" TargetType="TextBlock" BasedOn="{StaticResource SubtitleText}">
+        <Setter Property="AutomationProperties.HeadingLevel" Value="Level2"/>
+    </Style>
 
     <!--
         A card following something else down the page. Card, plus the block gap.
@@ -102,6 +108,7 @@
         something".
     -->
     <Style x:Key="GroupHeading" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+        <Setter Property="AutomationProperties.HeadingLevel" Value="Level3"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Margin" Value="{StaticResource Space.GroupGap}"/>
     </Style>

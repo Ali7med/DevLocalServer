@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using DevServer.App.Services;
 using DevServer.App.ViewModels;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
@@ -89,7 +90,8 @@ public sealed class FixButtonTests
         services.RefusingStart(acme.Value, Problem.Error(ProblemCodes.ServicePortInUse));
         var page = new DatabasesViewModel(
             databases, new FakeDatabaseBackups(), services,
-            new FakeApplicationSettingsService(), new FakeDialogService(), new TestClock(), _fixes, NullLogger<DatabasesViewModel>.Instance);
+            new FakeApplicationSettingsService(), new FakeDialogService(), new TestClock(), _fixes,
+            new FakeWebTools(), new FakeInstalledServices(), new FakeProjectDatabases(), new DatabaseJobs(), new FakeDatabaseConnections(), new FakePackageInstaller(), NullLogger<DatabasesViewModel>.Instance);
         await page.LoadCommand.ExecuteAsync(null);
         Button? button = null;
 

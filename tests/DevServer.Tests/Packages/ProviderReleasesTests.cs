@@ -56,16 +56,7 @@ public sealed class ProviderReleasesTests
         }
     }
 
-    private static PackageCatalogProvider Shipped()
-    {
-        var directory = Path.Combine(AppContext.BaseDirectory, "Content", "Declarations");
-        var provider = new PackageCatalogProvider();
-
-        provider.Set(PackageCatalog.Load(Directory.EnumerateFiles(directory, "*.json")
-            .Select(file => KeyValuePair.Create(file, File.ReadAllText(file)))));
-
-        return provider;
-    }
+    private static PackageCatalogProvider Shipped() => ShippedDeclarations.Provider();
 
     private static ProviderReleases Over(
         PackageCatalogProvider catalog,
@@ -357,7 +348,11 @@ public sealed class ProviderReleasesTests
     [Fact]
     public void Every_shipped_package_says_where_its_new_versions_are_found()
     {
-        Assert.All(Shipped().Shipped.Declarations, declaration => Assert.NotNull(declaration.Updates));
+        // One archive holds the files for several lines of PHP, and the next one can leave a line out. What it holds is known
+        // when it is shipped, and not from the list of its provider (CR-107).
+        string[] shippedOnly = ["php-pdo-sqlsrv", "php-sqlsrv"];
+
+        Assert.All(Shipped().Shipped.Declarations, declaration => Assert.Equal(shippedOnly.Contains(declaration.Id.Value), declaration.Updates is null));
     }
 
     [Theory]

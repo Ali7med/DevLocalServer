@@ -178,7 +178,7 @@ public sealed class ProjectProcesses : IProjectProcesses
             return stopped;
         }
 
-        await _registry.DeregisterAsync(ServiceName.ForProject(projectId, id), string.Empty, cancellationToken).ConfigureAwait(false);
+        await _registry.DeregisterAsync(ServiceName.ForProject(projectId, id), cancellationToken).ConfigureAwait(false);
 
         return await _configuration
             .WriteAsync(configuration with { Processes = [.. configuration.Processes.Where(entry => entry.Id != id)] }, cancellationToken)
@@ -243,7 +243,7 @@ public sealed class ProjectProcesses : IProjectProcesses
             port = await _ports.NextAsync(port + 1, null, cancellationToken).ConfigureAwait(false);
         }
 
-        return await _configuration.WriteAsync(plan.Configuration with { AppPort = port }, cancellationToken).ConfigureAwait(false);
+        return await ChangeAsync(projectId, now => now with { AppPort = port }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -259,7 +259,21 @@ public sealed class ProjectProcesses : IProjectProcesses
         var isOnIpv6 = await _probe.IsOnlyOnIpv6Async(port, cancellationToken).ConfigureAwait(false);
 
         return isOnIpv6 != configuration.AppIsOnIpv6 &&
-            (await _configuration.WriteAsync(configuration with { AppIsOnIpv6 = isOnIpv6 }, cancellationToken).ConfigureAwait(false)).IsSuccess;
+            (await ChangeAsync(projectId, now => now with { AppIsOnIpv6 = isOnIpv6 }, cancellationToken).ConfigureAwait(false)).IsSuccess;
+    }
+
+    /// <summary>
+    /// Read again just before. Asking for ports takes a while, and the same file says meanwhile that the project is being
+    /// prepared, or no longer is: written from what was read before, that would be taken back.
+    /// </summary>
+    private async Task<OperationResult> ChangeAsync(
+        ProjectId projectId, Func<ProjectConfiguration, ProjectConfiguration> change, CancellationToken cancellationToken)
+    {
+        var read = await _configuration.ReadAsync(projectId, cancellationToken).ConfigureAwait(false);
+
+        return read.Value is { } now
+            ? await _configuration.WriteAsync(change(now), cancellationToken).ConfigureAwait(false)
+            : OperationResult.Failure([.. read.Problems]);
     }
 
     /// <inheritdoc />
@@ -310,7 +324,7 @@ public sealed class ProjectProcesses : IProjectProcesses
 
         foreach (var process in (await PlanAsync(projectId, cancellationToken).ConfigureAwait(false))?.Processes ?? [])
         {
-            await _registry.DeregisterAsync(ServiceName.ForProject(projectId, process.Id), string.Empty, cancellationToken).ConfigureAwait(false);
+            await _registry.DeregisterAsync(ServiceName.ForProject(projectId, process.Id), cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -362,6 +376,7 @@ public sealed class ProjectProcesses : IProjectProcesses
                 Arguments = [],
                 Environment = environment,
                 SearchFirst = [.. toolset.Tools.Select(tool => tool.Directory)],
+                SearchNot = toolset.OtherVersions,
                 WorkingDirectory = plan.Project.Location,
                 IsCommand = true,
             },
@@ -407,10 +422,24 @@ public sealed class ProjectProcesses : IProjectProcesses
         return true;
     }
 
-    private Task<OperationResult> StopOneAsync(ProjectId projectId, string id, CancellationToken cancellationToken) =>
-        IsRunning(projectId, id)
-            ? _registry.StopAsync(ServiceName.ForProject(projectId, id), cancellationToken)
-            : Task.FromResult(OperationResult.Success());
+    private async Task<OperationResult> StopOneAsync(ProjectId projectId, string id, CancellationToken cancellationToken)
+    {
+        if (!IsRunning(projectId, id))
+        {
+            return OperationResult.Success();
+        }
+
+        var stopped = await _registry.StopAsync(ServiceName.ForProject(projectId, id), cancellationToken).ConfigureAwait(false);
+
+        // Stopped means that its port can be used, for its own next start as well.
+        if (stopped.IsSuccess && id == ProjectProcess.App &&
+            await PortAsync(projectId, CancellationToken.None).ConfigureAwait(false) is { } port)
+        {
+            await _probe.IsReleasedAsync(port, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return stopped;
+    }
 
     private bool IsRunning(ProjectId projectId, string id) =>
         _registry.Query(ServiceName.ForProject(projectId, id)).State == ServiceRunState.Running;

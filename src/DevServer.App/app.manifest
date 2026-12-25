@@ -2,7 +2,7 @@
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
 
   <!--
-    Application manifest — 13-IMPLEMENTATION_PLAN.md slice 1.9.
+    Application manifest — docs/history/13-IMPLEMENTATION_PLAN.md slice 1.9.
 
     Display scaling is declared here and nowhere else. Design tokens make a value
     replaceable, not scalable (14-SOLUTION_ARCHITECTURE.md §7.2 rule 11): a token

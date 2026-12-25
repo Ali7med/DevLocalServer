@@ -23,10 +23,10 @@ public sealed class ProjectProcessesTests
         _settings,
         new Kinds(),
         new Folder(() => _fitting),
-        new FakeProjectTools { Toolset = new ProjectToolset { Location = @"D:\shop", Tools = [new ProjectTool("Runtime", "1.0", @"C:\runtime")] } },
+        new FakeProjectTools { Toolset = new ProjectToolset { Location = @"D:\shop", Tools = [new ProjectTool("Runtime", "1.0", @"C:\runtime")], OtherVersions = [@"C:\older"] } },
         _registry,
         _projects,
-        new Ports(),
+        new Ports(() => _probe.OnAsked?.Invoke()),
         _probe,
         _logs,
         NullLogger<ProjectProcesses>.Instance)
@@ -57,6 +57,7 @@ public sealed class ProjectProcessesTests
         var started = Assert.Single(_registry.Registrations);
         Assert.Equal((Name(project, "queue"), "work --all", @"D:\shop", true), (started.Name.Value, started.Executable, started.WorkingDirectory, started.IsCommand));
         Assert.Equal([@"C:\runtime"], started.SearchFirst);
+        Assert.Equal([@"C:\older"], started.SearchNot);
         Assert.True(Assert.Single(await Processes().ListAsync(project)).IsRunning);
 
         await Processes().StopAsync(project);
@@ -203,6 +204,26 @@ public sealed class ProjectProcessesTests
     }
 
     [Fact]
+    public async Task What_is_written_down_while_a_port_is_looked_for_stays()
+    {
+        _fitting = [new("app", "serve", IsOn: true, When: null)];
+        var project = await AddAsync("app");
+        var isPreparing = true;
+        _probe = new FakePortProbe { OnIpv6 = true, OnAsked = () => _settings.All[project] = Now() with { IsPreparing = isPreparing } };
+
+        await Processes().PrepareAsync(project);
+        Assert.Equal((3000, true), (_settings.All[project].AppPort, _settings.All[project].IsPreparing));
+
+        isPreparing = false;
+        _probe = new FakePortProbe { InUse = [3000], OnIpv6 = true, OnAsked = _probe.OnAsked };
+        Assert.True(await Processes().HasMovedAsync(project));
+        Assert.Equal((true, false), (_settings.All[project].AppIsOnIpv6, _settings.All[project].IsPreparing));
+
+        ProjectConfiguration Now() => _settings.All.GetValueOrDefault(project) ??
+            new ProjectConfiguration { ProjectId = project, Values = new Dictionary<string, string>() };
+    }
+
+    [Fact]
     public async Task Of_a_removed_project_nothing_is_left()
     {
         var project = await AddAsync();
@@ -261,9 +282,19 @@ public sealed class ProjectProcessesTests
             string fullPath, IReadOnlyList<ProjectTypeMarks> types, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
-    private sealed class Ports : IFreePorts
+    private sealed class Ports(Action asked) : IFreePorts
     {
-        public Task<int> NextAsync(int wanted, InstallationRecord? except = null, CancellationToken cancellationToken = default) => Task.FromResult(wanted);
+        public Task<int> NextAsync(int wanted, InstallationRecord? except = null, CancellationToken cancellationToken = default)
+        {
+            asked();
+            return Task.FromResult(wanted);
+        }
+
+        public Task<IReadOnlyList<int>> ChooseAsync(IReadOnlyList<WantedPort> wanted, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<PortHolder?> HolderAsync(int port, InstallationRecord? except = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public IReadOnlyDictionary<string, int> PortsOf(DevServer.Core.Modules.ServiceManager.ServiceSubject subject) => throw new NotSupportedException();
     }
 
     private sealed class Settings : IProjectConfigurationStore

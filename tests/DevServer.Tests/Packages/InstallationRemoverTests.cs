@@ -70,6 +70,33 @@ public sealed class InstallationRemoverTests : IDisposable
         };
 
     [Fact]
+    public async Task A_folder_that_is_only_linked_into_the_installation_keeps_its_files()
+    {
+        // As "npm link" leaves it: the developer's own program, linked into the installed runtime.
+        var root = Path.Combine(_scratch, "packages", "sample", "1.0.0");
+        CreateFile(Path.Combine("packages", "sample", "1.0.0", "modules", "other", "index.js"));
+        var own = CreateFile(Path.Combine("projects", "mine", "index.js"));
+        var empty = Directory.CreateDirectory(Path.Combine(_scratch, "projects", "mine", "empty")).FullName;
+        var link = Path.Combine(root, "modules", "mine");
+
+        using (var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/c mklink /J \"{link}\" \"{Path.GetDirectoryName(own)}\"")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!)
+        {
+            await made.WaitForExitAsync();
+        }
+
+        Assert.True(File.Exists(Path.Combine(link, "index.js")));
+
+        var outcome = await Remover().DeleteAsync(Record(root, []));
+
+        Assert.True(outcome.IsComplete);
+        Assert.False(Directory.Exists(root));
+        Assert.True(File.Exists(own));
+        Assert.True(Directory.Exists(empty));
+    }
+
+    [Fact]
     public async Task Removal_deletes_the_versioned_root_and_everything_the_record_created()
     {
         var root = Path.Combine(_scratch, "packages", "sample", "1.0.0");

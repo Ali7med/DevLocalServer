@@ -40,16 +40,22 @@ internal sealed class DialogService : IDialogService
 
     public void ShowMessage(string title, string message) => ShowError(title, message);
 
-    public DialogAnswer Choose(string title, string message, string confirmLabel, string? alternativeLabel, string declineLabel) =>
-        Show(new DialogContent(title, message, confirmLabel, declineLabel, IsDestructive: false, AlternativeLabel: alternativeLabel));
+    public DialogReply Choose(DialogContent question) => Show(question);
 
-    public bool Confirm(string title, string message) => Confirm(title, message, Strings.Common_Ok, Strings.Common_Cancel);
+    public string? PickFile(string title, string filter) =>
+        Pick(new OpenFileDialog { Title = title, Filter = filter });
 
-    public bool Confirm(string title, string message, string accept, string decline) =>
-        Show(new DialogContent(title, message, accept, decline, IsDestructive: true)) == DialogAnswer.Confirmed;
+    public string? PickNewFile(string title, string filter, string suggestedName, string extension)
+    {
+        // Windows adds an ending by rules of its own, and a name with two of them, such as .sql.gz, would get a third.
+        var chosen = Pick(new SaveFileDialog { Title = title, Filter = filter, FileName = suggestedName, AddExtension = false });
 
-    public DialogAnswer Choose(string title, string message, string confirmLabel, string furtherLabel) =>
-        Show(new DialogContent(title, message, confirmLabel, Strings.Common_Cancel, IsDestructive: false, FurtherLabel: furtherLabel));
+        // It asked about replacing the name that was typed, and not about this one.
+        return chosen is not null && !Path.HasExtension(chosen) && $"{chosen}.{extension}" is var ended && !File.Exists(ended) ? ended : chosen;
+    }
+
+    private static string? Pick(FileDialog dialog) =>
+        (ActiveOwner() is { } owner ? dialog.ShowDialog(owner) : dialog.ShowDialog()) == true ? dialog.FileName : null;
 
     public string? PickFolder(string title, string? initialDirectory = null)
     {
@@ -137,7 +143,7 @@ internal sealed class DialogService : IDialogService
         return true;
     }
 
-    private DialogAnswer Show(DialogContent content)
+    private DialogReply Show(DialogContent content)
     {
         var owner = ActiveOwner();
 
@@ -163,7 +169,7 @@ internal sealed class DialogService : IDialogService
 
         window.ShowDialog();
 
-        return window.Answer;
+        return new DialogReply(window.Answer, window.IsOptionChosen);
     }
 
     private static Window? ActiveOwner()

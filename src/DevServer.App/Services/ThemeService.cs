@@ -1,4 +1,5 @@
 using System.Windows;
+using DevServer.Core.Abstractions;
 using DevServer.Core.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -17,14 +18,33 @@ internal sealed class ThemeService : IThemeService
 
     private readonly ILogger<ThemeService> _log;
 
-    public ThemeService(ILogger<ThemeService> log)
+    private readonly IWindowsPreferences _windows;
+    private bool _followsWindows;
+
+    public ThemeService(IWindowsPreferences windows, ILogger<ThemeService> log)
     {
+        _windows = windows;
         _log = log;
     }
 
     public AppTheme Current { get; private set; } = AppTheme.Dark;
 
     public void Apply(AppTheme theme)
+    {
+        _followsWindows = theme == AppTheme.Windows;
+        Show(_followsWindows ? _windows.Theme : theme);
+    }
+
+    public void FollowWindows()
+    {
+        // Windows says that something changed for a hundred reasons, and this is seldom one of them.
+        if (_followsWindows && _windows.Theme is var theme && theme != Current)
+        {
+            Show(theme);
+        }
+    }
+
+    private void Show(AppTheme theme)
     {
         var application = Application.Current;
         if (application is null)
@@ -38,9 +58,18 @@ internal sealed class ThemeService : IThemeService
         var existing = dictionaries.FirstOrDefault(
             d => d.Source?.OriginalString.Contains(ThemePathMarker, StringComparison.OrdinalIgnoreCase) == true);
 
+        // Asked for at every change of any setting, and some change whenever a project is used. Everything on the
+        // screen would look for its colours again.
+        if (existing?.Source.OriginalString.EndsWith($"{ThemePathMarker}{theme}.xaml", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            Current = theme;
+            return;
+        }
+
         var replacement = new ResourceDictionary
         {
-            Source = new Uri($"Resources/Themes/{theme}.xaml", UriKind.Relative),
+            // With the name of the assembly, because a test of the screens is not started from this one.
+            Source = new Uri($"/DevServer;component/Resources/Themes/{theme}.xaml", UriKind.Relative),
         };
 
         // Add before removing, so no frame is rendered with the theme keys absent.

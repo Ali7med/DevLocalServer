@@ -50,11 +50,11 @@ namespace DevServer.App.ViewModels;
 /// value appears in this file — the view resolves all of them from the design system.
 /// </para>
 /// </remarks>
-public sealed partial class PackageBrowserViewModel : ObservableObject
+public sealed partial class PackageBrowserViewModel : ObservableObject, ITabPage
 {
     private readonly IRepositoryOperations _repositories;
     private readonly IPackageOperations _packages;
-    private readonly IPackageOperationPlanner _planner;
+    private readonly CopiesElsewhere _copies;
 
     /// <summary>
     /// Application Configuration, for the preference this page shares with the list screen.
@@ -151,7 +151,7 @@ public sealed partial class PackageBrowserViewModel : ObservableObject
     public PackageBrowserViewModel(
         IRepositoryOperations repositories,
         IPackageOperations packages,
-        IPackageOperationPlanner planner,
+        CopiesElsewhere copies,
         IApplicationSettingsService settings,
         INavigationService navigation,
         LiveWork live,
@@ -160,7 +160,7 @@ public sealed partial class PackageBrowserViewModel : ObservableObject
         _live = live;
         _repositories = repositories;
         _packages = packages;
-        _planner = planner;
+        _copies = copies;
         _settings = settings;
         _navigation = navigation;
         _log = log;
@@ -211,23 +211,34 @@ public sealed partial class PackageBrowserViewModel : ObservableObject
     private IReadOnlyList<PackageCatalogEntry> _entries = [];
 
     /// <summary>While the page is on the screen (CR-87).</summary>
-    public void Attach() => _following ??= _live.Follow(ShowProgress, packages =>
+    public void Attach()
     {
-        // Not while the user is choosing: what was ticked and not saved would be gone.
-        if (!IsIdle || _entries.Any(entry => entry.IsChosen != CatalogVisibility.IsChosen(_settings.Current.VisiblePackages, entry.PackageId)))
+        _left = false;
+        _following ??= _live.Follow(ShowProgress, packages =>
         {
-            return false;
-        }
+            // Not while the user is choosing: what was ticked and not saved would be gone.
+            if (!IsIdle || _entries.Any(entry => entry.IsChosen != CatalogVisibility.IsChosen(_settings.Current.VisiblePackages, entry.PackageId)))
+            {
+                return false;
+            }
 
-        _ = LoadCommand.ExecuteAsync(null);
-        return true;
-    });
+            _ = LoadCommand.ExecuteAsync(null);
+            return true;
+        });
+    }
 
     public void Detach()
     {
+        _left = true;
         _following?.Dispose();
         _following = null;
+
+        // It starts programs, and nobody is there to see what they answer.
+        _lookingElsewhere?.Cancel();
     }
+
+    /// <summary>Whether the page has been left.</summary>
+    private bool _left;
 
     private void ShowProgress()
     {
@@ -413,6 +424,11 @@ public sealed partial class PackageBrowserViewModel : ObservableObject
     {
         _lookingElsewhere?.Cancel();
 
+        if (_left)
+        {
+            return;
+        }
+
         var search = new CancellationTokenSource();
         _lookingElsewhere = search;
 
@@ -420,9 +436,7 @@ public sealed partial class PackageBrowserViewModel : ObservableObject
             .Where(entry => !entry.IsInstalled)
             .Select(async entry =>
             {
-                var copy = await CopyElsewhere
-                    .FindAsync(_planner, _packages, entry.PackageId, _log, search.Token)
-                    .ConfigureAwait(true);
+                var copy = await _copies.FindAsync(entry.PackageId, search.Token).ConfigureAwait(true);
 
                 if (copy is not null && !search.IsCancellationRequested)
                 {

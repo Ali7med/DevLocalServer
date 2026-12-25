@@ -6,7 +6,7 @@ using DevServer.App.ViewModels;
 
 namespace DevServer.App.Views;
 
-/// <summary>The overview. Bound entirely; the one line of logic here is explained below.</summary>
+/// <summary>Home. Bound entirely, but for saying when somebody can see it.</summary>
 public partial class HomeView : UserControl
 {
     public HomeView()
@@ -23,22 +23,12 @@ public partial class HomeView : UserControl
             }
         };
 
-        // View wiring, not behaviour: the view is telling the view model it is now on
-        // screen, and the view model decides what that means — which is to read, and to
-        // start nothing (CR-16). Reading from the view model's constructor instead would
-        // begin work before anything could show it was happening, and would put
-        // input/output in the path that builds the container
-        // (14-SOLUTION_ARCHITECTURE.md §14.2).
+        // The view model decides what being shown means, which is to read and to start nothing (CR-16).
         this.Follow<HomeViewModel>(
             shown: viewModel =>
             {
                 viewModel.Attach();
                 look.Start();
-
-                if (viewModel.LoadCommand.CanExecute(null))
-                {
-                    viewModel.LoadCommand.Execute(null);
-                }
             },
             left: viewModel =>
             {

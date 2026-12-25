@@ -21,6 +21,9 @@ internal sealed class FakeStepExecutor : IStepExecutor
     /// <summary>The label of the step that should fail, if any.</summary>
     public string? FailAt { get; init; }
 
+    /// <summary>Whether the step that fails had begun to write.</summary>
+    public bool FailsHalfWay { get; init; }
+
     /// <summary>Runs after each successful step, for arranging cancellation mid-run.</summary>
     public Action<string>? OnExecuted { get; init; }
 
@@ -46,8 +49,11 @@ internal sealed class FakeStepExecutor : IStepExecutor
         if (string.Equals(step.Label, FailAt, StringComparison.Ordinal))
         {
             // An operational failure travels as data, not as an exception (§17.2 class 2).
-            return Task.FromResult(OperationResult.Failure(
-                Problem.Error("StepFailed", step.Label)));
+            var problem = Problem.Error("StepFailed", step.Label);
+
+            return Task.FromResult(FailsHalfWay
+                ? OperationResult.Partial([], [step.Label], problem)
+                : OperationResult.Failure(problem));
         }
 
         _executed.Add(step.Label);

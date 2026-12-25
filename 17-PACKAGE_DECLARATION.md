@@ -567,7 +567,8 @@ Optional, for a Package that is a page and not a program (`14` CR-56):
 
 It is served at `host`.localhost, and at localhost/`host`, by whichever web server is installed, on the newest installed
 runtime its `dependsOn` accepts. Before any service starts, `file` is rewritten with every installed
-database named in `to`. `open` is what follows `?` to open the page on one of them. The file's name
+database named in `to`. `open` is what follows `?` to open the page on one of them, and `openDatabase`, optional, the same
+for one database on it, whose name is `{database}`. The file's name
 starts with a dot because the web servers give out no such file.
 
 `page`, on its own and beside no `tool`, is for a Package whose own service serves a page (`14`
@@ -599,7 +600,8 @@ its log after the computer; the newest match is read. The log of the service its
 `placeArtifact`, whose target is where the module goes. It appears in no list. Its version begins with the
 release line of its owner, so `8.5.3.5.3` is version 3.5.3 for 8.5, and `updates.line` says how many
 numbers that is. `updates.version` composes such a version from the parts the pattern names, for a
-provider that writes them in another order.
+provider that writes them in another order. Where one archive holds the
+files for several lines, `entry` names the line with `{lineDigits}`, as in `85` for 8.5, and `updates` is left out.
 
 `"personal": true` beside it says that the module is the developer's own choice, as a debugger is, and not
 something a Project needs (`14` CR-71).
@@ -623,7 +625,7 @@ The pattern is what keeps anything but a name out of a web server's settings.
 `databases` says how to work with what is inside a database server (`14` CR-65). `user` is the account of a
 fresh installation, `own` the databases the server keeps for itself, and `environment` what the programs
 need set. `list`, `create`, `remove`, `save` and `load` each name an `executable` inside the installation
-and its `arguments`, where `{port}` is the server's own and `{database}` the name. Every one but `list`
+and its `arguments`, where `{host}` and `{port}` say where the server is, `{user}` who signs in and `{database}` the name. Every one but `list`
 has to use `{database}`. `list` writes one name on each line, `save` writes the database as text, and
 `load` reads that text.
 
@@ -646,9 +648,101 @@ A value may have been changed in the file, so only English letters, digits, spac
 through; put it between single quotes in a statement. `create` is used for a backup without this line, and when the
 server refuses `createAs`, which is told to the user.
 
+`connect`, optional, says how the same programs sign in with an account the user gave, and to a server somewhere else (`14` CR-109):
+
+```json
+"connect": { "port": 3306, "password": "CLIENT_PASSWORD", "change": { "--skip-tls": ["--tls", "--no-verify"] } }
+```
+
+`port` is where such a server usually is. `password` is the setting of the environment the programs read the password from; it is never an argument.
+`change` puts other arguments in the place of one, or none, whenever such an account is used. With `connect` every program has to use `{host}`, `{port}` and
+`{user}`. `ready` and `rescue` are never run on a server somewhere else.
+
+`encrypted` in `connect` is like `change`, for when the user says that the way there is encrypted. Without it nobody is asked. `change` may be what brings `{user}` in, for a server that asks nobody
+who they are at first; `user` is empty then.
+
+A program whose place begins with `{programs}/` comes with the Package that `programs` names (`14` CR-110). `"makesItself": true` says that a database is there once something is written into it: `create` is then only run to find out whether an
+account may do that. `format` names the `extension` of the files `save` writes, and how one `begins`, when they are not text. `@mongodb` as `executable` is DevServer itself, with `--host`, `--port`, `--database`,
+`--command` as JSON and `--answer`, a path into the answer. `"password": "@secret"` gives the password in a file instead of the environment: `{secret}` stands for its path, and it holds one line, `password: "…"`.
+
+In `OutsideServers.json` `connect` also has `address`, how `{host}` and `{port}` are written for its program, without which none can be added; `account`, which is let into the folder for the files
+when such a server is on this computer; `programs`, what the user has to install; and `elsewhere`, which is `change` for an added server whoever signs in.
+
+`content`, optional, is a program that writes one line for each table, view, routine and event in `{database}`, and nothing
+for an empty one. Without it every database counts as one that holds something, and importing into it asks first.
+
+`ready`, optional, is a program that runs before `load` and before a file is imported. It is for a server that gives out more
+than it takes in by itself, such as a value larger than its limit for one statement: without it such a database could be saved
+and deleted, and never restored. When it fails the file is read all the same.
+
+`import`, optional, says how a file that was made elsewhere is read into `{database}`. It names an `executable` and `arguments`
+like the others, and what has to be known of the server's language:
+
+```json
+"import": {
+  "executable": "bin/client.exe",
+  "arguments": ["--port={port}", "--binary-mode", "{database}"],
+  "syntax": ["backslash", "delimiter"],
+  "leaveOut": ["^USE\\s+(?<database>\\S+)$"],
+  "accounts": ["^GRANT\\s"],
+  "lines": ["^USE\\s+(?<database>\\w+)$"],
+  "naming": ["^INSERT\\s+INTO\\s+(?<database>\\w+)\\.\\w"],
+  "dataAfter": ["^COPY\\s+\\w+\\s+FROM\\s+stdin\\b"],
+  "cut": ["^CREATE\\s+(?<cut>DEFINER\\s*=\\s*\\S+)"],
+  "refuse": ["\\bINTO\\s+OUTFILE\\b"],
+  "refuseStart": ["^SHUTDOWN\\b"],
+  "before": ["\\restrict {random}"],
+  "after": ["\\unrestrict {random}"],
+  "otherFormats": ["PGDMP"]
+}
+```
+
+| Field | What it says |
+|---|---|
+| `syntax` | How to see where a statement ends. `backslash`: in quoted text a backslash takes the next character along. `escapeText`: only in text that begins with `E'`. `hash`: `#` begins a comment, `--` only before a space, and only a line feed ends one. `conditional`: what is between `/*!` and `*/` is a statement. `delimiter`: a line `DELIMITER x` changes what ends a statement. `dollar`: text can stand between `$$` or `$name$`. `nested`: comments hold comments. Any other word is refused |
+| `leaveOut` | Statements that are not for one database: they make one or go to one. They are not given to the program. The group `database` is the name they use, and the user is told when it is not the database that was chosen. More than one name refuses the file |
+| `accounts` | Statements about accounts, owners, rights and the server as a whole. They are left out like the others, and the user is told that something was |
+| `lines` | Statements of `leaveOut` that end with their line, whatever else ends one. Without it what follows on the next lines would be left out with them |
+| `naming` | Statements that write into the database they name, whatever was chosen. Each needs the group `database`. A file with another name than the chosen one is refused |
+| `dataAfter` | Statements after which lines of data follow, up to a line with `\.` alone. The pattern has to fit those and no others: the filter reads what follows as data, and if the program does not, the file can hide a command there |
+| `cut` | Statements of which one part, the group `cut`, is left out: the account that made a view or a routine. When it is not known on this server the view cannot be read, and the database cannot even be backed up. Tried on the statement as it is in the file, comments included |
+| `refuse` | Words that may stand nowhere in a statement, because they reach out of the database. Tried on all of a statement, without what is in quotes, and the only list whose patterns need no `^` |
+| `refuseStart` | Statements that are refused: those that carry out a text nobody has looked at, and those after which quotes mean something else |
+| `before`, `after` | Lines the program is given before and after the file. `{random}` is one word that is another one each time. For a program that can be told to take no commands from what it reads |
+| `otherFormats` | How files begin that are the server's own format and not text |
+
+Every other pattern begins with `^` and is tried on the start of a statement: comments are taken out of it, and the marks of a
+conditional one. Where servers differ in whether they carry out what is conditional, it is tried on both readings. Capital letters do not matter. It must work without looking ahead or back
+(`RegexOptions.NonBacktracking`), so that no file can make it slow. A command for the program itself, which begins with a
+backslash outside of any text, is only accepted when `leaveOut` fits it, and refuses the file otherwise: such a command can
+start any program. This check keeps out what a dump never holds. It is no wall against somebody who writes a file to do harm: a
+routine or an event can put a statement together when it runs, and the program uses an account with every right. The arguments have to switch off what else the program does by itself, and make it end at the first error.
+
+`rescue` says how the databases are brought back when the files of the server are damaged (`14` CR-108):
+
+| Field | Meaning |
+|---|---|
+| `signs`, `otherReasons` | Patterns for what the server says. It is offered when one of the first fits a line and none of the second fits any |
+| `arguments` | What the server is started with besides its usual arguments. `{data}` is the copy, and `{port}` a port of its own |
+| `make` | The program that makes new and empty files in `{data}` |
+| `own` | Folders among the files that are no databases |
+| `tables`, `without` | What writes the names of the tables of `{database}`, and the argument that leaves `{table}` out when it is saved |
+| `attempts` | What is tried, the gentlest first. `arguments` are added; `remove` are files that go; `take` are files that come from a new set. With `bring` the server runs on new files, gets those of each table, which end with `tableFile`, and is told to take them in. `losesExtras` says that procedures are not there in it |
+
+An attempt is worth nothing before a real server was damaged and came back with it. `tests/DevServer.EndToEnd --rescue` does that.
+
+**`OutsideServers.json`** describes servers that have an installer of their own (`14` CR-107). `service` is a pattern for the name Windows has for them, with the group `instance`, and `address`
+what a program connects to then; `usualService` and `usualAddress` are the same for the one without a name. `account` is who the server runs as. `program` lists where its command line program
+can be, under Program Files, the newest first. In `databases`, `arguments` come before each of the statements, and `{file}` in `save` and `load` is a file the server writes and reads itself, of the
+kind `format` names.
+
 In `ProjectTypes.json`, a database server of another tool (`tools`, `databases`) may have `describe`, the same question as
 one SQL text, and `events`, a list of questions for the names of a database's scheduled events. The first one the server
 answers counts. An import does not bring the events along. It names them.
+
+`editors` in the same file lists the programs a project can be opened in: `id`, by which the user's choice is kept, `name`,
+`program`, the file that is started, and `places`, the folders it is installed in. A place begins with a variable of Windows,
+and `*` stands for any part of one folder's name. Of several the newest is used.
 
 ## 3.13 A version that has ended (CR-76)
 
@@ -679,11 +773,91 @@ project's; `with`, the database packages it is for, or `[]` for a project withou
 be silent. `{folder}` in `arguments` and `makes` is the project's folder as a plain name. `settings.without` is written when
 there is no database server. `requires` also reads the dependencies in a `.toml` file.
 
+What a copy from a repository still needs is `restore`, on the kind itself or inside its `create`: `files` before the settings
+and the database are made, `finish` after, and `runs`, the programs it always runs with (`program`, and `by`, the package that
+brings it). Its steps know more than those of `create`:
+
+- `gives` names files or folders of which one is there once the step was done. Name what appears last, or work that was cut
+  short looks done. A step whose `gives` is there is not run, and one whose is not is what the project lacks. Of several steps
+  that give the same folder the first that can be used is run, as with the three package managers of Node.js.
+- `where` says which projects it is for: `any`, files of which one is there, and `file` with `lists`, a JSON file that has
+  something in one of these lists, or `named` in it.
+- `by` is the package that brings the program. `anywhere` also takes the user's own copy, from the search path and from
+  `places`. `hint` is the command that brings a program no package has; such a step is passed over while it is not there.
+- `when` is `noKey`, only while the settings have no key, or `newDatabase`, only for a database without its tables.
+- `instead` names one of the kind's `processes` that makes the step needless while it runs, as Vite does for what is built. A
+  step with it is run with the rest, unless that command is on. Alone it does not make a project "not ready", because the
+  developer may run that command by hand.
+- In `files` a step without a program only says what has to be there.
+
+In `settings`, `key` names the value `noKey` asks for, `fileDatabases` the databases that are a file in the project, and in
+`with` `same` is another value for the same server and `usualPort` the port that is meant when the settings name none.
+
+`logs` on a kind lists what its own code writes: `file`, in which only the name may hold a `*`; `needs`, the switches in a
+settings file of the format `defines` that have to be on first; and `off`, those turned off with them where the file says
+nothing about them.
+
+## 3.16.1 Why a first page fails (`PageProblems.json`)
+
+`Content/PageProblems.json` holds what is known of the reasons why the first page of a project fails. "Check the site" asks
+for the page once and compares the answer, the lines that were written to the logs meanwhile, and the page itself with them.
+A reason that is added there needs two texts and no code.
+
+`causes` are tried in their order, and the first that fits is said. Every condition that is given has to hold:
+
+- `id` names the text: `no-first-page` is `SiteCheck_Cause_NoFirstPage` in both languages, with `{0}` for what it is about and
+  `{1}` for where that is set. `…_Unnamed` and `…_Plain` are used where the one or the other is not known.
+- `status`: the answers it can be behind, where 0 is no answer. Without it a reason counts only for what is certainly a
+  failure: 500 and above, and an error printed into the page (`failures`). A 401, 403, 404 or a redirect can be right, so a
+  reason for one of them has to name it and say what else is so.
+- `says`: patterns of which one fits a line of a log or of the page. The group `name` is what the reason is about. `names` is
+  the same for lines that do not say it: the name, and the patterns that mean it, as with the extensions of PHP.
+- `leadsTo`: where a redirect goes. `page`: what the page holds. `ends`: only where the page ended itself with `dd()`.
+- `without`: first pages of which none is there. `state`: what does not run: `databaseStopped`, `serverStopped`,
+  `programStopped`; `hasProgram` is any project whose own program answers.
+- `remedy`: `prepare`, `makeTables`, `startServer`, `turnOnModule` and `useVersion` (both with `package`), `checkLogin`,
+  `checkPlace`, `openFolder`, `showProgramLog`, or nothing. The set is closed, and none of them deletes or overwrites anything.
+  Each is offered only where it is possible, and a reason that turns out not to be so is passed over.
+
+`messages` find what went wrong in a line, the best first, with the group `message`; `places` its file and line. A place counts
+only in the project's own code: not in `libraries`, and for a file every page goes through (`entrances`) only where the
+message itself names it. Lines that name another project are left out, because projects share their servers' logs.
+
+A pattern gets 200 ms for a line. A file with a mistake in it is refused as a whole, and only the plain result is said then.
+
 ## 3.17 Secrets (CR-84)
 
 `"secrets": ["key"]` names values that are suggested as random text, another for every installation, instead of a text in
 `defaults` that everybody would know. A secret is a setting like the others: `{key}` in a step stands for it, it is kept
 through an update, and a project's settings may name it. It cannot be in `defaults` too.
+
+## 3.18 What kind of setting a value is
+
+`values` says what each of the values is that somebody decides, so that no screen has to know it by name:
+
+```json
+"values": {
+  "port": { "kind": "port" },
+  "mailPort": { "kind": "port", "place": "mail" }
+}
+```
+
+| `kind` | What it means |
+|---|---|
+| `text` | Anything. Nothing is checked |
+| `port` | A port on this computer. It is checked, no two installations are given the same one, and the field says who has it |
+| `folder` | A folder. It has to be there, and has buttons to choose and open it. A web server installed without the form gets an empty one |
+| `address` | A host and a port. The installed runtimes the Package accepts are offered |
+| `modules` | The list `modules.value` names (§3.10), changed with switches. For that value and no other |
+
+`place` is for a port the user needs besides the one the Package answers on. Its address, `127.0.0.1` and the port, is then
+among the addresses of the Package. The word chooses the text: `Packages_Place_Mail` and `Packages_Place_Mail_Hint` in the
+application's texts, where the hint may hold the port as `{0}`. A word without a text is shown under the name of the setting.
+
+Only a value that a step may name (§3.5, rule 3) and that somebody decides can be described, and that set stays closed: a new
+name is still a reviewed change of the validator, and nothing else is. A value without a `kind` is told by its name as before:
+one that ends in `port` is a port, `documentRoot` a folder, `runtimeAddress` an address, `extensions` modules and any other a
+text. Every shipped declaration says it. Saying it changes nothing in an installation, so `revision` stays.
 
 ---
 
@@ -1301,7 +1475,7 @@ it* — and four things follow that are decisions rather than formalities.
    asserted over the catalog rather than left to a user to discover — and it is only a
    *suggestion* matching a suggestion because CR-39 is still open. **And two services now have
    to be started, not one**: a server running while the runtime's service is not is reported on
-   the Services screen and on the overview, because 502 is the tool's answer and a developer
+   the pages about services and under the projects, because 502 is the tool's answer and a developer
    shown only that has been told nothing (CR-40 consequence 1).
 
 **A fifth thing, and the two halves of it came out differently.** One of the two **refuses to

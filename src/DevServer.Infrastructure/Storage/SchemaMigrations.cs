@@ -36,6 +36,7 @@ internal static class SchemaMigrations
         new(7, ProjectEnvironmentColumn),
         new(8, ProjectStartedColumn),
         new(9, DownloadTable),
+        new(10, EnvironmentOriginColumn),
     ];
 
     /// <summary>
@@ -167,7 +168,7 @@ internal static class SchemaMigrations
     /// <remarks>
     /// <para>
     /// The key is <c>(PackageId, Version)</c>, not <c>PackageId</c>. Two versions of one
-    /// Package are installed side by side by design (03-CORE_CONCEPTS.md version
+    /// Package are installed side by side by design (03-PACKAGE_SYSTEM.md version
     /// isolation), so a key on the identifier alone would make the second installation
     /// either fail or overwrite the first — and overwriting loses the created paths of a
     /// copy that is still on disk, which is exactly the state removal cannot recover
@@ -456,6 +457,15 @@ internal static class SchemaMigrations
     private const string ProjectStartedColumn =
         """
         ALTER TABLE RegisteredProject ADD COLUMN StartRequested INTEGER NOT NULL DEFAULT 0;
+        """;
+
+    /// <summary>
+    /// Whether DevServer made an Environment by itself. Empty for one from before this was written down, which is then
+    /// told by its name: see <see cref="SqliteEnvironmentStore.HasNameOfItsParts"/>.
+    /// </summary>
+    private const string EnvironmentOriginColumn =
+        """
+        ALTER TABLE DevelopmentEnvironment ADD COLUMN IsAutomatic INTEGER NULL;
         """;
 
     /// <summary>The downloads that are over (CR-85). A name and not a Package alone: WordPress is none.</summary>

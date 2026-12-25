@@ -39,13 +39,14 @@ public sealed class WebToolsTests
     private VersionManagerModule Versions() =>
         new(_installed, new FakeDeclaredRequirementSource(), _path);
 
+    private InstalledServices Installed() => new(new FakePackageIndexSource(), Versions(), _configuration);
+
     private WebToolSites Sites() => new(
-        new Page(), _dependencies, Versions(), _configuration, new PortIsTheEndpoint(),
-        new FakePackageIndexSource(), _files, _registry);
+        new Page(), _dependencies, Versions(), Installed(), new PortIsTheEndpoint(), _files, _registry);
 
     private WebTools Tools() => new(
-        Sites(), new Page(), new WebServer(), new Publisher(() => _secure, () => _folders), _services, _installed, Versions(),
-        _configuration, new PortIsTheEndpoint());
+        Sites(), new Page(), new WebServer(), new Publisher(() => _secure, () => _folders), _services, Installed(), Versions(),
+        new PortIsTheEndpoint());
 
     private async Task<ServiceSubject> InstallAsync(
         string package, string version, string? port, bool running = false, params Problem[] problems)
@@ -240,6 +241,25 @@ public sealed class WebToolsTests
         Assert.Equal(new Uri("http://localhost:8081/page/?server=3307"), opened.Value);
     }
 
+    [Theory]
+    [InlineData(true, "?server=3307&db=a%26b%20c")]
+    [InlineData(false, "?server=3307")]
+    public async Task It_opens_on_one_database_where_the_page_can(bool can, string query)
+    {
+        await InstallAsync("page", "1.0", port: null);
+        await InstallAsync("runtime", "8.4", "9000");
+        await InstallAsync("web", "1.0", "8081");
+        var store = await InstallAsync("store", "1.0", "3307");
+        _folders = true;
+        var tools = new WebTools(
+            Sites(), new Page { OpensDatabases = can }, new WebServer(), new Publisher(() => _secure, () => _folders), _services, Installed(), Versions(),
+            new PortIsTheEndpoint());
+
+        var opened = await tools.OpenAsync(Id("page"), store, "a&b c");
+
+        Assert.Equal("http://localhost:8081/page/" + query, opened.Value!.AbsoluteUri);
+    }
+
     [Fact]
     public async Task Its_address_is_known_without_starting_anything()
     {
@@ -266,7 +286,7 @@ public sealed class WebToolsTests
         await InstallAsync("runtime", "9.0", "9003");
 
         var offered = await new RuntimeAddresses(
-            _dependencies, Versions(), _configuration, new PortIsTheEndpoint(), new FakePackageIndexSource()).ForAsync(Id("page"));
+            _dependencies, Installed(), new PortIsTheEndpoint()).ForAsync(Id("page"));
 
         Assert.Equal(
             [new RuntimeAddress("runtime 8.5.9", "127.0.0.1:9107"), new RuntimeAddress("runtime 8.4", "127.0.0.1:9001")],
@@ -310,6 +330,8 @@ public sealed class WebToolsTests
 
     private sealed class Page : IDeclaredToolSource
     {
+        public bool OpensDatabases { get; init; }
+
         public DeclaredTool? Tool(InstallationRecord record) => record.PackageId != Id("page") ? null : new DeclaredTool
         {
             PackageId = record.PackageId,
@@ -317,7 +339,7 @@ public sealed class WebToolsTests
             Host = "page",
             Folder = record.InstallRoot,
             ConnectionsFile = Path.Combine(record.InstallRoot, ".connections.json"),
-            Connections = [new ToolConnection(Id("store"), "root", "server={port}")],
+            Connections = [new ToolConnection(Id("store"), "root", "server={port}", OpensDatabases ? "server={port}&db={database}" : null)],
         };
 
         public IReadOnlyList<PackageId> Tools() => [Id("page")];

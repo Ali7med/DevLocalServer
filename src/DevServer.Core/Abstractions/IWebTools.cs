@@ -32,6 +32,14 @@ public interface IWebTools
         PackageId tool,
         ServiceSubject? database,
         CancellationToken cancellationToken = default);
+
+    /// <summary>The same, and shows one of the databases on that server.</summary>
+    /// <param name="name">The database. A page that has no address for one shows the server.</param>
+    Task<OperationResult<Uri>> OpenAsync(
+        PackageId tool,
+        ServiceSubject server,
+        string name,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>An installed page.</summary>

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using DevServer.EndToEnd;
+using DevServer.EndToEnd.Windowed;
 using Serilog;
 
 const int Usage = 2;
@@ -36,6 +37,9 @@ Console.CancelKeyPress += (_, pressed) =>
     interrupt.Cancel();
 };
 
+// Kept, because with --window the application puts a log of its own in its place and closes only that.
+Serilog.Core.Logger? log = null;
+
 StandardHandles.HideFromChildren();
 report.Note($"folder: {folder.Path}");
 
@@ -45,7 +49,7 @@ try
     var paths = new RunPaths(folder.Path, options.Cache);
     paths.EnsureDirectories();
 
-    Log.Logger = new LoggerConfiguration()
+    Log.Logger = log = new LoggerConfiguration()
         .MinimumLevel.Debug()
         .WriteTo.File(Path.Combine(paths.LogDirectory, "application.log"))
         .CreateLogger();
@@ -66,8 +70,17 @@ try
         { Update: true } => new UpdateScenario(paths, processes, report),
         { Fixes: true } => new FixesScenario(paths, processes, report),
         { Making: true } => new MakingScenario(paths, processes, report),
+        { Prepare: true } => new PrepareScenario(paths, processes, report, folder.Path),
+        { Check: true } => new SiteCheckScenario(paths, processes, report),
+        { Window: true } => new WindowScenario(paths, processes, report, folder.Path),
         { Import: { } original } => new ImportScenario(paths, processes, report, original),
         { Databases: true } => new DatabasesScenario(paths, processes, report),
+        { Mongo: true } => new MongoScenario(paths, processes, report),
+        { Connections: { } database } => new ConnectionsScenario(paths, processes, report, database),
+        { Rescue: { } database } => new RescueScenario(paths, processes, report, database),
+        { SqlServer: true } => new OutsideServerScenario(paths, processes, report, withLaravel: false),
+        { SqlServerLaravel: true } => new OutsideServerScenario(paths, processes, report, withLaravel: true),
+        { DatabaseFiles: true } => new DatabaseFilesScenario(paths, processes, report),
         { Sites: true } => new SitesScenario(paths, processes, report),
         _ => new Scenario(paths, processes, report),
     };
@@ -105,6 +118,7 @@ catch (Exception ex)
 finally
 {
     await Log.CloseAndFlushAsync();
+    log?.Dispose();
 
     if (options.Keep)
     {

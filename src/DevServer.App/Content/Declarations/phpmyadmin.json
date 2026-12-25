@@ -39,12 +39,14 @@
         {
           "id": "mysql",
           "user": "root",
-          "open": "server={port}"
+          "open": "server={port}",
+          "openDatabase": "route=/database/structure&server={port}&db={database}"
         },
         {
           "id": "mariadb",
           "user": "root",
-          "open": "server={port}"
+          "open": "server={port}",
+          "openDatabase": "route=/database/structure&server={port}&db={database}"
         }
       ]
     }

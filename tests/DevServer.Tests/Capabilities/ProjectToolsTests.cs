@@ -46,6 +46,16 @@ public sealed class ProjectToolsTests
     public async Task A_version_that_is_gone_is_not_replaced_by_another() =>
         Assert.Equal(["manager 2.9"], await ToolsAsync(await ProjectAsync(("runtime", "8.1"))));
 
+    [Fact]
+    public async Task The_other_versions_of_its_tools_are_named_and_not_what_it_does_not_use()
+    {
+        var project = await ProjectAsync(("runtime", "8.3"));
+        var none = await ProjectAsync(("runtime", "8.1"));
+
+        Assert.Equal([_installed[Id("runtime")][0].InstallRoot], (await ToolsetAsync(project)).OtherVersions);
+        Assert.Equal(_installed[Id("runtime")].Select(record => record.InstallRoot), (await ToolsetAsync(none)).OtherVersions);
+    }
+
     [Theory]
     [InlineData("php", "")]
     [InlineData("composer", "")]
@@ -57,10 +67,7 @@ public sealed class ProjectToolsTests
     [InlineData("laravel-cli", "")]
     public void The_shipped_declarations_say_where_the_program_is(string package, string folder)
     {
-        var provider = new PackageCatalogProvider();
-        provider.Set(PackageCatalog.Load(Directory
-            .GetFiles(Path.Combine(AppContext.BaseDirectory, "Content", "Declarations"), "*.json")
-            .ToDictionary(file => Path.GetFileName(file), File.ReadAllText)));
+        var provider = ShippedDeclarations.Provider();
 
         var record = FakeVersionManager.Record(Id(package), "1");
 
@@ -75,15 +82,15 @@ public sealed class ProjectToolsTests
     [InlineData("mailpit")]
     public void A_page_has_nothing_to_type(string package)
     {
-        var provider = new PackageCatalogProvider();
-        provider.Set(PackageCatalog.Load(Directory
-            .GetFiles(Path.Combine(AppContext.BaseDirectory, "Content", "Declarations"), "*.json")
-            .ToDictionary(file => Path.GetFileName(file), File.ReadAllText)));
+        var provider = ShippedDeclarations.Provider();
 
         Assert.Null(new DeclaredCommandSource(provider).DirectoryOf(FakeVersionManager.Record(Id(package), "1")));
     }
 
-    private async Task<IReadOnlyList<string>> ToolsAsync(ProjectId project)
+    private async Task<IReadOnlyList<string>> ToolsAsync(ProjectId project) =>
+        [.. (await ToolsetAsync(project)).Tools.Select(tool => $"{tool.Name} {tool.Version}")];
+
+    private async Task<ProjectToolset> ToolsetAsync(ProjectId project)
     {
         var tools = new ProjectTools(
             _projects,
@@ -103,7 +110,7 @@ public sealed class ProjectToolsTests
             },
             new AtTheRoot());
 
-        return [.. (await tools.ForAsync(project)).Value!.Tools.Select(tool => $"{tool.Name} {tool.Version}")];
+        return (await tools.ForAsync(project)).Value!;
     }
 
     private async Task<ProjectId> ProjectAsync(params (string Package, string Version)[] supplies)

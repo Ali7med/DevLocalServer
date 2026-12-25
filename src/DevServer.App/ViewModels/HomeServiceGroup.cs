@@ -67,7 +67,7 @@ public sealed partial class HomeServiceGroup : ObservableObject
         HasResting = Resting.Count > 0;
     }
 
-    private static void Show(ObservableCollection<HomeServiceItem> shown, List<HomeServiceItem> wanted)
+    internal static void Show(ObservableCollection<HomeServiceItem> shown, List<HomeServiceItem> wanted)
     {
         foreach (var gone in shown.Except(wanted).ToArray())
         {

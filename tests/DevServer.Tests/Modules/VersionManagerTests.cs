@@ -35,6 +35,19 @@ public sealed class VersionManagerTests
     }
 
     [Fact]
+    public async Task Everything_installed_comes_with_the_newest_version_of_each_package_first()
+    {
+        var store = new FakeInstalledPackageStore()
+            .With("sample", "8.3.9")
+            .With("other", "1.0.0")
+            .With("sample", "8.3.14");
+
+        var all = await new VersionManagerModule(store, new FakeDeclaredRequirementSource(), new FakeUserPathRegistry()).AllInstalledAsync();
+
+        Assert.Equal(["other 1.0.0", "sample 8.3.14", "sample 8.3.9"], all.Select(record => $"{record.PackageId.Value} {record.Version}"));
+    }
+
+    [Fact]
     public async Task Resolution_without_a_preference_picks_the_newest()
     {
         var store = new FakeInstalledPackageStore()

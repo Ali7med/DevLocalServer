@@ -96,28 +96,10 @@ public sealed class ServiceRegistrationTests
     }
 
     [Fact]
-    public async Task A_removal_hands_the_helper_the_install_root_so_deregistration_can_restore_write()
-    {
-        // CR-36. Registration tightens the install root so the interactive user can no longer
-        // replace the binary a LocalSystem service runs; deregistration loosens it, and the
-        // removal deregisters before it deletes. For the helper to loosen the right directory,
-        // the workflow has to hand it the root — this is that hand-off, asserted where the
-        // removal actually happens rather than trusted to have been wired.
-        var registry = new FakeServiceRegistry();
-        registry.Seed(Name(), ServiceRunState.Stopped);
-
-        await Build(registry, new FakeDeclaredServiceSource().Declaring(Id()))
-            .RemoveAsync(new RemovalRequest { InstallationRecord = Record() });
-
-        Assert.Equal([Record().InstallRoot], registry.DeregistrationRoots);
-    }
-
-    [Fact]
     public async Task An_installation_carries_the_declared_environment_to_the_registration()
     {
         // CR-42, at the seam the Core owns: whatever the projection reports as a service's
-        // environment is handed to the registration unchanged, so the elevated helper can
-        // write it into the image path. Not interpreted here, only carried — the same
+        // environment is handed to the registration unchanged. Not interpreted here, only carried — the same
         // restraint the arguments get.
         var registry = new FakeServiceRegistry();
 
@@ -243,13 +225,7 @@ public sealed class ServiceRegistrationTests
     {
         get
         {
-            var directory = Path.Combine(AppContext.BaseDirectory, "Content", "Declarations");
-
-            Assert.True(Directory.Exists(directory), $"Shipped declarations were not copied to {directory}.");
-
-            var catalog = PackageCatalog.Load(
-                Directory.EnumerateFiles(directory, "*.json")
-                    .ToDictionary(file => Path.GetFileName(file) ?? file, File.ReadAllText, StringComparer.Ordinal));
+            var catalog = ShippedDeclarations.Catalog;
 
             var data = new TheoryData<string, string>();
 
@@ -356,7 +332,7 @@ public sealed class ServiceRegistrationTests
         // did, because an unverified rollback is exactly how that entry survives.
         var registry = new FakeServiceRegistry
         {
-            RegistrationFailure = Problem.Error(ProblemCodes.ServiceRegistrationFailed, Name().Value),
+            RegistrationFailure = Problem.Error(ProblemCodes.ServiceHostMissing, Name().Value),
             RegistrationStrandsEntry = true,
         };
 
@@ -445,19 +421,12 @@ public sealed class ServiceRegistrationTests
         Assert.Contains(request.Effects, effect => effect.Kind == ApprovalEffectKind.DeregisterService);
     }
 
-    // ---- CR-36: a repair loosens its root before the file steps and re-tightens after ----
+    // ---- a repair writes the entry again and never takes it away ----
 
     [Fact]
-    public async Task A_repair_of_a_service_bearing_package_loosens_its_root_then_re_registers()
+    public async Task A_repair_of_a_service_bearing_package_writes_its_entry_again()
     {
-        // CR-36 repair completion. A repair re-runs extractArchive/renderTemplate as unelevated
-        // writes into the installed root; if this installation's service is registered, that
-        // root was tightened at registration and those writes would fail. So the repair
-        // deregisters first — which loosens the root through the elevated helper and hands it
-        // the install root to restore write — and re-registers as its terminal defineService,
-        // which re-tightens. Mirroring removal. Remove the loosen from RepairWorkflow and the
-        // deregistration assertions below go empty.
-        var registry = new FakeServiceRegistry { LocksInstallRoot = true };
+        var registry = new FakeServiceRegistry();
         registry.Seed(Name(), ServiceRunState.Stopped);
 
         var report = await Build(registry, new FakeDeclaredServiceSource().Declaring(Id()))
@@ -469,22 +438,15 @@ public sealed class ServiceRegistrationTests
             });
 
         Assert.True(report.Result.IsSuccess);
-
-        // Loosened before the file steps: deregistered, with the install root handed to the
-        // helper so it could restore write.
-        Assert.Equal([Name().Value], registry.Deregistrations);
-        Assert.Equal([Record().InstallRoot], registry.DeregistrationRoots);
-
-        // Re-tightened: the terminal defineService registered the service again.
-        Assert.Contains(registry.Registrations, registration => registration.Name.Value == Name().Value);
+        Assert.Empty(registry.Deregistrations);
+        Assert.True(registry.Query(Name()).IsRegistered);
     }
 
     [Fact]
-    public async Task A_repair_of_a_package_with_no_registered_service_loosens_nothing()
+    public async Task A_repair_of_a_package_with_no_registered_service_touches_none()
     {
-        // CR-36 stays query-driven: a repair of a Package that never registered a service
-        // deregisters nothing and registers nothing, so the completion adds no elevation prompt
-        // to the repair of a command line tool (Rule 3, no branch on tool identity).
+        // A repair of a Package that never registered a service deregisters nothing and registers
+        // nothing (Rule 3, no branch on tool identity).
         var registry = new FakeServiceRegistry();
 
         var report = await Build(registry, new FakeDeclaredServiceSource())
@@ -501,13 +463,10 @@ public sealed class ServiceRegistrationTests
     }
 
     [Fact]
-    public async Task An_update_installs_into_a_new_root_and_never_loosens()
+    public async Task An_update_installs_into_a_new_root_and_leaves_the_old_entry()
     {
-        // CR-36 and CR-23: an update installs into a *new* versioned root that carries no
-        // registration, so its extractArchive precedes any tightening — there is nothing
-        // tightened to loosen, and the repair completion must not make one. Proven rather than
-        // reasoned: an update of a service-bearing Package deregisters nothing and registers the
-        // new version's service once, at the end, on the fresh root.
+        // CR-23: an update installs into a *new* versioned root that carries no registration. It
+        // deregisters nothing and registers the new version's service once, at the end.
         var registry = new FakeServiceRegistry();
 
         var report = await Build(registry, new FakeDeclaredServiceSource().Declaring(Id()))

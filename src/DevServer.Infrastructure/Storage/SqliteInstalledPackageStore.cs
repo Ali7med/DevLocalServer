@@ -401,7 +401,7 @@ internal sealed class SqliteInstalledPackageStore : IInstalledPackageStore
     /// <para>
     /// Only the named version goes. The other versions of the same Package are separate
     /// rows under a key that includes the version, so removing one cannot reach them
-    /// (C26, 03-CORE_CONCEPTS.md version isolation). Their path rows are equally out of
+    /// (C26, 03-PACKAGE_SYSTEM.md version isolation). Their path rows are equally out of
     /// reach: the cascade is keyed on <c>(PackageId, Version)</c>, not on the Package.
     /// </para>
     /// </remarks>

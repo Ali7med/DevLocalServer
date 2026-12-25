@@ -24,7 +24,8 @@ public sealed partial class EnvironmentListItem : ObservableObject
         ArgumentNullException.ThrowIfNull(names);
 
         Id = environment.Id;
-        Name = environment.Name;
+        Name = NewName = environment.Name;
+        Definition = environment;
         CreatedAt = environment.CreatedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
         Packages =
         [
@@ -35,6 +36,9 @@ public sealed partial class EnvironmentListItem : ObservableObject
         ];
         SuppliesSummary = string.Join(", ", Packages.Select(package => package.Display));
     }
+
+    /// <summary>What it is made of, to be kept when only its name changes.</summary>
+    internal DevelopmentEnvironment Definition { get; }
 
     public EnvironmentId Id { get; }
 
@@ -136,9 +140,21 @@ public sealed partial class EnvironmentListItem : ObservableObject
         }
     }
 
-    public void ApplyUsers(IReadOnlyList<string> projects) => UsedBy = projects.Count == 0
-        ? Strings.Environments_Unused
-        : Strings.Format(nameof(Strings.Environments_UsedBy), string.Join(", ", projects));
+    /// <summary>The name the user is giving it. Theirs once it is kept, and then nothing deletes it by itself.</summary>
+    [ObservableProperty]
+    private string newName = string.Empty;
+
+    /// <summary>Whether no Project uses it, so that it can be deleted.</summary>
+    [ObservableProperty]
+    private bool isUnused;
+
+    public void ApplyUsers(IReadOnlyList<string> projects)
+    {
+        IsUnused = projects.Count == 0;
+        UsedBy = projects.Count == 0
+            ? Strings.Environments_Unused
+            : Strings.Format(nameof(Strings.Environments_UsedBy), string.Join(", ", projects));
+    }
 
     /// <summary>
     /// Says on the row what is being done until the result is disposed. The state it ends in is read
@@ -150,6 +166,9 @@ public sealed partial class EnvironmentListItem : ObservableObject
         (Status, Indicator) = (activity, ServiceIndicator.Settling);
         return new Activity(() => (Status, Indicator) = before);
     }
+
+    /// <summary>What a screen reader says of the row.</summary>
+    public override string ToString() => Name;
 
     private sealed class Activity(Action end) : IDisposable
     {

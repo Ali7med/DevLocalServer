@@ -409,13 +409,14 @@ internal sealed class OperationPipeline
 
             var result = await _executor.ExecuteAsync(step, cancellationToken).ConfigureAwait(false);
 
+            // What a step had already overwritten in an existing installation has to be said. A new
+            // root that was never finished is no loss.
+            var isExisting = Protected.ContainsKey(request.Operation) || request.Overwrites;
+
             if (result.IsCancelled)
             {
-                // Stopped inside the step. What it had already overwritten in an existing
-                // installation has to be said; a new root that was never finished is no loss, and a
-                // template is written in one move or not at all.
-                var interrupted = (Protected.ContainsKey(request.Operation) || request.Overwrites) &&
-                    step.ModifiesEnvironment && step.Kind != "renderTemplate";
+                // A template is written in one move or not at all.
+                var interrupted = isExisting && step.ModifiesEnvironment && step.Kind != "renderTemplate";
 
                 return (
                     Stop(request, steps, completed, index, OperationStatus.Cancelled, component, null, interrupted),
@@ -432,7 +433,7 @@ internal sealed class OperationPipeline
                     completed.Count);
 
                 return (
-                    Stop(request, steps, completed, index, OperationStatus.Failed, component, result.Problems),
+                    Stop(request, steps, completed, index, OperationStatus.Failed, component, result.Problems, isExisting && result.IsPartial),
                     completed.Count);
             }
 
@@ -703,19 +704,20 @@ internal sealed class OperationPipeline
         IReadOnlyList<ApprovalEffect>? additionalEffects,
         CancellationToken cancellationToken)
     {
-        var effects = modifying
-            .Concat(additionalEffects ?? [])
-            .ToArray();
-
-        return await _approval.RequestAsync(
-            new ApprovalRequest
-            {
-                OperationCode = "Package" + Capitalize(request.ApprovedAs ?? request.Operation),
-                Component = request.PackageId.Value,
-                Effects = effects,
-            },
-            cancellationToken).ConfigureAwait(false);
+        return await _approval.RequestAsync(Describe(request, modifying, additionalEffects), cancellationToken).ConfigureAwait(false);
     }
+
+    private static ApprovalRequest Describe(
+        PackageOperationRequest request, IReadOnlyList<ApprovalEffect> modifying, IReadOnlyList<ApprovalEffect>? additionalEffects) => new()
+        {
+            OperationCode = "Package" + Capitalize(request.ApprovedAs ?? request.Operation),
+            Component = request.PackageId.Value,
+            Effects = [.. modifying, .. additionalEffects ?? []],
+        };
+
+    /// <summary>What <see cref="ExecuteAsync"/> asks for the same operation, before it is run.</summary>
+    internal static ApprovalRequest Describe(PackageOperationRequest request, IReadOnlyList<ApprovalEffect>? additionalEffects) =>
+        Describe(request, ModifyingEffects(request), additionalEffects);
 
     /// <summary>
     /// Stops at <paramref name="failedIndex"/> and reports both sides of the boundary.

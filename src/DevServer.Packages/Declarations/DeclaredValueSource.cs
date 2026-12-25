@@ -145,6 +145,14 @@ public sealed class DeclaredValueSource : IDeclaredValueSource
         return OperationResult<DeclaredValues>.Success(Required(declaration, steps));
     }
 
+    /// <inheritdoc />
+    public DeclaredSetting Setting(PackageId packageId, string name) =>
+        ValueDeclaration.Describe(_provider.IsLoaded ? _provider.Current.Find(packageId).Value : null, name);
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> Secrets(PackageId packageId) =>
+        _provider.IsLoaded && _provider.Current.Find(packageId).Value is { } declaration ? declaration.Secrets : [];
+
     /// <summary>
     /// What one already-found operation needs, for a caller inside this layer that holds
     /// the declaration.
@@ -166,6 +174,7 @@ public sealed class DeclaredValueSource : IDeclaredValueSource
             .Select(name => new DeclaredValue
             {
                 Name = name,
+                Setting = ValueDeclaration.Describe(declaration, name),
 
                 // GetValueOrDefault, so a Package that suggests nothing leaves the value
                 // required rather than suggested — which is the fail-closed direction: the

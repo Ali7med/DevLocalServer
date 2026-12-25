@@ -420,13 +420,5 @@ public sealed class UpdateTests
     }
 
     /// <summary>The declarations as they are copied beside the executable.</summary>
-    private static PackageCatalog ShippedCatalog()
-    {
-        var directory = Path.Combine(AppContext.BaseDirectory, "Content", "Declarations");
-
-        Assert.True(Directory.Exists(directory), $"Shipped declarations are not at {directory}");
-
-        return PackageCatalog.Load(Directory.EnumerateFiles(directory, "*.json")
-            .ToDictionary(file => Path.GetFileName(file), File.ReadAllText, StringComparer.Ordinal));
-    }
+    private static PackageCatalog ShippedCatalog() => ShippedDeclarations.Catalog;
 }

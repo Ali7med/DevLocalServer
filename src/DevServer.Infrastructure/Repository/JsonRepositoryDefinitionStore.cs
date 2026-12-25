@@ -137,7 +137,7 @@ internal sealed class JsonRepositoryDefinitionStore : IRepositoryDefinitionStore
         try
         {
             await using var stream = new FileStream(
-                path, FileMode.Open, FileAccess.Read, FileShare.Read,
+                path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete,
                 bufferSize: 4096, useAsync: true);
 
             document = await JsonSerializer

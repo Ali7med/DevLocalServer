@@ -1,6 +1,10 @@
 # 10 - Technology Stack
 
-Version: 1.0 Status: LOCKED
+Version: 1.1 Status: LOCKED
+
+Amended 2026-12-24: .NET 11, in use since 2026-12-22, in place of .NET 10 LTS. The reasons "Latest
+Long-Term platform for the project" and "Long-term support" went with it. See
+[`14`](14-SOLUTION_ARCHITECTURE.md#net-11).
 
 ------------------------------------------------------------------------
 
@@ -23,11 +27,10 @@ constraints.
 # Programming Language
 
 -   C#
--   .NET 10 LTS 
+-   .NET 11
 
-Reason: - Latest Long-Term platform for the project.
+Reason:
 - Native Windows performance.
-- Long-term support.
 - Best compatibility with modern C# features.
 - Excellent tooling in Visual Studio 2022/2026.
 

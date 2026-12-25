@@ -20,6 +20,11 @@ public partial class ProjectsView : UserControl
             if (DataContext is ProjectsViewModel viewModel && IsVisible && Window.GetWindow(this)?.WindowState is not (null or WindowState.Minimized))
             {
                 await viewModel.LookAgainAsync().ConfigureAwait(true);
+
+                if (viewModel.Running is { } running)
+                {
+                    await running.LookAgainAsync().ConfigureAwait(true);
+                }
             }
         };
 
@@ -29,19 +34,19 @@ public partial class ProjectsView : UserControl
         this.Follow<ProjectsViewModel>(
             shown: viewModel =>
             {
+                // The list says which of them can be seen as soon as it is drawn.
+                viewModel.Sees([]);
                 viewModel.AttachForms();
                 viewModel.Attach();
+                viewModel.Running?.Attach();
                 look.Start();
-
-                if (viewModel.LoadCommand.CanExecute(null))
-                {
-                    viewModel.LoadCommand.Execute(null);
-                }
+                viewModel.Refresh();
             },
             left: viewModel =>
             {
                 look.Stop();
                 viewModel.Detach();
+                viewModel.Running?.Detach();
                 viewModel.DetachForms();
             });
     }

@@ -25,16 +25,7 @@ public sealed class LogFilesTests : IDisposable
 
     public void Dispose() => _directory.Dispose();
 
-    private static PackageCatalogProvider Shipped()
-    {
-        var provider = new PackageCatalogProvider();
-
-        provider.Set(PackageCatalog.Load(Directory
-            .EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "Content", "Declarations"), "*.json")
-            .Select(file => KeyValuePair.Create(file, File.ReadAllText(file)))));
-
-        return provider;
-    }
+    private static PackageCatalogProvider Shipped() => ShippedDeclarations.Provider();
 
     private LogFiles Files() => new(new DeclaredLogSource(Shipped()), _paths, NullLogger<LogFiles>.Instance);
 
@@ -66,6 +57,27 @@ public sealed class LogFilesTests : IDisposable
         Write(_path, "\u001b[33m[watcher] started\u001b[39m\r\n\u001b[1;31merror\u001b[0m [1] in\u001b[K line 3\n");
 
         Assert.Equal(["[watcher] started", "error [1] in line 3"], (await Files().ReadAsync(_path))!.Lines);
+    }
+
+    [Fact]
+    public async Task Signs_that_control_a_terminal_or_turn_the_writing_around_are_left_out()
+    {
+        Write(_path, "a\u001b]0;title\u0007b\u0000c\u0008\td\u009b\u001bM\n\u202egnp.exe\u202c \u2066x\u2069\u200f\nقائمة فارغة\n");
+
+        Assert.Equal(["abc\td", "gnp.exe x", "قائمة فارغة"], (await Files().ReadAsync(_path))!.Lines);
+    }
+
+    [Fact]
+    public async Task A_line_that_never_ends_is_cut()
+    {
+        Write(_path, $"{new string('[', 900_000)}\nnext\n");
+
+        var lines = (await Files().ReadAsync(_path))!.Lines;
+
+        Assert.Equal((PlainLine.MostLetters + 1, "next"), (lines[0].Length, lines[1]));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        DevServer.App.Presentation.LogLevelText.Of(lines);
+        Assert.InRange(clock.ElapsedMilliseconds, 0, 5_000);
     }
 
     [Fact]

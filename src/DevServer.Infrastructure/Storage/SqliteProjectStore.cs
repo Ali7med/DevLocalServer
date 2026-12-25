@@ -123,6 +123,39 @@ internal sealed class SqliteProjectStore : IProjectStore, IStartedProjects
     }
 
     /// <inheritdoc />
+    public Task<OperationResult> ChangeAsync(
+        ProjectId projectId, string name, ProjectType type, CancellationToken cancellationToken = default) =>
+        Task.Run(() => Change(projectId, name, type), cancellationToken);
+
+    private OperationResult Change(ProjectId projectId, string name, ProjectType type)
+    {
+        if (!_store.IsInitialized)
+        {
+            return OperationResult.Failure(Unavailable(ProblemCodes.ProjectWriteFailed));
+        }
+
+        try
+        {
+            using var connection = OperationalConnection.Open(_paths);
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE RegisteredProject SET Name = $Name, ProjectType = $Type WHERE ProjectId = $ProjectId;";
+            command.Parameters.AddWithValue("$ProjectId", projectId.Value);
+            command.Parameters.AddWithValue("$Name", name);
+            command.Parameters.AddWithValue("$Type", type.Value);
+
+            return command.ExecuteNonQuery() > 0
+                ? OperationResult.Success()
+                : OperationResult.Failure(Problem.Error(ProblemCodes.ProjectNotFound, component: Component, detail: projectId.Value));
+        }
+        catch (SqliteException ex)
+        {
+            _log.LogError(ex, "Project {ProjectId} could not be changed", projectId.Value);
+
+            return OperationResult.Failure(Problem.Error(ProblemCodes.ProjectWriteFailed, component: Component, detail: ex.Message));
+        }
+    }
+
+    /// <inheritdoc />
     public Task<OperationResult> RemoveAsync(
         ProjectId projectId,
         CancellationToken cancellationToken = default) =>

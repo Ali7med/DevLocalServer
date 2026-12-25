@@ -258,7 +258,7 @@
                                 Margin="{StaticResource Space.ColumnGap}">
                             <TextBlock Text="{Binding InstallStateText, Mode=OneWay}" Style="{StaticResource PackageChipText}"/>
                         </Border>
-                        <TextBlock Text="{Binding Name, Mode=OneWay}" Style="{StaticResource TitleText}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Name, Mode=OneWay}" Style="{StaticResource TitleText}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2"/>
                     </DockPanel>
                     <StackPanel Orientation="Horizontal"
                                 Margin="{StaticResource Space.TightGap}"

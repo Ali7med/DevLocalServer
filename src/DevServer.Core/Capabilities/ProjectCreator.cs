@@ -26,6 +26,9 @@ public sealed class ProjectCreator : IProjectCreator
     private readonly IProjectActivity _activity;
     private readonly ILogger<ProjectCreator> _log;
     private readonly IRunningWork _work;
+    private readonly IOutsideServers? _outside;
+    private readonly IPackageModules? _modules;
+    private readonly IProblemFixes? _fixes;
 
     public ProjectCreator(
         IProjectTypeSource types,
@@ -42,8 +45,14 @@ public sealed class ProjectCreator : IProjectCreator
         IProjectConfigurationStore configuration,
         IProjectActivity activity,
         ILogger<ProjectCreator> log,
-        IRunningWork? work = null)
+        IRunningWork? work = null,
+        IOutsideServers? outside = null,
+        IPackageModules? modules = null,
+        IProblemFixes? fixes = null)
     {
+        _outside = outside;
+        _modules = modules;
+        _fixes = fixes;
         _work = work ?? new RunningWork();
         _types = types;
         _builder = builder;
@@ -67,6 +76,91 @@ public sealed class ProjectCreator : IProjectCreator
         var types = await _types.ReadAsync(cancellationToken).ConfigureAwait(false);
 
         return [.. (types.Value ?? []).Where(type => type.Create is not null)];
+    }
+
+    /// <inheritdoc />
+    public async Task<NewProjectNeeds> NeedsAsync(ProjectType type, CancellationToken cancellationToken = default)
+    {
+        var kinds = await KindsAsync(cancellationToken).ConfigureAwait(false);
+
+        if (kinds.FirstOrDefault(kind => kind.Type == type) is not { Create: { } recipe } kind)
+        {
+            return new NewProjectNeeds([]);
+        }
+
+        var missing = new List<WantedPackage>();
+
+        foreach (var group in kind.Needs.Concat(recipe.Needs))
+        {
+            if (group.Count > 0 && !await IsAnyInstalledAsync(group, cancellationToken).ConfigureAwait(false))
+            {
+                missing.Add(new WantedPackage(group[0]));
+            }
+        }
+
+        if (kind.Settings is null)
+        {
+            return new NewProjectNeeds(missing);
+        }
+
+        var servers = ((await _packages.ReadAsync(cancellationToken).ConfigureAwait(false)).Value ?? [])
+            .Where(package => package.Type == PackageType.DatabaseServer)
+            .Select(package => package.PackageId)
+            .ToHashSet();
+
+        // One of a group can be a server that is not in the catalog, because somebody else installs it (CR-107).
+        foreach (var group in kind.Uses.Where(group => group.Any(servers.Contains)))
+        {
+            var choices = await ChoicesAsync(group, kind.Settings, cancellationToken).ConfigureAwait(false);
+
+            return new NewProjectNeeds(
+                missing, await IsAnyInstalledAsync(group, cancellationToken).ConfigureAwait(false) ? null : new WantedPackage(group[0]))
+            {
+                Choices = choices,
+            };
+        }
+
+        return new NewProjectNeeds(missing);
+    }
+
+    private async Task<IReadOnlyList<DatabaseChoice>> ChoicesAsync(
+        IReadOnlyList<PackageId> group, ProjectSettingsFile settings, CancellationToken cancellationToken)
+    {
+        var names = ((await _packages.ReadAsync(cancellationToken).ConfigureAwait(false)).Value ?? [])
+            .Concat((await OutsideAsync(cancellationToken).ConfigureAwait(false)).Select(entry => entry.Package!))
+            .DistinctBy(package => package.PackageId)
+            .ToDictionary(package => package.PackageId, package => package.Name);
+        var choices = new List<DatabaseChoice>();
+
+        foreach (var package in group)
+        {
+            var installed = await _versions.InstalledAsync(package, cancellationToken).ConfigureAwait(false);
+            var preferred = await _versions.DefaultVersionAsync(package, cancellationToken).ConfigureAwait(false);
+            var module = settings.With.FirstOrDefault(part => part.Packages.Contains(package))?.Module;
+
+            choices.AddRange(installed.OrderByDescending(record => record.Version == preferred).Select(record => new DatabaseChoice(
+                new SuppliedPackage { PackageId = package, Version = record.Version },
+                $"{names.GetValueOrDefault(package, package.Value)} {record.Version}",
+                module?.Name)));
+        }
+
+        return choices;
+    }
+
+    private async Task<IReadOnlyList<InstalledService>> OutsideAsync(CancellationToken cancellationToken) =>
+        _outside is null ? [] : await _outside.ListAsync(cancellationToken).ConfigureAwait(false);
+
+    private async Task<bool> IsAnyInstalledAsync(IReadOnlyList<PackageId> group, CancellationToken cancellationToken)
+    {
+        foreach (var package in group)
+        {
+            if ((await _versions.InstalledAsync(package, cancellationToken).ConfigureAwait(false)).Any(record => record.Outside is null))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <inheritdoc />
@@ -175,7 +269,9 @@ public sealed class ProjectCreator : IProjectCreator
             return Failed(marked.Problems);
         }
 
-        var prepared = await _setup.SetUpAsync(project.Id, cancellationToken).ConfigureAwait(false);
+        var prepared = request.Database is { } wanted
+            ? await _setup.SetUpAsync(project.Id, wanted, cancellationToken).ConfigureAwait(false)
+            : await _setup.SetUpAsync(project.Id, cancellationToken).ConfigureAwait(false);
         var tools = await _tools.ForAsync(project.Id, cancellationToken).ConfigureAwait(false);
 
         if (!prepared.IsSuccess || tools.Value is not { } toolset)
@@ -191,6 +287,16 @@ public sealed class ProjectCreator : IProjectCreator
         }
 
         telling.Reaches(NewProjectStage.Database);
+
+        if (request.Database is { } chosen)
+        {
+            var ready = await TurnOnModuleAsync(project, kind, chosen.PackageId, cancellationToken).ConfigureAwait(false);
+
+            if (!ready.IsSuccess)
+            {
+                return Ended(ready);
+            }
+        }
 
         if (kind.Settings is not null)
         {
@@ -224,6 +330,44 @@ public sealed class ProjectCreator : IProjectCreator
         return finished.IsSuccess
             ? OperationResult<NewProject>.Success(new NewProject { Project = project, Database = made.Database })
             : Ended(finished);
+    }
+
+    /// <summary>
+    /// Has the runtime of the Project speak to the server that was chosen. Its own kinds of server it knows from the start,
+    /// and one that somebody else installed may need a part that is fetched first (CR-107).
+    /// </summary>
+    private async Task<OperationResult> TurnOnModuleAsync(Project project, ProjectTypeMarks kind, PackageId server, CancellationToken cancellationToken)
+    {
+        if (kind.Settings?.With.FirstOrDefault(part => part.Packages.Contains(server))?.Module is not { } needed || _modules is null || _fixes is null)
+        {
+            return OperationResult.Success();
+        }
+
+        var assigned = await _projects.AssignedEnvironmentAsync(project.Id, cancellationToken).ConfigureAwait(false);
+        var environment = assigned.Value is { } id ? (await _environments.GetAsync(id, cancellationToken).ConfigureAwait(false)).Value : null;
+        var version = environment?.Supplies.FirstOrDefault(supplied => supplied.PackageId == needed.Package)?.Version;
+        var record = (await _versions.InstalledAsync(needed.Package, cancellationToken).ConfigureAwait(false)).FirstOrDefault(entry => entry.Version == version);
+
+        if (record is null || await _modules.ReadAsync(record, cancellationToken).ConfigureAwait(false) is not { } modules)
+        {
+            return OperationResult.Success();
+        }
+
+        var module = modules.Modules.FirstOrDefault(entry => string.Equals(entry.Name, needed.Name, StringComparison.OrdinalIgnoreCase));
+
+        if (module is not ({ IsPresent: true } or { Addition.Version: not null }))
+        {
+            return OperationResult.Failure(Problem.Error(ProblemCodes.ProjectRuntimeModuleMissing, needed.Name, $"{needed.Package.Value} {version}"));
+        }
+
+        // What is on already is left as it is.
+        var turned = await _fixes.ApplyAsync(
+            new ProblemFix.TurnOnModule(ServiceSubjectFactory.Of(record, configuration: null), $"{needed.Package.Value} {version}", module.Name, IsFetched: !module.IsPresent),
+            progress: null, cancellationToken).ConfigureAwait(false);
+
+        return turned.Problems.FirstOrDefault(problem => problem.Code == ProblemCodes.StepLibraryNeedsNewer) is { } old
+            ? OperationResult.Failure(Problem.Error(ProblemCodes.ProjectRuntimeTooOld, $"{needed.Package.Value} {version}", old.Detail))
+            : turned;
     }
 
     private async Task<OperationResult> MarkAsync(ProjectId project, bool isUnfinished)
@@ -332,14 +476,7 @@ public sealed class ProjectCreator : IProjectCreator
 
         foreach (var group in needs)
         {
-            var installed = false;
-
-            foreach (var package in group)
-            {
-                installed |= (await _versions.InstalledAsync(package, cancellationToken).ConfigureAwait(false)).Count > 0;
-            }
-
-            if (!installed)
+            if (!await IsAnyInstalledAsync(group, cancellationToken).ConfigureAwait(false))
             {
                 missing.Add([.. group.Select(package =>
                     listed.Value?.FirstOrDefault(entry => entry.PackageId == package)?.Name ?? package.Value)]);

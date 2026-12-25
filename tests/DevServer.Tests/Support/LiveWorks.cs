@@ -13,6 +13,7 @@ internal static class LiveWorks
         IDownloads downloads,
         IPackageActivity activity,
         FakePackageIndexSource? packages = null,
-        FakeNavigationService? navigation = null) =>
-        new(downloads, activity, packages ?? new FakePackageIndexSource(), navigation ?? new FakeNavigationService());
+        FakeNavigationService? navigation = null,
+        TimeProvider? time = null) =>
+        new(downloads, activity, packages ?? new FakePackageIndexSource(), navigation ?? new FakeNavigationService(), null, time);
 }

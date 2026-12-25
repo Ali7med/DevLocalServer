@@ -97,6 +97,12 @@ public sealed class ProjectSettings : IProjectSettings
         {
             values["database"] = database.Name;
             values["user"] = server.Declared.User;
+
+            // The one the user gave for this server, or none (CR-109). The project signs in as this application does.
+            values["password"] = server.Connection?.Password ?? string.Empty;
+            values["login"] = values["password"].Length == 0
+                ? Uri.EscapeDataString(server.Declared.User)
+                : $"{Uri.EscapeDataString(server.Declared.User)}:{Uri.EscapeDataString(values["password"])}";
             await AddAsync(database.Package, database.Version).ConfigureAwait(false);
         }
 

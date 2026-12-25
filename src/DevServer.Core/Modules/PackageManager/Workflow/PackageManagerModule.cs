@@ -71,14 +71,14 @@ public sealed class PackageManagerModule : IPackageOperations
         // than of the module that starts and stops things.
         var services = new ServiceRegistrar(declaredServices, serviceRegistry, _activity, log);
 
-        _removal = new RemovalWorkflow(_pipeline, remover, versions, userPath, services, log);
+        _removal = new RemovalWorkflow(_pipeline, remover, versions, userPath, services, configuration, log);
         // Repair takes the retrieval and resolution contracts installation takes, because
         // CR-28 makes it the same operation shape: its declared steps act on the artifact,
         // so it retrieves through the same Repository Manager edge and resolves late.
         _repair = new RepairWorkflow(_pipeline, repository, resolver, verifier, configuration, services, log);
         _installation = new InstallationWorkflow(
             _pipeline, repository, resolver, configuration, installed, versions, userPath,
-            declaredDependencies, services, clock, log);
+            declaredDependencies, services, remover, clock, log);
         _update = new UpdateWorkflow(_installation, configuration, log);
 
         // Detection takes the same two module contracts the rest of this module uses, and
@@ -110,6 +110,9 @@ public sealed class PackageManagerModule : IPackageOperations
 
         return await _installation.RunAsync(request, progress: progress, cancellationToken: work.Token).ConfigureAwait(false);
     }
+
+    /// <inheritdoc />
+    public ApprovalRequest DescribeInstall(InstallRequest request) => _installation.Describe(request);
 
     public async Task<UpdateReport> UpdateAsync(
         UpdateRequest request,

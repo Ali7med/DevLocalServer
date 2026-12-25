@@ -61,50 +61,132 @@
   },
   "databases": {
     "user": "postgres",
+    "connect": { "port": 5432, "password": "PGPASSWORD" },
     "own": ["template0", "template1"],
     "environment": {"PGCLIENTENCODING": "UTF8"},
     "list": {
       "executable": "bin/psql.exe",
-      "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=template1", "--tuples-only", "--no-align", "--command=SELECT datname FROM pg_database WHERE NOT datistemplate ORDER BY datname"]
+      "arguments": ["--no-psqlrc", "--host={host}", "--port={port}", "--username={user}", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=template1", "--tuples-only", "--no-align", "--command=SELECT datname FROM pg_database WHERE NOT datistemplate ORDER BY datname"]
     },
     "create": {
       "executable": "bin/psql.exe",
-      "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=postgres", "--command=CREATE DATABASE \"{database}\" TEMPLATE template0"]
+      "arguments": ["--no-psqlrc", "--host={host}", "--port={port}", "--username={user}", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=postgres", "--command=CREATE DATABASE \"{database}\" TEMPLATE template0"]
     },
     "describe": {
       "executable": "bin/psql.exe",
-      "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=template1", "--tuples-only", "--no-align", "--command=SELECT unnest(ARRAY['encoding=' || pg_encoding_to_char(d.encoding), 'collate=' || d.datcollate, 'ctype=' || d.datctype, CASE s.provider WHEN 'i' THEN 'icu=' || s.locale WHEN 'b' THEN 'builtin=' || s.locale ELSE 'provider=libc' END]) FROM pg_database d, LATERAL (SELECT to_jsonb(d) ->> 'datlocprovider' AS provider, coalesce(to_jsonb(d) ->> 'datlocale', to_jsonb(d) ->> 'daticulocale') AS locale) s WHERE d.datname = '{database}'"]
+      "arguments": ["--no-psqlrc", "--host={host}", "--port={port}", "--username={user}", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=template1", "--tuples-only", "--no-align", "--command=SELECT unnest(ARRAY['encoding=' || pg_encoding_to_char(d.encoding), 'collate=' || d.datcollate, 'ctype=' || d.datctype, CASE s.provider WHEN 'i' THEN 'icu=' || s.locale WHEN 'b' THEN 'builtin=' || s.locale ELSE 'provider=libc' END]) FROM pg_database d, LATERAL (SELECT to_jsonb(d) ->> 'datlocprovider' AS provider, coalesce(to_jsonb(d) ->> 'datlocale', to_jsonb(d) ->> 'daticulocale') AS locale) s WHERE d.datname = '{database}'"]
     },
     "createAs": [
       {
         "executable": "bin/psql.exe",
-        "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=postgres", "--command=CREATE DATABASE \"{database}\" TEMPLATE template0 ENCODING '{encoding}' LOCALE_PROVIDER icu ICU_LOCALE '{icu}' LC_COLLATE '{collate}' LC_CTYPE '{ctype}'"]
+        "arguments": ["--no-psqlrc", "--host={host}", "--port={port}", "--username={user}", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=postgres", "--command=CREATE DATABASE \"{database}\" TEMPLATE template0 ENCODING '{encoding}' LOCALE_PROVIDER icu ICU_LOCALE '{icu}' LC_COLLATE '{collate}' LC_CTYPE '{ctype}'"]
       },
       {
         "executable": "bin/psql.exe",
-        "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=postgres", "--command=CREATE DATABASE \"{database}\" TEMPLATE template0 ENCODING '{encoding}' LOCALE_PROVIDER builtin BUILTIN_LOCALE '{builtin}' LC_COLLATE '{collate}' LC_CTYPE '{ctype}'"]
+        "arguments": ["--no-psqlrc", "--host={host}", "--port={port}", "--username={user}", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=postgres", "--command=CREATE DATABASE \"{database}\" TEMPLATE template0 ENCODING '{encoding}' LOCALE_PROVIDER builtin BUILTIN_LOCALE '{builtin}' LC_COLLATE '{collate}' LC_CTYPE '{ctype}'"]
       },
       {
         "executable": "bin/psql.exe",
-        "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=postgres", "--command=CREATE DATABASE \"{database}\" TEMPLATE template0 ENCODING '{encoding}' LOCALE_PROVIDER {provider} LC_COLLATE '{collate}' LC_CTYPE '{ctype}'"]
+        "arguments": ["--no-psqlrc", "--host={host}", "--port={port}", "--username={user}", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=postgres", "--command=CREATE DATABASE \"{database}\" TEMPLATE template0 ENCODING '{encoding}' LOCALE_PROVIDER {provider} LC_COLLATE '{collate}' LC_CTYPE '{ctype}'"]
       }
     ],
     "remove": {
       "executable": "bin/psql.exe",
-      "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=template1", "--command=DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)"]
+      "arguments": ["--no-psqlrc", "--host={host}", "--port={port}", "--username={user}", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--dbname=template1", "--command=DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)"]
     },
     "save": {
       "executable": "bin/pg_dump.exe",
-      "arguments": ["--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--format=plain", "--encoding=UTF8", "--dbname={database}"]
+      "arguments": ["--host={host}", "--port={port}", "--username={user}", "--no-password", "--format=plain", "--encoding=UTF8", "--dbname={database}"]
     },
     "load": {
       "executable": "bin/psql.exe",
-      "arguments": ["--no-psqlrc", "--host=127.0.0.1", "--port={port}", "--username=postgres", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--output=NUL", "--dbname={database}"]
+      "arguments": ["--no-psqlrc", "--host={host}", "--port={port}", "--username={user}", "--no-password", "--set=ON_ERROR_STOP=1", "--quiet", "--output=NUL", "--dbname={database}"]
+    },
+    "content": {
+      "executable": "bin/psql.exe",
+      "arguments": [
+        "--no-psqlrc",
+        "--host={host}",
+        "--port={port}",
+        "--username={user}",
+        "--no-password",
+        "--set=ON_ERROR_STOP=1",
+        "--quiet",
+        "--dbname={database}",
+        "--tuples-only",
+        "--no-align",
+        "--command=SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname <> 'information_schema' AND n.nspname !~ '^pg_' UNION ALL SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname <> 'information_schema' AND n.nspname !~ '^pg_'"
+      ]
+    },
+    "import": {
+      "executable": "bin/psql.exe",
+      "arguments": [
+        "--no-psqlrc",
+        "--host={host}",
+        "--port={port}",
+        "--username={user}",
+        "--no-password",
+        "--set=ON_ERROR_STOP=1",
+        "--quiet",
+        "--output=NUL",
+        "--dbname={database}"
+      ],
+      "syntax": ["escapeText", "dollar", "nested"],
+      "leaveOut": [
+        "^(?:CREATE|DROP|ALTER)\\s+DATABASE\\s+(?:IF\\s+EXISTS\\s+)?(?:\"(?<database>(?:[^\"]|\"\")+)\"|(?<database>[^\\s;\"]+))",
+        "^\\\\c(?:onnect)?\\s+(?:-reuse-previous=on\\s+)?(?:\"dbname='(?<database>[^']+)'\"|\"(?<database>[^\"]+)\"|(?<database>[^\\s\"]+))",
+        "^\\\\(?:un)?restrict\\b",
+        "^COMMENT\\s+ON\\s+DATABASE\\b",
+        "^SET\\s+\\w+_timeout\\b"
+      ],
+      "accounts": [
+        "^ALTER\\s.*\\sOWNER\\s+TO\\s+(?:\"[^\"]+\"|\\S+)\\s*$",
+        "^(?:GRANT|REVOKE|ALTER\\s+DEFAULT\\s+PRIVILEGES)\\s",
+        "^SET\\s+(?:SESSION\\s+AUTHORIZATION|ROLE)\\b",
+        "^(?:CREATE|ALTER|DROP)\\s+(?:ROLE|USER|GROUP|TABLESPACE)\\b",
+        "^COMMENT\\s+ON\\s+(?:ROLE|TABLESPACE)\\b",
+        "^ALTER\\s+SYSTEM\\b",
+        "^(?:CREATE|ALTER|DROP)\\s+SUBSCRIPTION\\b"
+      ],
+      "dataAfter": [
+        "^COPY\\s+(?:ONLY\\s+)?(?:\\x22(?:[^\\x22]|\\x22\\x22)+\\x22|[\\w$]+)(?:\\s*\\.\\s*(?:\\x22(?:[^\\x22]|\\x22\\x22)+\\x22|[\\w$]+))*\\s*(?:\\((?:[^()\\x22]|\\x22(?:[^\\x22]|\\x22\\x22)*\\x22)*\\)\\s*)?FROM\\s+stdin\\b"
+      ],
+      "refuse": [
+        "\\b(?:lo_import|lo_export|pg_read_file|pg_read_binary_file|pg_ls_dir|pg_file_write|pg_reload_conf|pg_terminate_backend)\\s*\\(",
+        "\\bLANGUAGE\\s+(?:C|INTERNAL)\\b",
+        "\\bALTER\\s+SYSTEM\\b",
+        "\\b(?:CREATE|DROP|ALTER)\\s+DATABASE\\b"
+      ],
+      "refuseStart": [
+        "^COPY\\b",
+        "^LOAD\\b",
+        "^SET\\b.*\\bstandard_conforming_strings\\s*(?:=|TO)\\s*\\x27?(?:of|f|n|0|default)",
+        "^(?:RESET|DISCARD)\\s+(?:standard_conforming_strings|ALL)\\b",
+        "^.*\\bset_config\\s*\\(\\s*'?standard_conf",
+        "^SELECT\\b.*\\bset_config\\s*\\(\\s*[^'\\s]",
+        "^DO\\b.*\\b(?:PROGRAM|lo_export|lo_import|pg_read_file|pg_read_binary_file)\\b",
+        "^CREATE\\b.*\\bLANGUAGE\\s+'(?:c|internal)'",
+        "^PREPARE\\b",
+        "^EXECUTE\\b"
+      ],
+      "before": [
+        "SELECT :VERSION_NUM >= 180000 OR (:VERSION_NUM >= 170006 AND :VERSION_NUM < 180000) AS has_restrict \\gset",
+        "\\if :has_restrict",
+        "\\restrict {random}"
+      ],
+      "after": [
+        "\\unrestrict {random}",
+        "\\endif"
+      ],
+      "otherFormats": ["PGDMP"]
     }
   },
 
   "defaults": {
     "port": "5432"
+  },
+  "values": {
+    "port": { "kind": "port" }
   },
   "operations": {
     "install": [

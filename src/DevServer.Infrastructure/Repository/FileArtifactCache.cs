@@ -121,6 +121,106 @@ internal sealed class FileArtifactCache : IArtifactCache
     public string? ResolvePath(PackageId packageId, string version, string location) =>
         TryResolvePath(packageId, version, location, out var path, out _) ? path : null;
 
+    /// <summary>A link in it leads to somebody else's files.</summary>
+    private static readonly EnumerationOptions Everything = new() { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
+
+    private static readonly EnumerationOptions Here = new() { AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
+
+    /// <inheritdoc />
+    public Task<long> ClearAsync(CancellationToken cancellationToken = default) =>
+        Task.Run(() => Clear(new DirectoryInfo(_paths.DefaultDownloadDirectory), cancellationToken), cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<KeptDownload>> ListAsync(CancellationToken cancellationToken = default) => Task.Run<IReadOnlyList<KeptDownload>>(
+        () =>
+        {
+            var root = new DirectoryInfo(_paths.DefaultDownloadDirectory);
+
+            return !root.Exists ? [] :
+            [
+                .. root.EnumerateDirectories("*", Here)
+                    .SelectMany(package => package.EnumerateDirectories("*", Here).Select(version => new KeptDownload(
+                        package.Name, version.Name, version.EnumerateFiles("*", Everything).Sum(file => file.Length))))
+                    .Where(kept => kept.SizeInBytes > 0)
+                    .OrderByDescending(kept => kept.SizeInBytes),
+            ];
+        },
+        cancellationToken);
+
+    /// <inheritdoc />
+    public Task<long> RemoveAsync(IReadOnlyCollection<KeptDownload> kept, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(kept);
+
+        return Task.Run(
+            () => kept.Sum(entry =>
+            {
+                // Only ever one of the folders that were listed, whatever the names say.
+                var folder = new DirectoryInfo(_paths.DefaultDownloadDirectory).EnumerateDirectories("*", Here)
+                    .Where(package => package.Name == entry.Package)
+                    .SelectMany(package => package.EnumerateDirectories("*", Here))
+                    .FirstOrDefault(version => version.Name == entry.Version);
+
+                if (folder is null)
+                {
+                    return 0L;
+                }
+
+                var freed = Clear(folder, cancellationToken);
+                RemoveEmpty(folder);
+                RemoveEmpty(folder.Parent!);
+
+                return freed;
+            }),
+            cancellationToken);
+    }
+
+    private static void RemoveEmpty(DirectoryInfo folder)
+    {
+        try
+        {
+            folder.Delete(recursive: false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Something is still in it.
+        }
+    }
+
+    private static long Clear(DirectoryInfo root, CancellationToken cancellationToken)
+    {
+        var freed = 0L;
+
+        if (!root.Exists)
+        {
+            return freed;
+        }
+
+        foreach (var file in root.EnumerateFiles("*", Everything).ToArray())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                var size = file.Length;
+                file.Delete();
+                freed += size;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // In use, or not ours to delete. It stays and is counted again the next time.
+            }
+        }
+
+        // The deepest first, and only those with nothing left in them.
+        foreach (var folder in root.EnumerateDirectories("*", Everything).OrderByDescending(folder => folder.FullName.Length).ToArray())
+        {
+            RemoveEmpty(folder);
+        }
+
+        return freed;
+    }
+
     /// <summary>
     /// Resolves the cache path and, on refusal, says what was wrong with it.
     /// </summary>

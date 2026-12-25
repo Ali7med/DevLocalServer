@@ -1059,6 +1059,63 @@ public sealed class ProjectTests
         Assert.Empty(await fixture.Projects.ListAsync());
     }
 
+    private static ProjectBelonging Database(List<string> asked, params Problem[] problems) => new(
+        new ApprovalEffect { Kind = ApprovalEffectKind.KeepDatabase, Target = "shop (Acme 1)" },
+        _ =>
+        {
+            asked.Add("delete");
+            return Task.FromResult(problems.Length == 0 ? OperationResult.Success() : OperationResult.Failure(problems));
+        });
+
+    [Fact]
+    public async Task Its_database_is_named_in_the_question_and_stays_when_nothing_else_is_chosen()
+    {
+        using var fixture = Fixture.Create(approval: FakeApprovalService.ApprovingEverything());
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+        var asked = new List<string>();
+
+        var report = await fixture.Projects.RemoveAsync(
+            new RemoveProjectRequest { ProjectId = project.Id, AsksUser = true, Belonging = Database(asked) });
+
+        Assert.True(report.Result.IsSuccess);
+        Assert.False(report.BelongingDeleted);
+        Assert.Empty(asked);
+        Assert.Equal("shop (Acme 1)", fixture.Approval.LastRequest!.Kept!.Target);
+        Assert.True(fixture.Approval.LastRequest.OffersKept);
+    }
+
+    [Fact]
+    public async Task Its_database_goes_after_the_project_when_that_was_chosen()
+    {
+        using var fixture = Fixture.Create(approval: FakeApprovalService.TakingWhatIsKept());
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+        var asked = new List<string>();
+
+        var report = await fixture.Projects.RemoveAsync(
+            new RemoveProjectRequest { ProjectId = project.Id, AsksUser = true, Belonging = Database(asked) });
+
+        Assert.True(report.Result.IsSuccess);
+        Assert.True(report.BelongingDeleted);
+        Assert.Equal(["delete"], asked);
+    }
+
+    [Fact]
+    public async Task A_database_that_could_not_be_saved_stays_and_is_named_first()
+    {
+        using var fixture = Fixture.Create(approval: FakeApprovalService.TakingWhatIsKept());
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        var report = await fixture.Projects.RemoveAsync(new RemoveProjectRequest
+        {
+            ProjectId = project.Id, AsksUser = true, Belonging = Database([], Problem.Error(ProblemCodes.DatabaseNotDeleted, "shop")),
+        });
+
+        Assert.False(report.BelongingDeleted);
+        Assert.True(report.Result.IsPartial);
+        Assert.Equal((ProblemCodes.ProjectDatabaseKept, "shop (Acme 1)"), (report.Result.Problems[0].Code, report.Result.Problems[0].Component));
+        Assert.Empty(await fixture.Projects.ListAsync());
+    }
+
     [Fact]
     public async Task Taking_back_a_project_that_was_just_made_asks_nobody()
     {
@@ -1482,6 +1539,60 @@ public sealed class ProjectTests
         Assert.Equal(Env("php-8-3"), assigned.Value);
     }
 
+    [Fact]
+    public async Task An_environment_DevServer_made_goes_when_the_last_project_leaves_it_and_no_other_does()
+    {
+        using var fixture = Fixture.Create();
+        var (one, other) = (await RegisterAsync(fixture, fixture.CreateSourceTree()), await RegisterAsync(fixture, fixture.CreateSourceTree()));
+        await MadeAsync("made", isAutomatic: true);
+        await MadeAsync("next", isAutomatic: true);
+        await MadeAsync("mine", isAutomatic: false);
+
+        await GiveAsync(one, "made");
+        await GiveAsync(other, "made");
+        await GiveAsync(one, "mine");
+        Assert.Equal(["made", "mine", "next"], await LeftAsync());
+
+        // Given the same one again, it is still used.
+        await GiveAsync(other, "made");
+        Assert.Contains("made", await LeftAsync());
+
+        await GiveAsync(other, "next");
+        await GiveAsync(one, "next");
+        Assert.Equal(["mine", "next"], await LeftAsync());
+
+        // Removing a Project is leaving it too, and a removal that was declined is not.
+        fixture.Approval.Answer = false;
+        Assert.False((await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = one.Id, AsksUser = true })).Result.IsSuccess);
+        fixture.Approval.Answer = true;
+        await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = one.Id });
+        Assert.Contains("next", await LeftAsync());
+        await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = other.Id });
+        Assert.Equal(["mine"], await LeftAsync());
+
+        async Task MadeAsync(string id, bool isAutomatic) => await fixture.EnvironmentStore.AddAsync(
+            new DevelopmentEnvironment { Id = Env(id), Name = id, Supplies = [], CreatedAt = DateTimeOffset.UnixEpoch, IsAutomatic = isAutomatic });
+
+        async Task GiveAsync(Project project, string id) => Assert.True((await fixture.Projects.AssignEnvironmentAsync(project.Id, Env(id))).IsSuccess);
+
+        async Task<string[]> LeftAsync() => [.. (await fixture.EnvironmentStore.GetAllAsync()).Select(environment => environment.Name).Order()];
+    }
+
+    [Fact]
+    public async Task An_environment_is_deleted_by_hand_only_when_no_project_uses_it()
+    {
+        using var fixture = Fixture.Create();
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+        fixture.EnvironmentStore.With("used", "Used").With("spare", "Spare");
+        await fixture.Projects.AssignEnvironmentAsync(project.Id, Env("used"));
+
+        var refused = await fixture.Projects.RemoveEnvironmentAsync(Env("used"));
+        Assert.Equal(ProblemCodes.EnvironmentInUse, Assert.Single(refused.Problems).Code);
+        Assert.True((await fixture.Projects.RemoveEnvironmentAsync(Env("spare"))).IsSuccess);
+
+        Assert.Equal(["Used"], (await fixture.EnvironmentStore.GetAllAsync()).Select(environment => environment.Name));
+    }
+
     // ---- start, stop and restart (T-308; CR-43, CR-46; `04` Project Operations) ----
 
     /// <summary>Registers a Project whose Environment supplies a chained database and web server.</summary>
@@ -1823,6 +1934,70 @@ public sealed class ProjectTests
         Assert.True((await fixture.Projects.StopAsync(project.Id)).IsSuccess);
         Assert.Equal([ProjectJobKind.Start, ProjectJobKind.Restart, ProjectJobKind.Stop], seen);
         Assert.Empty(activity.Current);
+    }
+
+    [Fact]
+    public async Task Preparing_that_begins_at_the_same_moment_keeps_a_project_from_starting()
+    {
+        var activity = new ProjectActivity();
+        var services = new FakeServiceOperations { Startable = true };
+        var resolver = new FakeProjectServiceResolver();
+        using var fixture = Fixture.Create(services: services, resolver: resolver, activity: activity);
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+        resolver.Supplying(project.Id, Package("acme-database"));
+        services.Declaring(Installed("acme-database"), ServiceRunState.Stopped);
+        IProjectJobHandle? preparing = null;
+        activity.Changed += (_, _) =>
+        {
+            if (preparing is null && activity.Current is [{ Kind: ProjectJobKind.Start }])
+            {
+                preparing = activity.Begin(ProjectJobKind.SetUp, "shop", project.Id);
+            }
+        };
+
+        var refused = await fixture.Projects.StartAsync(project.Id);
+
+        Assert.Equal(ProblemCodes.ProjectBeingMade, Assert.Single(refused.Problems).Code);
+        Assert.Empty(services.Operations);
+        preparing!.Dispose();
+    }
+
+    [Fact]
+    public async Task While_it_is_prepared_the_user_cannot_remove_it_and_what_makes_it_can()
+    {
+        var activity = new ProjectActivity();
+        using var fixture = Fixture.Create(approval: FakeApprovalService.ApprovingEverything(), activity: activity);
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+
+        using (activity.Begin(ProjectJobKind.SetUp, "shop", project.Id))
+        {
+            var refused = await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project.Id, AsksUser = true });
+            Assert.Equal(ProblemCodes.ProjectBeingMade, Assert.Single(refused.Result.Problems).Code);
+            Assert.True(Directory.Exists(project.Location));
+            Assert.Single(await fixture.Projects.ListAsync());
+
+            Assert.True((await fixture.Projects.RemoveAsync(new RemoveProjectRequest { ProjectId = project.Id })).Result.IsSuccess);
+        }
+    }
+
+    [Fact]
+    public async Task A_project_whose_preparing_was_cut_short_is_not_started_and_says_that_it_is_prepared_again()
+    {
+        var services = new FakeServiceOperations { Startable = true };
+        using var fixture = Fixture.Create(services: services);
+        var project = await RegisterAsync(fixture, fixture.CreateSourceTree());
+        var written = (await fixture.Projects.GetConfigurationAsync(project.Id)).Value!;
+        Assert.Equal((false, null, 0), (written.IsPreparing, written.UnfilledDatabase, written.NotMissed.Count));
+        await fixture.Configuration.WriteAsync(written with { IsUnfinished = true, IsPreparing = true, UnfilledDatabase = "shop", NotMissed = ["vendor"] });
+
+        Assert.Equal(ProblemCodes.ProjectNotPrepared, Assert.Single((await fixture.Projects.StartAsync(project.Id)).Problems).Code);
+        Assert.Equal(ProblemCodes.ProjectNotPrepared, Assert.Single((await fixture.Projects.RestartAsync(project.Id)).Problems).Code);
+        Assert.Empty(services.Operations);
+
+        // Changing something else about it takes none of that back.
+        await fixture.Projects.ConfigureAsync(new ConfigureProjectRequest { ProjectId = project.Id, Values = new Dictionary<string, string> { ["one"] = "1" } });
+        var after = (await fixture.Projects.GetConfigurationAsync(project.Id)).Value!;
+        Assert.Equal((true, "shop", "vendor"), (after.IsPreparing, after.UnfilledDatabase, Assert.Single(after.NotMissed)));
     }
 
     [Fact]

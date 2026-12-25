@@ -17,7 +17,28 @@ internal static class PageLife
 
         TViewModel? current = null;
 
-        page.Loaded += (_, _) =>
+        page.Loaded += (_, _) => Show();
+
+        // One page after another of the same kind, faster than WPF draws them: it keeps the first one's view and
+        // only gives it the other's data, so nothing is loaded and nothing unloaded.
+        page.DataContextChanged += (_, _) =>
+        {
+            if (page.IsLoaded)
+            {
+                Show();
+            }
+        };
+
+        page.Unloaded += (_, _) =>
+        {
+            if (current is { } viewModel)
+            {
+                current = null;
+                left(viewModel);
+            }
+        };
+
+        void Show()
         {
             // WPF says it again when a page is moved to another parent, and nothing was left then.
             if (page.DataContext is not TViewModel viewModel || ReferenceEquals(viewModel, current))
@@ -32,15 +53,6 @@ internal static class PageLife
 
             current = viewModel;
             shown(viewModel);
-        };
-
-        page.Unloaded += (_, _) =>
-        {
-            if (current is { } viewModel)
-            {
-                current = null;
-                left(viewModel);
-            }
-        };
+        }
     }
 }

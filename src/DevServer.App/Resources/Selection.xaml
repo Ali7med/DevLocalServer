@@ -35,13 +35,15 @@
                         <Grid Width="20" Height="20" VerticalAlignment="Center">
                             <Border x:Name="Box"
                                     Background="{DynamicResource InputBrush}"
-                                    BorderBrush="{DynamicResource BorderStrongBrush}"
+                                    BorderBrush="{DynamicResource FieldBorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="{StaticResource Radius.S}"
                                     SnapsToDevicePixels="True"/>
+                            <!-- A tick is drawn the same way in every language, and is not turned with the page. -->
                             <Path x:Name="Mark"
                                   Width="12" Height="12"
                                   Stretch="Uniform"
+                                  FlowDirection="LeftToRight"
                                   Data="{StaticResource Icon.Check}"
                                   Fill="{DynamicResource TextOnAccentBrush}"
                                   Visibility="Collapsed"/>
@@ -93,7 +95,7 @@
                         <Grid Width="20" Height="20" VerticalAlignment="Center">
                             <Ellipse x:Name="Ring"
                                      Fill="{DynamicResource InputBrush}"
-                                     Stroke="{DynamicResource BorderStrongBrush}"
+                                     Stroke="{DynamicResource FieldBorderBrush}"
                                      StrokeThickness="1"/>
                             <Ellipse x:Name="Dot"
                                      Width="10" Height="10"
@@ -164,7 +166,7 @@
                                  itself, which makes an ellipse of anything that is not square. -->
                             <Border x:Name="Track"
                                     Background="{DynamicResource InputBrush}"
-                                    BorderBrush="{DynamicResource BorderStrongBrush}"
+                                    BorderBrush="{DynamicResource FieldBorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="10"
                                     SnapsToDevicePixels="True"/>

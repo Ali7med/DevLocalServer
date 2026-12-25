@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using DevServer.App.Presentation;
 using DevServer.App.Resources;
 using DevServer.Core.Abstractions;
@@ -17,9 +17,6 @@ public sealed partial class HomeServiceItem(ServiceSubject subject, string packa
     private ServiceReport? _seen;
     private IReadOnlyList<string> _projects = [];
     private bool _isAnyProject;
-
-    [ObservableProperty]
-    private bool isInfoOpen;
 
     /// <summary>Which Projects are given this version, already worded. Empty where that says nothing.</summary>
     [ObservableProperty]
@@ -43,8 +40,18 @@ public sealed partial class HomeServiceItem(ServiceSubject subject, string packa
     internal bool IsActive =>
         IsRunning || TerminatedUnexpectedly || Indicator is ServiceIndicator.Settling || Failure.Length > 0;
 
-    [RelayCommand]
-    private void ToggleInfo() => IsInfoOpen = !IsInfoOpen;
+    /// <summary>Whether something is wrong with it, which the strip under the projects says in full.</summary>
+    public bool IsTroubled => TerminatedUnexpectedly || RequirementNotRunning || Failure.Length > 0;
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+
+        if (e.PropertyName is nameof(Indicator) or nameof(Failure))
+        {
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsTroubled)));
+        }
+    }
 
     /// <summary>Whether the machine says something else than it did when this row was drawn.</summary>
     internal bool IsNews(ServiceReport report) =>

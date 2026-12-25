@@ -27,6 +27,11 @@ internal sealed class FakeInstallationRemover : IInstallationRemover
     /// <summary>Runs once the files are gone, for arranging a Stop at that moment.</summary>
     public Action? OnDeleted { get; set; }
 
+    /// <summary>Whether something was at the place before the installation.</summary>
+    public bool IsThere { get; set; }
+
+    public bool HasRoot(InstallationRecord record) => IsThere;
+
     public Task<RemovalOutcome> DeleteAsync(
         InstallationRecord record,
         CancellationToken cancellationToken = default)

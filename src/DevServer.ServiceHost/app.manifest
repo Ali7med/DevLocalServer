@@ -4,14 +4,8 @@
   <!--
     The generic service host. asInvoker, and the contrast with DevServer.Elevation is the
     point of writing it down: that image asks Windows for administrative privilege because
-    UAC decides elevation per process image, and this one asks for nothing. Its privilege
-    is whatever account the Service Control Manager was told to start it under at
-    registration time (CR-3), which is a decision recorded in the service entry where an
-    administrator can read it — not one this executable can make for itself.
-
-    A manifest cannot elevate a service in any case; the SCM does not run UAC. Declaring
-    asInvoker anyway means the file says what is true instead of leaving a reader to infer
-    it from an absence.
+    UAC decides elevation per process image, and this one asks for nothing. It runs as the
+    user who started it (CR-49).
   -->
 
   <assemblyIdentity version="1.0.0.0" name="DevServer.ServiceHost"/>

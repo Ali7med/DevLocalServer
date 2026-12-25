@@ -1,3 +1,4 @@
+using DevServer.App.Resources;
 using DevServer.App.ViewModels;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Results;
@@ -28,6 +29,24 @@ public sealed class UpdateViewModelTests
 
         Assert.True(model.IsAvailable);
         Assert.Contains("0.2.0", model.Label, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Whoever_asks_for_a_look_is_told_what_came_of_it()
+    {
+        using var current = new UpdateViewModel(new FakeUpdater(), new FakeDialogService());
+        using var older = new UpdateViewModel(new FakeUpdater { Newest = Release() }, new FakeDialogService());
+        using var offline = new UpdateViewModel(new FakeUpdater { IsOffline = true }, new FakeDialogService());
+
+        await current.CheckNowCommand.ExecuteAsync(null);
+        await older.CheckNowCommand.ExecuteAsync(null);
+        await offline.CheckNowCommand.ExecuteAsync(null);
+
+        Assert.StartsWith(Strings.Update_Newest[..10], current.State, StringComparison.Ordinal);
+        Assert.Equal(Strings.Format(nameof(Strings.Update_Found), "0.2.0"), older.State);
+        Assert.Equal(Strings.Get("Problem_ApplicationUpdateCheckFailed"), offline.State);
+        Assert.False(offline.IsAvailable);
+        Assert.True(offline.CheckNowCommand.CanExecute(null));
     }
 
     [Fact]
@@ -99,12 +118,16 @@ public sealed class UpdateViewModelTests
     {
         public ApplicationUpdate? Newest { get; init; }
 
+        public bool IsOffline { get; init; }
+
         public OperationResult Answer { get; init; } = OperationResult.Success();
 
         public List<ApplicationUpdate> Installed { get; } = [];
 
         public Task<OperationResult<ApplicationUpdate?>> CheckAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(OperationResult<ApplicationUpdate?>.Success(Newest));
+            Task.FromResult(IsOffline
+                ? OperationResult<ApplicationUpdate?>.Failure(Problem.Warning(ProblemCodes.ApplicationUpdateCheckFailed))
+                : OperationResult<ApplicationUpdate?>.Success(Newest));
 
         public Task<OperationResult> InstallAsync(
             ApplicationUpdate update,

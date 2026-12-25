@@ -29,6 +29,9 @@
   "defaults": {
     "port": "6379"
   },
+  "values": {
+    "port": { "kind": "port" }
+  },
   "discovery": {
     "path": [
       "GarnetServer.exe"

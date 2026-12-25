@@ -8,4 +8,7 @@ public enum AppTheme
 {
     Light = 0,
     Dark = 1,
+
+    /// <summary>Whichever of the two Windows shows, also after it is changed there.</summary>
+    Windows = 2,
 }

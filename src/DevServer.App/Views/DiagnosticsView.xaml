@@ -123,15 +123,64 @@
             <TextBlock Text="{Binding Description}" Style="{StaticResource PageDescription}"/>
 
             <StackPanel Style="{StaticResource ActionRow}">
-                <Button Content="{x:Static res:Strings.Diagnostics_Run}" pres:Glyph.Data="{StaticResource Icon.Play}"
+                <Button Content="{x:Static res:Strings.Diagnostics_Run}" pres:Glyph.Data="{StaticResource Icon.Refresh}"
                         Command="{Binding RunCommand}"
+                        pres:Shortcut.Action="Refresh"
                         Style="{StaticResource PrimaryButton}"/>
+                <Button Content="{x:Static res:Strings.Diagnostics_Report}" pres:Glyph.Data="{StaticResource Icon.Save}"
+                        Command="{Binding ShowReportCommand}"
+                        Style="{StaticResource SecondaryButton}"
+                        Margin="{StaticResource Space.InlineGap}"/>
             </StackPanel>
 
             <!-- Why a run did not happen, or did not finish. A fault, so it is coloured. -->
             <TextBlock Text="{Binding StatusMessage}"
                        Style="{StaticResource StatusLine}"
                        Foreground="{DynamicResource WarningBrush}"/>
+
+            <!-- The problem report, all of it, before a file of it exists. -->
+            <Border>
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource SectionCard}">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasReport}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <TextBlock Text="{x:Static res:Strings.Diagnostics_Report_Heading}"
+                               Style="{StaticResource CardHeading}"/>
+                    <TextBlock Text="{x:Static res:Strings.Diagnostics_Report_Explanation}"
+                               Style="{StaticResource SecondaryText}"
+                               Margin="{StaticResource Space.ItemGap}"/>
+                    <TextBox Text="{Binding ReportText, Mode=OneWay}"
+                             Style="{StaticResource ValueInput}"
+                             IsReadOnly="True"
+                             AcceptsReturn="True"
+                             FlowDirection="LeftToRight"
+                             TextWrapping="NoWrap"
+                             Height="360"
+                             VerticalContentAlignment="Top"
+                             HorizontalAlignment="Stretch"
+                             VerticalScrollBarVisibility="Auto"
+                             HorizontalScrollBarVisibility="Auto"
+                             pres:PanelScrolling.KeepsWheel="True"
+                             Margin="{StaticResource Space.StackGap}"
+                             AutomationProperties.Name="{x:Static res:Strings.Diagnostics_Report_Heading}"/>
+                    <StackPanel Style="{StaticResource ActionRow}">
+                        <Button Content="{x:Static res:Strings.Diagnostics_Report_Save}" pres:Glyph.Data="{StaticResource Icon.Save}"
+                                Command="{Binding SaveReportCommand}"
+                                Style="{StaticResource PrimaryButton}"/>
+                        <Button Content="{x:Static res:Strings.Common_Cancel}"
+                                Command="{Binding CloseReportCommand}"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="{StaticResource Space.InlineGap}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
 
             <!--
                 Nothing was found. Said in words, because a screen that reports a clean run

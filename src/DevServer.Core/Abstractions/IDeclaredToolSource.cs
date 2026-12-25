@@ -55,4 +55,5 @@ public sealed record DeclaredTool
 /// <param name="Database">The Package it is.</param>
 /// <param name="User">The user it was created with.</param>
 /// <param name="Open">What follows <c>?</c> in the address to open this one; <c>{port}</c> is its port.</param>
-public sealed record ToolConnection(PackageId Database, string User, string Open);
+/// <param name="OpenDatabase">The same for one of the databases on it, whose name is <c>{database}</c>, or null when the page has no such address.</param>
+public sealed record ToolConnection(PackageId Database, string User, string Open, string? OpenDatabase = null);

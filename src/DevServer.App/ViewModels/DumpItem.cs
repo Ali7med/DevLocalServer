@@ -20,6 +20,9 @@ public sealed class DumpItem(CaughtDump dump)
 
     public IReadOnlyList<DumpValueItem> Values { get; } = [.. dump.Values.Select(value => new DumpValueItem(value))];
 
+    /// <summary>What a screen reader says of the row.</summary>
+    public override string ToString() => $"{Place}, {Time}";
+
     private static string Short(string file)
     {
         var parts = file.Split('\\', '/');

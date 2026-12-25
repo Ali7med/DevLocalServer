@@ -44,12 +44,12 @@ public sealed class UnfinishedRestores(
             return;
         }
 
-        var answer = dialogs.Choose(
+        var answer = dialogs.Choose(new DialogContent(
             Strings.UnfinishedRestore_Title,
             Strings.Format(nameof(Strings.UnfinishedRestore_Message), unfinished.Database),
             Strings.UnfinishedRestore_PutBack,
-            alternativeLabel: null,
-            Strings.UnfinishedRestore_Leave);
+            Strings.UnfinishedRestore_Leave,
+            IsDestructive: false)).Answer;
 
         if (answer != DialogAnswer.Confirmed)
         {
@@ -80,6 +80,11 @@ public sealed class UnfinishedRestores(
         if (await databases.ServerAsync(unfinished.PackageId, unfinished.Version).ConfigureAwait(true) is not { } server)
         {
             return Strings.UnfinishedRestore_NoServer;
+        }
+
+        if (server is { IsRunning: false, IsAdded: true })
+        {
+            return ProblemText.Describe(server.Absence);
         }
 
         if (!server.IsRunning)

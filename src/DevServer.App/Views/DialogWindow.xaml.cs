@@ -39,6 +39,7 @@ public partial class DialogWindow : Window
             DeclineButton.IsDefault = true;
         }
 
+        Option.Visibility = content.OptionLabel is null ? Visibility.Collapsed : Visibility.Visible;
         AlternativeButton.Visibility = content.AlternativeLabel is null ? Visibility.Collapsed : Visibility.Visible;
 
         if (content.FurtherLabel is not null)
@@ -60,6 +61,9 @@ public partial class DialogWindow : Window
 
     /// <summary>What the user chose. Closing the dialog in any other way is no answer.</summary>
     public DialogAnswer Answer { get; private set; }
+
+    /// <summary>Whether what stands beside the answers was chosen with one that says yes.</summary>
+    public bool IsOptionChosen => Option.IsChecked == true && Answer is not (DialogAnswer.None or DialogAnswer.Declined);
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {

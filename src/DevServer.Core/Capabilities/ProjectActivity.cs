@@ -103,6 +103,8 @@ public sealed class ProjectActivity(TimeProvider? time = null) : IProjectActivit
         /// <summary>Read and written under the owner's lock.</summary>
         public ProjectJob Job { get; set; }
 
+        public Guid Id => Job.Id;
+
         public CancellationToken Token { get; }
 
         public void Concerns(ProjectId project) => _owner.Change(this, job => job with { Project = project }, tell: true);

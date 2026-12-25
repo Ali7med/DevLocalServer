@@ -121,6 +121,10 @@ public sealed record PackageDeclaration
     /// </summary>
     public IReadOnlyList<string> Secrets { get; init; } = [];
 
+    /// <summary>What kind of setting each value is, for those the declaration describes (`17` §3.18).</summary>
+    public IReadOnlyDictionary<string, ValueDeclaration> Values { get; init; } =
+        new Dictionary<string, ValueDeclaration>(StringComparer.Ordinal);
+
     /// <summary>How this Package serves one site per Project, or null when it serves none (CR-53).</summary>
     public SitesDeclaration? Sites { get; init; }
 

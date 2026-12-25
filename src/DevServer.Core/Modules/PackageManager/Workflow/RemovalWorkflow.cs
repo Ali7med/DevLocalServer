@@ -57,6 +57,8 @@ internal sealed class RemovalWorkflow
     /// </remarks>
     private readonly ServiceRegistrar _services;
 
+    private readonly IPackageConfigurationStore _configuration;
+
     private readonly ILogger _log;
 
     public RemovalWorkflow(
@@ -65,6 +67,7 @@ internal sealed class RemovalWorkflow
         IVersionManager versions,
         IUserPathRegistry userPath,
         ServiceRegistrar services,
+        IPackageConfigurationStore configuration,
         ILogger log)
     {
         _pipeline = pipeline;
@@ -72,6 +75,7 @@ internal sealed class RemovalWorkflow
         _versions = versions;
         _userPath = userPath;
         _services = services;
+        _configuration = configuration;
         _log = log;
     }
 
@@ -106,17 +110,18 @@ internal sealed class RemovalWorkflow
                 }
 
                 // CR-3(a), and first: the entry has to go before the files it points at do.
-                // The reverse order is the defect being prevented — Windows would be left
-                // starting an image that is no longer on disk, at every boot, with nothing on
-                // screen having said so.
+                // The reverse order is the defect being prevented: an entry for a program that is no
+                // longer on disk.
+                var before = _services.Entry(record);
+                var settings = await _configuration
+                    .ReadAsync(record.PackageId, record.Version, record.InstallRoot, CancellationToken.None)
+                    .ConfigureAwait(false);
                 var deregistered = await _services.RemoveAsync(record).ConfigureAwait(false);
 
                 if (deregistered.Count > 0)
                 {
-                    // Refused before anything is deleted, and the machine is exactly as it
-                    // was. The alternative — delete anyway — is the stranded entry itself, so
-                    // "the user declined the prompt" cannot be allowed to produce it. They can
-                    // remove it again and accept the prompt; nothing is lost by asking twice.
+                    // Refused before anything is deleted. The alternative — delete anyway — is the
+                    // stranded entry itself, or a running server without its files.
                     return OperationResult.Failure([.. deregistered]);
                 }
 
@@ -127,8 +132,12 @@ internal sealed class RemovalWorkflow
                     // The record stays. Files that could not be deleted must remain
                     // reachable by a second attempt, and forgetting them here would strand
                     // them: unreachable by removal, unreachable by repair, and invisible
-                    // until the user finds the directory by hand.
-                    return OperationResult.Failure([.. deletion.Problems]);
+                    // until the user finds the directory by hand. The same goes for its service.
+                    var kept = await _services
+                        .KeepAsync(record, before, settings.Value?.Values ?? new Dictionary<string, string>())
+                        .ConfigureAwait(false);
+
+                    return OperationResult.Failure([.. deletion.Problems, .. kept]);
                 }
 
                 // CR-30. The directory is gone, so its entry on the user's search path now

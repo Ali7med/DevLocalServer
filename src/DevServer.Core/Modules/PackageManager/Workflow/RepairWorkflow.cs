@@ -161,7 +161,7 @@ internal sealed class RepairWorkflow
                 DeclarationRevision = record.DeclarationRevision,
             },
             // Always, not only when there is a plan. Preparation is also where the service is
-            // stopped before the file steps run (CR-36), and a repair carrying already-resolved
+            // stopped before the file steps run, and a repair carrying already-resolved
             // steps — the Repair Manager's — needs that just as much as a planned one, because its
             // steps write over the same files.
             prepare: async token =>
@@ -183,10 +183,10 @@ internal sealed class RepairWorkflow
                 // its first step rather than letting a write meet a file that is in use.
                 before = _services.Entry(record);
                 hold();
-                var loosened = await _services.LoosenForRepairAsync(record).ConfigureAwait(false);
+                var refused = await _services.StopForRepairAsync(record).ConfigureAwait(false);
 
-                return loosened.Count > 0
-                    ? OperationResult<IReadOnlyList<ResolvedStep>>.Failure([.. loosened])
+                return refused.Count > 0
+                    ? OperationResult<IReadOnlyList<ResolvedStep>>.Failure([.. refused])
                     : prepared;
             },
             additionalEffects: RetrievalEffects(request),

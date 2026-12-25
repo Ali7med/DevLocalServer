@@ -16,9 +16,8 @@ public sealed class WebTools : IWebTools
     private readonly IDeclaredSiteSource _webServers;
     private readonly ISitePublisher _publisher;
     private readonly IServiceOperations _services;
-    private readonly IInstalledPackageStore _installed;
+    private readonly IInstalledServices _installed;
     private readonly IVersionManager _versions;
-    private readonly IPackageConfigurationStore _configuration;
     private readonly IServiceEndpointSource _endpoints;
 
     public WebTools(
@@ -27,9 +26,8 @@ public sealed class WebTools : IWebTools
         IDeclaredSiteSource webServers,
         ISitePublisher publisher,
         IServiceOperations services,
-        IInstalledPackageStore installed,
+        IInstalledServices installed,
         IVersionManager versions,
-        IPackageConfigurationStore configuration,
         IServiceEndpointSource endpoints)
     {
         _sites = sites;
@@ -39,7 +37,6 @@ public sealed class WebTools : IWebTools
         _services = services;
         _installed = installed;
         _versions = versions;
-        _configuration = configuration;
         _endpoints = endpoints;
     }
 
@@ -86,10 +83,22 @@ public sealed class WebTools : IWebTools
         return found;
     }
 
-    public async Task<OperationResult<Uri>> OpenAsync(
+    public Task<OperationResult<Uri>> OpenAsync(
         PackageId tool,
         ServiceSubject? database,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => OpenOnAsync(tool, database, name: null, cancellationToken);
+
+    public Task<OperationResult<Uri>> OpenAsync(
+        PackageId tool,
+        ServiceSubject server,
+        string name,
+        CancellationToken cancellationToken = default) => OpenOnAsync(tool, server, name, cancellationToken);
+
+    private async Task<OperationResult<Uri>> OpenOnAsync(
+        PackageId tool,
+        ServiceSubject? database,
+        string? name,
+        CancellationToken cancellationToken)
     {
         if (_tools.Page(tool) is { } page)
         {
@@ -142,7 +151,7 @@ public sealed class WebTools : IWebTools
             }
         }
 
-        return OperationResult<Uri>.Success(Address(declared, server.Sites, QueryFor(declared, database)));
+        return OperationResult<Uri>.Success(Address(declared, server.Sites, QueryFor(declared, database, name)));
     }
 
     /// <summary>Starts a service that serves its own page: this version of it when one was chosen.</summary>
@@ -201,23 +210,21 @@ public sealed class WebTools : IWebTools
 
         foreach (var package in packages)
         {
-            foreach (var record in await _versions.InstalledAsync(package, cancellationToken).ConfigureAwait(false))
+            foreach (var entry in await _installed.OfAsync(package, cancellationToken).ConfigureAwait(false))
             {
-                var subject = await SubjectAsync(record, cancellationToken).ConfigureAwait(false);
-
-                if ((await _services.StatusAsync(subject, cancellationToken).ConfigureAwait(false)).IsRunning)
+                if ((await _services.StatusAsync(entry.Subject, cancellationToken).ConfigureAwait(false)).IsRunning)
                 {
-                    return subject;
+                    return entry.Subject;
                 }
 
-                first ??= subject;
+                first ??= entry.Subject;
             }
         }
 
         return first;
     }
 
-    private string QueryFor(DeclaredTool tool, ServiceSubject database)
+    private string QueryFor(DeclaredTool tool, ServiceSubject database, string? name)
     {
         if (tool.Connections.FirstOrDefault(connection => connection.Database == database.Installation.PackageId) is not { } connection ||
             _endpoints.Endpoints(connection.Database, database.ConfigurationValues) is not [{ } endpoint, ..])
@@ -225,8 +232,9 @@ public sealed class WebTools : IWebTools
             return string.Empty;
         }
 
-        return connection.Open.Replace(
-            "{port}", endpoint.Port.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        return (name is null ? connection.Open : connection.OpenDatabase ?? connection.Open)
+            .Replace("{port}", endpoint.Port.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace(DeclaredDatabaseServer.DatabasePlaceholder, Uri.EscapeDataString(name ?? string.Empty), StringComparison.Ordinal);
     }
 
     private async Task<DeclaredTool?> InstalledAsync(PackageId packageId, CancellationToken cancellationToken) =>
@@ -239,11 +247,9 @@ public sealed class WebTools : IWebTools
     {
         (ServiceSubject, DeclaredSites)? first = null;
 
-        foreach (var record in await _installed.GetAllAsync(cancellationToken).ConfigureAwait(false))
+        foreach (var subject in (await _installed.ListAsync(cancellationToken).ConfigureAwait(false)).Select(entry => entry.Subject))
         {
-            var subject = await SubjectAsync(record, cancellationToken).ConfigureAwait(false);
-
-            if (_webServers.Sites(record, subject.ConfigurationValues) is not { } sites)
+            if (_webServers.Sites(subject.Installation, subject.ConfigurationValues) is not { } sites)
             {
                 continue;
             }
@@ -257,19 +263,6 @@ public sealed class WebTools : IWebTools
         }
 
         return first;
-    }
-
-    private async Task<ServiceSubject> SubjectAsync(InstallationRecord record, CancellationToken cancellationToken)
-    {
-        var values = await _configuration
-            .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
-            .ConfigureAwait(false);
-
-        return new ServiceSubject
-        {
-            Installation = record,
-            ConfigurationValues = values.Value?.Values ?? new Dictionary<string, string>(StringComparer.Ordinal),
-        };
     }
 
     private static OperationResult<Uri> Refused(string code, string component) =>

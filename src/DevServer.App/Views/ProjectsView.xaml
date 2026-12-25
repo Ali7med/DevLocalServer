@@ -12,13 +12,9 @@
         stand on top of one another and the form pushed the projects out of the window.
     -->
 
-    <UserControl.InputBindings>
-        <!-- As in a browser and in File Explorer. -->
-        <KeyBinding Modifiers="Alt" Key="Left" Command="{Binding BackCommand}"/>
-    </UserControl.InputBindings>
-
     <UserControl.Resources>
         <DataTemplate x:Key="Nothing"/>
+        <DataTemplate x:Key="RunningNow"><views:RunningNowView/></DataTemplate>
         <DataTemplate x:Key="ProjectPage"><views:ProjectPageView/></DataTemplate>
         <DataTemplate x:Key="NewPage"><views:NewProjectView/></DataTemplate>
         <DataTemplate x:Key="FolderPage"><views:AddProjectView/></DataTemplate>
@@ -26,6 +22,11 @@
     </UserControl.Resources>
 
     <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
         <!-- Kept while something else is shown, so that going back finds it where it was left. -->
         <views:ProjectListView>
             <views:ProjectListView.Style>
@@ -40,8 +41,22 @@
             </views:ProjectListView.Style>
         </views:ProjectListView>
 
+        <!-- Under the list and always in view, however many projects there are. -->
+        <ContentControl Grid.Row="1" Content="{Binding Running}" Focusable="False">
+            <ContentControl.Style>
+                <Style TargetType="ContentControl">
+                    <Setter Property="ContentTemplate" Value="{StaticResource Nothing}"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Mode}" Value="{x:Static vm:ProjectsMode.List}">
+                            <Setter Property="ContentTemplate" Value="{StaticResource RunningNow}"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ContentControl.Style>
+        </ContentControl>
+
         <!-- Built when it is opened, because its lists belong to that one project. -->
-        <ContentControl Content="{Binding}" Focusable="False">
+        <ContentControl Grid.RowSpan="2" Content="{Binding}" Focusable="False">
             <ContentControl.Style>
                 <Style TargetType="ContentControl">
                     <Setter Property="ContentTemplate" Value="{StaticResource Nothing}"/>

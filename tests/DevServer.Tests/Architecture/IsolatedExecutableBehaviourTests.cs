@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Reflection;
-using System.Security.Principal;
 using Xunit;
 
 namespace DevServer.Tests.Architecture;
@@ -22,8 +21,8 @@ namespace DevServer.Tests.Architecture;
 /// </para>
 /// <para>
 /// So it loads the compiled assemblies and calls in by reflection. The methods reached are
-/// pure — an argument parser, a command-line builder, a directory ACL edit — none of them
-/// registers a service, starts a process or touches the network, so loading the image to run
+/// pure — an argument parser, an edit of a search path, a refusal — none of them
+/// starts a process or touches the network, so loading the image to run
 /// them carries none of the risk the conformance file is written to avoid. The isolation is
 /// preserved: there is still no compile-time edge from this project to either image, which is
 /// the property that made them worth checking.
@@ -101,183 +100,34 @@ public sealed class IsolatedExecutableBehaviourTests
         Assert.NotNull(parameters[2]);
     }
 
-    // ---- CR-42: the registration writes the variable into the image path, quoted ----
+    // ---- CR-34: the application looks for the service host where the build puts it ----
 
     [Fact]
-    public void The_registration_writes_a_declared_environment_variable_into_the_image_path()
+    public void The_build_puts_the_service_host_where_the_application_looks_for_it()
     {
-        // The elevated service-register verb builds the service image path the host later
-        // reads. This drives that builder directly and confirms the declared variable lands in
-        // it as a quoted --environment host option, before the bare -- that hands the rest to
-        // the child (CR-42).
-        var program = Assembly(Elevation).GetType("DevServer.Elevation.Program", throwOnError: true)!;
-
-        var imagePath = (string)program
-            .GetMethod("ImagePath", BindingFlags.NonPublic | BindingFlags.Static)!
-            .Invoke(null, new object[]
-            {
-                @"C:\app\ServiceHost\DevServer.ServiceHost.exe",
-                @"C:\install\php\8.5.9\php-cgi.exe",
-                @"C:\install\php\8.5.9",
-                new[] { "PHP_FCGI_MAX_REQUESTS=0" },
-                new[] { "-b", "127.0.0.1:9000" },
-            })!;
-
-        // Quoted under CommandLineToArgvW rules the way every other element is — one element,
-        // NAME=VALUE — and placed among the host's own options, ahead of the child separator.
-        Assert.Contains("--environment \"PHP_FCGI_MAX_REQUESTS=0\"", imagePath, StringComparison.Ordinal);
-
-        var environmentAt = imagePath.IndexOf("--environment", StringComparison.Ordinal);
-        var separatorAt = imagePath.IndexOf(" -- ", StringComparison.Ordinal);
-
-        Assert.True(environmentAt > 0);
-        Assert.True(separatorAt > environmentAt, "the environment option must precede the child-argument separator");
-    }
-
-    // ---- CR-34: the application and its helper look for the service host in one place ----
-
-    [Fact]
-    public void The_application_and_the_elevated_helper_agree_on_where_the_service_host_is()
-    {
-        // The two hold the path separately because nothing is shared between the images, and
-        // they disagreed: the application looked beside itself while the build and the helper
-        // both used ServiceHost\. Every registration was refused before a consent prompt was
-        // ever raised, so no service could be registered from the application at all.
-        const BindingFlags constant = BindingFlags.NonPublic | BindingFlags.Static;
-
-        var helper = (string)Assembly(Elevation)
-            .GetType("DevServer.Elevation.Program", throwOnError: true)!
-            .GetField("ServiceHostName", constant)!
-            .GetRawConstantValue()!;
-
-        var application = (string)typeof(DevServer.Infrastructure.Discovery.ElevatedServiceRegistry)
-            .GetField("ServiceHostName", constant)!
-            .GetRawConstantValue()!;
-
-        Assert.Equal(helper, application);
-
-        // Agreeing with each other is half of it. The build has to put the image there.
+        // They disagreed once: the application looked beside itself and the build used ServiceHost\,
+        // so every registration was refused and no service could be started at all.
         var built = new DirectoryInfo(AppContext.BaseDirectory);
         var app = Path.Combine(SolutionRoot, "src", "DevServer.App", "bin", built.Parent!.Name, built.Name);
+        var host = DevServer.Infrastructure.Discovery.UserServiceRegistry.ServiceHostName;
 
-        Assert.True(File.Exists(Path.Combine(app, application)), $"The build left no {application} in {app}.");
+        Assert.True(File.Exists(Path.Combine(app, host)), $"The build left no {host} in {app}.");
     }
 
-    // ---- CR-36: register-tightens / deregister-loosens leaves the root writable ----
+    // ---- the elevated helper has no way to register a program with Windows ----
 
-    [Fact]
-    public void Tightening_then_loosening_an_install_root_leaves_it_writable_again()
+    [Theory]
+    [InlineData("service-register")]
+    [InlineData("service-deregister")]
+    [InlineData("anything")]
+    public void The_helper_refuses_what_is_not_one_of_its_verbs(string verb)
     {
-        // CR-36, driven for real against a scratch directory this process owns. Tighten denies
-        // the current user write, delete and create; Loosen takes that Deny back off. The
-        // proof is that a write fails between them and succeeds after — which is exactly the
-        // interaction the removal path depends on: registration tightens, deregistration
-        // loosens, and the unelevated deletion runs only after the loosen.
-        var access = Assembly(Elevation).GetType("DevServer.Elevation.InstallRootAccess", throwOnError: true)!;
+        // Called in this process, which has no more rights than the tests: nothing is elevated here.
+        var refused = Assembly(Elevation).GetType("DevServer.Elevation.Program", throwOnError: true)!
+            .GetMethod("Main", BindingFlags.NonPublic | BindingFlags.Static)!
+            .Invoke(null, [new[] { verb, "DevServer_sample_1.0" }]);
 
-        var tighten = access.GetMethod("Tighten", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var loosen = access.GetMethod("Loosen", BindingFlags.NonPublic | BindingFlags.Static)!;
-
-        var root = Path.Combine(Path.GetTempPath(), "devserver-acl-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(root);
-
-        var sid = WindowsIdentity.GetCurrent().User!.Value;
-
-        try
-        {
-            // Writable to begin with.
-            var before = Path.Combine(root, "before.txt");
-            File.WriteAllText(before, "ok");
-            File.Delete(before);
-
-            Assert.True((bool)tighten.Invoke(null, new object[] { root, sid })!, "the root could not be tightened");
-
-            // Now the interactive user — this process — cannot replace the binary or add one.
-            Assert.ThrowsAny<UnauthorizedAccessException>(
-                () => File.WriteAllText(Path.Combine(root, "swapped.exe"), "malicious"));
-
-            Assert.True((bool)loosen.Invoke(null, new object[] { root })!, "the root could not be loosened");
-
-            // And writable again, which is what lets the unelevated removal delete the files.
-            var after = Path.Combine(root, "after.txt");
-            File.WriteAllText(after, "ok");
-            Assert.True(File.Exists(after));
-        }
-        finally
-        {
-            // Loosen unconditionally before deleting, so a failed assertion above cannot leave
-            // an undeletable scratch directory (the Deny denies delete too).
-            _ = loosen.Invoke(null, new object[] { root });
-
-            try
-            {
-                Directory.Delete(root, recursive: true);
-            }
-            catch (IOException)
-            {
-                // A scratch directory that would not delete is not worth failing the run over;
-                // it is under %TEMP% and named for this test.
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
-        }
-    }
-
-    [Fact]
-    public void A_tightened_install_root_deletes_only_after_deregistration_loosens_it()
-    {
-        // The interaction CR-36 requires be built and not assumed: once registration tightens
-        // the root, an unelevated removal cannot delete it — so deregistration must loosen it
-        // first, which is why the removal workflow deregisters (elevated) before it deletes
-        // (unelevated). This proves the whole path: a delete that is blocked while tightened,
-        // and the same delete succeeding once loosened, with a file standing in for the binary
-        // the exposure was about.
-        var access = Assembly(Elevation).GetType("DevServer.Elevation.InstallRootAccess", throwOnError: true)!;
-
-        var tighten = access.GetMethod("Tighten", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var loosen = access.GetMethod("Loosen", BindingFlags.NonPublic | BindingFlags.Static)!;
-
-        var root = Path.Combine(Path.GetTempPath(), "devserver-remove-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(root);
-        File.WriteAllText(Path.Combine(root, "server.exe"), "the installed binary");
-
-        var sid = WindowsIdentity.GetCurrent().User!.Value;
-
-        try
-        {
-            Assert.True((bool)tighten.Invoke(null, new object[] { root, sid })!, "the root could not be tightened");
-
-            // The unelevated deletion the removal workflow would run cannot touch it yet.
-            Assert.ThrowsAny<UnauthorizedAccessException>(() => Directory.Delete(root, recursive: true));
-            Assert.True(Directory.Exists(root));
-
-            // Deregistration loosens, ahead of the deletion in the workflow.
-            Assert.True((bool)loosen.Invoke(null, new object[] { root })!, "the root could not be loosened");
-
-            // And now the removal deletes cleanly, which is the property the whole interaction
-            // exists to preserve.
-            Directory.Delete(root, recursive: true);
-            Assert.False(Directory.Exists(root));
-        }
-        finally
-        {
-            if (Directory.Exists(root))
-            {
-                _ = loosen.Invoke(null, new object[] { root });
-
-                try
-                {
-                    Directory.Delete(root, recursive: true);
-                }
-                catch (IOException)
-                {
-                }
-                catch (UnauthorizedAccessException)
-                {
-                }
-            }
-        }
+        Assert.Equal(2, refused);
     }
 
     private const string ServiceHost = "DevServer.ServiceHost";

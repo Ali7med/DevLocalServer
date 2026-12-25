@@ -7,6 +7,7 @@ using DevServer.App.Resources;
 using DevServer.App.Services;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
+using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Results;
 using Microsoft.Extensions.Logging;
 
@@ -25,14 +26,26 @@ public sealed partial class NewProjectViewModel : ObservableObject
     private readonly IDialogService _dialogs;
     private readonly IFixes _fixes;
     private readonly ILogger<NewProjectViewModel> _log;
+    private readonly IPackageInstaller? _installer;
+    private readonly IApprovalService? _approval;
+
+    /// <summary>What the chosen kind lacks here, and what of it would be installed.</summary>
+    private NewProjectNeeds _needs = new([]);
+    private IReadOnlyList<ApprovalItem> _missing = [];
+    private IReadOnlyList<ApprovalItem> _withDatabase = [];
+    private int _lookup;
 
     public NewProjectViewModel(
         IProjectCreator creator,
         IApplicationSettingsService settings,
         IDialogService dialogs,
         IFixes fixes,
-        ILogger<NewProjectViewModel> log)
+        ILogger<NewProjectViewModel> log,
+        IPackageInstaller? installer = null,
+        IApprovalService? approval = null)
     {
+        _installer = installer;
+        _approval = approval;
         _creator = creator;
         _settings = settings;
         _dialogs = dialogs;
@@ -98,6 +111,182 @@ public sealed partial class NewProjectViewModel : ObservableObject
     [ObservableProperty]
     private FixItem? fix;
 
+    // ----- what comes with it, said before anything is pressed ---------------------------
+
+    /// <summary>What will be installed for it, with versions and size. Empty when everything is here.</summary>
+    [ObservableProperty]
+    private string installs = string.Empty;
+
+    /// <summary>The database it can be made with or without, when none is installed. Empty for no choice.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersDatabase))]
+    private string databaseText = string.Empty;
+
+    public bool OffersDatabase => DatabaseText.Length > 0;
+
+    [ObservableProperty]
+    private bool wantsDatabase = true;
+
+    /// <summary>The database servers it can keep its data in, when there is more than one (CR-107).</summary>
+    public ObservableCollection<DatabaseChoice> Databases { get; } = [];
+
+    public bool HasDatabaseChoice => Databases.Count > 1 || Databases.Any(choice => choice.Module is not null);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DatabaseNote))]
+    private DatabaseChoice? database;
+
+    /// <summary>What has to be fetched for the chosen one.</summary>
+    public string DatabaseNote => Database is { Module: { } module } chosen
+        ? Strings.Format(nameof(Strings.NewProject_DatabaseModule), $"\u200E{chosen.Name}\u200E", $"\u200E{module}\u200E")
+        : string.Empty;
+
+    private void ShowDatabases(IReadOnlyList<DatabaseChoice> choices)
+    {
+        var before = Database?.Server;
+        Databases.Clear();
+
+        foreach (var choice in choices)
+        {
+            Databases.Add(choice);
+        }
+
+        // Without a choice it is the first one that needs nothing, as it always was.
+        Database = Databases.FirstOrDefault(choice => choice.Server == before) ?? Databases.FirstOrDefault(choice => choice.Module is null);
+        OnPropertyChanged(nameof(HasDatabaseChoice));
+    }
+
+    /// <summary>What the button does: it installs first when something is missing.</summary>
+    [ObservableProperty]
+    private string createText = Strings.NewProject_Create;
+
+    /// <summary>The look for what the chosen kind lacks, while it goes on.</summary>
+    internal Task LookingUp { get; private set; } = Task.CompletedTask;
+
+    partial void OnKindChanged(ProjectKindItem? value) => LookingUp = LookUpAsync(value);
+
+    partial void OnWantsDatabaseChanged(bool value)
+    {
+        // One or the other: a server that is installed for it would stand there unused.
+        if (value && OffersDatabase && Database is { Module: not null })
+        {
+            Database = null;
+        }
+
+        ShowNeeds();
+    }
+
+    partial void OnDatabaseChanged(DatabaseChoice? value)
+    {
+        if (value is { Module: not null } && OffersDatabase)
+        {
+            WantsDatabase = false;
+        }
+    }
+
+    /// <summary>What it would install now, the database with it when that was chosen.</summary>
+    private IReadOnlyList<ApprovalItem> Wanted => OffersDatabase && WantsDatabase ? _withDatabase : _missing;
+
+    private async Task LookUpAsync(ProjectKindItem? kind)
+    {
+        var lookup = ++_lookup;
+        (_needs, _missing, _withDatabase) = (new NewProjectNeeds([]), [], []);
+        DatabaseText = string.Empty;
+        ShowNeeds();
+
+        if (kind is null || _installer is not { } installer)
+        {
+            ShowDatabases([]);
+            return;
+        }
+
+        try
+        {
+            var needs = await _creator.NeedsAsync(kind.Type).ConfigureAwait(true);
+            var missing = await installer.PreviewAsync(needs.Missing).ConfigureAwait(true);
+            var both = needs.Database is { } database
+                ? await installer.PreviewAsync([.. needs.Missing, database]).ConfigureAwait(true)
+                : missing;
+
+            if (lookup != _lookup)
+            {
+                return;
+            }
+
+            // One that cannot be had is said when it is asked for, with what can be done about it.
+            (_needs, _missing, _withDatabase) = (needs, missing.Value ?? [], both.Value ?? []);
+            ShowDatabases(needs.Choices);
+            DatabaseText = needs.Database is not null && _withDatabase.Count > _missing.Count
+                ? Strings.Format(nameof(Strings.NewProject_WithDatabase), $"\u200E{_withDatabase[^1].Name}\u200E")
+                : string.Empty;
+        }
+        catch (Exception ex)
+        {
+            // It can be made all the same, and what is missing is asked for then.
+            _log.LogError(ex, "What a {Kind} project needs could not be looked up", kind.Type.Value);
+        }
+
+        if (lookup == _lookup)
+        {
+            ShowNeeds();
+        }
+    }
+
+    private void ShowNeeds()
+    {
+        Installs = InstallText.Describe(Wanted);
+        CreateText = Wanted.Count > 0 ? Strings.NewProject_InstallAndCreate : Strings.NewProject_Create;
+    }
+
+    /// <summary>
+    /// Installs what is missing, after one question for all of it. False when it is not there afterwards, and then the
+    /// form says why, or nothing when the user said no.
+    /// </summary>
+    private async Task<bool> BringAsync(CancellationToken cancellationToken)
+    {
+        // The look may still be going on, and what it says is what is asked.
+        await LookingUp.ConfigureAwait(true);
+
+        if (_installer is not { } installer || _approval is not { } approval || Wanted is not { Count: > 0 } items)
+        {
+            return true;
+        }
+
+        using var approved = await approval
+            .RequestTogetherAsync(new ApprovalBundle { PurposeCode = "NewProject", Subject = Name.Trim(), Items = items }, cancellationToken)
+            .ConfigureAwait(true);
+
+        if (approved is null)
+        {
+            return false;
+        }
+
+        var installed = await installer.InstallAsync(
+            [.. _needs.Missing, .. OffersDatabase && WantsDatabase && _needs.Database is { } database ? [database] : Array.Empty<WantedPackage>()],
+            new Progress<InstallProgress>(progress =>
+            {
+                // Reports arrive through a queue, and the last ones after the work is over.
+                if (IsWorking)
+                {
+                    Activity = Fixes.Describe(progress);
+                }
+            }),
+            cancellationToken).ConfigureAwait(true);
+
+        if (!installed.IsSuccess && !installed.IsCancelled)
+        {
+            Failure = OperationText.Describe(installed, Strings.NewProject_Failed);
+        }
+
+        // Also after a part of it: what is there now is not named again.
+        LookingUp = LookUpAsync(Kind);
+
+        return installed.IsSuccess;
+    }
+
+    /// <summary>Only what is another one than would be taken anyway, so that nothing is different for whoever chose nothing.</summary>
+    private SuppliedPackage? Chosen() => Database is { } wanted && wanted != Databases.FirstOrDefault(choice => choice.Module is null) ? wanted.Server : null;
+
     public bool CanEdit => !IsWorking;
 
     private bool CanCreate =>
@@ -116,6 +305,11 @@ public sealed partial class NewProjectViewModel : ObservableObject
             }
 
             Choose(Kinds.FirstOrDefault());
+        }
+        else
+        {
+            // Something may have been installed or removed since.
+            LookingUp = LookUpAsync(Kind);
         }
 
         if (Parent.Length == 0)
@@ -192,8 +386,14 @@ public sealed partial class NewProjectViewModel : ObservableObject
 
         try
         {
+            if (!await BringAsync(cancellationToken).ConfigureAwait(true))
+            {
+                return;
+            }
+
+            Activity = Strings.NewProject_Stage_Preparing;
             var result = await _creator.CreateAsync(
-                new NewProjectRequest { Name = Name.Trim(), Parent = Parent.Trim(), Type = chosen.Type },
+                new NewProjectRequest { Name = Name.Trim(), Parent = Parent.Trim(), Type = chosen.Type, Database = Chosen() },
                 new Progress<NewProjectProgress>(Show),
                 cancellationToken).ConfigureAwait(true);
 

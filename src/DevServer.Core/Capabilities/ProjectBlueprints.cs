@@ -27,13 +27,11 @@ public sealed class ProjectBlueprints : IProjectBlueprints
     private readonly IPackageOperationPlanner _planner;
     private readonly IPackageOperations _packages;
     private readonly IProjectTypeSource _types;
-    private readonly IProjectTools _tools;
     private readonly IProjectBuilder _builder;
-    private readonly IProjectSettings _settings;
-    private readonly IDatabases _databases;
     private readonly ISuppliedServiceControl _services;
     private readonly IRunningWork _work;
     private readonly IProjectActivity _activity;
+    private readonly ProjectRestoring _restoring;
 
     public ProjectBlueprints(
         IProjectBlueprintFile file,
@@ -53,8 +51,11 @@ public sealed class ProjectBlueprints : IProjectBlueprints
         IDatabases databases,
         ISuppliedServiceControl services,
         IProjectActivity activity,
-        IRunningWork? work = null)
+        IRunningWork? work = null,
+        IProjectConfigurationStore? marks = null,
+        IProjectFolder? folder = null)
     {
+        _restoring = new ProjectRestoring(tools, builder, settings, databases, services, marks, folder);
         _work = work ?? new RunningWork();
         _file = file;
         _projects = projects;
@@ -67,10 +68,7 @@ public sealed class ProjectBlueprints : IProjectBlueprints
         _planner = planner;
         _packages = packages;
         _types = types;
-        _tools = tools;
         _builder = builder;
-        _settings = settings;
-        _databases = databases;
         _services = services;
         _activity = activity;
     }
@@ -177,15 +175,74 @@ public sealed class ProjectBlueprints : IProjectBlueprints
         cancellationToken = job.Token;
         progress = new Telling(job, progress);
 
-        var kind = (await _types.ReadAsync(cancellationToken).ConfigureAwait(false)).Value?.FirstOrDefault(type => type.Type == known.Type);
-        var installing = new Installing(progress);
+        if (await _restoring.RefusalAsync(_activity, known, job, cancellationToken).ConfigureAwait(false) is { } refusal)
+        {
+            return Failed([refusal]);
+        }
 
-        // What the Project runs on, and what is needed only to prepare it.
+        // Written down, because DevServer can end before this does.
+        var marked = await _restoring.MarkAsync(projectId, isPreparing: true).ConfigureAwait(false);
+
+        if (!marked.IsSuccess)
+        {
+            return Failed(marked.Problems);
+        }
+
+        try
+        {
+            return await BuildAsync(known, blueprint, progress, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await _restoring.EndAsync(_projects, projectId).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<WantedPackage>> PackagesAsync(ProjectId projectId, CancellationToken cancellationToken = default)
+    {
+        var found = await _projects.GetAsync(projectId, cancellationToken).ConfigureAwait(false);
+
+        if (found.Value is not { } known || await ReadAsync(known.Location, cancellationToken).ConfigureAwait(false) is not { } blueprint)
+        {
+            return [];
+        }
+
+        var kind = (await _types.ReadAsync(cancellationToken).ConfigureAwait(false)).Value?.FirstOrDefault(type => type.Type == known.Type);
+
+        return await WantedAsync(projectId, kind, blueprint, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>What the Project runs on, and what is needed only to prepare it.</summary>
+    private async Task<IReadOnlyList<WantedPackage>> WantedAsync(
+        ProjectId projectId, ProjectTypeMarks? kind, ProjectBlueprint blueprint, CancellationToken cancellationToken)
+    {
         IReadOnlyList<WantedPackage> preparing = kind?.Create is { Restore: not null } recipe
             ? [.. recipe.Needs.Where(group => group.Count > 0).Select(group => new WantedPackage(group[0]))]
             : [];
+
+        return
+        [
+            .. blueprint.Packages.Select(package => package with { OrSameLine = true }),
+            .. preparing,
+            .. (await _restoring.MissingProgramsAsync(projectId, kind, [], cancellationToken).ConfigureAwait(false))
+                .Where(package => preparing.Concat(blueprint.Packages).All(wanted => wanted.PackageId != package))
+                .Select(package => new WantedPackage(package)),
+        ];
+    }
+
+    private async Task<OperationResult<BlueprintOutcome>> BuildAsync(
+        Project known,
+        ProjectBlueprint blueprint,
+        IProgress<BlueprintProgress> progress,
+        CancellationToken cancellationToken)
+    {
+        var projectId = known.Id;
+        var kind = (await _types.ReadAsync(cancellationToken).ConfigureAwait(false)).Value?.FirstOrDefault(type => type.Type == known.Type);
+        var installing = new Installing(progress);
+
         var installed = await _installer
-            .InstallAsync([.. blueprint.Packages.Select(package => package with { OrSameLine = true }), .. preparing], installing, cancellationToken)
+            .InstallAsync(await WantedAsync(projectId, kind, blueprint, cancellationToken).ConfigureAwait(false), installing, cancellationToken)
             .ConfigureAwait(false);
 
         if (installed.Value is not { } fresh)
@@ -243,7 +300,18 @@ public sealed class ProjectBlueprints : IProjectBlueprints
                 .ConfigureAwait(false);
         }
 
-        var made = await PrepareAsync(known, kind, blueprint, supplies, progress, cancellationToken).ConfigureAwait(false);
+        var made = await _restoring.RunAsync(
+            known,
+            kind,
+            new RestorePlan
+            {
+                Supplies = supplies,
+                WantsDatabase = blueprint.Database is { Length: > 0 },
+                Database = blueprint.Database,
+                Again = true,
+            },
+            progress,
+            cancellationToken).ConfigureAwait(false);
 
         return made.IsSuccess
             ? OperationResult<BlueprintOutcome>.Success(new BlueprintOutcome
@@ -256,173 +324,6 @@ public sealed class ProjectBlueprints : IProjectBlueprints
             : Ended(made);
 
         string NameOf(PackageId package) => names.FirstOrDefault(entry => entry.PackageId == package)?.Name ?? package.Value;
-    }
-
-    /// <summary>Its files, its database, its settings, and what it does with them once.</summary>
-    /// <returns>The database that was made, or an empty name when none was.</returns>
-    private async Task<OperationResult<string>> PrepareAsync(
-        Project project,
-        ProjectTypeMarks? kind,
-        ProjectBlueprint blueprint,
-        IReadOnlyList<SuppliedPackage> supplies,
-        IProgress<BlueprintProgress>? progress,
-        CancellationToken cancellationToken)
-    {
-        var restore = kind?.Create?.Restore;
-        var tools = await _tools.ForAsync(project.Id, cancellationToken).ConfigureAwait(false);
-
-        if (tools.Value is not { } toolset)
-        {
-            return OperationResult<string>.Failure([.. tools.Problems]);
-        }
-
-        // Asked before anything is written into it.
-        var hasSettings = kind?.Settings is not { } file || await SaysAnythingAsync(project.Location, file, cancellationToken).ConfigureAwait(false);
-
-        var files = await WorkAsync(restore?.Files ?? [], BlueprintStage.Files).ConfigureAwait(false);
-
-        if (!files.IsSuccess)
-        {
-            return Ended(files);
-        }
-
-        progress?.Report(new BlueprintProgress(BlueprintStage.Database));
-        var database = await DatabaseAsync(blueprint, supplies, cancellationToken).ConfigureAwait(false);
-
-        if (!database.IsSuccess)
-        {
-            return Ended(database);
-        }
-
-        var (own, isNew) = database.Value;
-
-        try
-        {
-            var filled = await FillAsync().ConfigureAwait(false);
-
-            if (!filled.IsSuccess && cancellationToken.IsCancellationRequested)
-            {
-                await TakeAwayAsync().ConfigureAwait(false);
-            }
-
-            return filled;
-        }
-        catch (OperationCanceledException)
-        {
-            await TakeAwayAsync().ConfigureAwait(false);
-            throw;
-        }
-
-        // Its tables are made only in a database that is new. One that stayed empty, because this was stopped, would
-        // be taken for a complete one the next time.
-        async Task TakeAwayAsync()
-        {
-            if (isNew && own is { } made && await _databases.ServerAsync(made.Package, made.Version, CancellationToken.None).ConfigureAwait(false) is { } server)
-            {
-                await _databases.RemoveAsync(server, made.Name, CancellationToken.None).ConfigureAwait(false);
-            }
-        }
-
-        async Task<OperationResult<string>> FillAsync()
-        {
-            var written = await _settings
-                .WriteAsync(project.Id, own, hasSettings ? ProjectSettingsUse.Moved : ProjectSettingsUse.New, cancellationToken)
-                .ConfigureAwait(false);
-
-            if (!written.IsSuccess)
-            {
-                return Ended(written);
-            }
-
-            var finished = await WorkAsync(
-                [.. (restore?.Finish ?? []).Where(work => work.IsFor(own?.Package)).Where(work => work.When switch
-                {
-                    WorkTime.NewSettings => !hasSettings,
-                    WorkTime.NewDatabase => isNew,
-                    _ => true,
-                })],
-                BlueprintStage.Finishing).ConfigureAwait(false);
-
-            return finished.IsSuccess
-                ? OperationResult<string>.Success(isNew ? own?.Name ?? string.Empty : string.Empty)
-                : Ended(finished);
-        }
-
-        async Task<OperationResult> WorkAsync(IReadOnlyList<ProjectWork> pieces, BlueprintStage stage)
-        {
-            foreach (var work in pieces)
-            {
-                progress?.Report(new BlueprintProgress(stage));
-                var result = await _builder
-                    .WorkAsync(toolset, work, progress is null ? null : new Saying(stage, progress), cancellationToken)
-                    .ConfigureAwait(false);
-
-                if (!result.IsSuccess)
-                {
-                    return result;
-                }
-            }
-
-            return OperationResult.Success();
-        }
-
-        static OperationResult<string> Ended(OperationResult result) => result.IsCancelled
-            ? OperationResult<string>.Cancelled()
-            : OperationResult<string>.Failure([.. result.Problems]);
-    }
-
-    /// <summary>The database the file names, made when it is not there. One that is there is used as it is.</summary>
-    private async Task<OperationResult<(ProjectDatabase? Database, bool IsNew)>> DatabaseAsync(
-        ProjectBlueprint blueprint,
-        IReadOnlyList<SuppliedPackage> supplies,
-        CancellationToken cancellationToken)
-    {
-        if (blueprint.Database is not { Length: > 0 } name)
-        {
-            return OperationResult<(ProjectDatabase?, bool)>.Success((null, false));
-        }
-
-        foreach (var supplied in supplies)
-        {
-            if (await _databases.ServerAsync(supplied.PackageId, supplied.Version, cancellationToken).ConfigureAwait(false) is not { } server)
-            {
-                continue;
-            }
-
-            if (!server.IsRunning)
-            {
-                var started = await _services.StartAsync(supplied.PackageId, supplied.Version, cancellationToken).ConfigureAwait(false);
-
-                if (!started.IsSuccess)
-                {
-                    return OperationResult<(ProjectDatabase?, bool)>.Failure([.. started.Problems]);
-                }
-            }
-
-            var own = new ProjectDatabase(supplied.PackageId, supplied.Version, name);
-            var there = await _databases.ListAsync(server, cancellationToken).ConfigureAwait(false);
-
-            if (there.Value is not { } names)
-            {
-                return OperationResult<(ProjectDatabase?, bool)>.Failure([.. there.Problems]);
-            }
-
-            if (names.Contains(name, StringComparer.OrdinalIgnoreCase))
-            {
-                return OperationResult<(ProjectDatabase?, bool)>.Success((own, false));
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-
-            // Finished once it is begun, so that it is known to be there and is taken away again.
-            var made = await _databases.MakeAsync(server, name, CancellationToken.None).ConfigureAwait(false);
-
-            return made.IsSuccess
-                ? OperationResult<(ProjectDatabase?, bool)>.Success((own, true))
-                : OperationResult<(ProjectDatabase?, bool)>.Failure([.. made.Problems]);
-        }
-
-        return OperationResult<(ProjectDatabase?, bool)>.Success((null, false));
     }
 
     /// <summary>
@@ -517,13 +418,6 @@ public sealed class ProjectBlueprints : IProjectBlueprints
             .FirstOrDefault(DatabaseName.IsUsable);
     }
 
-    private async Task<bool> SaysAnythingAsync(string folder, ProjectSettingsFile file, CancellationToken cancellationToken) =>
-        (await _builder.ReadSettingsAsync(
-            folder,
-            file,
-            [.. file.Values.Keys.Concat(file.With.SelectMany(part => part.Values.Keys)).Concat(file.Secrets).Distinct()],
-            cancellationToken).ConfigureAwait(false)).Count > 0;
-
     /// <summary>The version asked for, or the newest of its line that is installed.</summary>
     private async Task<string?> UsedAsync(WantedPackage wanted, CancellationToken cancellationToken)
     {
@@ -550,6 +444,7 @@ public sealed class ProjectBlueprints : IProjectBlueprints
             {
                 Name = string.Join(", ", supplies.Select(supplied => $"{nameOf(supplied.PackageId)} {supplied.Version}")),
                 Supplies = supplies,
+                IsAutomatic = true,
             },
             cancellationToken).ConfigureAwait(false);
     }
@@ -584,7 +479,7 @@ public sealed class ProjectBlueprints : IProjectBlueprints
         IReadOnlyList<string> ToFetch);
 
     /// <summary>Says how far it is, to whoever asked for it and to whoever looks.</summary>
-    private sealed class Telling(IProjectJobHandle job, IProgress<BlueprintProgress>? asked) : IProgress<BlueprintProgress>
+    internal sealed class Telling(IProjectJobHandle job, IProgress<BlueprintProgress>? asked) : IProgress<BlueprintProgress>
     {
         public void Report(BlueprintProgress value)
         {
@@ -609,13 +504,8 @@ public sealed class ProjectBlueprints : IProjectBlueprints
         }
     }
 
-    private sealed class Installing(IProgress<BlueprintProgress> progress) : IProgress<InstallProgress>
+    internal sealed class Installing(IProgress<BlueprintProgress> progress) : IProgress<InstallProgress>
     {
         public void Report(InstallProgress value) => progress.Report(new BlueprintProgress(BlueprintStage.Installing, value));
-    }
-
-    private sealed class Saying(BlueprintStage stage, IProgress<BlueprintProgress> progress) : IProgress<string>
-    {
-        public void Report(string value) => progress.Report(new BlueprintProgress(stage, Detail: value));
     }
 }

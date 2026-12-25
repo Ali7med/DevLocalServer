@@ -1,0 +1,200 @@
+{
+  "failures": [
+    "<b>(?:Fatal|Parse|Compile) error</b>: [\\s\\S]{1,4000}? on line <b>\\d+</b>"
+  ],
+
+  "messages": [
+    "\\.(?:ERROR|CRITICAL|ALERT|EMERGENCY): (?<message>.+?)(?: \\{\"|$)",
+    "\\b(?:Fatal|Parse|Recoverable fatal|Core|Compile) error: +(?:Uncaught )?(?<message>.+?)(?: in [A-Za-z]:[\\\\/]|\"? while reading |$)",
+    "WordPress database error (?<message>.+?)(?: for query |$)",
+    "(?:^|\\s)(?<message>[A-Z][A-Za-z]*(?:Error|Exception)(?: \\[[A-Z_]+\\])?: .+)",
+    "(?:^|\\s)(?<message>(?:Error|thread '[^']*' panicked at|npm ERR!|npm error) ?.+)",
+    "\\[(?:crit|error|alert|emerg)\\] [\\d#]+: (?:\\*\\d+ )?(?<message>.+?)(?:, client: |$)",
+    "\\[(?:[a-z_]+:)?(?:error|crit)\\] (?:\\[[^\\]]*\\] )*(?<message>.+)"
+  ],
+
+  "places": [
+    "(?<file>[A-Za-z]:[\\\\/][^\"'<>|?*():]+\\.[A-Za-z]+)(?:\\((?<line>\\d+)\\)|:(?<line>\\d+)|\"? on line (?<line>\\d+))"
+  ],
+
+  "libraries": ["vendor/", "node_modules/", "wp-includes/", "wp-admin/", "storage/framework/"],
+  "entrances": ["public/index.php", "artisan", "index.php", "wp-load.php", "wp-blog-header.php", "wp-config.php", "wp-settings.php"],
+
+  "causes": [
+    {
+      "id": "stops-to-show",
+      "ends": true,
+      "status": [500]
+    },
+    {
+      "id": "stops-to-show-itself",
+      "page": "class=.?sf-dump",
+      "status": [500]
+    },
+    {
+      "id": "libraries",
+      "says": [
+        "[Ff]ailed opening required '[^']*?(?<name>vendor[\\\\/]+autoload\\.php)'",
+        "[Ff]ailed to open stream: No such file or directory.*(?<name>vendor[\\\\/]+autoload\\.php)",
+        "(?<name>vendor[\\\\/]+autoload\\.php)\\)?: [Ff]ailed to open stream",
+        "Cannot find (?:module|package) '(?![./\\\\]|[A-Za-z]:)(?<name>[^']+)'",
+        "'(?<name>[\\w-]+)' is not recognized as an internal or external command"
+      ],
+      "remedy": "prepare"
+    },
+    {
+      "id": "key",
+      "says": ["No application encryption key has been specified"],
+      "remedy": "prepare"
+    },
+    {
+      "id": "settings",
+      "status": [301, 302, 303, 307],
+      "leadsTo": "/wp-admin/setup-config\\.php(?:$|\\?)",
+      "remedy": "prepare"
+    },
+    {
+      "id": "front-end",
+      "says": ["Vite manifest not found at", "Mix manifest (?:not found|does not exist)"],
+      "remedy": "prepare"
+    },
+    {
+      "id": "database-stopped",
+      "state": "databaseStopped",
+      "says": [
+        "SQLSTATE\\[(?:HY000|08006)\\] \\[(?:2002|2003|7)\\]",
+        "Error establishing a database connection",
+        "actively refused it",
+        "connection to server at .+ failed",
+        "ECONNREFUSED",
+        "Connection refused"
+      ],
+      "remedy": "startServer"
+    },
+    {
+      "id": "database-missing",
+      "says": [
+        "Unknown database '(?<name>[^']+)'",
+        "database \"(?<name>[^\"]+)\" does not exist",
+        "Database file at path \\[(?<name>[^\\]]+)\\] does not exist"
+      ],
+      "remedy": "prepare"
+    },
+    {
+      "id": "database-login",
+      "says": [
+        "Access denied for user '(?<name>[^']*)'@",
+        "password authentication failed for user \"(?<name>[^\"]+)\"",
+        "role \"(?<name>[^\"]+)\" does not exist",
+        "(?<name>)no password supplied"
+      ],
+      "remedy": "checkLogin"
+    },
+    {
+      "id": "database-place",
+      "says": [
+        "SQLSTATE\\[(?:HY000|08006)\\] \\[(?:2002|2003|7)\\]",
+        "Error establishing a database connection",
+        "connection to server at .+ failed"
+      ],
+      "remedy": "checkPlace"
+    },
+    {
+      "id": "tables",
+      "says": [
+        "Table '(?:[^'.]+\\.)?(?<name>[^']+)' doesn't exist",
+        "no such table: (?<name>[\\w.]+)",
+        "relation \"(?<name>[^\"]+)\" does not exist"
+      ],
+      "remedy": "makeTables"
+    },
+    {
+      "id": "extension",
+      "package": "php",
+      "says": [
+        "requested PHP extension (?<name>\\w+) is missing",
+        "require the following PHP extensions to be installed: (?<name>\\w+)",
+        "requires? (?:the )?(?:PHP extension |ext-)(?<name>\\w+)"
+      ],
+      "names": {
+        "pdo_mysql": ["could not find driver \\(Connection: (?:mysql|mariadb)\\b", "could not find driver.*\\bmysql:"],
+        "pdo_pgsql": ["could not find driver \\(Connection: pgsql\\b", "could not find driver.*\\bpgsql:"],
+        "pdo_sqlsrv": ["could not find driver \\(Connection: sqlsrv\\b", "could not find driver.*\\bsqlsrv:"],
+        "pdo_sqlite": ["could not find driver \\(Connection: sqlite\\b", "could not find driver.*\\bsqlite:"],
+        "mysqli": ["undefined function (?:\\w+\\\\)*mysqli_", "Class \"\\\\?mysqli\" not found", "missing the MySQL extension"],
+        "pgsql": ["undefined function (?:\\w+\\\\)*pg_"],
+        "curl": ["undefined function (?:\\w+\\\\)*curl_"],
+        "mbstring": ["undefined function (?:\\w+\\\\)*mb_"],
+        "gd": ["undefined function (?:\\w+\\\\)*image(?:create|jpeg|png|webp|copy|scale)"],
+        "intl": ["Class \"\\\\?(?:NumberFormatter|IntlDateFormatter|Collator|Normalizer|MessageFormatter|Transliterator|IntlChar|Locale)\" not found"],
+        "zip": ["Class \"\\\\?ZipArchive\" not found"],
+        "redis": ["Class \"\\\\?Redis\" not found"],
+        "imagick": ["Class \"\\\\?Imagick\" not found"],
+        "soap": ["Class \"\\\\?SoapClient\" not found"],
+        "sodium": ["undefined function (?:\\w+\\\\)*sodium_"],
+        "exif": ["undefined function (?:\\w+\\\\)*exif_"],
+        "openssl": ["undefined function (?:\\w+\\\\)*openssl_"],
+        "fileinfo": ["undefined function (?:\\w+\\\\)*(?:finfo_|mime_content_type)", "Class \"\\\\?finfo\" not found"]
+      },
+      "remedy": "turnOnModule"
+    },
+    {
+      "id": "version",
+      "package": "php",
+      "says": ["require a PHP version \"?>= ?(?<name>\\d+(?:\\.\\d+)*)"],
+      "remedy": "useVersion"
+    },
+    {
+      "id": "write",
+      "says": [
+        "The stream or file \"(?<name>[^\"]+)\" could not be opened",
+        "file_put_contents\\((?<name>[^)]+)\\): [Ff]ailed to open stream: Permission denied",
+        "The (?<name>.+?) directory must be present and writable",
+        "(?:mkdir|fopen|move_uploaded_file)\\((?<name>[^)]*)\\): .*Permission denied"
+      ],
+      "remedy": "openFolder"
+    },
+    {
+      "id": "program-stopped",
+      "status": [0, 502, 503, 504],
+      "state": "programStopped",
+      "remedy": "showProgramLog"
+    },
+    {
+      "id": "program-silent",
+      "status": [502, 503, 504],
+      "state": "hasProgram",
+      "says": ["(?:while connecting to|reading response header from) upstream", "AH(?:00957|01114|00898|01102): "],
+      "remedy": "showProgramLog"
+    },
+    {
+      "id": "server-stopped",
+      "status": [0],
+      "state": "serverStopped",
+      "remedy": "startServer"
+    },
+    {
+      "id": "runtime-stopped",
+      "status": [502, 503, 504],
+      "state": "serverStopped",
+      "says": ["(?:while connecting to|reading response header from) upstream", "AH(?:00957|01114|01079|01102): "],
+      "remedy": "startServer"
+    },
+    {
+      "id": "no-first-page",
+      "status": [403, 404],
+      "without": ["index.php", "index.html", "public/index.php", "public/index.html"],
+      "remedy": "openFolder"
+    },
+    {
+      "id": "no-access",
+      "status": [403],
+      "says": [
+        "\"(?<name>[^\"]+)\" (?:is forbidden|failed) \\((?:13|5): ",
+        "client denied by server configuration: (?<name>.+)",
+        "\\(OS 5\\).*: (?:access to|\\[client [^\\]]*\\]).* denied"
+      ],
+      "remedy": "openFolder"
+    }
+  ]
+}

@@ -88,6 +88,9 @@
     <!-- ===================== Lines ===================== -->
 
     <SolidColorBrush x:Key="DividerBrush" Color="#FFE3E3E5"/>
+    <!-- The edge of something that is filled in. It is all that shows where an empty field is, so it stands out
+         by 3:1 from the field itself and from every surface a field is on. A test counts it. -->
+    <SolidColorBrush x:Key="FieldBorderBrush" Color="#FF86868A"/>
     <SolidColorBrush x:Key="BorderStrongBrush" Color="#FFCECED2"/>
 
     <SolidColorBrush x:Key="FocusBrush" Color="#FF0067C0"/>

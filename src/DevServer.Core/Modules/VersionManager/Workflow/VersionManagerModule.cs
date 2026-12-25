@@ -12,12 +12,15 @@ public sealed class VersionManagerModule : IVersionManager
     private readonly IInstalledPackageStore _store;
     private readonly IDeclaredRequirementSource _requirements;
     private readonly IUserPathRegistry _userPath;
+    private readonly IOutsideServers? _outside;
 
     public VersionManagerModule(
         IInstalledPackageStore store,
         IDeclaredRequirementSource requirements,
-        IUserPathRegistry userPath)
+        IUserPathRegistry userPath,
+        IOutsideServers? outside = null)
     {
+        _outside = outside;
         _store = store;
         _requirements = requirements;
         _userPath = userPath;
@@ -29,7 +32,26 @@ public sealed class VersionManagerModule : IVersionManager
     {
         var records = await _store.GetAsync(packageId, cancellationToken).ConfigureAwait(false);
 
+        // One that somebody else installed can be used like any other, and is only found by whoever asks for it (CR-107).
+        if (records.Count == 0 && _outside is not null &&
+            (await _outside.ListAsync(cancellationToken).ConfigureAwait(false)).Where(entry => entry.Record.PackageId == packageId).ToArray() is { Length: > 0 } others)
+        {
+            return [.. others.Select(entry => entry.Record)];
+        }
+
         return [.. records.OrderByDescending(Order)];
+    }
+
+    public async Task<IReadOnlyList<InstallationRecord>> AllInstalledAsync(CancellationToken cancellationToken = default)
+    {
+        var records = await _store.GetAllAsync(cancellationToken).ConfigureAwait(false);
+
+        return
+        [
+            .. records
+                .OrderBy(record => record.PackageId.Value, StringComparer.Ordinal)
+                .ThenByDescending(Order),
+        ];
     }
 
     public async Task<OperationResult<InstallationRecord>> ResolveAsync(

@@ -62,6 +62,46 @@ internal sealed class FakeDatabaseBackups : IDatabaseBackups
         return Done($"delete {backup.File}");
     }
 
+    /// <summary>What an import that succeeds still has to tell.</summary>
+    public Problem? ImportProblem { get; set; }
+
+    /// <summary>Held until a test lets an import go on.</summary>
+    public TaskCompletionSource? Importing { get; set; }
+
+    public async Task<OperationResult> ImportAsync(
+        DatabaseServer server, DatabaseImport import, IProgress<DatabaseImportProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        var result = await Done($"import {import.File} into {import.Database}, {import.Mode}");
+
+        if (Importing is { } held)
+        {
+            progress?.Report(new DatabaseImportProgress(DatabaseImportStage.Importing, 1, 4));
+            using var stopped = cancellationToken.Register(() => held.TrySetResult());
+            await held.Task;
+        }
+
+        return cancellationToken.IsCancellationRequested ? OperationResult.Cancelled()
+            : result.IsSuccess && ImportProblem is { } told ? OperationResult.SuccessWithProblems(told)
+            : result;
+    }
+
+    public Task<OperationResult> ExportAsync(DatabaseServer server, string database, string file, CancellationToken cancellationToken = default) =>
+        Done($"export {database} to {file}");
+
+    public Task<OperationResult<DatabaseBackup>> DeleteDatabaseAsync(
+        DatabaseServer server, string database, CancellationToken cancellationToken = default)
+    {
+        Operations.Add($"delete the database {database}");
+
+        return Task.FromResult(Refusal is { } refusal
+            ? OperationResult<DatabaseBackup>.Failure(refusal)
+            : OperationResult<DatabaseBackup>.Success(new DatabaseBackup
+            {
+                PackageId = server.PackageId, Version = server.Version, Database = database,
+                TakenAt = DateTimeOffset.UnixEpoch, Reason = BackupReason.BeforeDelete, SizeInBytes = 1, File = "deleted",
+            }));
+    }
+
     public Task<BackupRun?> RunDueAsync(CancellationToken cancellationToken = default) => Task.FromResult(Due);
 
     private Task<OperationResult> Done(string operation)

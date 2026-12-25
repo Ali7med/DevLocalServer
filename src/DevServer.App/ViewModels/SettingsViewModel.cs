@@ -50,6 +50,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLightSelected))]
     [NotifyPropertyChangedFor(nameof(IsDarkSelected))]
+    [NotifyPropertyChangedFor(nameof(IsWindowsThemeSelected))]
     private AppTheme theme;
 
     /// <summary>Feedback on the last change. Empty when there is nothing to say.</summary>
@@ -59,13 +60,28 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool isBusy;
 
-    public SettingsViewModel(IApplicationSettingsService settings, ILocalHttps https, ISiteNames names, IDialogService dialogs, IAppPaths paths)
+    public SettingsViewModel(
+        IApplicationSettingsService settings,
+        ILocalHttps https,
+        ISiteNames names,
+        IDialogService dialogs,
+        IAppPaths paths,
+        StorageViewModel? storage = null,
+        ProjectEditor? editor = null,
+        IStartWithWindows? startup = null)
     {
+        _startup = startup;
+        startsWithWindows = startup?.IsOn == true;
+        _editor = editor;
+        keepsInTray = settings.Current.KeepInTray;
+        LookingForEditors = LookForEditorsAsync();
+        Storage = storage;
         _settings = settings;
         _https = https;
         isHttpsOn = https.IsOn;
         _names = names;
         areNamesOn = names.IsOn;
+        checksSites = settings.Current.ChecksSites;
         _dialogs = dialogs;
 
         // Beside the declarations, wherever the application was installed.
@@ -85,7 +101,115 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         language = settings.Current.Language;
         theme = settings.Current.Theme;
+        showsAdvanced = settings.Current.ShowAdvanced == true;
     }
+
+    /// <summary>Folders, sizes and the state of the application itself. Null for a test that is not about them.</summary>
+    public StorageViewModel? Storage { get; }
+
+    /// <summary>Whether Tools also has the environments and the full list of services.</summary>
+    [ObservableProperty]
+    private bool showsAdvanced;
+
+    partial void OnShowsAdvancedChanged(bool value)
+    {
+        if (value != (_settings.Current.ShowAdvanced == true))
+        {
+            Applying = ApplyAsync(current => current with { ShowAdvanced = value }, CancellationToken.None);
+        }
+    }
+
+    /// <summary>This DevServer and a newer one. The window's own, which gives it when it opens the page.</summary>
+    [ObservableProperty]
+    private UpdateViewModel? update;
+
+    private readonly IStartWithWindows? _startup;
+
+    /// <summary>Whether Windows opens DevServer at sign-in. Windows holds the answer.</summary>
+    [ObservableProperty]
+    private bool startsWithWindows;
+
+    [ObservableProperty]
+    private string startupMessage = string.Empty;
+
+    partial void OnStartsWithWindowsChanged(bool value)
+    {
+        if (_startup is not { } startup || value == startup.IsOn)
+        {
+            return;
+        }
+
+        var result = startup.Set(value);
+        StartupMessage = result.IsSuccess ? string.Empty : OperationText.Describe(result, Strings.Settings_SaveFailed);
+        StartsWithWindows = startup.IsOn;
+    }
+
+    /// <summary>Whether closing the window leaves DevServer behind its icon.</summary>
+    [ObservableProperty]
+    private bool keepsInTray;
+
+    partial void OnChecksSitesChanged(bool value)
+    {
+        if (value != _settings.Current.ChecksSites)
+        {
+            Applying = ApplyAsync(current => current with { ChecksSites = value }, CancellationToken.None);
+        }
+    }
+
+    partial void OnKeepsInTrayChanged(bool value)
+    {
+        if (value != _settings.Current.KeepInTray)
+        {
+            Applying = ApplyAsync(current => current with { KeepInTray = value }, CancellationToken.None);
+        }
+    }
+
+    private readonly ProjectEditor? _editor;
+
+    /// <summary>The programs a project can be opened in here.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasEditorChoice))]
+    private IReadOnlyList<Editor> editors = [];
+
+    /// <summary>With one there is nothing to choose.</summary>
+    public bool HasEditorChoice => Editors.Count > 1;
+
+    [ObservableProperty]
+    private Editor? chosenEditor;
+
+    /// <summary>The look for them, while it goes on.</summary>
+    internal Task LookingForEditors { get; private set; } = Task.CompletedTask;
+
+    partial void OnChosenEditorChanged(Editor? value)
+    {
+        if (value is not null && value != _editor?.Current)
+        {
+            Applying = ApplyAsync(current => current with { Editor = value.Id }, CancellationToken.None);
+        }
+    }
+
+    private async Task LookForEditorsAsync()
+    {
+        if (_editor is not { } editor)
+        {
+            return;
+        }
+
+        try
+        {
+            await editor.LookAsync().ConfigureAwait(true);
+            Editors = editor.Found;
+            ChosenEditor = editor.Current;
+        }
+        catch (Exception)
+        {
+            // Then there is nothing to choose from here, and the first one that is found later is used.
+            Editors = [];
+        }
+    }
+
+    /// <summary>The writing of a switch, which nobody waits for on the screen.</summary>
+    internal Task Applying { get; private set; } = Task.CompletedTask;
 
     /// <summary>One command that tells Claude Code about the program for AI tools, for every project of this user (CR-74).</summary>
     public string AiCommand { get; }
@@ -178,6 +302,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Whether the first page of a Project is asked for after it was started.</summary>
+    [ObservableProperty]
+    private bool checksSites;
+
     public string Title { get; }
 
     public string Description { get; }
@@ -189,6 +317,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool IsLightSelected => Theme == AppTheme.Light;
 
     public bool IsDarkSelected => Theme == AppTheme.Dark;
+
+    public bool IsWindowsThemeSelected => Theme == AppTheme.Windows;
 
     [RelayCommand]
     private async Task SetLanguageAsync(AppLanguage requested, CancellationToken cancellationToken)
@@ -232,6 +362,10 @@ public sealed partial class SettingsViewModel : ObservableObject
             // whenever validation rejected the change or the file could not be written.
             Language = _settings.Current.Language;
             Theme = _settings.Current.Theme;
+            ShowsAdvanced = _settings.Current.ShowAdvanced == true;
+            KeepsInTray = _settings.Current.KeepInTray;
+            ChecksSites = _settings.Current.ChecksSites;
+            ChosenEditor = _editor?.Current;
 
             if (result.IsSuccess)
             {

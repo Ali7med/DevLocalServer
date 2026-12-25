@@ -56,6 +56,26 @@ public sealed class ProjectSettingsTextTests
         Assert.Equal(expected, Defines(text, "DB_NAME", "shop"));
 
     [Fact]
+    public void A_missing_constant_is_never_written_behind_the_end_of_the_code()
+    {
+        Assert.Equal("<?php\n$a = 1;\ndefine( 'DB_NAME', 'shop' );\n?>\n", Defines("<?php\n$a = 1;\n?>\n", "DB_NAME", "shop"));
+    }
+
+    [Theory]
+    [InlineData(ProjectSettingsFormat.Env, "NAME=a{0}b")]
+    [InlineData(ProjectSettingsFormat.Env, "NAME={0}")]
+    [InlineData(ProjectSettingsFormat.Defines, "define('NAME', a{0}b")]
+    [InlineData(ProjectSettingsFormat.Defines, "define('NAME', {0}b")]
+    public void A_line_made_to_keep_the_search_busy_does_not(ProjectSettingsFormat format, string text)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        ProjectSettingsText.Read(string.Format(System.Globalization.CultureInfo.InvariantCulture, text, new string(' ', 400_000)), format, ["NAME"]);
+
+        Assert.InRange(clock.ElapsedMilliseconds, 0, 5_000);
+    }
+
+    [Fact]
     public void A_missing_constant_goes_before_the_file_starts_its_work()
     {
         Assert.Equal(

@@ -32,6 +32,11 @@ internal static class TrayIconNativeMethods
     public const int NIF_MESSAGE = 0x00000001;
     public const int NIF_ICON = 0x00000002;
     public const int NIF_TIP = 0x00000004;
+    public const int NIF_INFO = 0x00000010;
+
+    /// <summary>The sign beside a notification, and that it waits while the user wants none.</summary>
+    public const int NIIF_WARNING = 0x00000002;
+    public const int NIIF_RESPECT_QUIET_TIME = 0x00000080;
 
     /// <summary>The message the shell sends for a click on the icon.</summary>
     public const int WM_TRAYICON_CALLBACK = 0x8000 + 1;
@@ -39,6 +44,9 @@ internal static class TrayIconNativeMethods
     /// <summary>What the callback carries: the mouse message, in the low half of its second value.</summary>
     public const int WM_LBUTTONUP = 0x0202;
     public const int WM_RBUTTONUP = 0x0205;
+
+    /// <summary>The same for a press on the notification itself.</summary>
+    public const int NIN_BALLOONUSERCLICK = 0x0405;
 
     /// <summary>The message Explorer sends every window when its taskbar is made again, without the icons.</summary>
     [DllImport("user32.dll", EntryPoint = "RegisterWindowMessageW", CharSet = CharSet.Unicode)]

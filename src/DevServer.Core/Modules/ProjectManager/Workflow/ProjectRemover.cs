@@ -48,12 +48,15 @@ internal sealed class ProjectRemover
 
     private const string ProjectFilesStep = "project_files";
 
+    private const string BelongingStep = "belonging";
+
     private readonly IProjectStore _store;
     private readonly IProjectConfigurationStore _configuration;
     private readonly IProjectFileRemover _files;
     private readonly IProjectProcesses _processes;
     private readonly IApprovalService _approval;
     private readonly Func<ProjectId, CancellationToken, Task<OperationResult>> _stop;
+    private readonly Func<ProjectId, bool> _isMaking;
     private readonly ILogger _log;
 
     public ProjectRemover(
@@ -63,6 +66,7 @@ internal sealed class ProjectRemover
         IProjectProcesses processes,
         IApprovalService approval,
         Func<ProjectId, CancellationToken, Task<OperationResult>> stop,
+        Func<ProjectId, bool> isMaking,
         ILogger log)
     {
         _store = store;
@@ -71,6 +75,7 @@ internal sealed class ProjectRemover
         _processes = processes;
         _approval = approval;
         _stop = stop;
+        _isMaking = isMaking;
         _log = log;
     }
 
@@ -95,13 +100,20 @@ internal sealed class ProjectRemover
             };
         }
 
-        var decision = request.AsksUser
-            ? await AskAsync(project, cancellationToken).ConfigureAwait(false)
-            : ApprovalDecision.Approved;
+        var (decision, takesBelonging) = request.AsksUser
+            ? await AskAsync(project, request.Belonging, cancellationToken).ConfigureAwait(false)
+            : new ApprovalAnswer(ApprovalDecision.Approved, TakesKept: false);
 
         if (decision is not (ApprovalDecision.Approved or ApprovalDecision.ApprovedWithOptional))
         {
             return Report(project, OperationResult.Cancelled());
+        }
+
+        // Asked after the user was, who may take minutes. Its programs would go on in a folder that is taken away. What
+        // makes a Project removes it itself when it fails, and asks nobody.
+        if (request.AsksUser && _isMaking(project.Id))
+        {
+            return Report(project, OperationResult.Failure(Problem.Error(ProblemCodes.ProjectBeingMade, project.Name)));
         }
 
         if (request.EndFirst is { } endFirst)
@@ -165,6 +177,28 @@ internal sealed class ProjectRemover
         await RemoveConfigurationAsync(project, problems, completed, incomplete, cancellationToken)
             .ConfigureAwait(false);
 
+        var belongingGone = false;
+
+        // Last, so that whatever failed before this left it where it was.
+        if (takesBelonging && request.Belonging is { DeleteAsync: { } delete } belonging)
+        {
+            var deleted = await delete(CancellationToken.None).ConfigureAwait(false);
+            belongingGone = deleted.IsSuccess;
+
+            if (belongingGone)
+            {
+                completed.Add(BelongingStep);
+            }
+            else
+            {
+                _log.LogWarning("Project {Project} was removed and {Belonging} is still there", project.Id.Value, belonging.Kept.Target);
+                incomplete.Add(BelongingStep);
+
+                // First: what the user asked for and did not get is what they have to hear.
+                problems.InsertRange(0, [Problem.Error(ProblemCodes.ProjectDatabaseKept, belonging.Kept.Target), .. deleted.Problems]);
+            }
+        }
+
         // Partial the moment anything did not complete, and only then. Files that are still there
         // because nobody asked for them to go are not an unfinished step.
         return Report(
@@ -172,15 +206,18 @@ internal sealed class ProjectRemover
             incomplete.Count == 0 && problems.Count == 0
                 ? OperationResult.Success()
                 : OperationResult.Partial(completed, incomplete, [.. problems]),
-            filesGone);
+            filesGone,
+            belongingGone);
     }
 
-    private static ProjectRemovalReport Report(Project project, OperationResult result, bool filesGone = false) => new()
+    private static ProjectRemovalReport Report(
+        Project project, OperationResult result, bool filesGone = false, bool belongingGone = false) => new()
     {
         ProjectId = project.Id,
         Result = result,
         Location = project.Location,
         ProjectFilesDeleted = filesGone,
+        BelongingDeleted = belongingGone,
     };
 
     /// <summary>Deletes the application's own configuration file for this Project.</summary>
@@ -215,15 +252,17 @@ internal sealed class ProjectRemover
         problems.AddRange(result.Problems);
     }
 
-    /// <summary>Asks the user, naming the Project and the directory that can go with it.</summary>
-    private Task<ApprovalDecision> AskAsync(Project project, CancellationToken cancellationToken) =>
-        _approval.RequestAsync(
+    /// <summary>Asks the user, naming the Project, the directory that can go with it and what is kept.</summary>
+    private Task<ApprovalAnswer> AskAsync(Project project, ProjectBelonging? belonging, CancellationToken cancellationToken) =>
+        _approval.AskAsync(
             new ApprovalRequest
             {
                 OperationCode = ApprovalOperationCode,
                 Component = project.Name,
                 Effects = [],
                 Optional = [new ApprovalEffect { Kind = ApprovalEffectKind.Recycle, Target = project.Location }],
+                Kept = belonging?.Kept,
+                OffersKept = belonging?.DeleteAsync is not null,
             },
             cancellationToken);
 

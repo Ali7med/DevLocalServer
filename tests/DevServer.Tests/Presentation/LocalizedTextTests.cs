@@ -6,6 +6,7 @@ using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Results;
 using DevServer.Packages.Declarations;
+using DevServer.Tests.Support;
 using Xunit;
 
 namespace DevServer.Tests.Presentation;
@@ -118,6 +119,15 @@ public sealed class LocalizedTextTests
     }
 
     [Fact]
+    public void No_words_are_fixed_in_the_styles_that_outlive_a_change_of_language()
+    {
+        // They are read once. A button of theirs stayed English in an Arabic window, and the other way round.
+        Assert.All(
+            Directory.GetFiles(RepositoryFiles.Path("src", "DevServer.App", "Resources"), "*.xaml", SearchOption.AllDirectories),
+            file => Assert.DoesNotContain("res:Strings.", File.ReadAllText(file), StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Every_value_the_shipped_catalog_asks_the_user_for_is_labelled_in_both_languages()
     {
         // CR-29b. The fields on the Packages screen come from the declarations, so the set
@@ -128,13 +138,7 @@ public sealed class LocalizedTextTests
         //
         // Driven from the shipped content rather than from a list, so a declaration that
         // starts substituting a new value fails here on the day it is added.
-        var directory = Path.Combine(AppContext.BaseDirectory, "Content", "Declarations");
-
-        Assert.True(Directory.Exists(directory), $"Shipped declarations were not copied to {directory}.");
-
-        var catalog = PackageCatalog.Load(
-            Directory.EnumerateFiles(directory, "*.json")
-                .ToDictionary(file => Path.GetFileName(file) ?? file, File.ReadAllText, StringComparer.Ordinal));
+        var catalog = ShippedDeclarations.Catalog;
 
         var provider = new PackageCatalogProvider();
         provider.Set(catalog);
@@ -161,6 +165,30 @@ public sealed class LocalizedTextTests
             Assert.NotEqual(name, english);
             Assert.NotEqual(name, arabic);
             Assert.NotEqual(english, arabic);
+        }
+    }
+
+    [Fact]
+    public void Every_place_a_shipped_declaration_shows_an_address_under_has_its_texts_in_both_languages()
+    {
+        var places = Directory
+            .EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "Content", "Declarations"), "*.json")
+            .Select(file => DeclarationParser.Parse(File.ReadAllText(file), file).Value!)
+            .SelectMany(declaration => declaration.Values.Values)
+            .Select(value => value.Place)
+            .OfType<string>()
+            .ToArray();
+
+        Assert.Equal(["files", "mail"], places.Order(StringComparer.Ordinal));
+
+        foreach (var place in places)
+        {
+            var (english, arabic) = (In("en", () => PackageText.Place(place)), In("ar", () => PackageText.Place(place)));
+
+            Assert.NotEmpty(english);
+            Assert.NotEmpty(arabic);
+            Assert.NotEqual(english, arabic);
+            Assert.All(new[] { "en", "ar" }, culture => Assert.Contains("4711", In(culture, () => PackageText.PlaceHint(place, "4711")), StringComparison.Ordinal));
         }
     }
 

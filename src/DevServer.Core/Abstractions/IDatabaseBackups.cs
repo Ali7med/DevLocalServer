@@ -45,6 +45,24 @@ public interface IDatabaseBackups
     Task<OperationResult> DeleteAsync(DatabaseBackup backup, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Reads a file from elsewhere into a database. The file is read to its end first. A database that is there is saved
+    /// first. When it fails or is stopped, a new one is taken away again and any other is put back as it was.
+    /// </summary>
+    Task<OperationResult> ImportAsync(
+        DatabaseServer server,
+        DatabaseImport import,
+        IProgress<DatabaseImportProgress>? progress = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Writes a database to a file of the user's, compressed when its name ends with <c>.gz</c>.</summary>
+    Task<OperationResult> ExportAsync(DatabaseServer server, string database, string file, CancellationToken cancellationToken = default);
+
+    /// <summary>Saves a database, reads the backup to its end, and only then deletes the database.</summary>
+    /// <returns>The backup.</returns>
+    Task<OperationResult<DatabaseBackup>> DeleteDatabaseAsync(
+        DatabaseServer server, string database, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Makes the scheduled backups that are due, of the servers that are running, and deletes the
     /// scheduled ones that are too many. Returns null when nothing was due.
     /// </summary>
@@ -83,6 +101,48 @@ public enum BackupReason
 
     /// <summary>What a restore replaced.</summary>
     BeforeRestore = 2,
+
+    /// <summary>What was there before a file was imported.</summary>
+    BeforeImport = 3,
+
+    /// <summary>What was in a database that was deleted. Kept until the user deletes it: there is no other copy.</summary>
+    BeforeDelete = 4,
+
+    /// <summary>What was read out of damaged files. Kept until the user deletes it.</summary>
+    Rescued = 5,
+}
+
+/// <param name="File">Made elsewhere: plain text, compressed, or a zip with one of them.</param>
+/// <param name="Database">Where it goes.</param>
+public sealed record DatabaseImport(string File, string Database, DatabaseImportMode Mode);
+
+public enum DatabaseImportMode
+{
+    /// <summary>Into a new database. Refused when there is one of this name.</summary>
+    New = 0,
+
+    /// <summary>In place of everything that is in the database.</summary>
+    Replace = 1,
+
+    /// <summary>To what is in the database.</summary>
+    Add = 2,
+}
+
+/// <param name="Read">How much of the file has been read, in bytes. Zero where the file is not what is waited for.</param>
+public readonly record struct DatabaseImportProgress(DatabaseImportStage Stage, long Read = 0, long Total = 0);
+
+public enum DatabaseImportStage
+{
+    /// <summary>The file is read to its end, and nothing is changed yet.</summary>
+    Checking,
+
+    /// <summary>What is there now is backed up.</summary>
+    Saving,
+
+    Importing,
+
+    /// <summary>It failed or was stopped, and what was before is put back.</summary>
+    Undoing,
 }
 
 /// <param name="Failed">Databases that could not be backed up, and why.</param>

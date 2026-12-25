@@ -214,6 +214,11 @@
                 <Setter Property="Data" Value="{StaticResource PackageIcon.MySql}"/>
                 <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
             </DataTrigger>
+            <!-- Not installed here, and shown like the other databases (CR-107). -->
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="sqlserver">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.MySql}"/>
+                <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
             <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="mariadb">
                 <Setter Property="Data" Value="{StaticResource PackageIcon.MariaDb}"/>
                 <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
@@ -221,6 +226,9 @@
             <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="postgresql">
                 <Setter Property="Data" Value="{StaticResource PackageIcon.PostgreSql}"/>
                 <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="mongodb-tools">
+                <Setter Property="Data" Value="{StaticResource PackageIcon.MongoDb}"/>
             </DataTrigger>
             <DataTrigger Binding="{Binding IconKey, Mode=OneTime}" Value="mongodb">
                 <Setter Property="Data" Value="{StaticResource PackageIcon.MongoDb}"/>

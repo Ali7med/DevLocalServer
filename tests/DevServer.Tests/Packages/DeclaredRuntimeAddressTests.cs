@@ -1,5 +1,6 @@
 using DevServer.Core.Domain;
 using DevServer.Packages.Declarations;
+using DevServer.Tests.Support;
 using Xunit;
 
 namespace DevServer.Tests.Packages;
@@ -18,8 +19,7 @@ public sealed class DeclaredRuntimeAddressTests
 {
     private static DeclaredRuntimeAddressSource Source()
     {
-        var provider = new PackageCatalogProvider();
-        provider.Set(PackageCatalog.Load(ShippedDocuments()));
+        var provider = ShippedDeclarations.Provider();
 
         // The same endpoint projection the port-conflict rule reads, so "what port does the
         // runtime bind" has one answer in this layer.
@@ -73,8 +73,7 @@ public sealed class DeclaredRuntimeAddressTests
         // is read through the endpoint projection against php's own suggestions, which is what
         // makes a server and its runtime unable to disagree (CR-40 consequence 2, now derived
         // rather than two static suggestions lined up by hand).
-        var provider = new PackageCatalogProvider();
-        provider.Set(PackageCatalog.Load(ShippedDocuments()));
+        var provider = ShippedDeclarations.Provider();
 
         var php = provider.Current.Find(Id("php"));
         Assert.True(php.IsSuccess && php.Value is not null);
@@ -88,21 +87,5 @@ public sealed class DeclaredRuntimeAddressTests
             .Offered(Id("nginx"), [Id("php")]);
 
         Assert.Equal($"127.0.0.1:{declaredPort}", offered[DeclaredRuntimeAddressSource.RuntimeAddressPlaceholder]);
-    }
-
-    /// <summary>The declaration files as they are copied beside the executable.</summary>
-    private static IReadOnlyDictionary<string, string> ShippedDocuments()
-    {
-        var directory = Path.Combine(AppContext.BaseDirectory, "Content", "Declarations");
-
-        Assert.True(
-            Directory.Exists(directory),
-            $"Shipped declarations were not copied to the output at {directory}.");
-
-        return Directory.EnumerateFiles(directory, "*.json")
-            .ToDictionary(
-                file => Path.GetFileName(file) ?? file,
-                File.ReadAllText,
-                StringComparer.Ordinal);
     }
 }

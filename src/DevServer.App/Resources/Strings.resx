@@ -25,9 +25,6 @@
     <value>Local development environment manager</value>
   </data>
 
-  <data name="Nav_Home" xml:space="preserve">
-    <value>Home</value>
-  </data>
   <data name="Nav_Packages" xml:space="preserve">
     <value>Packages</value>
   </data>
@@ -35,86 +32,23 @@
     <value>Settings</value>
   </data>
 
-  <data name="Home_Title" xml:space="preserve">
-    <value>Home</value>
-  </data>
-  <data name="Home_Description" xml:space="preserve">
-    <value>Your projects, and what they run on.</value>
-  </data>
   <data name="Home_Refresh" xml:space="preserve">
     <value>Refresh</value>
   </data>
-  <data name="Home_CancelLoad" xml:space="preserve">
-    <value>Cancel</value>
-  </data>
-  <data name="Home_Loading" xml:space="preserve">
-    <value>Reading what is installed, and asking the machine what each service is doing…</value>
-  </data>
   <data name="Home_LoadFailed" xml:space="preserve">
-    <value>The overview could not be read. The details were recorded in the log.</value>
+    <value>The servers could not be read. The details are in the log.</value>
   </data>
   <data name="Home_Notices_Heading" xml:space="preserve">
     <value>Reported while reading</value>
   </data>
-  <data name="Home_Services_Heading" xml:space="preserve">
-    <value>Active services</value>
-  </data>
-  <data name="Home_Services_StopAll" xml:space="preserve">
-    <value>Stop all services</value>
-  </data>
-  <data name="Home_Services_Empty" xml:space="preserve">
-    <value>Nothing installed here declares a service to control.</value>
-  </data>
   <data name="Home_Services_StopFailed" xml:space="preserve">
     <value>Some services could not be stopped. What each one is doing now is shown above.</value>
-  </data>
-  <data name="Home_Services_Info" xml:space="preserve">
-    <value>Show details</value>
   </data>
   <data name="Home_Services_Terminated" xml:space="preserve">
     <value>Started here, and no longer running.</value>
   </data>
   <data name="Home_Services_RequirementNotRunning" xml:space="preserve">
     <value>Running, but a service this one needs is not started. Pages it has to hand on will fail until that one is started too.</value>
-  </data>
-  <data name="Home_Tools_Heading" xml:space="preserve">
-    <value>Installed tools</value>
-  </data>
-  <data name="Home_Tools_Empty" xml:space="preserve">
-    <value>Nothing is installed yet. The catalog is where you choose something.</value>
-  </data>
-  <data name="Home_Tools_Installed" xml:space="preserve">
-    <value>Installed</value>
-  </data>
-  <data name="Home_Tools_Resolved" xml:space="preserve">
-    <value>Your shell runs</value>
-  </data>
-  <data name="Home_Tools_ResolvedNone" xml:space="preserve">
-    <value>No installed version is on your search path, so typing this tool's name runs nothing that DevServer installed.</value>
-  </data>
-  <data name="Home_Tools_Switch" xml:space="preserve">
-    <value>Make one of these the version your shell runs</value>
-  </data>
-  <data name="Home_Tools_DefaultRefused" xml:space="preserve">
-    <value>That version could not be made the one your shell runs. The details were recorded in the log.</value>
-  </data>
-  <data name="Home_Tools_Manage" xml:space="preserve">
-    <value>Open package settings</value>
-  </data>
-  <data name="Home_Actions_Heading" xml:space="preserve">
-    <value>Quick actions</value>
-  </data>
-  <data name="Home_Action_Packages" xml:space="preserve">
-    <value>Manage packages</value>
-  </data>
-  <data name="Home_Action_Catalog" xml:space="preserve">
-    <value>Browse the catalog</value>
-  </data>
-  <data name="Home_Action_Services" xml:space="preserve">
-    <value>Manage services</value>
-  </data>
-  <data name="Home_Action_Settings" xml:space="preserve">
-    <value>Application settings</value>
   </data>
   <data name="Home_Storage_Heading" xml:space="preserve">
     <value>Where things are kept</value>
@@ -123,10 +57,7 @@
     <value>Installed packages</value>
   </data>
   <data name="Home_Location_Cache" xml:space="preserve">
-    <value>Downloaded artifacts</value>
-  </data>
-  <data name="Home_Storage_Used" xml:space="preserve">
-    <value>Disk used</value>
+    <value>Downloaded files</value>
   </data>
   <data name="Home_Storage_NotMeasured" xml:space="preserve">
     <value>Not measured yet</value>
@@ -150,25 +81,22 @@
     <value>{0} GB</value>
   </data>
   <data name="Home_Status_Heading" xml:space="preserve">
-    <value>Core infrastructure</value>
+    <value>DevServer itself</value>
   </data>
   <data name="Home_Status_Configuration" xml:space="preserve">
-    <value>Configuration</value>
+    <value>Its settings</value>
   </data>
   <data name="Home_Status_Storage" xml:space="preserve">
-    <value>Operational store</value>
+    <value>Its own database</value>
   </data>
   <data name="Home_Status_Logging" xml:space="preserve">
-    <value>Logging</value>
+    <value>Its log</value>
   </data>
   <data name="Home_Status_Ready" xml:space="preserve">
     <value>Ready</value>
   </data>
   <data name="Home_Status_Degraded" xml:space="preserve">
     <value>Degraded</value>
-  </data>
-  <data name="Home_Locations_Heading" xml:space="preserve">
-    <value>Locations</value>
   </data>
   <data name="Home_Location_Configuration" xml:space="preserve">
     <value>Configuration folder</value>
@@ -184,9 +112,6 @@
   </data>
   <data name="Home_StartupNotices_Heading" xml:space="preserve">
     <value>Startup notices</value>
-  </data>
-  <data name="Home_StartupNotices_None" xml:space="preserve">
-    <value>Startup completed without any reported condition.</value>
   </data>
 
   <data name="Settings_Title" xml:space="preserve">
@@ -209,6 +134,9 @@
   </data>
   <data name="Settings_Theme" xml:space="preserve">
     <value>Theme</value>
+  </data>
+  <data name="Settings_Theme_Windows" xml:space="preserve">
+    <value>As Windows</value>
   </data>
   <data name="Settings_Theme_Light" xml:space="preserve">
     <value>Light</value>
@@ -311,6 +239,9 @@
   </data>
   <data name="Problem_HistoryReadFailed" xml:space="preserve">
     <value>The operation history could not be read.</value>
+  </data>
+  <data name="Problem_ReportNotSaved" xml:space="preserve">
+    <value>The report could not be saved in this folder. Choose another one.</value>
   </data>
   <data name="Problem_HistoryPruneFailed" xml:space="preserve">
     <value>Old history entries could not be removed. The history is longer than it should be; nothing else is affected.</value>
@@ -768,20 +699,11 @@
   </data>
 
 
-  <data name="Approval_Title" xml:space="preserve">
-    <value>Confirm changes</value>
-  </data>
-  <data name="Approval_Component" xml:space="preserve">
-    <value>Component: {0}</value>
-  </data>
   <data name="Approval_Effects_Heading" xml:space="preserve">
     <value>The following changes will be made:</value>
   </data>
   <data name="Approval_Optional_Heading" xml:space="preserve">
     <value>Only if you choose it:</value>
-  </data>
-  <data name="Approval_Question" xml:space="preserve">
-    <value>Do you want to continue?</value>
   </data>
   <data name="Approval_Effect_Create" xml:space="preserve">
     <value>• Create: {0}</value>
@@ -797,6 +719,15 @@
   </data>
   <data name="Approval_Effect_Recycle" xml:space="preserve">
     <value>• Move to the Recycle Bin: {0}</value>
+  </data>
+  <data name="Approval_Effect_KeepDatabase" xml:space="preserve">
+    <value>Its database {0} is kept.</value>
+  </data>
+  <data name="Approval_Effect_KeepSharedDatabase" xml:space="preserve">
+    <value>Its database {0} is kept, because another project uses it too.</value>
+  </data>
+  <data name="Approval_TakeKept_KeepDatabase" xml:space="preserve">
+    <value>Back up the database and delete it too</value>
   </data>
   <data name="Approval_Effect_StopService" xml:space="preserve">
     <value>• Stop: {0}</value>
@@ -818,19 +749,19 @@
     <value>• Not kept — the new version no longer has this setting, so your value for it will be lost: {0}</value>
   </data>
   <data name="Approval_Operation_PackageRemove" xml:space="preserve">
-    <value>This will remove an installed package.</value>
+    <value>The program is removed from this computer. What it stored, such as your databases, stays.</value>
   </data>
   <data name="Approval_Operation_PackageInstall" xml:space="preserve">
-    <value>This will install a package on your machine.</value>
+    <value>It is installed under your own account.</value>
   </data>
   <data name="Approval_Operation_PackageUpdate" xml:space="preserve">
-    <value>This will install a newer version. The version you have now is kept.</value>
+    <value>This installs a newer version. The version you have now is kept.</value>
   </data>
   <data name="Approval_Operation_PackageRepair" xml:space="preserve">
-    <value>This will repair an installed package.</value>
+    <value>Its files are put back as they were. What you wrote in its settings stays.</value>
   </data>
   <data name="Approval_Operation_EnvironmentRepair" xml:space="preserve">
-    <value>This will repair the development environment.</value>
+    <value>Its files are put back as they were. What you wrote in its settings stays.</value>
   </data>
   <data name="Approval_Operation_ProjectRemove" xml:space="preserve">
     <value>DevServer forgets this project and its settings. Its public address, its commands and its servers are stopped first. Servers that other running projects need stay on.</value>
@@ -850,7 +781,7 @@
     second name for one thing.
   -->
   <data name="Approval_Operation_ConfigurationReset" xml:space="preserve">
-    <value>Reset this package's settings</value>
+    <value>Its settings go back to what DevServer suggests. What you set yourself is lost.</value>
   </data>
 
   <!-- Diagnostics and repair — `07`, Wave 5. -->
@@ -984,7 +915,7 @@
     <value>This project needs a type before it can be registered. Choose one and try again.</value>
   </data>
   <data name="Problem_ProjectTypeIdentificationUnavailable" xml:space="preserve">
-    <value>The project type could not be worked out from the folder's contents. Choose the type yourself to continue.</value>
+    <value>DevServer cannot tell from this folder what kind of project it is. Choose the kind yourself.</value>
   </data>
   <data name="Problem_ProjectNotFound" xml:space="preserve">
     <value>This project is no longer registered. It may have been removed since the list was last opened.</value>
@@ -1165,6 +1096,9 @@
   </data>
   <data name="Packages_Check_Unread" xml:space="preserve">
     <value>Could not check: {0}.</value>
+  </data>
+  <data name="Packages_Check_Unread_Many" xml:space="preserve">
+    <value>Packages that could not be checked: {0}. Check your internet connection.</value>
   </data>
   <data name="Packages_Check_Failed" xml:space="preserve">
     <value>The providers could not be asked for new versions.</value>
@@ -1511,7 +1445,7 @@
     <value>What the package list shows</value>
   </data>
   <data name="Browse_Choose_Explanation" xml:space="preserve">
-    <value>Ticked packages appear in the list on the Packages screen. Leaving every one ticked keeps showing all of them, including any added by a later version of this application.</value>
+    <value>Ticked packages appear in the list on the Packages page. Leaving every one ticked keeps showing all of them, including any added by a later version of this application.</value>
   </data>
   <data name="Browse_Choose_Installed" xml:space="preserve">
     <value>Installed packages are always shown, so they can still be updated or removed.</value>
@@ -1659,7 +1593,7 @@
     <value>Open</value>
   </data>
   <data name="Approval_Operation_PackageConfigure" xml:space="preserve">
-    <value>This will apply your new settings. If it is running, it will be restarted.</value>
+    <value>Your new settings are applied. If it is running, it is restarted.</value>
   </data>
   <data name="Packages_Update_To" xml:space="preserve">
     <value>Update to {0}</value>
@@ -1704,7 +1638,7 @@
     <value>This page needs a web server. Install nginx or Apache from Packages.</value>
   </data>
   <data name="Problem_WebToolServerOutdated" xml:space="preserve">
-    <value>{0} was installed before it could show this page. In Packages, choose it and press Repair, then open the page again.</value>
+    <value>{0} was installed before it could show this page. On the Packages page, choose it and press Repair, then open the page again.</value>
   </data>
   <data name="Problem_WebToolRuntimeMissing" xml:space="preserve">
     <value>This page needs a PHP version it supports. Install one from Packages.</value>
@@ -1745,12 +1679,6 @@
   <data name="Problem_ServiceBeingRepaired" xml:space="preserve">
     <value>This package is being repaired, or its settings are being saved. Start it once that has finished.</value>
   </data>
-  <data name="Problem_ServiceAlreadyRegistered" xml:space="preserve">
-    <value>A service is already registered under the name this version uses. It was probably left behind by a removal that did not finish.</value>
-  </data>
-  <data name="Problem_ServiceRegistrationFailed" xml:space="preserve">
-    <value>The service could not be registered. Everything else about the installation is in place.</value>
-  </data>
   <data name="Problem_ServiceRegistrationRolledBack" xml:space="preserve">
     <value>Registering the service did not finish and the half-made entry could not be taken back. Remove the package and install it again.</value>
   </data>
@@ -1758,10 +1686,25 @@
     <value>The service entry could not be removed, so nothing was deleted. Stop the service, then try again.</value>
   </data>
   <data name="Problem_ServiceStartFailed" xml:space="preserve">
-    <value>Windows did not start the service.</value>
+    <value>The server did not start.</value>
   </data>
   <data name="Problem_ServiceStopFailed" xml:space="preserve">
     <value>Windows did not stop the service within the time allowed. It was left alone rather than forced.</value>
+  </data>
+  <data name="Problem_ProjectRuntimeModuleMissing" xml:space="preserve">
+    <value>This PHP version has no extension for the chosen database server. Use PHP 8.4 or newer, or choose another database server.</value>
+  </data>
+  <data name="Problem_ProjectRuntimeTooOld" xml:space="preserve">
+    <value>The extension for this database server needs a newer PHP than the one this project would use. On the Packages page, update PHP or make a newer installed version the default. Then create the project again.</value>
+  </data>
+  <data name="Problem_ServiceWindowsDeclined" xml:space="preserve">
+    <value>Nothing was changed, because you chose No when Windows asked for permission.</value>
+  </data>
+  <data name="Problem_ServiceWindowsNotStopped" xml:space="preserve">
+    <value>Windows could not stop it. It may still be busy with something. Try again in a moment.</value>
+  </data>
+  <data name="Problem_ServiceWindowsNotStarted" xml:space="preserve">
+    <value>Windows could not start it. Its own log and the Windows event log say why.</value>
   </data>
   <data name="Problem_ServiceNotReady" xml:space="preserve">
     <value>The service is running and nothing answered on the port it is meant to serve on.</value>
@@ -1782,7 +1725,7 @@
     <value>Services</value>
   </data>
   <data name="Services_Title" xml:space="preserve">
-    <value>Services</value>
+    <value>All services</value>
   </data>
   <data name="Services_Description" xml:space="preserve">
     <value>Start and stop the servers your installed packages provide. Nothing starts on its own.</value>
@@ -1883,20 +1826,17 @@
   <data name="Nav_Environments" xml:space="preserve">
     <value>Environments</value>
   </data>
-  <data name="Nav_Diagnostics" xml:space="preserve">
-    <value>Diagnostics</value>
-  </data>
   <data name="Diagnostics_Title" xml:space="preserve">
-    <value>Diagnostics</value>
+    <value>Check everything</value>
   </data>
   <data name="Diagnostics_Description" xml:space="preserve">
-    <value>Checks installed Packages, their configuration, the ports their services need, and the services themselves — and repairs what it can, with your approval first.</value>
+    <value>Looks at what is installed, its settings, the ports its servers need, and the servers themselves. It repairs what it can, and asks first.</value>
   </data>
   <data name="Diagnostics_Run" xml:space="preserve">
-    <value>Run diagnostics</value>
+    <value>Check again</value>
   </data>
   <data name="Diagnostics_RunFailed" xml:space="preserve">
-    <value>Diagnostics could not be run.</value>
+    <value>The check could not be done.</value>
   </data>
   <data name="Diagnostics_Clean" xml:space="preserve">
     <value>Nothing was found. Everything this run could check looks healthy.</value>
@@ -1916,11 +1856,32 @@
   <data name="Diagnostics_Repair_Succeeded" xml:space="preserve">
     <value>Repaired, and confirmed by checking again.</value>
   </data>
+  <data name="Diagnostics_Report" xml:space="preserve">
+    <value>Save a problem report</value>
+  </data>
+  <data name="Diagnostics_Report_Heading" xml:space="preserve">
+    <value>What the report contains</value>
+  </data>
+  <data name="Diagnostics_Report_Explanation" xml:space="preserve">
+    <value>This is all of it. Read it before you save it: passwords, keys, your name and e-mail addresses were taken out, but a log can hold other things you do not want to pass on. DevServer sends nothing. You decide who gets the file.</value>
+  </data>
+  <data name="Diagnostics_Report_Save" xml:space="preserve">
+    <value>Save as a zip file</value>
+  </data>
+  <data name="Diagnostics_Report_Folder" xml:space="preserve">
+    <value>Choose where to save the report</value>
+  </data>
+  <data name="Diagnostics_Report_Failed" xml:space="preserve">
+    <value>The report could not be put together. The log says why.</value>
+  </data>
+  <data name="Diagnostics_Report_Saved" xml:space="preserve">
+    <value>The report was saved as {0}. Nothing was sent.</value>
+  </data>
   <data name="Diagnostics_NotAssessed_Heading" xml:space="preserve">
     <value>Not checked this run</value>
   </data>
   <data name="Diagnostics_RecentRuns_Heading" xml:space="preserve">
-    <value>Recent runs</value>
+    <value>Earlier checks</value>
   </data>
   <data name="Diagnostics_RecentRuns_Findings" xml:space="preserve">
     <value>finding(s),</value>
@@ -1947,7 +1908,7 @@
     <value>Projects</value>
   </data>
   <data name="Projects_Description" xml:space="preserve">
-    <value>Make a new project or choose a project's folder. DevServer gives it what it needs from the packages you have installed, and an address of its own.</value>
+    <value>Make a new project or choose a project's folder. DevServer gives it an address of its own and what it needs to run, and asks before it installs anything.</value>
   </data>
   <data name="Projects_Refresh" xml:space="preserve">
     <value>Refresh</value>
@@ -1971,10 +1932,10 @@
     <value>Choose the project's folder</value>
   </data>
   <data name="Projects_Field_Type" xml:space="preserve">
-    <value>Type</value>
+    <value>Kind</value>
   </data>
   <data name="Projects_Field_Type_Help" xml:space="preserve">
-    <value>Filled in for Laravel, WordPress, PHP, Node.js and static websites. For anything else, type a short name: lowercase letters, numbers and hyphens, such as "my-app".</value>
+    <value>It decides what is started with the project and how it is prepared. It can be changed later.</value>
   </data>
   <data name="Projects_Register" xml:space="preserve">
     <value>Add a folder</value>
@@ -1982,14 +1943,11 @@
   <data name="Projects_RegisterFailed" xml:space="preserve">
     <value>The project could not be added.</value>
   </data>
-  <data name="Projects_Empty" xml:space="preserve">
-    <value>No projects yet. Make a new one, or add a folder you already have.</value>
-  </data>
   <data name="Projects_Field_Environment" xml:space="preserve">
     <value>Environment</value>
   </data>
   <data name="Projects_NoEnvironment" xml:space="preserve">
-    <value>No environment assigned yet.</value>
+    <value>Nothing yet. It is chosen when the project is prepared or started.</value>
   </data>
   <data name="Projects_AssignEnvironment" xml:space="preserve">
     <value>Use this environment</value>
@@ -2017,6 +1975,9 @@
   </data>
   <data name="Projects_RemoveFailed" xml:space="preserve">
     <value>The project could not be removed.</value>
+  </data>
+  <data name="Projects_DatabaseDeleted" xml:space="preserve">
+    <value>The database {0} is backed up and deleted. The Databases page can bring it back.</value>
   </data>
   <data name="ProjectStatus_Registered" xml:space="preserve">
     <value>Registered</value>
@@ -2091,19 +2052,28 @@
     <value>{0}: installed at {1}, which is outside the required range.</value>
   </data>
   <data name="Projects_Identification_ManualRequired" xml:space="preserve">
-    <value>This project's type could not be identified automatically. Type it yourself below.</value>
+    <value>DevServer does not know what kind of project this is. Choose it below.</value>
   </data>
-  <data name="Projects_Configuration_Heading" xml:space="preserve">
-    <value>Configuration</value>
+  <data name="Projects_PublicFolder_Heading" xml:space="preserve">
+    <value>Folder the browser opens</value>
   </data>
-  <data name="Projects_Configuration_Key" xml:space="preserve">
-    <value>Key</value>
+  <data name="Projects_PublicFolder_Hint" xml:space="preserve">
+    <value>For a site whose first page is not in the project's own folder, such as "web" or "dist". Usually DevServer finds it.</value>
   </data>
-  <data name="Projects_Configuration_Value" xml:space="preserve">
-    <value>Value</value>
+  <data name="Projects_PublicFolder_Found" xml:space="preserve">
+    <value>Found automatically</value>
   </data>
-  <data name="Projects_Configuration_Save" xml:space="preserve">
-    <value>Save configuration</value>
+  <data name="Projects_PublicFolder_Title" xml:space="preserve">
+    <value>Choose a folder inside the project</value>
+  </data>
+  <data name="Projects_PublicFolder_Choose" xml:space="preserve">
+    <value>Choose a folder</value>
+  </data>
+  <data name="Projects_PublicFolder_Find" xml:space="preserve">
+    <value>Find it automatically</value>
+  </data>
+  <data name="Projects_PublicFolder_Outside" xml:space="preserve">
+    <value>That folder is not inside the project. Choose one that is.</value>
   </data>
   <data name="Projects_ConfigurationSaveFailed" xml:space="preserve">
     <value>The configuration could not be saved.</value>
@@ -2168,6 +2138,18 @@
   <data name="Update_Tooltip" xml:space="preserve">
     <value>A newer version of DevServer is available</value>
   </data>
+  <data name="Update_Found" xml:space="preserve">
+    <value>Version {0} is available.</value>
+  </data>
+  <data name="Update_Newest" xml:space="preserve">
+    <value>No newer version. Checked at {0}.</value>
+  </data>
+  <data name="Update_Checking" xml:space="preserve">
+    <value>Looking for a newer version…</value>
+  </data>
+  <data name="Update_CheckNow" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
   <data name="Update_Confirm_Title" xml:space="preserve">
     <value>Update DevServer to {0}?</value>
   </data>
@@ -2180,6 +2162,9 @@
   <data name="Problem_ApplicationUpdateCheckFailed" xml:space="preserve">
     <value>DevServer could not check for a newer version. Check your internet connection.</value>
   </data>
+  <data name="Problem_ApplicationStartWithWindowsUnwritable" xml:space="preserve">
+    <value>Windows did not accept the change. Nothing is different.</value>
+  </data>
   <data name="Problem_ApplicationUpdateNotInstallable" xml:space="preserve">
     <value>This version cannot be installed from here. Download it from its release page.</value>
   </data>
@@ -2190,7 +2175,7 @@
     <value>The update could not be downloaded or started, and nothing was changed. Check your internet connection and try again.</value>
   </data>
   <data name="Projects_NoAddress" xml:space="preserve">
-    <value>No address yet. Assign an environment that includes a web server.</value>
+    <value>No address yet. It gets one when it is prepared or started.</value>
   </data>
   <data name="Projects_OpenSite" xml:space="preserve">
     <value>Open site</value>
@@ -2282,6 +2267,9 @@
   <data name="Services_Port" xml:space="preserve">
     <value>Port {0}</value>
   </data>
+  <data name="Services_Outside" xml:space="preserve">
+    <value>Windows service</value>
+  </data>
   <data name="Services_Summary" xml:space="preserve">
     <value>{0} of {1} running</value>
   </data>
@@ -2295,7 +2283,19 @@
     <value>Restarting…</value>
   </data>
   <data name="Services_ControlFailed" xml:space="preserve">
-    <value>That did not work. Try again, or look in Diagnostics.</value>
+    <value>That did not work. Try again, or look under Problems.</value>
+  </data>
+  <data name="Services_DidNotStart" xml:space="preserve">
+    <value>{0} did not start. It said: {1}</value>
+  </data>
+  <data name="Services_DidNotStart_Silent" xml:space="preserve">
+    <value>{0} did not start, and did not say why.</value>
+  </data>
+  <data name="Services_ShowLog" xml:space="preserve">
+    <value>Show log</value>
+  </data>
+  <data name="Services_OpenSettingsFile" xml:space="preserve">
+    <value>Open the settings file</value>
   </data>
   <data name="Services_ShowDetails" xml:space="preserve">
     <value>Details</value>
@@ -2339,14 +2339,11 @@
   <data name="Problem_DeclarationLogInvalid" xml:space="preserve">
     <value>A package definition names a log file in a place that is not allowed.</value>
   </data>
-  <data name="Nav_Logs" xml:space="preserve">
-    <value>Logs</value>
-  </data>
   <data name="Logs_Title" xml:space="preserve">
-    <value>Logs</value>
+    <value>Errors and logs</value>
   </data>
   <data name="Logs_Description" xml:space="preserve">
-    <value>What your servers write down: errors, requests, and every start and stop. New lines appear by themselves.</value>
+    <value>What your projects and your servers write down: errors, requests, and every start and stop. New lines appear by themselves.</value>
   </data>
   <data name="Logs_Kind_Errors" xml:space="preserve">
     <value>Errors</value>
@@ -2394,7 +2391,7 @@
     <value>Go to the newest line</value>
   </data>
   <data name="Logs_Empty" xml:space="preserve">
-    <value>No logs yet. Install a server and start it, and what it writes appears here.</value>
+    <value>No logs yet. Add a project or install a server, and what it writes appears here.</value>
   </data>
   <data name="Logs_ReadFailed" xml:space="preserve">
     <value>This log could not be read.</value>
@@ -2426,8 +2423,41 @@
   <data name="Problem_DatabaseProgramMissing" xml:space="preserve">
     <value>A program that belongs to the database server is missing. Repair the database server, then try again.</value>
   </data>
+  <data name="Problem_DatabaseRescueInUse" xml:space="preserve">
+    <value>Another version of this server uses the same files and is running. Stop it, then try again.</value>
+  </data>
+  <data name="Problem_DatabaseRescueUndone" xml:space="preserve">
+    <value>The databases were read, but could not be put into new files. The data folder is as it was, and what was read is among the backups.</value>
+  </data>
+  <data name="Problem_DatabaseRescueNothing" xml:space="preserve">
+    <value>Nothing could be read out of the damaged files. They are as they were. If you have a backup, keep a copy of the data folder and restore the backup.</value>
+  </data>
+  <data name="Problem_DatabaseRescueNoRoom" xml:space="preserve">
+    <value>There is not enough space on this disk to rescue the databases. It needs about three times the space they take.</value>
+  </data>
+  <data name="Problem_DatabaseFileOtherKind" xml:space="preserve">
+    <value>This is not a backup of this kind of server. Choose a file that was made with its own backup.</value>
+  </data>
   <data name="Problem_DatabaseCommandFailed" xml:space="preserve">
     <value>The database server refused. Its answer is in the DevServer log.</value>
+  </data>
+  <data name="Problem_DatabaseServerUnreachable" xml:space="preserve">
+    <value>Nothing answers at {0}. Check the address and the port, and that the server allows connections from this computer.</value>
+  </data>
+  <data name="Problem_DatabaseServerHungUp" xml:space="preserve">
+    <value>The server ended the connection. If it asks for encryption, turn on the encrypted connection (TLS) and try again.</value>
+  </data>
+  <data name="Problem_DatabaseFolderMissing" xml:space="preserve">
+    <value>The folder {0} cannot be opened from this computer. Check that it is shared and that you may write to it.</value>
+  </data>
+  <data name="Problem_DatabaseProgramsNotInstalled" xml:space="preserve">
+    <value>Its programs are not installed. Install a database server of the same kind from Packages, then press Refresh.</value>
+  </data>
+  <data name="Problem_DatabaseMayNotCreate" xml:space="preserve">
+    <value>{0} may not create databases on this server, so nothing was changed. Replacing a database deletes it first, and it could not be made again. Use a user that may create databases.</value>
+  </data>
+  <data name="Problem_DatabaseConnectionsUnwritable" xml:space="preserve">
+    <value>The connection could not be saved. Check that the disk is not full, then try again.</value>
   </data>
   <data name="Problem_DatabaseFileUnwritable" xml:space="preserve">
     <value>The backup could not be written. Check the free space and the backup folder.</value>
@@ -2460,7 +2490,7 @@
     <value>Create it in</value>
   </data>
   <data name="NewProject_Help" xml:space="preserve">
-    <value>DevServer makes a folder with the project's name here, a database if one is installed, and opens the site when it is ready.</value>
+    <value>DevServer makes a folder with the project's name here, and opens the site when it is ready.</value>
   </data>
   <data name="NewProject_Browse_Title" xml:space="preserve">
     <value>Choose where the new project goes</value>
@@ -2537,6 +2567,12 @@
   <data name="Databases_None" xml:space="preserve">
     <value>No databases yet.</value>
   </data>
+  <data name="Databases_NeedsTools" xml:space="preserve">
+    <value>To make backups and restore them, DevServer needs {0}.</value>
+  </data>
+  <data name="Databases_None_MakesItself" xml:space="preserve">
+    <value>No databases yet. {0} makes one by itself when a program first writes into it.</value>
+  </data>
   <data name="Databases_NoBackup" xml:space="preserve">
     <value>No backup yet</value>
   </data>
@@ -2572,6 +2608,15 @@
   </data>
   <data name="Databases_Reason_BeforeRestore" xml:space="preserve">
     <value>Before a restore</value>
+  </data>
+  <data name="Databases_Reason_BeforeImport" xml:space="preserve">
+    <value>Before an import</value>
+  </data>
+  <data name="Databases_Reason_BeforeDelete" xml:space="preserve">
+    <value>Before it was deleted</value>
+  </data>
+  <data name="Databases_Reason_Rescued" xml:space="preserve">
+    <value>Read out of damaged files</value>
   </data>
   <data name="Databases_Starting" xml:space="preserve">
     <value>Starting {0}…</value>
@@ -2612,8 +2657,307 @@
   <data name="Databases_DeleteFailed" xml:space="preserve">
     <value>The backup could not be deleted.</value>
   </data>
+  <data name="Databases_DeletingBackup" xml:space="preserve">
+    <value>Deleting the backup…</value>
+  </data>
   <data name="Databases_LoadFailed" xml:space="preserve">
     <value>The databases could not be read. The reason is in the DevServer log.</value>
+  </data>
+  <data name="Databases_New" xml:space="preserve">
+    <value>New database</value>
+  </data>
+  <data name="Databases_Import" xml:space="preserve">
+    <value>Import a file</value>
+  </data>
+  <data name="Databases_New_Heading" xml:space="preserve">
+    <value>New database on {0}</value>
+  </data>
+  <data name="Databases_Import_Heading" xml:space="preserve">
+    <value>Import a file into {0}</value>
+  </data>
+  <data name="Databases_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Databases_Name_Help" xml:space="preserve">
+    <value>Use English letters, digits, _ and -, and begin with a letter or a digit. Up to {0} characters.</value>
+  </data>
+  <data name="Databases_Name_Taken" xml:space="preserve">
+    <value>There is already a database with this name.</value>
+  </data>
+  <data name="Databases_Create" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="Databases_Creating" xml:space="preserve">
+    <value>Creating {0}…</value>
+  </data>
+  <data name="Databases_Created" xml:space="preserve">
+    <value>Created.</value>
+  </data>
+  <data name="Databases_CreateFailed" xml:space="preserve">
+    <value>The database could not be created.</value>
+  </data>
+  <data name="Databases_Import_File" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="Databases_Import_OtherFile" xml:space="preserve">
+    <value>Choose another file</value>
+  </data>
+  <data name="Databases_Import_Into" xml:space="preserve">
+    <value>Import into</value>
+  </data>
+  <data name="Databases_Import_Note" xml:space="preserve">
+    <value>Accounts and owners named in the file are left out. Only import a file if you trust whoever made it.</value>
+  </data>
+  <data name="Databases_Import_IntoNew" xml:space="preserve">
+    <value>A new database</value>
+  </data>
+  <data name="Databases_Import_Start" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="Databases_Import_Title" xml:space="preserve">
+    <value>Choose a file with a database</value>
+  </data>
+  <data name="Databases_Import_Filter" xml:space="preserve">
+    <value>Databases as SQL (*.sql, *.sql.gz, *.zip)|*.sql;*.gz;*.zip|All files (*.*)|*.*</value>
+  </data>
+  <data name="Databases_Import_OwnFilter" xml:space="preserve">
+    <value>Database backups (*.{0}, *.{0}.gz)|*.{0};*.gz|All files (*.*)|*.*</value>
+  </data>
+  <data name="Databases_Import_Ask_Title" xml:space="preserve">
+    <value>{0} is not empty</value>
+  </data>
+  <data name="Databases_Import_Ask_Message" xml:space="preserve">
+    <value>What is in {0} now is backed up first. If the import fails or you stop it, that copy is put back.
+
+Replace everything in it with the file, or add the file to what is there? A file that makes a table that is there already can only replace.</value>
+  </data>
+  <data name="Databases_Import_Replace" xml:space="preserve">
+    <value>Replace everything</value>
+  </data>
+  <data name="Databases_Import_Add" xml:space="preserve">
+    <value>Add to it</value>
+  </data>
+  <data name="Databases_Import_Checking" xml:space="preserve">
+    <value>Checking the file: {0} of {1}. Nothing is changed yet.</value>
+  </data>
+  <data name="Databases_Import_Saving" xml:space="preserve">
+    <value>Backing up {0} first…</value>
+  </data>
+  <data name="Databases_Import_Importing" xml:space="preserve">
+    <value>Importing into {0}: {1} of {2}</value>
+  </data>
+  <data name="Databases_Import_Undoing" xml:space="preserve">
+    <value>Putting {0} back as it was before the import…</value>
+  </data>
+  <data name="Databases_ImportDone" xml:space="preserve">
+    <value>The file is imported.</value>
+  </data>
+  <data name="Databases_ImportFailed" xml:space="preserve">
+    <value>The file could not be imported.</value>
+  </data>
+  <data name="Databases_ServerSaid" xml:space="preserve">
+    <value>The database server said: {0}</value>
+  </data>
+  <data name="Databases_Stopping" xml:space="preserve">
+    <value>Stopping, and putting back what was begun…</value>
+  </data>
+  <data name="Databases_More" xml:space="preserve">
+    <value>More for {0}</value>
+  </data>
+  <data name="Databases_ImportInto" xml:space="preserve">
+    <value>Import a file into it…</value>
+  </data>
+  <data name="Databases_Export" xml:space="preserve">
+    <value>Export to a file…</value>
+  </data>
+  <data name="Databases_Export_Title" xml:space="preserve">
+    <value>Export {0}: a name with .sql is plain text, one with .sql.gz is smaller</value>
+  </data>
+  <data name="Databases_Export_Filter" xml:space="preserve">
+    <value>SQL (*.sql, *.sql.gz)|*.sql;*.gz</value>
+  </data>
+  <data name="Databases_Export_OwnFilter" xml:space="preserve">
+    <value>Database backup (*.{0}, *.{0}.gz)|*.{0};*.gz</value>
+  </data>
+  <data name="Databases_Exporting" xml:space="preserve">
+    <value>Exporting {0}…</value>
+  </data>
+  <data name="Databases_ExportDone" xml:space="preserve">
+    <value>Exported to {0}</value>
+  </data>
+  <data name="Databases_ExportFailed" xml:space="preserve">
+    <value>The database could not be exported.</value>
+  </data>
+  <data name="Databases_Drop" xml:space="preserve">
+    <value>Delete…</value>
+  </data>
+  <data name="Databases_Drop_Title" xml:space="preserve">
+    <value>Delete the database {0}?</value>
+  </data>
+  <data name="Databases_Drop_Message" xml:space="preserve">
+    <value>{0} is backed up first and then deleted from {1}. Restoring the backup on this page brings it back.</value>
+  </data>
+  <data name="Databases_Drop_Used" xml:space="preserve">
+    <value>It is in use. These projects will not work without it: {0}</value>
+  </data>
+  <data name="Databases_Drop_Confirm" xml:space="preserve">
+    <value>Back up and delete</value>
+  </data>
+  <data name="Databases_Dropping" xml:space="preserve">
+    <value>Backing up {0} and deleting it…</value>
+  </data>
+  <data name="Databases_Dropped" xml:space="preserve">
+    <value>Deleted. Its backup is kept here until you delete it.</value>
+  </data>
+  <data name="Databases_DropFailed" xml:space="preserve">
+    <value>The database could not be deleted.</value>
+  </data>
+  <data name="Databases_OpenFailed" xml:space="preserve">
+    <value>The page could not be opened.</value>
+  </data>
+  <data name="Databases_Opening" xml:space="preserve">
+    <value>Opening {0}…</value>
+  </data>
+  <data name="Databases_Connection_Add" xml:space="preserve">
+    <value>Add connection</value>
+  </data>
+  <data name="Databases_Connection_Add_Heading" xml:space="preserve">
+    <value>Connect to another database server</value>
+  </data>
+  <data name="Databases_Connection_Change" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="Databases_Connection_Change_Named" xml:space="preserve">
+    <value>Change the connection to {0}</value>
+  </data>
+  <data name="Databases_Connection_Change_Heading" xml:space="preserve">
+    <value>Connection to {0}</value>
+  </data>
+  <data name="Databases_Connection_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Databases_Connection_Remove_Named" xml:space="preserve">
+    <value>Remove the connection to {0}</value>
+  </data>
+  <data name="Databases_Connection_Remove_Title" xml:space="preserve">
+    <value>Remove the connection {0}?</value>
+  </data>
+  <data name="Databases_Connection_Remove_Message" xml:space="preserve">
+    <value>DevServer forgets the address and the password. Nothing on the server is changed, and the backups you made of it stay in the backup folder.</value>
+  </data>
+  <data name="Databases_Connection_Kind" xml:space="preserve">
+    <value>Kind of server</value>
+  </data>
+  <data name="Databases_Connection_NotYet" xml:space="preserve">
+    <value>not installed</value>
+  </data>
+  <data name="Databases_Connection_NotInstalled" xml:space="preserve">
+    <value>{0} is not installed on this computer. DevServer needs its programs to connect and to make backups.</value>
+  </data>
+  <data name="Databases_Connection_Install" xml:space="preserve">
+    <value>Install {0}</value>
+  </data>
+  <data name="Databases_Connection_InstallFailed" xml:space="preserve">
+    <value>It could not be installed. Try it from Packages, where you can choose another version.</value>
+  </data>
+  <data name="Databases_Connection_Programs" xml:space="preserve">
+    <value>To connect to {0}, DevServer needs {1}. Install it, then press Add connection again.</value>
+  </data>
+  <data name="Databases_Connection_Needs" xml:space="preserve">
+    <value>To connect to {0} and make backups, DevServer needs {1}. It is a small download, and no server is installed.</value>
+  </data>
+  <data name="Databases_Connection_Host_Instance" xml:space="preserve">
+    <value>Write the computer, such as 192.168.1.20, or the computer and the instance, such as OFFICE-PC\SQLEXPRESS.</value>
+  </data>
+  <data name="Databases_Connection_Host_Port" xml:space="preserve">
+    <value>With an instance name the port is not used.</value>
+  </data>
+  <data name="Databases_Connection_Folder" xml:space="preserve">
+    <value>Shared folder</value>
+  </data>
+  <data name="Databases_Connection_Folder_Help" xml:space="preserve">
+    <value>This server writes its backups itself, so it needs a folder that it and this computer can both open. For a server on this computer, leave it empty.</value>
+  </data>
+  <data name="Databases_Connection_Folder_Needed" xml:space="preserve">
+    <value>Write the full path of a shared folder, such as \\OFFICE-PC\backups.</value>
+  </data>
+  <data name="Databases_Connection_Folder_Choose" xml:space="preserve">
+    <value>Choose folder</value>
+  </data>
+  <data name="Databases_Connection_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Databases_Connection_Name_Taken" xml:space="preserve">
+    <value>You already have a connection with this name.</value>
+  </data>
+  <data name="Databases_Connection_Host" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="Databases_Connection_Host_Help" xml:space="preserve">
+    <value>Use letters, digits, dots and hyphens, such as db.example.com or 192.168.1.20. The port goes in its own field.</value>
+  </data>
+  <data name="Databases_Connection_Port" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="Databases_Connection_Port_Help" xml:space="preserve">
+    <value>The port is a number from 1 to 65535.</value>
+  </data>
+  <data name="Databases_Connection_Port_Elsewhere" xml:space="preserve">
+    <value>To change its port, open Packages.</value>
+  </data>
+  <data name="Databases_Connection_User" xml:space="preserve">
+    <value>User name</value>
+  </data>
+  <data name="Databases_Connection_User_Help" xml:space="preserve">
+    <value>A user name cannot begin with a hyphen or a slash.</value>
+  </data>
+  <data name="Databases_Connection_User_Windows" xml:space="preserve">
+    <value>Leave the user name empty to sign in as your Windows user.</value>
+  </data>
+  <data name="Databases_Connection_User_None" xml:space="preserve">
+    <value>Leave it empty if the server does not ask for a user.</value>
+  </data>
+  <data name="Databases_Connection_Password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="Databases_Connection_Password_Help" xml:space="preserve">
+    <value>Encrypted and kept on this computer for your Windows user. This does not change the password on the server.</value>
+  </data>
+  <data name="Databases_Connection_BacksUp" xml:space="preserve">
+    <value>Include it in automatic backups</value>
+  </data>
+  <data name="Databases_Connection_Encrypted" xml:space="preserve">
+    <value>Use an encrypted connection (TLS)</value>
+  </data>
+  <data name="Databases_Connection_Save" xml:space="preserve">
+    <value>Connect and save</value>
+  </data>
+  <data name="Databases_Connection_SaveAnyway" xml:space="preserve">
+    <value>Save anyway</value>
+  </data>
+  <data name="Databases_Connection_Usual" xml:space="preserve">
+    <value>Use the original sign-in</value>
+  </data>
+  <data name="Databases_Connection_Trying" xml:space="preserve">
+    <value>Connecting to {0}…</value>
+  </data>
+  <data name="Databases_Connection_Failed" xml:space="preserve">
+    <value>DevServer could not connect.</value>
+  </data>
+  <data name="Databases_Connection_SaveFailed" xml:space="preserve">
+    <value>The connection could not be saved.</value>
+  </data>
+  <data name="Databases_Connection_Windows" xml:space="preserve">
+    <value>{0}, as your Windows user</value>
+  </data>
+  <data name="Databases_Connection_Answers" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Databases_Connection_Silent" xml:space="preserve">
+    <value>Not connected</value>
+  </data>
+  <data name="Databases_Connection_Careful" xml:space="preserve">
+    <value>This is on {0} ({1}), a server you added. Other people may be using it.</value>
   </data>
   <data name="Problem_DatabaseRestoreUndone" xml:space="preserve">
     <value>The backup could not be restored, so the database was put back as it was. The reason is in the DevServer log.</value>
@@ -2626,6 +2970,69 @@
   </data>
   <data name="Problem_DatabaseOptionsNotKept" xml:space="preserve">
     <value>The character set and sort order this database had could not be set, so new tables in it get the server's own.</value>
+  </data>
+  <data name="Problem_DatabaseNameTaken" xml:space="preserve">
+    <value>There is already a database with this name.</value>
+  </data>
+  <data name="Problem_DatabaseNameTwin" xml:space="preserve">
+    <value>The names of the databases {0} and {1} differ only in capital letters, so their backups could not be told apart. DevServer leaves both of them alone. Rename one of them first.</value>
+  </data>
+  <data name="Problem_DatabaseGone" xml:space="preserve">
+    <value>This database is not on the server any more.</value>
+  </data>
+  <data name="Problem_DatabaseImportUnsupported" xml:space="preserve">
+    <value>DevServer cannot import files into this database server.</value>
+  </data>
+  <data name="Problem_DatabaseFileOtherFormat" xml:space="preserve">
+    <value>This file is in the database server's own backup format, not SQL text. Ask for it as plain SQL: with pg_dump that is --format=plain.</value>
+  </data>
+  <data name="Problem_DatabaseFileNotText" xml:space="preserve">
+    <value>This is not an SQL text file, so it cannot be imported.</value>
+  </data>
+  <data name="Problem_DatabaseFileEmpty" xml:space="preserve">
+    <value>There is nothing to import in this file.</value>
+  </data>
+  <data name="Problem_DatabaseFileCutShort" xml:space="preserve">
+    <value>This file ends in the middle, so a part of it is missing. Download or copy it again. Nothing was changed.</value>
+  </data>
+  <data name="Problem_DatabaseZipNotOne" xml:space="preserve">
+    <value>A zip to import has to hold exactly one .sql file. Unpack it and choose the file you want.</value>
+  </data>
+  <data name="Problem_DatabaseFileCommands" xml:space="preserve">
+    <value>This file holds a command that would run on your computer instead of in the database. DevServer does not run it, and nothing was changed.</value>
+  </data>
+  <data name="Problem_DatabaseFileBeyond" xml:space="preserve">
+    <value>This file holds a statement that reaches out of this one database, or whose effect nobody can tell beforehand: {0}. DevServer does not run it, and nothing was changed. If you trust the file, make an empty database, open it from its menu and import the file there.</value>
+  </data>
+  <data name="Problem_DatabaseFileSeveral" xml:space="preserve">
+    <value>This file holds more than one database: {0}. Export each of them to a file of its own and import them one by one.</value>
+  </data>
+  <data name="Problem_DatabaseFileTied" xml:space="preserve">
+    <value>This file writes into the database {0} by its name, so it can only be imported into a database called {0}. Nothing was changed.</value>
+  </data>
+  <data name="Problem_DatabaseFileFromAnother" xml:space="preserve">
+    <value>The file was made from a database called {0}. Its content is in this one, and no database called {0} was made or changed.</value>
+  </data>
+  <data name="Problem_DatabaseFileAccounts" xml:space="preserve">
+    <value>What the file says about accounts, owners, their rights and the server was left out. Everything in {0} belongs to the server's own account.</value>
+  </data>
+  <data name="Problem_DatabaseImportUndone" xml:space="preserve">
+    <value>The file could not be imported, so the new database {0} was taken away again.</value>
+  </data>
+  <data name="Problem_DatabaseImportPutBack" xml:space="preserve">
+    <value>The file could not be imported, so {0} was put back as it was.</value>
+  </data>
+  <data name="Problem_DatabaseImportLeft" xml:space="preserve">
+    <value>The import did not finish, and the unfinished database {0} could not be taken away. Delete it before you try again.</value>
+  </data>
+  <data name="Problem_DatabaseImportIncomplete" xml:space="preserve">
+    <value>The import did not finish and {0} is incomplete. What was in it is safe in the backup marked "Before an import".</value>
+  </data>
+  <data name="Problem_DatabaseNotDeleted" xml:space="preserve">
+    <value>{0} could not be backed up, so it was not deleted.</value>
+  </data>
+  <data name="Problem_ProjectDatabaseKept" xml:space="preserve">
+    <value>The project is removed. Its database {0} could not be backed up and deleted, so it is still there.</value>
   </data>
   <data name="Problem_ImportToolRunning" xml:space="preserve">
     <value>Its database server is still running. Stop MySQL in the other program, then try again.</value>
@@ -2756,6 +3163,50 @@
   <data name="Fix_Repair_Doing" xml:space="preserve">
     <value>Repairing {0}…</value>
   </data>
+  <data name="Fix_Rescue" xml:space="preserve">
+    <value>Rescue the databases…</value>
+  </data>
+  <data name="Fix_Rescue_Doing" xml:space="preserve">
+    <value>Rescuing the databases of {0}. This can take minutes…</value>
+  </data>
+  <data name="Rescue_Title" xml:space="preserve">
+    <value>Rescue the databases of {0}?</value>
+  </data>
+  <data name="Rescue_Message" xml:space="preserve">
+    <value>The files of this server are damaged, so it does not start. DevServer opens a copy of them, reads every database it can, and puts them into new files.
+
+The damaged files are kept in a folder of their own and are not changed. Database users you made have to be made again. This can take minutes and needs about three times the space of your databases.</value>
+  </data>
+  <data name="Rescue_Confirm" xml:space="preserve">
+    <value>Rescue databases</value>
+  </data>
+  <data name="Rescue_Copying" xml:space="preserve">
+    <value>Copying the damaged files…</value>
+  </data>
+  <data name="Rescue_Reading" xml:space="preserve">
+    <value>Reading the databases out of the damaged files…</value>
+  </data>
+  <data name="Rescue_Filling" xml:space="preserve">
+    <value>Putting the databases into new files…</value>
+  </data>
+  <data name="Rescue_Done_Title" xml:space="preserve">
+    <value>The databases were rescued</value>
+  </data>
+  <data name="Rescue_Done_Whole" xml:space="preserve">
+    <value>These are back: {0}.</value>
+  </data>
+  <data name="Rescue_Done_Part" xml:space="preserve">
+    <value>{0} is back without these tables, which could not be read: {1}.</value>
+  </data>
+  <data name="Rescue_Done_Lost" xml:space="preserve">
+    <value>Nothing could be read of: {0}. If you have a backup, restore it on the Databases page.</value>
+  </data>
+  <data name="Rescue_Done_Extras" xml:space="preserve">
+    <value>Stored procedures and database users could not be read and have to be made again.</value>
+  </data>
+  <data name="Rescue_Done_Folder" xml:space="preserve">
+    <value>The damaged files are still in {0}. Delete that folder when you are sure that nothing is missing.</value>
+  </data>
   <data name="Fix_Install" xml:space="preserve">
     <value>Install {0}</value>
   </data>
@@ -2801,12 +3252,6 @@
   <data name="Projects_Blueprint_Found" xml:space="preserve">
     <value>This project says what it runs on: {0}.</value>
   </data>
-  <data name="Projects_Blueprint_Confirm_Title" xml:space="preserve">
-    <value>Set up {0} from its file?</value>
-  </data>
-  <data name="Projects_Blueprint_Confirm_Message" xml:space="preserve">
-    <value>DevServer installs what is missing of {0}, makes the database, and runs the project's own setup commands. Only do this for a project you trust.</value>
-  </data>
   <data name="Projects_Blueprint_Failed" xml:space="preserve">
     <value>The project could not be set up from its file.</value>
   </data>
@@ -2843,6 +3288,9 @@
   <data name="PackageDescription_MongoDb" xml:space="preserve">
     <value>MongoDB stores data as documents instead of tables. For local development, on this computer only.</value>
   </data>
+  <data name="PackageDescription_MongoDbTools" xml:space="preserve">
+    <value>Makes and restores backups of MongoDB databases. DevServer uses it for the Databases page.</value>
+  </data>
   <data name="PackageDescription_Garnet" xml:space="preserve">
     <value>Works as Redis for your sites: cache, queues and sessions. Made by Microsoft, because Redis itself has no official version for Windows.</value>
   </data>
@@ -2868,6 +3316,9 @@
   </data>
   <data name="Problem_DeclarationDumpsInvalid" xml:space="preserve">
     <value>A package definition names a file for dump() outside its own folder.</value>
+  </data>
+  <data name="Problem_DeclarationValueInvalid" xml:space="preserve">
+    <value>A package definition describes one of its settings incorrectly.</value>
   </data>
   <data name="Problem_DumpsNotListening" xml:space="preserve">
     <value>DevServer could not start catching dump(). Turn it on again, or restart DevServer.</value>
@@ -3026,21 +3477,6 @@ Cloudflare's program is downloaded first, about 55 MB.</value>
   </data>
   <data name="Packages_NextLine_Install" xml:space="preserve">
     <value>Install {0} beside it</value>
-  </data>
-  <data name="Home_Projects_New" xml:space="preserve">
-    <value>New project</value>
-  </data>
-  <data name="Home_Projects_All" xml:space="preserve">
-    <value>All projects</value>
-  </data>
-  <data name="Home_Projects_AllCount" xml:space="preserve">
-    <value>All projects ({0})</value>
-  </data>
-  <data name="Home_Projects_Empty" xml:space="preserve">
-    <value>No project yet. Make a new one here, or add a folder or import from XAMPP and Laragon under All projects.</value>
-  </data>
-  <data name="Home_Projects_Shared" xml:space="preserve">
-    <value>Shared on the internet</value>
   </data>
   <data name="Packages_Filter_All" xml:space="preserve">
     <value>All</value>
@@ -3460,6 +3896,15 @@ DevServer does not change that copy. Install a separate one that DevServer manag
   <data name="Running_MoveProjects" xml:space="preserve">
     <value>Moving your projects to the new version of {0}</value>
   </data>
+  <data name="Running_ImportDatabase" xml:space="preserve">
+    <value>Importing into the database {0}</value>
+  </data>
+  <data name="Running_ExportDatabase" xml:space="preserve">
+    <value>Exporting the database {0}</value>
+  </data>
+  <data name="Running_DeleteDatabase" xml:space="preserve">
+    <value>Backing up the database {0} and deleting it</value>
+  </data>
   <data name="Leaving_Title" xml:space="preserve">
     <value>DevServer is still working</value>
   </data>
@@ -3509,15 +3954,15 @@ It cannot be stopped half way, because you could lose data. DevServer can close 
 DevServer stays open, so that nothing is left half done. Wait until it is finished, then close DevServer again.</value>
   </data>
   <data name="UnfinishedRestore_Title" xml:space="preserve">
-    <value>A restore did not finish</value>
+    <value>A database is not complete</value>
   </data>
   <data name="UnfinishedRestore_Message" xml:space="preserve">
-    <value>Restoring the database "{0}" began and did not finish, so it may hold only part of its data.
+    <value>A restore or an import into the database "{0}" began and did not finish, so it may hold only part of its data.
 
-DevServer had made a copy of what was in it before. Do you want that copy back? If you leave the database as it is, the copy stays on the Databases page, marked "Before a restore".</value>
+DevServer had made a copy of what was in it before. Do you want that copy back? If you leave the database as it is, the copy stays among its backups on the Databases page.</value>
   </data>
   <data name="UnfinishedRestore_NothingSaved" xml:space="preserve">
-    <value>Restoring the database "{0}" began and did not finish, so it may hold only part of its data. There was no database with this name before, so there is nothing to put back. Restore the backup again on the Databases page.</value>
+    <value>A restore or an import into the database "{0}" began and did not finish, so it may hold only part of its data. There was no database with this name before, so there is nothing to put back. Delete it on the Databases page, then restore or import again.</value>
   </data>
   <data name="UnfinishedRestore_PutBack" xml:space="preserve">
     <value>Put the copy back</value>
@@ -3537,10 +3982,10 @@ The copy is safe. DevServer asks again at its next start.</value>
     <value>The database is back</value>
   </data>
   <data name="UnfinishedRestore_Done" xml:space="preserve">
-    <value>The database "{0}" is as it was before the restore began.</value>
+    <value>The database "{0}" is as it was before.</value>
   </data>
   <data name="Problem_ProjectBeingMade" xml:space="preserve">
-    <value>This project is still being made. It can be started when that is done.</value>
+    <value>DevServer is still making or preparing this project. Wait until that is done, or stop it on the project's page.</value>
   </data>
   <data name="Problem_ProjectUnfinished" xml:space="preserve">
     <value>This project is not finished yet, so there is nothing to start. The Projects page says what can be done.</value>
@@ -3623,6 +4068,177 @@ The copy is safe. DevServer asks again at its next start.</value>
   <data name="Projects_ShowLog" xml:space="preserve">
     <value>Show its log</value>
   </data>
+  <data name="Projects_OpenPage" xml:space="preserve">
+    <value>Open its page</value>
+  </data>
+  <data name="SiteCheck_Check" xml:space="preserve">
+    <value>Check the site</value>
+  </data>
+  <data name="SiteCheck_Check_Hint" xml:space="preserve">
+    <value>Asks for the first page once and says what comes back.</value>
+  </data>
+  <data name="SiteCheck_Label" xml:space="preserve">
+    <value>First page</value>
+  </data>
+  <data name="SiteCheck_Checking" xml:space="preserve">
+    <value>Asking for the first page…</value>
+  </data>
+  <data name="SiteCheck_Ms" xml:space="preserve">
+    <value>{0} ms</value>
+  </data>
+  <data name="SiteCheck_Seconds" xml:space="preserve">
+    <value>{0} s</value>
+  </data>
+  <data name="SiteCheck_Answers" xml:space="preserve">
+    <value>Answers in {0}.</value>
+  </data>
+  <data name="SiteCheck_Leads" xml:space="preserve">
+    <value>Answers in {0} and leads to {1}.</value>
+  </data>
+  <data name="SiteCheck_SignIn" xml:space="preserve">
+    <value>Answers in {0} and asks for a sign-in.</value>
+  </data>
+  <data name="SiteCheck_NoPage" xml:space="preserve">
+    <value>Answers in {0} and says that there is no page at its first address. That can be right.</value>
+  </data>
+  <data name="SiteCheck_Declines" xml:space="preserve">
+    <value>Answers in {0} with status {1}. That can be right.</value>
+  </data>
+  <data name="SiteCheck_NotYet" xml:space="preserve">
+    <value>Its own program runs and does not answer yet. Check again when it has finished building.</value>
+  </data>
+  <data name="SiteCheck_Silent" xml:space="preserve">
+    <value>Nothing answers at its address.</value>
+  </data>
+  <data name="SiteCheck_TooLong" xml:space="preserve">
+    <value>Did not answer within a minute.</value>
+  </data>
+  <data name="SiteCheck_NotDone" xml:space="preserve">
+    <value>The first page could not be checked.</value>
+  </data>
+  <data name="SiteCheck_Error" xml:space="preserve">
+    <value>Error {0}: {1}</value>
+  </data>
+  <data name="SiteCheck_ErrorInPage" xml:space="preserve">
+    <value>The page stops with an error: {0}</value>
+  </data>
+  <data name="SiteCheck_ErrorUnsaid" xml:space="preserve">
+    <value>Answers with error {0}, and nothing about it was written to a log.</value>
+  </data>
+  <data name="SiteCheck_At" xml:space="preserve">
+    <value>{0} ({1}, line {2})</value>
+  </data>
+  <data name="SiteCheck_Said" xml:space="preserve">
+    <value>{0} It said: {1}</value>
+  </data>
+  <data name="SiteCheck_Cause_StopsToShow" xml:space="preserve">
+    <value>The page stops itself to show a value, as dd() does.</value>
+  </data>
+  <data name="SiteCheck_Cause_StopsToShowItself" xml:space="preserve">
+    <value>The page stops itself to show a value, as dd() does.</value>
+  </data>
+  <data name="SiteCheck_Cause_Libraries" xml:space="preserve">
+    <value>Libraries it needs are missing: {0}.</value>
+  </data>
+  <data name="SiteCheck_Cause_Key" xml:space="preserve">
+    <value>Its settings have no key yet.</value>
+  </data>
+  <data name="SiteCheck_Cause_Settings" xml:space="preserve">
+    <value>It has no settings file yet, so it opens its own setup page.</value>
+  </data>
+  <data name="SiteCheck_Cause_FrontEnd" xml:space="preserve">
+    <value>The scripts and styles of its pages were not built.</value>
+  </data>
+  <data name="SiteCheck_Cause_DatabaseStopped" xml:space="preserve">
+    <value>Its database server {0} is stopped.</value>
+  </data>
+  <data name="SiteCheck_Cause_DatabaseMissing" xml:space="preserve">
+    <value>The database {0} does not exist.</value>
+  </data>
+  <data name="SiteCheck_Cause_DatabaseLogin" xml:space="preserve">
+    <value>The database server refuses the user {0} or the password. Both are set in {1}.</value>
+  </data>
+  <data name="SiteCheck_Cause_DatabaseLogin_Unnamed" xml:space="preserve">
+    <value>The database server refuses the user or the password. Both are set in {1}.</value>
+  </data>
+  <data name="SiteCheck_Cause_DatabaseLogin_Plain" xml:space="preserve">
+    <value>The database server refuses the user or the password.</value>
+  </data>
+  <data name="SiteCheck_Cause_DatabasePlace" xml:space="preserve">
+    <value>It cannot reach its database server. The address is set in {1}.</value>
+  </data>
+  <data name="SiteCheck_Cause_DatabasePlace_Plain" xml:space="preserve">
+    <value>It cannot reach its database server.</value>
+  </data>
+  <data name="SiteCheck_Cause_Tables" xml:space="preserve">
+    <value>The table {0} does not exist in its database.</value>
+  </data>
+  <data name="SiteCheck_Cause_Extension" xml:space="preserve">
+    <value>Its code needs the extension {0}, which is not on in {1}.</value>
+  </data>
+  <data name="SiteCheck_Cause_Version" xml:space="preserve">
+    <value>Its libraries need {0} or newer, and it runs on {1}.</value>
+  </data>
+  <data name="SiteCheck_Cause_Write" xml:space="preserve">
+    <value>It is not allowed to write to {0}.</value>
+  </data>
+  <data name="SiteCheck_Cause_ProgramStopped" xml:space="preserve">
+    <value>Its own program has ended, so nothing answers.</value>
+  </data>
+  <data name="SiteCheck_Cause_ProgramSilent" xml:space="preserve">
+    <value>Its own program does not answer.</value>
+  </data>
+  <data name="SiteCheck_Cause_ServerStopped" xml:space="preserve">
+    <value>{0} is stopped, so nothing answers.</value>
+  </data>
+  <data name="SiteCheck_Cause_RuntimeStopped" xml:space="preserve">
+    <value>{0}, which makes its pages, is stopped.</value>
+  </data>
+  <data name="SiteCheck_Cause_NoFirstPage" xml:space="preserve">
+    <value>The folder that is served has no first page, such as index.php or index.html.</value>
+  </data>
+  <data name="SiteCheck_Cause_NoAccess" xml:space="preserve">
+    <value>The web server is not allowed to read {0}.</value>
+  </data>
+  <data name="SiteCheck_Do_Tables" xml:space="preserve">
+    <value>Make the tables</value>
+  </data>
+  <data name="SiteCheck_Do_Version" xml:space="preserve">
+    <value>Use {0} {1}</value>
+  </data>
+  <data name="SiteCheck_Do_FindVersion" xml:space="preserve">
+    <value>Install another version of {0}</value>
+  </data>
+  <data name="SiteCheck_Do_Settings" xml:space="preserve">
+    <value>Open the settings file</value>
+  </data>
+  <data name="SiteCheck_Tables_Title" xml:space="preserve">
+    <value>Make the tables of {0}?</value>
+  </data>
+  <data name="SiteCheck_Tables_Message" xml:space="preserve">
+    <value>DevServer runs the project's own step that makes its tables. What that does to tables that are there is up to the project, so back the database up first if you need what is in it. Only do this for a project you trust.</value>
+  </data>
+  <data name="SiteCheck_Tables_Done" xml:space="preserve">
+    <value>The tables of {0} were made.</value>
+  </data>
+  <data name="Fix_TurnOnModule" xml:space="preserve">
+    <value>Switch {0} on</value>
+  </data>
+  <data name="Fix_TurnOnModule_Doing" xml:space="preserve">
+    <value>Switching {0} on in {1}…</value>
+  </data>
+  <data name="Problem_PageProblemsUnreadable" xml:space="preserve">
+    <value>The list of known problems that came with DevServer could not be read.</value>
+  </data>
+  <data name="Settings_SiteCheck_Heading" xml:space="preserve">
+    <value>Check a site after its start</value>
+  </data>
+  <data name="Settings_SiteCheck_Description" xml:space="preserve">
+    <value>When you start a project, DevServer asks for its first page once, as a browser would, and says on the project's page whether it answers or what is wrong. The project's code runs for that. "Check the site" on the project's page works either way.</value>
+  </data>
+  <data name="Settings_SiteCheck_Switch" xml:space="preserve">
+    <value>Check the first page after each start</value>
+  </data>
   <data name="Projects_AddCommand_Heading" xml:space="preserve">
     <value>Add a command of your own</value>
   </data>
@@ -3667,5 +4283,536 @@ The copy is safe. DevServer asks again at its next start.</value>
   </data>
   <data name="NewProject_ProgramFailed" xml:space="preserve">
     <value>A program that was making the project stopped with an error. This is what it said last:</value>
+  </data>
+  <data name="Projects_Prepare" xml:space="preserve">
+    <value>Prepare it</value>
+  </data>
+  <data name="Projects_NotReady" xml:space="preserve">
+    <value>This project is not ready on this computer yet</value>
+  </data>
+  <data name="Projects_NotReady_Missing" xml:space="preserve">
+    <value>Still missing:</value>
+  </data>
+  <data name="Projects_Prepared" xml:space="preserve">
+    <value>{0} is prepared for this computer.</value>
+  </data>
+  <data name="Projects_Prepared_Database" xml:space="preserve">
+    <value>Its database {0} is new, so nothing from another computer is in it.</value>
+  </data>
+  <data name="Projects_Added" xml:space="preserve">
+    <value>{0} was added. It uses {1}.</value>
+  </data>
+  <data name="Projects_Added_Unknown" xml:space="preserve">
+    <value>{0} was added. It uses {1}. DevServer cannot tell for this kind of project whether everything it needs is here.</value>
+  </data>
+  <data name="Projects_Need_Interrupted" xml:space="preserve">
+    <value>Preparing it was cut short the last time, so parts of it may not be complete.</value>
+  </data>
+  <data name="Projects_Need_Package" xml:space="preserve">
+    <value>{0}, which is not installed</value>
+  </data>
+  <data name="Projects_Need_Program" xml:space="preserve">
+    <value>{0}, which its lock file asks for. Bring it yourself with: {1}</value>
+  </data>
+  <data name="Projects_Need_Folder" xml:space="preserve">
+    <value>The folder {0}</value>
+  </data>
+  <data name="Projects_Need_Folder_NoList" xml:space="preserve">
+    <value>The folder {0}. No lock file that DevServer knows says which versions belong in it, so install them yourself in the project's terminal.</value>
+  </data>
+  <data name="Projects_Need_Unbuilt" xml:space="preserve">
+    <value>{0} was not built. Its pages may need that, unless the command that serves their scripts and styles while you work is running.</value>
+  </data>
+  <data name="Projects_Need_Settings" xml:space="preserve">
+    <value>Its settings file {0}</value>
+  </data>
+  <data name="Projects_Need_Settings_NoSource" xml:space="preserve">
+    <value>Its settings file {0}. It is made from {1}, which is missing too.</value>
+  </data>
+  <data name="Projects_Need_Key" xml:space="preserve">
+    <value>Its key, {0} in {1}</value>
+  </data>
+  <data name="Projects_Need_Database" xml:space="preserve">
+    <value>A database</value>
+  </data>
+  <data name="Projects_Need_Database_Named" xml:space="preserve">
+    <value>Its database {0}</value>
+  </data>
+  <data name="Projects_Need_DatabaseUnseen" xml:space="preserve">
+    <value>Whether its database {0} is there can be seen once its database server runs.</value>
+  </data>
+  <data name="Projects_Need_DatabaseElsewhere" xml:space="preserve">
+    <value>Its settings in {0} name a database server, a user or a password that is not DevServer's, so its database was not looked for.</value>
+  </data>
+  <data name="Projects_Logs" xml:space="preserve">
+    <value>Logs</value>
+  </data>
+  <data name="Logs_Off" xml:space="preserve">
+    <value>Nothing is written to this log while {0} is off in {1}.</value>
+  </data>
+  <data name="Logs_NotYet" xml:space="preserve">
+    <value>Nothing has been written to this log yet. It appears here with its first entry.</value>
+  </data>
+  <data name="Logs_TurnOn" xml:space="preserve">
+    <value>Turn it on for this project</value>
+  </data>
+  <data name="Logs_TurnOn_Hint" xml:space="preserve">
+    <value>Changes only these switches in the project's settings file. Errors then go to this log and are not shown on the pages, unless the file says otherwise.</value>
+  </data>
+  <data name="Logs_TurnOn_ByHand" xml:space="preserve">
+    <value>Turn {0} on in {1} yourself.</value>
+  </data>
+  <data name="Logs_Trace_Show" xml:space="preserve">
+    <value>Show the {0} lines of its stack trace</value>
+  </data>
+  <data name="Logs_Trace_Hide" xml:space="preserve">
+    <value>Hide its stack trace</value>
+  </data>
+  <data name="Problem_ProjectNotPrepared" xml:space="preserve">
+    <value>Preparing this project was cut short, so parts of it may be missing. Prepare it again on the Projects page.</value>
+  </data>
+  <data name="Problem_ProjectLogNotTurnedOn" xml:space="preserve">
+    <value>The project's settings file does this in a way of its own, so DevServer did not change it.</value>
+  </data>
+  <data name="Projects_Prepare_ProgramFailed" xml:space="preserve">
+    <value>A program that was preparing the project stopped with an error: {0}. This is what it said last:</value>
+  </data>
+  <data name="Problem_EnvironmentInUse" xml:space="preserve">
+    <value>A project uses this environment. Give the project another one first.</value>
+  </data>
+  <data name="Nav_Home" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="Home_State_Looking" xml:space="preserve">
+    <value>Looking at your servers…</value>
+  </data>
+  <data name="Home_State_Good" xml:space="preserve">
+    <value>Everything is fine</value>
+  </data>
+  <data name="Home_State_Good_Note" xml:space="preserve">
+    <value>Servers running: {0} of {1}. Projects running: {2} of {3}.</value>
+  </data>
+  <data name="Home_State_Attention" xml:space="preserve">
+    <value>Something needs your attention</value>
+  </data>
+  <data name="Home_State_Resting" xml:space="preserve">
+    <value>Nothing is running</value>
+  </data>
+  <data name="Home_State_Resting_Note" xml:space="preserve">
+    <value>Start a project and it starts what it needs, or start a server below.</value>
+  </data>
+  <data name="Home_State_Resting_Last" xml:space="preserve">
+    <value>Last time: {0}.</value>
+  </data>
+  <data name="Home_State_New" xml:space="preserve">
+    <value>Ready to begin</value>
+  </data>
+  <data name="Home_State_New_Note" xml:space="preserve">
+    <value>Make a project or open one. DevServer asks before it installs anything.</value>
+  </data>
+  <data name="Home_Projects_All" xml:space="preserve">
+    <value>All projects</value>
+  </data>
+  <data name="Home_Projects_AllCount" xml:space="preserve">
+    <value>All projects ({0})</value>
+  </data>
+  <data name="Home_Fact_Updates" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="Home_Fact_Updates_None" xml:space="preserve">
+    <value>Up to date</value>
+  </data>
+  <data name="Home_Fact_Updates_Some" xml:space="preserve">
+    <value>{0} available</value>
+  </data>
+  <data name="Home_Fact_Installed" xml:space="preserve">
+    <value>Installed: {0}</value>
+  </data>
+  <data name="Home_Fact_Backup" xml:space="preserve">
+    <value>Last database backup</value>
+  </data>
+  <data name="Home_Fact_Backup_None" xml:space="preserve">
+    <value>None yet</value>
+  </data>
+  <data name="Home_Fact_Backup_Off" xml:space="preserve">
+    <value>Automatic backups are off</value>
+  </data>
+  <data name="Home_Fact_Storage" xml:space="preserve">
+    <value>Disk space used</value>
+  </data>
+  <data name="Home_Fact_Storage_Note" xml:space="preserve">
+    <value>Of that, downloaded files: {0}</value>
+  </data>
+  <data name="Nav_Mail" xml:space="preserve">
+    <value>Mail</value>
+  </data>
+  <data name="Nav_Problems" xml:space="preserve">
+    <value>Problems</value>
+  </data>
+  <data name="Nav_Problems_Server" xml:space="preserve">
+    <value>{0}: {1}.</value>
+  </data>
+  <data name="Nav_Problems_Found" xml:space="preserve">
+    <value>The last check found: {0}</value>
+  </data>
+  <data name="Nav_Errors" xml:space="preserve">
+    <value>Errors and logs</value>
+  </data>
+  <data name="Nav_Check" xml:space="preserve">
+    <value>Check everything</value>
+  </data>
+  <data name="Running_Heading" xml:space="preserve">
+    <value>Running now</value>
+  </data>
+  <data name="Running_All" xml:space="preserve">
+    <value>All services</value>
+  </data>
+  <data name="Running_StopAll" xml:space="preserve">
+    <value>Stop all</value>
+  </data>
+  <data name="Mail_Description" xml:space="preserve">
+    <value>Every message your projects send is kept on this computer and delivered to nobody. You read them in the browser.</value>
+  </data>
+  <data name="Mail_Open" xml:space="preserve">
+    <value>Open the mail</value>
+  </data>
+  <data name="Mail_Opened" xml:space="preserve">
+    <value>The mail is open in your browser.</value>
+  </data>
+  <data name="Mail_SendTo" xml:space="preserve">
+    <value>PHP's own mail() arrives here by itself. For a project with mail settings of its own: SMTP, 127.0.0.1, port {0}, no user and no password.</value>
+  </data>
+  <data name="Mail_Missing" xml:space="preserve">
+    <value>Nothing that catches mail is installed any more.</value>
+  </data>
+  <data name="Settings_Advanced_Heading" xml:space="preserve">
+    <value>For advanced users</value>
+  </data>
+  <data name="Settings_Advanced_Show" xml:space="preserve">
+    <value>Show advanced</value>
+  </data>
+  <data name="Settings_Advanced_Hint" xml:space="preserve">
+    <value>Adds Environments to the menu. Projects get what they need without it.</value>
+  </data>
+  <data name="Storage_Heading" xml:space="preserve">
+    <value>Storage</value>
+  </data>
+  <data name="Storage_Version" xml:space="preserve">
+    <value>DevServer {0}</value>
+  </data>
+  <data name="Storage_FreeUp" xml:space="preserve">
+    <value>Free up space…</value>
+  </data>
+  <data name="Storage_FreeUp_Hint" xml:space="preserve">
+    <value>Deletes the downloaded files that were kept. Nothing that is installed goes.</value>
+  </data>
+  <data name="Storage_FreeUp_Title" xml:space="preserve">
+    <value>Delete the downloaded files?</value>
+  </data>
+  <data name="Storage_FreeUp_Message" xml:space="preserve">
+    <value>This frees {0}. What is installed, your projects and your databases stay. A file that is needed again, for a repair for example, is downloaded again.</value>
+  </data>
+  <data name="Storage_FreeUp_Confirm" xml:space="preserve">
+    <value>Delete files</value>
+  </data>
+  <data name="Storage_FreeUp_Done" xml:space="preserve">
+    <value>{0} freed.</value>
+  </data>
+  <data name="Storage_FreeUp_Busy" xml:space="preserve">
+    <value>Something is being downloaded or installed. Try again when it is done.</value>
+  </data>
+  <data name="Storage_FreeUp_Failed" xml:space="preserve">
+    <value>The files could not be deleted. The details are in the log.</value>
+  </data>
+  <data name="Environments_Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="Environments_RenameFailed" xml:space="preserve">
+    <value>The name could not be changed.</value>
+  </data>
+  <data name="Environments_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Environments_Delete_Title" xml:space="preserve">
+    <value>Delete the environment {0}?</value>
+  </data>
+  <data name="Environments_Delete_Message" xml:space="preserve">
+    <value>No project uses it. The programs in it stay installed.</value>
+  </data>
+  <data name="Environments_DeleteFailed" xml:space="preserve">
+    <value>The environment could not be deleted.</value>
+  </data>
+  <data name="Dialog_Details" xml:space="preserve">
+    <value>Show details</value>
+  </data>
+  <data name="Install_Comma" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="Install_About" xml:space="preserve">
+    <value>about {0}</value>
+  </data>
+  <data name="Install_MoreThan" xml:space="preserve">
+    <value>more than {0}</value>
+  </data>
+  <data name="NewProject_AlsoInstalls" xml:space="preserve">
+    <value>This will also install: {0}</value>
+  </data>
+  <data name="NewProject_WithDatabase" xml:space="preserve">
+    <value>With a database: {0}</value>
+  </data>
+  <data name="NewProject_Database" xml:space="preserve">
+    <value>Database server</value>
+  </data>
+  <data name="NewProject_DatabaseModule" xml:space="preserve">
+    <value>{0} needs the PHP extension {1}. DevServer downloads it (about 4 MB) and turns it on.</value>
+  </data>
+  <data name="NewProject_InstallAndCreate" xml:space="preserve">
+    <value>Install and create</value>
+  </data>
+  <data name="Approval_Install_One" xml:space="preserve">
+    <value>Install {0}?</value>
+  </data>
+  <data name="Approval_Install_Several" xml:space="preserve">
+    <value>Install these programs?</value>
+  </data>
+  <data name="Approval_Installs" xml:space="preserve">
+    <value>This will be installed:</value>
+  </data>
+  <data name="Approval_Title_NewProject" xml:space="preserve">
+    <value>Install what {0} needs?</value>
+  </data>
+  <data name="Approval_Message_NewProject" xml:space="preserve">
+    <value>The project is made after that.</value>
+  </data>
+  <data name="Approval_Title_ProjectPrepare" xml:space="preserve">
+    <value>Prepare {0}?</value>
+  </data>
+  <data name="Approval_Message_ProjectPrepare" xml:space="preserve">
+    <value>For that it runs the project's own setup commands. Only do this for a project you trust. Settings, keys and databases that are there are left as they are.</value>
+  </data>
+  <data name="Approval_Title_ProjectBlueprint" xml:space="preserve">
+    <value>Set up {0} from its file?</value>
+  </data>
+  <data name="Approval_Message_ProjectBlueprint" xml:space="preserve">
+    <value>DevServer makes its database and runs the project's own setup commands. Do this only for a project you trust.</value>
+  </data>
+  <data name="Approval_Confirm_Install" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="Approval_Confirm_NewProject" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="Approval_Confirm_ProjectPrepare" xml:space="preserve">
+    <value>Prepare it</value>
+  </data>
+  <data name="Approval_Confirm_ProjectBlueprint" xml:space="preserve">
+    <value>Set it up</value>
+  </data>
+  <data name="Approval_Title_PackageInstall" xml:space="preserve">
+    <value>Install {0}?</value>
+  </data>
+  <data name="Approval_Title_PackageUpdate" xml:space="preserve">
+    <value>Update {0}?</value>
+  </data>
+  <data name="Approval_Title_PackageRepair" xml:space="preserve">
+    <value>Repair {0}?</value>
+  </data>
+  <data name="Approval_Title_PackageRemove" xml:space="preserve">
+    <value>Remove {0}?</value>
+  </data>
+  <data name="Approval_Title_PackageConfigure" xml:space="preserve">
+    <value>Change the settings of {0}?</value>
+  </data>
+  <data name="Approval_Title_EnvironmentRepair" xml:space="preserve">
+    <value>Repair {0}?</value>
+  </data>
+  <data name="Approval_Title_ConfigurationReset" xml:space="preserve">
+    <value>Reset the settings of {0}?</value>
+  </data>
+  <data name="Approval_Confirm_PackageInstall" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="Approval_Confirm_PackageUpdate" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="Approval_Confirm_PackageRepair" xml:space="preserve">
+    <value>Repair</value>
+  </data>
+  <data name="Approval_Confirm_PackageRemove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Approval_Confirm_PackageConfigure" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="Approval_Confirm_EnvironmentRepair" xml:space="preserve">
+    <value>Repair</value>
+  </data>
+  <data name="Approval_Confirm_ConfigurationReset" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="Projects_Prepare_Brings" xml:space="preserve">
+    <value>DevServer brings what is missing and can be brought:</value>
+  </data>
+  <data name="Projects_Share_Confirm" xml:space="preserve">
+    <value>Share</value>
+  </data>
+  <data name="Packages_Install_Beside_Confirm" xml:space="preserve">
+    <value>Install anyway</value>
+  </data>
+  <data name="Downloads_Clear_Do" xml:space="preserve">
+    <value>Clear the list</value>
+  </data>
+  <data name="Kept_Heading" xml:space="preserve">
+    <value>Downloaded files on this computer</value>
+  </data>
+  <data name="Kept_Unreadable" xml:space="preserve">
+    <value>The folder could not be read. The details are in the log.</value>
+  </data>
+  <data name="Kept_Unused" xml:space="preserve">
+    <value>Not installed</value>
+  </data>
+  <data name="Kept_Used" xml:space="preserve">
+    <value>Installed</value>
+  </data>
+  <data name="Kept_DeleteOne_Title" xml:space="preserve">
+    <value>Delete the download of {0}?</value>
+  </data>
+  <data name="Kept_DeleteOne" xml:space="preserve">
+    <value>Delete this file</value>
+  </data>
+  <data name="Kept_DeleteAll" xml:space="preserve">
+    <value>Delete all…</value>
+  </data>
+  <data name="Kept_DeleteUnused_Message" xml:space="preserve">
+    <value>This frees {0}. These files belong to versions that are not installed. What is installed, your projects and your databases stay.</value>
+  </data>
+  <data name="Kept_DeleteUnused_None" xml:space="preserve">
+    <value>No unused files</value>
+  </data>
+  <data name="Kept_DeleteUnused" xml:space="preserve">
+    <value>Delete unused ({0})</value>
+  </data>
+  <data name="Kept_Description" xml:space="preserve">
+    <value>DevServer keeps what it downloaded, so that a repair or another install does not download it again. Your packages, projects and databases do not need these files to run.</value>
+  </data>
+  <data name="Kept_None" xml:space="preserve">
+    <value>No downloaded files are kept.</value>
+  </data>
+  <data name="Kept_Summary" xml:space="preserve">
+    <value>{0} kept</value>
+  </data>
+  <data name="Projects_OpenFolder" xml:space="preserve">
+    <value>Open a folder</value>
+  </data>
+  <data name="Projects_Kind_Other" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="Projects_AddAll_Title" xml:space="preserve">
+    <value>Add the projects in this folder?</value>
+  </data>
+  <data name="Projects_AddAll_Message" xml:space="preserve">
+    <value>Their files stay where they are. None is started yet.</value>
+  </data>
+  <data name="Projects_AddAll_Confirm" xml:space="preserve">
+    <value>Add all ({0})</value>
+  </data>
+  <data name="Projects_AddAll_More" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="Projects_AddAll_Done" xml:space="preserve">
+    <value>Projects added: {0}</value>
+  </data>
+  <data name="Projects_AddAll_None" xml:space="preserve">
+    <value>No project that is not on the list yet was found there.</value>
+  </data>
+  <data name="Projects_Gone" xml:space="preserve">
+    <value>That project is no longer in DevServer.</value>
+  </data>
+  <data name="Projects_FolderWaits" xml:space="preserve">
+    <value>{0} is opened as soon as DevServer has finished what it is doing here.</value>
+  </data>
+  <data name="Projects_Inside_Title" xml:space="preserve">
+    <value>Is this folder part of {0}?</value>
+  </data>
+  <data name="Projects_Inside_Message" xml:space="preserve">
+    <value>{0} is inside the project {1}, which is on the list already.</value>
+  </data>
+  <data name="Projects_Inside_Open" xml:space="preserve">
+    <value>Open {0}</value>
+  </data>
+  <data name="Projects_Inside_Add" xml:space="preserve">
+    <value>Add it as another project</value>
+  </data>
+  <data name="Projects_AddedAndStarted" xml:space="preserve">
+    <value>{0} was added and runs. It uses {1}.</value>
+  </data>
+  <data name="Projects_Changing" xml:space="preserve">
+    <value>Changing it…</value>
+  </data>
+  <data name="Projects_ChangeFailed" xml:space="preserve">
+    <value>The project could not be changed.</value>
+  </data>
+  <data name="Projects_Identity" xml:space="preserve">
+    <value>Name and kind</value>
+  </data>
+  <data name="Projects_Identity_Hint" xml:space="preserve">
+    <value>Its address follows from its name. If it runs, it is started again.</value>
+  </data>
+  <data name="Projects_Identity_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Projects_StartAnyway" xml:space="preserve">
+    <value>Start it anyway</value>
+  </data>
+  <data name="Projects_OpenEditor" xml:space="preserve">
+    <value>Open in editor</value>
+  </data>
+  <data name="Projects_OpenEditor_In" xml:space="preserve">
+    <value>Open in {0}</value>
+  </data>
+  <data name="Projects_EditorFailed" xml:space="preserve">
+    <value>The editor could not be started.</value>
+  </data>
+  <data name="Tray_Project_Running" xml:space="preserve">
+    <value>{0} (running)</value>
+  </data>
+  <data name="Tray_Ended_One" xml:space="preserve">
+    <value>{0} stopped by itself</value>
+  </data>
+  <data name="Tray_Ended_Several" xml:space="preserve">
+    <value>Servers stopped by themselves</value>
+  </data>
+  <data name="Tray_Ended_Text" xml:space="preserve">
+    <value>Click to see why and what can be done.</value>
+  </data>
+  <data name="Settings_Tray_Heading" xml:space="preserve">
+    <value>When you close the window</value>
+  </data>
+  <data name="Settings_Tray_Keep" xml:space="preserve">
+    <value>Keep running in the tray when I close the window</value>
+  </data>
+  <data name="Settings_Tray_Hint" xml:space="preserve">
+    <value>Click its icon beside the clock to open it again. To end it, right-click the icon and choose Quit.</value>
+  </data>
+  <data name="Settings_Startup_Heading" xml:space="preserve">
+    <value>When Windows starts</value>
+  </data>
+  <data name="Settings_Startup_Switch" xml:space="preserve">
+    <value>Start DevServer when I sign in to Windows</value>
+  </data>
+  <data name="Settings_Startup_Hint" xml:space="preserve">
+    <value>It opens quietly beside the clock, without a window. Your servers stay stopped until you start them.</value>
+  </data>
+  <data name="Settings_Editor_Heading" xml:space="preserve">
+    <value>Open projects in</value>
+  </data>
+  <data name="Settings_Editor_Hint" xml:space="preserve">
+    <value>Used by "Open in editor" on a project and in the menu beside the clock.</value>
+  </data>
+  <data name="Services_Ended" xml:space="preserve">
+    <value>{0} stopped by itself. The last thing it wrote: {1}</value>
+  </data>
+  <data name="Services_Ended_Silent" xml:space="preserve">
+    <value>{0} stopped by itself, and did not say why.</value>
   </data>
 </root>

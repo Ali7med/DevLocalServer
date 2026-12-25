@@ -51,6 +51,24 @@ public sealed class JsonFileStoreTests
         Assert.Equal(written, read.Value);
     }
 
+    /// <summary>Whoever could not read the settings goes on with the usual ones, and gives sites other names.</summary>
+    [Fact]
+    public async Task A_file_that_another_program_is_just_replacing_can_be_read()
+    {
+        using var directory = new TemporaryDirectory();
+        var store = CreateStore();
+        var path = directory.File("settings.json");
+        await store.WriteAsync(path, ApplicationSettings.Defaults with { ShortSiteNames = true });
+
+        // Windows opens a file it replaces in order to delete it, as this does.
+        await using var replacing = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 1, FileOptions.DeleteOnClose);
+        var read = await store.ReadAsync<ApplicationSettings>(path);
+
+        Assert.True(read.IsSuccess);
+        Assert.True(read.Value!.ShortSiteNames);
+    }
+
     [Fact]
     public async Task Enums_are_written_by_name_so_the_file_stays_hand_editable()
     {

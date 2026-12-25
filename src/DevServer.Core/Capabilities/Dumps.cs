@@ -1,7 +1,5 @@
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
-using DevServer.Core.Modules.ServiceManager;
-using DevServer.Core.Modules.VersionManager;
 using DevServer.Core.Results;
 using Microsoft.Extensions.Logging;
 
@@ -15,9 +13,7 @@ public sealed class Dumps : IDumps, IDisposable
 
     private readonly IDumpListener _listener;
     private readonly IDeclaredDumpSource _declared;
-    private readonly IPackageIndexSource _catalog;
-    private readonly IVersionManager _versions;
-    private readonly IPackageConfigurationStore _configuration;
+    private readonly IInstalledServices _installed;
     private readonly IApplicationSettingsService _settings;
     private readonly ILogger<Dumps> _log;
     private readonly Lock _gate = new();
@@ -26,17 +22,13 @@ public sealed class Dumps : IDumps, IDisposable
     public Dumps(
         IDumpListener listener,
         IDeclaredDumpSource declared,
-        IPackageIndexSource catalog,
-        IVersionManager versions,
-        IPackageConfigurationStore configuration,
+        IInstalledServices installed,
         IApplicationSettingsService settings,
         ILogger<Dumps> log)
     {
         _listener = listener;
         _declared = declared;
-        _catalog = catalog;
-        _versions = versions;
-        _configuration = configuration;
+        _installed = installed;
         _settings = settings;
         _log = log;
         _listener.Caught += OnCaught;
@@ -76,7 +68,7 @@ public sealed class Dumps : IDumps, IDisposable
 
     public async Task<OperationResult> TurnOffAsync(CancellationToken cancellationToken = default)
     {
-        foreach (var (_, _, hook) in await HooksAsync(cancellationToken).ConfigureAwait(false))
+        foreach (var (_, hook) in await HooksAsync(cancellationToken).ConfigureAwait(false))
         {
             _listener.Withdraw(hook);
         }
@@ -91,23 +83,11 @@ public sealed class Dumps : IDumps, IDisposable
         var ready = 0;
         var needRepair = new List<ProblemFix.Repair>();
 
-        foreach (var (record, name, hook) in await HooksAsync(cancellationToken).ConfigureAwait(false))
+        foreach (var (entry, hook) in await HooksAsync(cancellationToken).ConfigureAwait(false))
         {
             if (!_listener.CanSend(hook))
             {
-                var values = await _configuration
-                    .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
-                    .ConfigureAwait(false);
-
-                needRepair.Add(new ProblemFix.Repair(
-                    new ServiceSubject
-                    {
-                        Installation = record,
-                        ConfigurationValues = values.Value?.Values ?? new Dictionary<string, string>(StringComparer.Ordinal),
-                    },
-                    $"{name} {record.Version}",
-                    SettingsOnly: true));
-
+                needRepair.Add(new ProblemFix.Repair(entry.Subject, entry.Title, SettingsOnly: true));
                 continue;
             }
 
@@ -117,7 +97,7 @@ public sealed class Dumps : IDumps, IDisposable
 
                 if (!announced.IsSuccess)
                 {
-                    _log.LogWarning("{Package} {Version} could not be told where to send", record.PackageId.Value, record.Version);
+                    _log.LogWarning("{Package} {Version} could not be told where to send", entry.Record.PackageId.Value, entry.Record.Version);
                     continue;
                 }
             }
@@ -156,18 +136,15 @@ public sealed class Dumps : IDumps, IDisposable
         return opened;
     }
 
-    private async Task<IReadOnlyList<(InstallationRecord Record, string Name, DeclaredDumpHook Hook)>> HooksAsync(CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<(InstalledService Entry, DeclaredDumpHook Hook)>> HooksAsync(CancellationToken cancellationToken)
     {
-        var found = new List<(InstallationRecord, string, DeclaredDumpHook)>();
+        var found = new List<(InstalledService, DeclaredDumpHook)>();
 
-        foreach (var package in (await _catalog.ReadAsync(cancellationToken).ConfigureAwait(false)).Value ?? [])
+        foreach (var entry in await _installed.ListAsync(cancellationToken).ConfigureAwait(false))
         {
-            foreach (var record in await _versions.InstalledAsync(package.PackageId, cancellationToken).ConfigureAwait(false))
+            if (_declared.Hook(entry.Record) is { } hook)
             {
-                if (_declared.Hook(record) is { } hook)
-                {
-                    found.Add((record, package.Name, hook));
-                }
+                found.Add((entry, hook));
             }
         }
 

@@ -44,4 +44,24 @@ public interface IArtifactCache
     /// something produced it.
     /// </remarks>
     string? ResolvePath(PackageId packageId, string version, string location);
+
+    /// <summary>
+    /// Deletes everything that was kept, and nothing outside the cache. What is needed again is downloaded again.
+    /// </summary>
+    /// <remarks>
+    /// A file that is in use stays. Not while something is downloaded or installed, which the caller has to know: an
+    /// installation reads from here.
+    /// </remarks>
+    /// <returns>How many bytes were freed.</returns>
+    Task<long> ClearAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>What is kept, one entry for each version of a Package, the largest first (CR-106).</summary>
+    Task<IReadOnlyList<KeptDownload>> ListAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes the files of these versions, and returns how many bytes that freed.</summary>
+    Task<long> RemoveAsync(IReadOnlyCollection<KeptDownload> kept, CancellationToken cancellationToken = default);
 }
+
+/// <summary>The files that were downloaded for one version of a Package and kept.</summary>
+/// <param name="Package">The name of its folder, which is the identity of the Package.</param>
+public sealed record KeptDownload(string Package, string Version, long SizeInBytes);

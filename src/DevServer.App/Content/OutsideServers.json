@@ -1,0 +1,68 @@
+{
+  "servers": [
+    {
+      "id": "sqlserver",
+      "name": "SQL Server",
+      "service": "^MSSQL\\$(?<instance>[A-Za-z_][A-Za-z0-9_$#]{0,15})$",
+      "address": ".\\{instance}",
+      "usualService": "MSSQLSERVER",
+      "usualAddress": ".",
+      "account": "NT SERVICE\\{service}",
+      "program": [
+        "Microsoft SQL Server/Client SDK/ODBC/200/Tools/Binn/SQLCMD.EXE",
+        "Microsoft SQL Server/Client SDK/ODBC/190/Tools/Binn/SQLCMD.EXE",
+        "Microsoft SQL Server/Client SDK/ODBC/180/Tools/Binn/SQLCMD.EXE",
+        "Microsoft SQL Server/Client SDK/ODBC/170/Tools/Binn/SQLCMD.EXE",
+        "Microsoft SQL Server/Client SDK/ODBC/130/Tools/Binn/SQLCMD.EXE"
+      ],
+      "databases": {
+        "own": [
+          "master",
+          "model",
+          "msdb",
+          "tempdb"
+        ],
+        "connect": {
+          "port": 1433,
+          "address": "tcp:{host},{port}",
+          "account": "S-1-5-80-0",
+          "programs": "Microsoft Command Line Utilities for SQL Server",
+          "password": "SQLCMDPASSWORD",
+          "change": { "-E": ["-U", "{user}"] },
+          "elsewhere": { "15": ["6"] }
+        },
+        "arguments": [
+          "-S",
+          "{server}",
+          "-E",
+          "-C",
+          "-b",
+          "-r1",
+          "-x",
+          "-I",
+          "-l",
+          "15",
+          "-f",
+          "o:65001",
+          "-h",
+          "-1",
+          "-W",
+          "-Q"
+        ],
+        "list": "SET NOCOUNT ON; SELECT name FROM sys.databases WHERE database_id > 4 ORDER BY name",
+        "create": "CREATE DATABASE [{database}]",
+        "remove": "SET NOCOUNT ON; IF DB_ID(N'{database}') IS NOT NULL BEGIN IF DATABASEPROPERTYEX(N'{database}', 'Status') = 'ONLINE' ALTER DATABASE [{database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{database}]; END",
+        "save": "BACKUP DATABASE [{database}] TO DISK = N'{file}' WITH COPY_ONLY, FORMAT, INIT, CHECKSUM",
+        "load": "SET NOCOUNT ON; DECLARE @file nvarchar(4000) = N'{file}', @name sysname = N'{database}', @data nvarchar(4000) = CAST(SERVERPROPERTY('InstanceDefaultDataPath') AS nvarchar(4000)), @log nvarchar(4000) = CAST(SERVERPROPERTY('InstanceDefaultLogPath') AS nvarchar(4000)), @move nvarchar(max) = N'', @sql nvarchar(max); CREATE TABLE #files (LogicalName nvarchar(128), PhysicalName nvarchar(260), Type char(1), FileGroupName nvarchar(128), Size numeric(20,0), MaxSize numeric(20,0), FileId bigint, CreateLSN numeric(25,0), DropLSN numeric(25,0), UniqueId uniqueidentifier, ReadOnlyLSN numeric(25,0), ReadWriteLSN numeric(25,0), BackupSizeInBytes bigint, SourceBlockSize int, FileGroupId int, LogGroupGUID uniqueidentifier, DifferentialBaseLSN numeric(25,0), DifferentialBaseGUID uniqueidentifier, IsReadOnly bit, IsPresent bit, TDEThumbprint varbinary(32), SnapshotUrl nvarchar(360)); INSERT #files EXEC sp_executesql N'RESTORE FILELISTONLY FROM DISK = @f', N'@f nvarchar(4000)', @file; SELECT @move += N', MOVE N''' + REPLACE(LogicalName, '''', '''''') + N''' TO N''' + REPLACE(CASE Type WHEN 'L' THEN @log ELSE @data END + @name + CASE WHEN FileId = 1 THEN N'.mdf' WHEN FileId = 2 THEN N'_log.ldf' WHEN Type = 'L' THEN N'_log' + CAST(FileId AS nvarchar(20)) + N'.ldf' WHEN Type = 'D' THEN N'_' + CAST(FileId AS nvarchar(20)) + N'.ndf' ELSE N'_' + CAST(FileId AS nvarchar(20)) END, '''', '''''') + N'''' FROM #files; IF @move <> N'' BEGIN IF DATABASEPROPERTYEX(@name, 'Status') = 'ONLINE' BEGIN SET @sql = N'ALTER DATABASE [' + @name + N'] SET SINGLE_USER WITH ROLLBACK IMMEDIATE'; EXEC (@sql); END; SET @sql = N'RESTORE DATABASE [' + @name + N'] FROM DISK = @f WITH REPLACE' + @move; EXEC sp_executesql @sql, N'@f nvarchar(4000)', @file; IF DATABASEPROPERTYEX(@name, 'Status') = 'ONLINE' BEGIN SET @sql = N'ALTER DATABASE [' + @name + N'] SET MULTI_USER'; EXEC (@sql); END; END",
+        "content": "SET NOCOUNT ON; SELECT name FROM [{database}].sys.objects WHERE is_ms_shipped = 0",
+        "format": {
+          "extension": "bak",
+          "begins": [
+            "TAPE",
+            "MSSQLBAK"
+          ]
+        }
+      }
+    }
+  ]
+}

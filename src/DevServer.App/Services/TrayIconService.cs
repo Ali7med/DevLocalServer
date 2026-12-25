@@ -7,6 +7,8 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DevServer.App.Resources;
 using DevServer.App.Services.Interop;
+using DevServer.App.ViewModels;
+using DevServer.Core.Domain;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.App.Services;
@@ -60,12 +62,36 @@ internal sealed class TrayIconService : ITrayIconService
     private IntPtr _shownIcon;
     private string _shownTooltip = string.Empty;
 
-    public TrayIconService(IServiceHealthWatcher health, Dispatcher dispatcher, ILogger<TrayIconService> log)
+    private readonly Leaving? _leaving;
+    private readonly TrayProjects? _projects;
+    private readonly ProjectEditor? _editor;
+    private readonly IDialogService? _dialogs;
+
+    public TrayIconService(
+        IServiceHealthWatcher health,
+        Dispatcher dispatcher,
+        ILogger<TrayIconService> log,
+        Leaving? leaving = null,
+        TrayProjects? projects = null,
+        ProjectEditor? editor = null,
+        IDialogService? dialogs = null)
     {
         _health = health;
         _dispatcher = dispatcher;
         _log = log;
+        _leaving = leaving;
+        _projects = projects;
+        _editor = editor;
+        _dialogs = dialogs;
     }
+
+    /// <summary>
+    /// How long the menu waits for what the projects are doing. It is read in a fraction of this; when something hangs,
+    /// the rest of the menu is what the user needs.
+    /// </summary>
+    private static readonly TimeSpan MenuLimit = TimeSpan.FromSeconds(2);
+
+    public bool IsShown => _added;
 
     /// <summary>The window the user sees at this moment. Asked at each click, because it is replaced now and then.</summary>
     internal Func<Window?> Shown { get; init; } = () => Application.Current?.MainWindow;
@@ -97,6 +123,7 @@ internal sealed class TrayIconService : ITrayIconService
         SetWindowIcon("Icon.Ok");
 
         _health.HealthChanged += OnHealthChanged;
+        _health.Ended += OnEnded;
         _health.Start();
     }
 
@@ -126,6 +153,7 @@ internal sealed class TrayIconService : ITrayIconService
     public void Stop()
     {
         _health.HealthChanged -= OnHealthChanged;
+        _health.Ended -= OnEnded;
 
         if (_added && !Remove())
         {
@@ -157,6 +185,9 @@ internal sealed class TrayIconService : ITrayIconService
         None,
         Open,
         Menu,
+
+        /// <summary>To the server the notification was about.</summary>
+        Servers,
     }
 
     /// <summary>A click opens the window, and the right button opens the menu, as with every icon there.</summary>
@@ -164,12 +195,19 @@ internal sealed class TrayIconService : ITrayIconService
     {
         TrayIconNativeMethods.WM_LBUTTONUP => TrayRequest.Open,
         TrayIconNativeMethods.WM_RBUTTONUP => TrayRequest.Menu,
+        TrayIconNativeMethods.NIN_BALLOONUSERCLICK => TrayRequest.Servers,
         _ => TrayRequest.None,
     };
 
     /// <summary>Restored before it is brought forward: a minimized window ignores the second alone.</summary>
     internal static void ShowWindow(Window window)
     {
+        // It went behind the icon when it was closed.
+        if (!window.IsVisible)
+        {
+            window.Show();
+        }
+
         if (window.WindowState == WindowState.Minimized)
         {
             // To what it was, which may be the whole screen.
@@ -192,7 +230,12 @@ internal sealed class TrayIconService : ITrayIconService
                     break;
 
                 case TrayRequest.Menu:
-                    OpenMenu();
+                    _ = OpenMenuAsync();
+                    break;
+
+                case TrayRequest.Servers:
+                    Open();
+                    Shell?.ShowServers();
                     break;
             }
         }
@@ -215,29 +258,219 @@ internal sealed class TrayIconService : ITrayIconService
         }
     }
 
-    private void OpenMenu()
+    /// <summary>What the window that is there now shows.</summary>
+    private ShellViewModel? Shell => Shown()?.DataContext as ShellViewModel;
+
+    private bool _isOpening;
+
+    private async Task OpenMenuAsync()
     {
-        // Or a click anywhere else would not close it.
-        TrayIconNativeMethods.SetForegroundWindow(_hwnd);
-        Menu().IsOpen = true;
+        if (_isOpening)
+        {
+            return;
+        }
+
+        _isOpening = true;
+
+        try
+        {
+            var projects = await ProjectsAsync().ConfigureAwait(true);
+
+            // Or a click anywhere else would not close it.
+            TrayIconNativeMethods.SetForegroundWindow(_hwnd);
+            Menu(projects).IsOpen = true;
+        }
+        catch (Exception ex)
+        {
+            // Nobody waits for this, so nobody else would hear of it.
+            _log.LogError(ex, "The menu of the tray icon could not be opened");
+        }
+        finally
+        {
+            _isOpening = false;
+        }
+    }
+
+    private async Task<IReadOnlyList<TrayProject>> ProjectsAsync()
+    {
+        if (_projects is null)
+        {
+            return [];
+        }
+
+        using var limit = new CancellationTokenSource(MenuLimit);
+        var reading = Task.Run(async () =>
+        {
+            if (_editor is { Found.Count: 0 })
+            {
+                await _editor.LookAsync(limit.Token).ConfigureAwait(false);
+            }
+
+            return await _projects.ReadAsync(limit.Token).ConfigureAwait(false);
+        });
+
+        // Something that does not listen to being cancelled must not keep the menu away either.
+        return await Task.WhenAny(reading, Task.Delay(MenuLimit)).ConfigureAwait(true) == reading && reading.IsCompletedSuccessfully
+            ? await reading.ConfigureAwait(true)
+            : [];
     }
 
     /// <summary>Made each time it is opened, so that it is in the language of that moment.</summary>
-    internal ContextMenu Menu()
+    internal ContextMenu Menu(IReadOnlyList<TrayProject>? projects = null)
     {
-        var open = new MenuItem { Header = Strings.Tray_Open, FontWeight = FontWeights.SemiBold };
-        open.Click += (_, _) => Open();
-
-        // As the cross of the window does it: the servers go on, and work in progress is asked about.
-        var quit = new MenuItem { Header = Strings.Tray_Quit };
-        quit.Click += (_, _) => Shown()?.Close();
-
-        return new ContextMenu
+        var menu = new ContextMenu
         {
             Placement = PlacementMode.MousePoint,
             FlowDirection = Strings.Display.TextInfo.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
-            Items = { open, new Separator(), quit },
         };
+
+        var open = Item(Strings.Tray_Open, Open);
+        open.FontWeight = FontWeights.SemiBold;
+        menu.Items.Add(open);
+        menu.Items.Add(new Separator());
+
+        foreach (var project in projects ?? [])
+        {
+            menu.Items.Add(Of(project));
+        }
+
+        if (projects is { Count: > 0 })
+        {
+            menu.Items.Add(new Separator());
+        }
+
+        menu.Items.Add(Item(Strings.Tray_Quit, Quit));
+
+        return menu;
+    }
+
+    private static MenuItem Item(string text, Action action, bool isEnabled = true)
+    {
+        // An underscore would be taken for the mark of an access key, and is part of many a project's name.
+        var item = new MenuItem { Header = text.Replace("_", "__", StringComparison.Ordinal), IsEnabled = isEnabled };
+        item.Click += (_, _) => action();
+
+        return item;
+    }
+
+    /// <summary>One project, with what is done with it all day.</summary>
+    private MenuItem Of(TrayProject project)
+    {
+        var (id, name) = (project.Project.Id, project.Project.Name);
+        var item = Item(project.IsRunning ? Strings.Format(nameof(Strings.Tray_Project_Running), name) : name, () => { });
+
+        if (project is { IsRunning: true, Address: { } address })
+        {
+            item.Items.Add(Item(Strings.Projects_OpenSite, () =>
+            {
+                _projects?.Used(id);
+                _dialogs?.OpenPage(address);
+            }));
+        }
+
+        item.Items.Add(project.IsRunning
+            ? Item(Strings.Projects_Stop, () => _ = StopAsync(id), !project.IsAtWork)
+            : Item(Strings.Projects_Start, () => _ = StartAsync(id), !project.IsAtWork));
+
+        if (_editor?.Current is not null)
+        {
+            item.Items.Add(Item(Strings.Projects_OpenEditor, () =>
+            {
+                _projects?.Used(id);
+
+                if (!_editor.Open(project.Project.Location))
+                {
+                    // Its folder is gone, or the program is. Its page says where the folder was.
+                    ShowProject(id, start: false);
+                }
+            }));
+        }
+
+        return item;
+    }
+
+    private void ShowProject(ProjectId project, bool start)
+    {
+        Open();
+        Shell?.OpenProject(project, start);
+    }
+
+    private async Task StartAsync(ProjectId project)
+    {
+        switch (await Task.Run(() => _projects!.StartAsync(project)).ConfigureAwait(true))
+        {
+            case TrayStart.NotReady:
+                ShowProject(project, start: false);
+                break;
+
+            // Once more, where the reason and what can be done about it are shown.
+            case TrayStart.Failed:
+                ShowProject(project, start: true);
+                break;
+        }
+    }
+
+    private async Task StopAsync(ProjectId project)
+    {
+        if (!await Task.Run(() => _projects!.StopAsync(project)).ConfigureAwait(true))
+        {
+            ShowProject(project, start: false);
+        }
+    }
+
+    /// <summary>
+    /// Really ends DevServer, also when closing its window does not. The servers go on, and work in progress is asked
+    /// about, in front of the window it is about.
+    /// </summary>
+    private void Quit()
+    {
+        if (_leaving is not { } leaving)
+        {
+            Shown()?.Close();
+            return;
+        }
+
+        if (leaving.Holds(isReplaced: false))
+        {
+            Open();
+        }
+
+        leaving.Ask();
+    }
+
+    private void OnEnded(object? sender, IReadOnlyList<string> servers) => _dispatcher.InvokeAsync(() =>
+    {
+        if (!_added)
+        {
+            return;
+        }
+
+        var (title, text) = Describe(servers);
+        var data = new TrayIconNativeMethods.NOTIFYICONDATAW
+        {
+            cbSize = System.Runtime.InteropServices.Marshal.SizeOf<TrayIconNativeMethods.NOTIFYICONDATAW>(),
+            hWnd = _hwnd,
+            uID = TrayIconId,
+            uFlags = TrayIconNativeMethods.NIF_INFO,
+            szInfoTitle = title,
+            szInfo = text,
+            dwInfoFlags = TrayIconNativeMethods.NIIF_WARNING | TrayIconNativeMethods.NIIF_RESPECT_QUIET_TIME,
+        };
+
+        if (!TrayIconNativeMethods.Shell_NotifyIconW(TrayIconNativeMethods.NIM_MODIFY, ref data))
+        {
+            _log.LogWarning("The notification about {Servers} could not be shown", string.Join(", ", servers));
+        }
+    });
+
+    /// <summary>One notification, for however many ended. Cut to what Windows has room for.</summary>
+    internal static (string Title, string Text) Describe(IReadOnlyList<string> servers)
+    {
+        var title = servers is [var only] ? Strings.Format(nameof(Strings.Tray_Ended_One), only) : Strings.Tray_Ended_Several;
+        var text = servers.Count == 1 ? Strings.Tray_Ended_Text
+            : $"{string.Join(Strings.Install_Comma, servers)}{Environment.NewLine}{Strings.Tray_Ended_Text}";
+
+        return (title.Length > 63 ? title[..63] : title, text.Length > 255 ? text[..255] : text);
     }
 
     private void SetWindowIcon(string resourceKey)
@@ -341,20 +574,17 @@ internal sealed class TrayIconService : ITrayIconService
             return Strings.Tray_Tooltip_Ok;
         }
 
-        var reason = snapshot.Problem switch
-        {
-            ServiceHealthProblemKind.Terminated => Strings.Tray_Reason_Terminated,
-            ServiceHealthProblemKind.Impaired => Strings.Tray_Reason_Impaired,
-            _ => Strings.Tray_Reason_Impaired,
-        };
-
-        var tooltip = Strings.Format("Tray_Tooltip_Problem", snapshot.ServiceDisplayName, reason);
+        var tooltip = Strings.Format("Tray_Tooltip_Problem", snapshot.ServiceDisplayName, Reason(snapshot.Problem));
 
         // NOTIFYICONDATAW.szTip is a fixed 128-char (including terminator) buffer; trimmed
         // here rather than left for the marshaller to reject or the shell to truncate mid
         // word.
         return tooltip.Length > 127 ? tooltip[..127] : tooltip;
     }
+
+    /// <summary>What is wrong with a server, to follow its name.</summary>
+    internal static string Reason(ServiceHealthProblemKind problem) =>
+        problem == ServiceHealthProblemKind.Terminated ? Strings.Tray_Reason_Terminated : Strings.Tray_Reason_Impaired;
 
     /// <summary>
     /// Renders a vector status icon to premultiplied BGRA pixels

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using DevServer.Core.Abstractions;
+using DevServer.Core.Domain;
 
 namespace DevServer.App.Services;
 
@@ -20,8 +21,6 @@ public interface ITerminalService
 /// </remarks>
 public sealed class TerminalService : ITerminalService
 {
-    private const string SearchPath = "PATH";
-
     /// <summary>The quotes hold the window's title, without which "start" takes the program for one.</summary>
     private const string NewWindow = "/D /C start \"DevServer\" cmd.exe";
 
@@ -53,9 +52,10 @@ public sealed class TerminalService : ITerminalService
             Arguments = NewWindow,
         };
 
-        start.Environment[SearchPath] = string.Join(
-            Path.PathSeparator,
-            toolset.Tools.Select(tool => tool.Directory).Append(Environment.GetEnvironmentVariable(SearchPath)));
+        start.Environment[SearchPath.Variable] = SearchPath.Compose(
+            toolset.Tools.Select(tool => tool.Directory),
+            Environment.GetEnvironmentVariable(SearchPath.Variable),
+            toolset.OtherVersions);
 
         // What this terminal uses, said once. The prompt would run anything after an "&", so only
         // plain names and versions are passed to it.

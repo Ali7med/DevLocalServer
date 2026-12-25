@@ -44,6 +44,21 @@ public sealed class DeclaredServiceSource : IDeclaredServiceSource
         ArgumentNullException.ThrowIfNull(record);
         ArgumentNullException.ThrowIfNull(configurationValues);
 
+        // Windows starts it, and knows with what (CR-107). There is no port to wait for: it says itself when it runs.
+        if (record.Outside is { } outside)
+        {
+            return new DeclaredService
+            {
+                DisplayName = outside.Service,
+                StartType = ServiceStartType.Manual,
+                Account = ServiceAccount.LocalSystem,
+                Executable = string.Empty,
+                Arguments = [],
+                Environment = new Dictionary<string, string>(StringComparer.Ordinal),
+                ReadinessTimeout = TimeSpan.Zero,
+            };
+        }
+
         // An installation whose declaration is no longer shipped exposes nothing this
         // application can describe. Null rather than an error, for the reason the endpoint
         // projection gives: the installation is the user's and still works; it is the catalog

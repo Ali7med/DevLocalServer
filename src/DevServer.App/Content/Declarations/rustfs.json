@@ -24,6 +24,10 @@
     "port": "9001",
     "filesPort": "9000"
   },
+  "values": {
+    "port": { "kind": "port" },
+    "filesPort": { "kind": "port", "place": "files" }
+  },
   "page": "/rustfs/console/",
   "discovery": {
     "path": [

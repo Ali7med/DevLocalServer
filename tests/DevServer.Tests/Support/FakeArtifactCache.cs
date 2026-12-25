@@ -133,6 +133,20 @@ internal sealed class FakeArtifactCache : IArtifactCache
             : Path.Combine(Root, packageId.Value, version, name);
     }
 
+    /// <summary>What is kept.</summary>
+    public List<KeptDownload> Kept { get; } = [];
+
+    public Task<long> ClearAsync(CancellationToken cancellationToken = default) => RemoveAsync([.. Kept], cancellationToken);
+
+    public Task<IReadOnlyList<KeptDownload>> ListAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<KeptDownload>>([.. Kept]);
+
+    public Task<long> RemoveAsync(IReadOnlyCollection<KeptDownload> kept, CancellationToken cancellationToken = default)
+    {
+        Kept.RemoveAll(kept.Contains);
+        return Task.FromResult(kept.Sum(entry => entry.SizeInBytes));
+    }
+
     /// <summary>Marks one version as already present.</summary>
     public void MarkPresent(PackageId packageId, string version) =>
         Present.Add(KeyFor(packageId, version));

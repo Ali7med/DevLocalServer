@@ -4,16 +4,12 @@ using DevServer.Core.Results;
 namespace DevServer.Core.Abstractions;
 
 /// <summary>
-/// Registers, deregisters and controls a Windows service.
+/// Remembers how a service is started, and starts and stops it.
 /// </summary>
 /// <remarks>
 /// <para>
-/// CR-3: a controllable service is registered with the Service Control Manager, and
-/// registration and deregistration go through the elevated helper <b>and nowhere else</b>.
-/// This is the seam that boundary is drawn at — the same arrangement
-/// <see cref="IMachinePathRegistry"/> already occupies, for the same reason: the mechanism
-/// is a second process with its own manifest, and a module that launched it directly would
-/// be L4 reaching into L1.
+/// A service is a program of the signed-in user (CR-49), and no member of this asks for
+/// administrator rights.
 /// </para>
 /// <para>
 /// <b>An outward capability, not a module.</b> It belongs to no module and every module may
@@ -23,85 +19,49 @@ namespace DevServer.Core.Abstractions;
 /// architecture already has for the search path, and inventing an edge would have been the
 /// erosion the conformance suite exists to catch.
 /// </para>
-/// <para>
-/// <b>Two of the five members prompt and three do not.</b> Registering and deregistering
-/// are privileged; reading, starting and stopping are done against a service this
-/// application registered, which was granted control to the account that installed it. The
-/// division is stated in each member rather than in a flag, because a caller has to know
-/// which of its actions will put a consent prompt in front of the user.
-/// </para>
 /// </remarks>
 public interface IServiceRegistry
 {
-    /// <summary>
-    /// Whether a registration denies the user write to the installed root until it is taken away
-    /// (CR-36). False for the user's own programs (CR-49), which lock nothing.
-    /// </summary>
-    bool LocksInstallRoot => false;
-
     /// <summary>What the machine currently holds under this name.</summary>
     /// <remarks>
-    /// Never prompts. Asked before deregistering, so a removal of a Package that declares
-    /// no service raises no consent prompt at all — and asked before offering a control, so
-    /// a screen does not offer to start something that is not there.
+    /// Asked before deregistering, and before offering a control, so a screen does not offer to
+    /// start something that is not there.
     /// </remarks>
     ServiceRegistryEntry Query(ServiceName name);
 
     /// <summary>
-    /// Registers the generic service host against one installed version, in place of an entry that
-    /// is already there when <see cref="LocksInstallRoot"/> is false.
+    /// Writes down how one installed version is started, in place of an entry that is already there.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// CR-34: every controllable service in this catalog is registered as <em>one</em> image
+    /// CR-34: every controllable service in this catalog is started by <em>one</em> image
     /// plus arguments, so there is no per-tool registration path and no <c>kind</c> anywhere
     /// to select one. What varies between two Packages is data — the executable the host
-    /// launches, its arguments, the display name, the start type and the account.
-    /// </para>
-    /// <para>
-    /// <b>Raises a consent prompt, and may be declined.</b> Declining is reported as its own
-    /// condition rather than as a failure (CR-13 revision 2 consequence 4): the installation
-    /// is in place and working, and what the user does not have is a service they can
-    /// control — which is a state to describe, not a fault to report.
-    /// </para>
+    /// launches, its arguments and the display name.
     /// </remarks>
     Task<OperationResult> RegisterAsync(ServiceRegistration registration, CancellationToken cancellationToken = default);
 
-    /// <summary>Takes the service entry off the machine, and restores the installed root's write access.</summary>
+    /// <summary>Forgets how the service is started. Refused while it runs.</summary>
     /// <remarks>
-    /// <para>
     /// <b>Absent is success.</b> The requested state is the state that holds, and a removal
     /// that reported a failure because the entry had already gone would invite a second
-    /// removal of a Package that is no longer there. Raises a consent prompt.
-    /// </para>
-    /// <para>
-    /// <b>The installed root is passed so registration's access-tightening can be undone here
-    /// (CR-36).</b> Registration denied the interactive user write to the root, so an unelevated
-    /// deletion cannot touch it until this restores write — and because this runs elevated and
-    /// the removal workflow calls it <em>before</em> it deletes, the write is back in time for
-    /// the deletion. A deregistration with no files to delete behind it passes the root anyway;
-    /// loosening a root that was never tightened does nothing.
-    /// </para>
+    /// removal of a Package that is no longer there.
     /// </remarks>
-    Task<OperationResult> DeregisterAsync(
-        ServiceName name,
-        string installRoot,
-        CancellationToken cancellationToken = default);
+    Task<OperationResult> DeregisterAsync(ServiceName name, CancellationToken cancellationToken = default);
 
-    /// <summary>Asks the Service Control Manager to start the service.</summary>
+    /// <summary>Starts the service.</summary>
     /// <remarks>
-    /// Returns when the Service Control Manager reports the start accepted or refused — not
+    /// Returns when its program runs or has refused to — not
     /// when the tool inside the host is serving. Readiness is a separate observation and it
     /// belongs to the caller, because only the caller knows what the tool declared as
     /// evidence of being ready.
     /// </remarks>
     Task<OperationResult> StartAsync(ServiceName name, CancellationToken cancellationToken = default);
 
-    /// <summary>Asks the Service Control Manager to stop the service.</summary>
+    /// <summary>Stops the service.</summary>
     /// <remarks>
-    /// Bounded and cooperative. A service that has not stopped within the bound is reported
-    /// and left alone rather than terminated: a database server killed mid-write is exactly
-    /// the partially written state Rule 13 exists to prevent (`14` §15.4).
+    /// It is asked to end and has time to write what it holds (`14` §15.4). Succeeds when the program
+    /// and everything it started are gone, and a service that has not stopped within the bound is
+    /// reported.
     /// </remarks>
     Task<OperationResult> StopAsync(ServiceName name, CancellationToken cancellationToken = default);
 }
@@ -123,6 +83,13 @@ public sealed record ServiceRegistryEntry
 
     /// <summary>How Windows will start it, when it is registered.</summary>
     public ServiceStartType? StartType { get; init; }
+
+    /// <summary>
+    /// Whether it does not run because it was asked to stop: here, by an operation that needed its files, or by
+    /// the program AI tools start. Also when nothing has started it since it was registered. Otherwise one that
+    /// was started has ended by itself.
+    /// </summary>
+    public bool WasAskedToStop { get; init; }
 
     /// <summary>The answer for a name nothing on this machine holds.</summary>
     public static ServiceRegistryEntry Absent { get; } = new()
@@ -146,7 +113,7 @@ public sealed record ServiceRegistryEntry
     };
 }
 
-/// <summary>Everything the elevated helper needs to create one service entry.</summary>
+/// <summary>How one service is started.</summary>
 /// <remarks>
 /// <see cref="Executable"/> and <see cref="Arguments"/> describe the <em>tool</em>, never
 /// the image. The image is the one generic service host this project ships (CR-34); which
@@ -175,9 +142,8 @@ public sealed record ServiceRegistration
     /// The environment variables the host starts the tool with, name to value.
     /// </summary>
     /// <remarks>
-    /// CR-42, and not a registration discriminator. The elevated helper writes these into the
-    /// service image path as a closed host option, beside <c>--child</c> and
-    /// <c>--working-directory</c>, and the host applies them to the child before start. There
+    /// CR-42, and not a registration discriminator. They are a closed option of the host, beside
+    /// <c>--child</c> and <c>--working-directory</c>, which applies them to the child before start. There
     /// is still exactly one registration mechanism — this is one more piece of the same data
     /// every registration already carries, the way <see cref="Arguments"/> is. Empty is the
     /// common case.
@@ -187,9 +153,8 @@ public sealed record ServiceRegistration
 
     /// <summary>The directory the tool is started in.</summary>
     /// <remarks>
-    /// Carried explicitly because a Windows service inherits the system directory as its
-    /// working directory, and every tool that resolves a relative path out of its own
-    /// configuration would resolve it there.
+    /// Carried explicitly, because every tool that resolves a relative path out of its own
+    /// configuration does so from here.
     /// </remarks>
     public required string WorkingDirectory { get; init; }
 
@@ -201,4 +166,7 @@ public sealed record ServiceRegistration
 
     /// <summary>For a command: the folders its programs are looked for in, before the user's own.</summary>
     public IReadOnlyList<string> SearchFirst { get; init; } = [];
+
+    /// <summary>For a command: folders that are not searched even when they are on the user's search path.</summary>
+    public IReadOnlyList<string> SearchNot { get; init; } = [];
 }

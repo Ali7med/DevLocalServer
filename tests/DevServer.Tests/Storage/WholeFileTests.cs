@@ -50,6 +50,24 @@ public sealed class WholeFileTests : IDisposable
     }
 
     [Fact]
+    public async Task Somebody_who_reads_it_at_that_moment_does_not_keep_it_from_being_written()
+    {
+        await File.WriteAllTextAsync(Target, "the one before");
+        Task written;
+
+        await using (new FileStream(Target, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+        {
+            written = WholeFile.WriteAsync(Target, "the new one"u8.ToArray());
+            await Task.Delay(100);
+            Assert.False(written.IsCompleted);
+        }
+
+        await written;
+        Assert.Equal("the new one", await File.ReadAllTextAsync(Target));
+        Assert.Equal([Target], Directory.GetFiles(_directory.Path));
+    }
+
+    [Fact]
     public async Task Two_programs_can_write_the_same_file_at_the_same_time()
     {
         // The second begins and ends while the first is still at it. With one temporary name between them, the

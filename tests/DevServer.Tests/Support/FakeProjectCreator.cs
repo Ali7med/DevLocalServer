@@ -6,6 +6,12 @@ namespace DevServer.Tests.Support;
 
 internal sealed class FakeProjectCreator : IProjectCreator
 {
+    /// <summary>What a kind lacks, by its name. Nothing for one that is not here.</summary>
+    public Dictionary<string, NewProjectNeeds> Needs { get; } = [];
+
+    public Task<NewProjectNeeds> NeedsAsync(ProjectType type, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Needs.GetValueOrDefault(type.Value) ?? new NewProjectNeeds([]));
+
     public NewProjectRequest? Asked { get; private set; }
 
     /// <summary>What to answer instead of a Project that was made.</summary>

@@ -1,5 +1,6 @@
 using DevServer.App.Services;
 using DevServer.Core.Abstractions;
+using DevServer.Core.Modules.ServiceManager;
 using DevServer.Core.Results;
 
 namespace DevServer.Tests.Support;
@@ -23,6 +24,25 @@ internal sealed class FakeFixes : IFixes
     public string? Refusal { get; set; }
 
     public static FixItem Item { get; } = new(new ProblemFix.Install([], []), "Fix it", "Fixing");
+
+    /// <summary>What is known about a server that did not start, or null.</summary>
+    public ServiceFailure? Explanation { get; set; }
+
+    public int Explained { get; private set; }
+
+    public List<ServiceFailure> ShownLogs { get; } = [];
+
+    public List<ServiceFailure> OpenedSettings { get; } = [];
+
+    public Task<ServiceFailure?> ExplainAsync(IReadOnlyList<Problem> problems, ServiceSubject? service = null)
+    {
+        Explained++;
+        return Task.FromResult(problems.Any(problem => problem.Code is ProblemCodes.ServiceStartFailed or ProblemCodes.ServiceTerminatedUnexpectedly) ? Explanation : null);
+    }
+
+    public void ShowLog(ServiceFailure failure) => ShownLogs.Add(failure);
+
+    public void OpenSettingsFile(ServiceFailure failure) => OpenedSettings.Add(failure);
 
     public Task<FixItem?> ForAsync(IReadOnlyList<Problem> problems, ProblemContext context)
     {

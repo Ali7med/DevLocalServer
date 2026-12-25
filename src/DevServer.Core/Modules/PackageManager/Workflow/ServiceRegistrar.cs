@@ -56,7 +56,7 @@ internal sealed class ServiceRegistrar
     /// <summary>Whether this installation exposes anything that would be registered.</summary>
     /// <remarks>
     /// Asked before the user is asked to approve, so the effect list names a service
-    /// registration only when one is going to happen. An approval that mentioned a Windows
+    /// registration only when one is going to happen. An approval that mentioned a
     /// service for every Package would train the user to stop reading it.
     /// </remarks>
     public bool Declares(InstallationRecord record, IReadOnlyDictionary<string, string> values) =>
@@ -69,19 +69,16 @@ internal sealed class ServiceRegistrar
     /// <para>
     /// Idempotent by query rather than by attempt. The name is derived from identity and
     /// version, so an entry that already carries it describes <em>this</em> installation at
-    /// <em>this</em> root — there is nothing to change and nothing to prompt for, which is
-    /// what lets a repair re-declare a service (`17` §4.2) without a second consent dialog.
+    /// <em>this</em> root — there is nothing to change, which is what lets a repair re-declare a
+    /// service (`17` §4.2).
     /// </para>
     /// <para>
     /// <paramref name="replace"/> is for the one caller that knows better: settings that were just
     /// saved may be on the command line the entry holds.
     /// </para>
     /// <para>
-    /// <b>A failed registration is undone before this returns</b> (Rule 13, CR-3(b)). The
-    /// helper takes back what it created inside the elevated process, because it is the only
-    /// party that can: deleting a service entry is itself privileged, and by the time this
-    /// method learned of the failure that process would have exited and its privilege with
-    /// it. What is left here is to say so.
+    /// <b>A failed registration leaves no entry</b> (Rule 13, CR-3(b)). The registry sees to that,
+    /// and this checks it and says so when it did not.
     /// </para>
     /// <para>
     /// Never fatal to the operation that called it. The files are installed and working; what
@@ -109,9 +106,7 @@ internal sealed class ServiceRegistrar
             return [];
         }
 
-        // A query that could not be answered is not an absence. Attempting a registration on
-        // top of one would meet the Service Control Manager's own refusal and report it as a
-        // collision, which sends the user looking for an entry that may not be there.
+        // A query that could not be answered is not an absence.
         if (entry.State == ServiceRunState.Unknown)
         {
             return [Problem.Warning(ProblemCodes.ServiceStateUnreadable, name.Value)];
@@ -127,12 +122,10 @@ internal sealed class ServiceRegistrar
                 Executable = service.Executable,
                 Arguments = service.Arguments,
 
-                // CR-42. Carried through to the helper, which writes it into the image path.
                 Environment = service.Environment,
 
-                // The installed root. A Windows service inherits the system directory, so a
-                // tool resolving a relative path out of its own configuration would resolve
-                // it there — which is a failure that looks like a corrupt installation.
+                // The installed root unless the declaration says otherwise: a tool resolves the
+                // relative paths of its own configuration from here.
                 WorkingDirectory = service.WorkingDirectory ?? record.InstallRoot,
             },
             CancellationToken.None).ConfigureAwait(false);
@@ -154,10 +147,8 @@ internal sealed class ServiceRegistrar
             record.PackageId.Value,
             record.Version);
 
-        // Confirmed rather than assumed. The helper undoes a half-finished registration
-        // itself, and this checks that it did — because the one outcome CR-3(b) rules out is
-        // an entry the user did not get and cannot see, and an unverified rollback is exactly
-        // how that entry survives.
+        // Confirmed rather than assumed: the one outcome CR-3(b) rules out is an entry the user did
+        // not get and cannot see.
         var problems = new List<Problem>(registered.Problems);
 
         if (!entry.IsRegistered && _registry.Query(name) is { IsRegistered: true })
@@ -175,13 +166,11 @@ internal sealed class ServiceRegistrar
     /// <para>
     /// CR-3(a), and the defect it names is one this repository has already shipped once in
     /// another form: a removal deleted its files and left its <c>PATH</c> entry behind. A
-    /// service entry left the same way is worse — it points the Service Control Manager at a
-    /// directory that no longer exists, and Windows retries it at every boot.
+    /// service entry left the same way points at a program that no longer exists.
     /// </para>
     /// <para>
     /// <b>Driven by the query, not by the declaration.</b> The name is derived, so this can
     /// ask the machine directly whether there is anything to take away — which means a
-    /// removal of a Package that declares no service raises no consent prompt at all, and a
     /// removal of one whose declaration is no longer shipped still deregisters. A version of
     /// this that read the declaration first would fail on exactly the installation that most
     /// needs cleaning up.
@@ -222,20 +211,14 @@ internal sealed class ServiceRegistrar
     /// this program being closed half-way.
     /// </para>
     /// <para>
-    /// <b>CR-36, the repair half.</b> A registry whose registration denies the user write to the
-    /// root (<see cref="IServiceRegistry.LocksInstallRoot"/>) is the exception. Only a
-    /// deregistration loosens that, so there the entry does go first, and
-    /// <see cref="EnsureAsync"/> or <see cref="PutBackAsync"/> writes it again.
-    /// </para>
-    /// <para>
     /// <b>A failure here stops the repair before its first file step</b>, so a root that is still in
     /// use is reported rather than met as a write failure mid-operation. A Package that never
     /// registered a service has nothing to stop (Rule 3: no branch on tool identity).
     /// </para>
     /// </remarks>
-    public async Task<IReadOnlyList<Problem>> LoosenForRepairAsync(InstallationRecord record)
+    public async Task<IReadOnlyList<Problem>> StopForRepairAsync(InstallationRecord record)
     {
-        var problems = await StopAsync(record, _registry.LocksInstallRoot).ConfigureAwait(false);
+        var problems = await StopAsync(record, deregister: false).ConfigureAwait(false);
 
         if (problems.Count > 0)
         {
@@ -254,7 +237,7 @@ internal sealed class ServiceRegistrar
     /// values, and running if it was running.
     /// </summary>
     /// <param name="record">The installation the repair was about.</param>
-    /// <param name="before">What the machine held before <see cref="LoosenForRepairAsync"/>.</param>
+    /// <param name="before">What the machine held before <see cref="StopForRepairAsync"/>.</param>
     /// <param name="values">The settings in force again, now that the restore point has put them back.</param>
     public async Task<IReadOnlyList<Problem>> PutBackAsync(
         InstallationRecord record,
@@ -277,16 +260,37 @@ internal sealed class ServiceRegistrar
         return problems;
     }
 
+    /// <summary>
+    /// Gives the entry back to an installation whose removal did not finish. What is left of it is
+    /// still listed, and is removed again or repaired; without its entry no repair brought the server
+    /// back and nothing showed it.
+    /// </summary>
+    /// <param name="record">The installation that is still there.</param>
+    /// <param name="before">What the machine held before the removal.</param>
+    /// <param name="values">Its settings, read before anything was deleted.</param>
+    /// <remarks>Not started: most of its files are gone.</remarks>
+    public async Task<IReadOnlyList<Problem>> KeepAsync(
+        InstallationRecord record,
+        ServiceRegistryEntry before,
+        IReadOnlyDictionary<string, string> values)
+    {
+        if (!before.IsRegistered)
+        {
+            return [];
+        }
+
+        return await EnsureAsync(record, values).ConfigureAwait(false);
+    }
+
     private static bool IsUp(ServiceRegistryEntry entry) =>
         entry.State is not (ServiceRunState.Stopped or ServiceRunState.NotRegistered);
 
     /// <summary>
-    /// Stops the service if it is running and, when asked to, takes its entry off the machine,
-    /// handing over the install root so registration's access-tightening is loosened (CR-36).
+    /// Stops the service if it is running and, when asked to, takes its entry off the machine.
     /// </summary>
     /// <remarks>
     /// Shared by removal — which deletes the root next — and by a repair, which overwrites
-    /// files inside it next. Both need the root unlocked first.
+    /// files inside it next.
     /// </remarks>
     private async Task<IReadOnlyList<Problem>> StopAsync(InstallationRecord record, bool deregister)
     {
@@ -301,18 +305,15 @@ internal sealed class ServiceRegistrar
         // Stopped before it is deregistered, and this is the one place `17` §4.6's "no step
         // kind stops anything" is answered rather than deferred: a running service holds its
         // own files open, so deleting or overwriting the root while it runs would touch some
-        // of it and fail on the rest. Unelevated, because the registration granted control to
-        // the account that asked for it.
+        // of it and fail on the rest.
         if (IsUp(entry))
         {
             var stopped = await _registry.StopAsync(name, CancellationToken.None).ConfigureAwait(false);
 
             if (!stopped.IsSuccess)
             {
-                // Reported and not pushed past. Deregistering a running service leaves the
-                // entry marked for deletion and present until it stops, and disturbing its root
-                // underneath it is how a database server is killed mid-write — the state
-                // Rule 13 exists to prevent.
+                // Reported and not pushed past. Disturbing its root underneath it is how a database
+                // server is killed mid-write — the state Rule 13 exists to prevent.
                 return stopped.Problems;
             }
         }
@@ -322,10 +323,8 @@ internal sealed class ServiceRegistrar
             return [];
         }
 
-        // The install root goes with the name so the elevated helper restores the write access
-        // registration removed (CR-36) before the caller's own writes run against the root.
         var deregistered = await _registry
-            .DeregisterAsync(name, record.InstallRoot, CancellationToken.None)
+            .DeregisterAsync(name, CancellationToken.None)
             .ConfigureAwait(false);
 
         return deregistered.IsSuccess

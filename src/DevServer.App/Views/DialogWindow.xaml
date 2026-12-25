@@ -1,6 +1,7 @@
 ﻿<Window x:Class="DevServer.App.Views.DialogWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:res="clr-namespace:DevServer.App.Resources"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -33,6 +34,10 @@
         of it.
     -->
 
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="Shown"/>
+    </Window.Resources>
+
     <Border Style="{StaticResource Dialog}" Margin="{StaticResource Space.L}">
         <StackPanel>
 
@@ -41,6 +46,27 @@
             <TextBlock Text="{Binding Message}"
                        Style="{StaticResource SecondaryText}"
                        Margin="{StaticResource Space.ItemGap}"/>
+
+            <!-- Something more to choose, whichever answer follows. Never chosen beforehand. -->
+            <CheckBox x:Name="Option"
+                      Style="{StaticResource FluentCheckBox}"
+                      Margin="{StaticResource Space.ItemGap}"
+                      Visibility="Collapsed">
+                <TextBlock Text="{Binding OptionLabel}" Style="{StaticResource BodyText}"/>
+            </CheckBox>
+
+            <!-- Read by few, so it is asked for. Its lines are paths and names, and can be long and many. -->
+            <Expander Header="{x:Static res:Strings.Dialog_Details}"
+                      Style="{StaticResource FluentExpander}"
+                      Margin="{StaticResource Space.ItemGap}"
+                      HorizontalAlignment="Stretch"
+                      Visibility="{Binding HasDetails, Mode=OneTime, Converter={StaticResource Shown}}">
+                <TextBox Text="{Binding Details, Mode=OneTime}"
+                         Style="{StaticResource ReadOnlyLines}"
+                         MaxHeight="180"
+                         MaxWidth="440"
+                         AutomationProperties.Name="{x:Static res:Strings.Dialog_Details}"/>
+            </Expander>
 
             <!--
                 Trailing edge, and the declining button first in reading order. The button

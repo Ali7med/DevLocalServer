@@ -37,7 +37,7 @@ namespace DevServer.App.ViewModels;
 /// not describe.
 /// </para>
 /// </remarks>
-public sealed partial class DiagnosticsViewModel : ObservableObject
+public sealed partial class DiagnosticsViewModel : ObservableObject, ITabPage
 {
     private readonly IHealthMonitor _health;
     private readonly IRepairOperations _repair;
@@ -47,6 +47,8 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
     private readonly IPackageConfigurationStore _configuration;
     private readonly IAppPaths _paths;
     private readonly IFixes _fixes;
+    private readonly IProblemReports _reports;
+    private readonly IDialogService _dialogs;
     private readonly ILogger<DiagnosticsViewModel> _log;
 
     public DiagnosticsViewModel(
@@ -58,8 +60,12 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         IPackageConfigurationStore configuration,
         IAppPaths paths,
         IFixes fixes,
-        ILogger<DiagnosticsViewModel> log)
+        IProblemReports reports,
+        IDialogService dialogs,
+        ILogger<DiagnosticsViewModel> log,
+        ProblemsWatch? watch = null)
     {
+        _watch = watch;
         _health = health;
         _repair = repair;
         _history = history;
@@ -68,11 +74,15 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         _configuration = configuration;
         _paths = paths;
         _fixes = fixes;
+        _reports = reports;
+        _dialogs = dialogs;
         _log = log;
 
         Title = Strings.Diagnostics_Title;
         Description = Strings.Diagnostics_Description;
     }
+
+    private readonly ProblemsWatch? _watch;
 
     public string Title { get; }
 
@@ -90,6 +100,8 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(RunCommand))]
     [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
     [NotifyCanExecuteChangedFor(nameof(FixCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShowReportCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveReportCommand))]
     private bool isLoading;
 
     [ObservableProperty]
@@ -97,6 +109,8 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(RunCommand))]
     [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
     [NotifyCanExecuteChangedFor(nameof(FixCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShowReportCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveReportCommand))]
     private bool isBusy;
 
     [ObservableProperty]
@@ -107,6 +121,16 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
 
     [ObservableProperty]
     private string statusMessage = string.Empty;
+
+    /// <summary>All of the problem report, to be read before it is saved. Empty when none is shown.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasReport))]
+    private string reportText = string.Empty;
+
+    /// <summary>What <see cref="ReportText"/> shows, and what is saved.</summary>
+    private ProblemReport? _report;
+
+    public bool HasReport => ReportText.Length > 0;
 
     public bool IsIdle => !IsLoading && !IsBusy;
 
@@ -169,6 +193,8 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
             NotAssessed.Add(new UnassessedCategoryItem(category));
         }
 
+        // Without the servers that are not well: the mark knows of those by itself, and at once when they are again.
+        _watch?.Checked(Findings.Count(item => item.Category != DiagnosticCategory.UnavailableService));
         IsClean = report.IsClean;
         HasRun = true;
 
@@ -276,6 +302,62 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
         {
             StatusMessage = reason;
         }
+    }
+
+    /// <summary>Puts a problem report together and shows it. Nothing is written yet.</summary>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(IsIdle))]
+    private async Task ShowReportAsync(CancellationToken cancellationToken)
+    {
+        IsBusy = true;
+        StatusMessage = string.Empty;
+
+        try
+        {
+            _report = await _reports.CollectAsync(cancellationToken).ConfigureAwait(true);
+            ReportText = string.Join(
+                Environment.NewLine, _report.Parts.Select(part => $"===== {part.Name} ====={Environment.NewLine}{part.Text}"));
+        }
+        catch (OperationCanceledException)
+        {
+            // The user stopped it.
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "The problem report could not be put together");
+            StatusMessage = Strings.Diagnostics_Report_Failed;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private async Task SaveReportAsync()
+    {
+        if (_report is not { } report || _dialogs.PickFolder(Strings.Diagnostics_Report_Folder) is not { } folder)
+        {
+            return;
+        }
+
+        var saved = await _reports.SaveAsync(report, folder).ConfigureAwait(true);
+
+        if (saved.Value is not { } path)
+        {
+            StatusMessage = ProblemText.Describe(saved.Problems[0]);
+            return;
+        }
+
+        CloseReport();
+        StatusMessage = Strings.Format("Diagnostics_Report_Saved", path);
+        _dialogs.OpenFolder(folder);
+    }
+
+    [RelayCommand]
+    private void CloseReport()
+    {
+        _report = null;
+        ReportText = string.Empty;
     }
 
     /// <summary>
@@ -401,6 +483,12 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
             return Strings.Diagnostics_Repair_Refused;
         }
 
+        if (outcome.Result.IsPartial)
+        {
+            return string.Join(' ', new[] { Strings.Get("Packages_Outcome_Partial") }
+                .Concat(outcome.Result.Problems.Take(1).Select(ProblemText.Describe)));
+        }
+
         if (outcome.RolledBack)
         {
             return Strings.Diagnostics_Repair_RolledBack;
@@ -408,7 +496,9 @@ public sealed partial class DiagnosticsViewModel : ObservableObject
 
         if (outcome.Verified)
         {
-            return Strings.Diagnostics_Repair_Succeeded;
+            return outcome.Restarted is { IsRunning: false }
+                ? $"{Strings.Diagnostics_Repair_Succeeded} {Strings.Packages_Outcome_Repaired_NotRestarted}"
+                : Strings.Diagnostics_Repair_Succeeded;
         }
 
         return outcome.Result.Problems.Count > 0

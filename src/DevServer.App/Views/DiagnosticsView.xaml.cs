@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using DevServer.App.Presentation;
 using DevServer.App.ViewModels;
 
 namespace DevServer.App.Views;
@@ -10,18 +11,16 @@ public partial class DiagnosticsView : UserControl
     {
         InitializeComponent();
 
-        // The same wiring ProjectsView and PackagesView use: the view tells the view model
-        // it is now on screen, and the view model decides what that means. Running
-        // diagnostics is not starting anything — IHealthMonitor changes nothing — so there
-        // is no reason to withhold it behind a manual "Run" click the first time the screen
-        // is reached.
-        Loaded += (_, _) =>
-        {
-            if (DataContext is DiagnosticsViewModel viewModel &&
-                viewModel.RunCommand.CanExecute(null))
+        // The view tells the view model that it is on screen. Checking is not starting anything, so nobody has to ask for
+        // it the first time. Whoever comes back to something that was wrong wants to know whether it still is.
+        this.Follow<DiagnosticsViewModel>(
+            shown: viewModel =>
             {
-                viewModel.RunCommand.Execute(null);
-            }
-        };
+                if (viewModel is not { HasRun: true, Findings.Count: 0 } && viewModel.RunCommand.CanExecute(null))
+                {
+                    viewModel.RunCommand.Execute(null);
+                }
+            },
+            left: _ => { });
     }
 }

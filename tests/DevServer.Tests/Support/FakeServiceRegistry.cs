@@ -28,17 +28,11 @@ internal sealed class FakeServiceRegistry : IServiceRegistry
     private readonly Dictionary<string, ServiceRegistryEntry> _entries =
         new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Whether it is the kind whose registration locks the root (CR-36). The user's own is not.</summary>
-    public bool LocksInstallRoot { get; init; }
-
     /// <summary>Every registration that was attempted, in order.</summary>
     public List<ServiceRegistration> Registrations { get; } = [];
 
     /// <summary>Every name deregistration was attempted for, in order.</summary>
     public List<string> Deregistrations { get; } = [];
-
-    /// <summary>Every install root deregistration was handed for its access-restore (CR-36), in order.</summary>
-    public List<string> DeregistrationRoots { get; } = [];
 
     /// <summary>Every name a start was asked for, in order.</summary>
     public List<string> Starts { get; } = [];
@@ -109,18 +103,18 @@ internal sealed class FakeServiceRegistry : IServiceRegistry
             return Task.FromResult(OperationResult.Failure(failure));
         }
 
+        var before = Query(registration.Name);
         Seed(registration.Name, ServiceRunState.Stopped, registration.StartType);
+        _entries[registration.Name.Value] = _entries[registration.Name.Value] with { WasAskedToStop = !before.IsRegistered || before.WasAskedToStop };
 
         return Task.FromResult(OperationResult.Success());
     }
 
     public Task<OperationResult> DeregisterAsync(
         ServiceName name,
-        string installRoot,
         CancellationToken cancellationToken = default)
     {
         Deregistrations.Add(name.Value);
-        DeregistrationRoots.Add(installRoot);
 
         if (DeregistrationFailure is { } failure)
         {
@@ -167,7 +161,9 @@ internal sealed class FakeServiceRegistry : IServiceRegistry
             return Task.FromResult(OperationResult.Failure(failure));
         }
 
+        var wasRunning = Query(name).State == ServiceRunState.Running;
         Seed(name, ServiceRunState.Stopped, _entries.GetValueOrDefault(name.Value)?.StartType ?? ServiceStartType.Manual);
+        _entries[name.Value] = _entries[name.Value] with { WasAskedToStop = wasRunning };
         WhileStopping?.Invoke();
 
         return Task.FromResult(OperationResult.Success());

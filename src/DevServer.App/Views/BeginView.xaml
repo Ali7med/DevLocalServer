@@ -1,0 +1,65 @@
+<UserControl x:Class="DevServer.App.Views.BeginView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pres="clr-namespace:DevServer.App.Presentation"
+             xmlns:res="clr-namespace:DevServer.App.Resources"
+             Focusable="False">
+
+    <!-- The three ways to begin, on Home and on the Projects page. Both have the three commands under the same names. -->
+
+    <UserControl.Resources>
+        <!-- One of the ways to begin, for whoever has no project here yet. -->
+        <Style x:Key="BeginText" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Setter Property="Margin" Value="{StaticResource Space.TightGap}"/>
+        </Style>
+        <Style x:Key="BeginIcon" TargetType="Path">
+            <Setter Property="Width" Value="20"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Stretch" Value="Uniform"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+            <Setter Property="Fill" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style x:Key="BeginCard" TargetType="Button" BasedOn="{StaticResource CardButton}">
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+        </Style>
+    </UserControl.Resources>
+
+    <UniformGrid Columns="3" Margin="{StaticResource Space.GroupGap}">
+        <Button Style="{StaticResource BeginCard}"
+                Command="{Binding ShowNewCommand}"
+                pres:Shortcut.Action="NewProject"
+                Margin="0,0,8,0"
+                AutomationProperties.Name="{x:Static res:Strings.NewProject_Open}"
+                AutomationProperties.HelpText="{x:Static res:Strings.Projects_Choice_New}">
+            <StackPanel>
+                <Path Style="{StaticResource BeginIcon}" Data="{StaticResource Icon.Add}"/>
+                <TextBlock Text="{x:Static res:Strings.NewProject_Open}" Style="{StaticResource CardHeading}"/>
+                <TextBlock Text="{x:Static res:Strings.Projects_Choice_New}" Style="{StaticResource BeginText}"/>
+            </StackPanel>
+        </Button>
+        <Button Style="{StaticResource BeginCard}"
+                Command="{Binding OpenFolderCommand}"
+                pres:Shortcut.Action="OpenFolder"
+                Margin="4,0,4,0"
+                AutomationProperties.Name="{x:Static res:Strings.Projects_OpenFolder}"
+                AutomationProperties.HelpText="{x:Static res:Strings.Projects_Choice_Folder}">
+            <StackPanel>
+                <Path Style="{StaticResource BeginIcon}" Data="{StaticResource Icon.Folder}"/>
+                <TextBlock Text="{x:Static res:Strings.Projects_OpenFolder}" Style="{StaticResource CardHeading}"/>
+                <TextBlock Text="{x:Static res:Strings.Projects_Choice_Folder}" Style="{StaticResource BeginText}"/>
+            </StackPanel>
+        </Button>
+        <Button Style="{StaticResource BeginCard}"
+                Command="{Binding ShowImportCommand}"
+                Margin="8,0,0,0"
+                AutomationProperties.Name="{x:Static res:Strings.Import_Open}"
+                AutomationProperties.HelpText="{x:Static res:Strings.Projects_Choice_Import}">
+            <StackPanel>
+                <Path Style="{StaticResource BeginIcon}" Data="{StaticResource Icon.Import}"/>
+                <TextBlock Text="{x:Static res:Strings.Import_Open}" Style="{StaticResource CardHeading}"/>
+                <TextBlock Text="{x:Static res:Strings.Projects_Choice_Import}" Style="{StaticResource BeginText}"/>
+            </StackPanel>
+        </Button>
+    </UniformGrid>
+</UserControl>

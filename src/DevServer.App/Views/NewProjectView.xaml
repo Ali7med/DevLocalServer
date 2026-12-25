@@ -33,14 +33,14 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:ProjectKindItem}">
-                                    <RadioButton GroupName="NewProjectKind"
-                                                 IsChecked="{Binding IsChosen, Mode=OneWay}"
-                                                 Command="{Binding DataContext.ChooseCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                 CommandParameter="{Binding}"
-                                                 Style="{StaticResource ChoiceCard}"
-                                                 Margin="4,0"
-                                                 AutomationProperties.Name="{Binding Name, Mode=OneTime}"
-                                                 AutomationProperties.HelpText="{Binding Description, Mode=OneTime}">
+                                    <pres:OptionButton GroupName="NewProjectKind"
+                                                       IsChecked="{Binding IsChosen, Mode=OneWay}"
+                                                       Command="{Binding DataContext.ChooseCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                       CommandParameter="{Binding}"
+                                                       Style="{StaticResource ChoiceCard}"
+                                                       Margin="4,0"
+                                                       AutomationProperties.Name="{Binding Name, Mode=OneTime}"
+                                                       AutomationProperties.HelpText="{Binding Description, Mode=OneTime}">
                                         <StackPanel>
                                             <Path Style="{StaticResource ProjectIcon}" HorizontalAlignment="Left"/>
                                             <TextBlock Text="{Binding Name, Mode=OneTime}"
@@ -51,7 +51,7 @@
                                                        Style="{StaticResource CaptionText}"
                                                        Margin="{StaticResource Space.TightGap}"/>
                                         </StackPanel>
-                                    </RadioButton>
+                                    </pres:OptionButton>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -124,8 +124,44 @@
                                      AutomationProperties.Name="{Binding Activity}"/>
                     </StackPanel>
 
+                    <!-- What comes with it, before anything is pressed: the first thing somebody new reads is no failure. -->
+                    <StackPanel Margin="{StaticResource Space.BlockGap}" IsEnabled="{Binding CanEdit}">
+                        <TextBlock Text="{Binding Installs}" AutomationProperties.LiveSetting="Polite">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                    <Setter Property="TextWrapping" Value="Wrap"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Installs}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <CheckBox Content="{Binding DatabaseText}"
+                                  IsChecked="{Binding WantsDatabase, Mode=TwoWay}"
+                                  Visibility="{Binding OffersDatabase, Converter={StaticResource Shown}}"
+                                  Style="{StaticResource FluentCheckBox}"
+                                  Margin="{StaticResource Space.StackGap}"/>
+                        <StackPanel Visibility="{Binding HasDatabaseChoice, Converter={StaticResource Shown}}">
+                            <TextBlock Text="{x:Static res:Strings.NewProject_Database}" Style="{StaticResource FieldLabel}"/>
+                            <ComboBox ItemsSource="{Binding Databases}"
+                                      SelectedItem="{Binding Database, Mode=TwoWay}"
+                                      DisplayMemberPath="Name"
+                                      Style="{StaticResource FluentComboBox}"
+                                      Width="{StaticResource Size.FormField}"
+                                      HorizontalAlignment="Left"
+                                      AutomationProperties.Name="{x:Static res:Strings.NewProject_Database}"/>
+                            <TextBlock Text="{Binding DatabaseNote}"
+                                       Style="{StaticResource CaptionText}"
+                                       TextWrapping="Wrap"
+                                       Margin="{StaticResource Space.TightGap}"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                        </StackPanel>
+                    </StackPanel>
+
                     <StackPanel Style="{StaticResource ActionRow}">
-                        <Button Content="{x:Static res:Strings.NewProject_Create}"
+                        <Button Content="{Binding CreateText}"
                                 pres:Glyph.Data="{StaticResource Icon.Add}"
                                 Command="{Binding CreateCommand}"
                                 IsDefault="True"

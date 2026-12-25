@@ -6,28 +6,32 @@ using DevServer.App.Resources;
 using DevServer.App.Services;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
+using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Modules.ProjectManager;
-using DevServer.Core.Modules.VersionManager;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.App.ViewModels;
 
 /// <summary>
-/// What the installed servers wrote about themselves, in one place (CR-63).
+/// What the user's projects and the installed servers wrote down, in one place (CR-63). The projects come first:
+/// an error that a page shows is most often in the log its own code writes.
 /// </summary>
 /// <remarks>
 /// It only reads. The files belong to the programs that write them, so nothing here empties or
 /// deletes one: <see cref="ClearCommand"/> starts the view from now and leaves the file alone.
 /// </remarks>
-public sealed partial class LogsViewModel : ObservableObject
+public sealed partial class LogsViewModel : ObservableObject, ITabPage
 {
     private readonly ILogFiles _files;
-    private readonly IPackageIndexSource _catalog;
-    private readonly IVersionManager _versions;
+    private readonly IInstalledServices _installed;
     private readonly IProjectOperations _projects;
     private readonly IProjectProcesses _processes;
     private readonly IDialogService _dialogs;
     private readonly ILogger<LogsViewModel> _log;
+    private readonly IProjectLogs? _projectLogs;
+
+    /// <summary>What another page wants to be open here, as soon as it is on the list.</summary>
+    private Wanted? _wanted;
 
     /// <summary>Kept while the page stays open; more than this and the oldest are let go.</summary>
     private const int MostLines = 20_000;
@@ -46,18 +50,18 @@ public sealed partial class LogsViewModel : ObservableObject
 
     public LogsViewModel(
         ILogFiles files,
-        IPackageIndexSource catalog,
-        IVersionManager versions,
+        IInstalledServices installed,
         IProjectOperations projects,
         IProjectProcesses processes,
         IDialogService dialogs,
-        ILogger<LogsViewModel> log)
+        ILogger<LogsViewModel> log,
+        IProjectLogs? projectLogs = null)
     {
+        _projectLogs = projectLogs;
         _projects = projects;
         _processes = processes;
         _files = files;
-        _catalog = catalog;
-        _versions = versions;
+        _installed = installed;
         _dialogs = dialogs;
         _log = log;
     }
@@ -71,6 +75,8 @@ public sealed partial class LogsViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
     [NotifyPropertyChangedFor(nameof(Path))]
+    [NotifyPropertyChangedFor(nameof(OffersSwitch))]
+    [NotifyCanExecuteChangedFor(nameof(TurnOnCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenFileCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenFolderCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearCommand))]
@@ -79,6 +85,11 @@ public sealed partial class LogsViewModel : ObservableObject
     public bool HasSelection => Selected is not null;
 
     public string Path => Selected?.File.Path ?? string.Empty;
+
+    /// <summary>Whether the project's own settings keep this log from being written, which can be changed here.</summary>
+    public bool OffersSwitch => Selected is { Log.Off.Count: > 0 };
+
+    private bool IsThere => Selected is { Log: null or { IsThere: true } };
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
@@ -142,25 +153,15 @@ public sealed partial class LogsViewModel : ObservableObject
 
         try
         {
-            var found = new List<LogSourceItem>();
-            var index = await _catalog.ReadAsync(cancellationToken).ConfigureAwait(true);
+            var found = await OfProjectsAsync(cancellationToken).ConfigureAwait(true);
 
-            foreach (var package in index.Value ?? [])
+            foreach (var entry in await _installed.ListAsync(cancellationToken).ConfigureAwait(true))
             {
-                foreach (var record in await _versions.InstalledAsync(package.PackageId, cancellationToken).ConfigureAwait(true))
-                {
-                    found.AddRange((await _files.OfAsync(record, cancellationToken).ConfigureAwait(true))
-                        .Select(file => new LogSourceItem($"{package.Name} {record.Version}", file)));
-                }
-            }
-
-            // What runs with a Project has no log but this one (CR-78).
-            foreach (var project in await _projects.ListAsync(cancellationToken).ConfigureAwait(true))
-            {
-                found.AddRange((await _processes.ListAsync(project.Id, cancellationToken).ConfigureAwait(true))
-                    .Where(process => process is { IsOn: true, Command.Length: > 0 })
-                    .Select(process => new LogSourceItem(
-                        $"{project.Name}: {process.Name ?? ProcessText.Name(process.Id)}", _files.OfService(ServiceName.ForProject(project.Id, process.Id)))));
+                found.AddRange((await _files.OfAsync(entry.Record, cancellationToken).ConfigureAwait(true))
+                    .Select(file => new LogSourceItem(entry.Title, file)
+                    {
+                        Supplied = new SuppliedPackage { PackageId = entry.Record.PackageId, Version = entry.Record.Version },
+                    }));
             }
 
             if (await _files.OwnAsync(cancellationToken).ConfigureAwait(true) is { } own)
@@ -173,7 +174,9 @@ public sealed partial class LogsViewModel : ObservableObject
             // Two installed versions of a database share their data, and the log in it.
             var sources = found.DistinctBy(source => source.File.Path, StringComparer.OrdinalIgnoreCase).ToArray();
 
-            if (!sources.SequenceEqual(Sources))
+            var isSame = sources.SequenceEqual(Sources);
+
+            if (!isSame)
             {
                 Sources.Clear();
 
@@ -182,14 +185,23 @@ public sealed partial class LogsViewModel : ObservableObject
                     Sources.Add(source);
                 }
 
-                Selected = Sources.FirstOrDefault(source => source.File.Path == before?.File.Path) ?? Sources.FirstOrDefault();
+                // Not one that nothing was written to yet, when there is another.
+                Selected = SameAs(before)
+                    ?? Sources.FirstOrDefault(source => source.Project is null || source.Log is { IsThere: true })
+                    ?? Sources.FirstOrDefault();
             }
-            else
+
+            if (Find(_wanted) is { } wanted && wanted != Selected)
+            {
+                Selected = wanted;
+            }
+            else if (isSame)
             {
                 Reading = ReadAsync();
                 await Reading.ConfigureAwait(true);
             }
 
+            _wanted = null;
             HasLoaded = true;
             OnPropertyChanged(nameof(IsEmpty));
         }
@@ -204,6 +216,82 @@ public sealed partial class LogsViewModel : ObservableObject
         }
     }
 
+    /// <summary>What every Project writes itself, and then what the commands that run with it say (CR-78).</summary>
+    private async Task<List<LogSourceItem>> OfProjectsAsync(CancellationToken cancellationToken)
+    {
+        var found = new List<LogSourceItem>();
+
+        foreach (var project in await _projects.ListAsync(cancellationToken).ConfigureAwait(true))
+        {
+            if (_projectLogs is { } own)
+            {
+                found.AddRange((await own.OfAsync(project, cancellationToken).ConfigureAwait(true))
+                    .Select(log => new LogSourceItem(project.Name, new LogFile(LogKind.Errors, log.Path)) { Project = project, Log = log }));
+            }
+
+            found.AddRange((await _processes.ListAsync(project.Id, cancellationToken).ConfigureAwait(true))
+                .Where(process => process is { IsOn: true, Command.Length: > 0 })
+                .Select(process => new LogSourceItem(
+                    $"{project.Name}: {process.Name ?? ProcessText.Name(process.Id)}", _files.OfService(ServiceName.ForProject(project.Id, process.Id)))
+                {
+                    Project = project,
+                }));
+        }
+
+        return found;
+    }
+
+    /// <summary>The same log, or for a Project's the one that took its place: a new day, or its first entry.</summary>
+    private LogSourceItem? SameAs(LogSourceItem? before) =>
+        before is null ? null
+        : Sources.FirstOrDefault(source => source.File.Path == before.File.Path)
+            ?? (before.Log is { } log
+                ? Sources.FirstOrDefault(source => source.Project?.Id == before.Project?.Id && source.Log?.Set == log.Set)
+                    ?? Sources.FirstOrDefault(source => source.Project?.Id == before.Project?.Id && source.Log is not null)
+                : null);
+
+    /// <summary>Opens the log of a Project as soon as the list is there. For another page that leads here.</summary>
+    /// <param name="path">One of its logs, or null for the one its code writes.</param>
+    /// <param name="runsOn">Where to look for the errors of one whose code writes no log of its own.</param>
+    internal void OpenWhenListed(ProjectId project, string? path, IReadOnlyList<SuppliedPackage> runsOn) =>
+        Open(new Wanted(project, path, runsOn));
+
+    /// <summary>Opens a log by its file, such as the one of a server that did not start.</summary>
+    internal void OpenWhenListed(string path) => Open(new Wanted(null, path, []));
+
+    private void Open(Wanted wanted)
+    {
+        _wanted = wanted;
+
+        if (HasLoaded && Find(_wanted) is { } found)
+        {
+            Selected = found;
+        }
+    }
+
+    private LogSourceItem? Find(Wanted? wanted) =>
+        wanted is null ? null
+        : Sources.FirstOrDefault(source => wanted.Path is not null && string.Equals(source.File.Path, wanted.Path, StringComparison.OrdinalIgnoreCase))
+            ?? Sources.FirstOrDefault(source => wanted.Project is { } project && source.Project?.Id == project)
+            ?? wanted.RunsOn
+                .Select(supplied => Sources.FirstOrDefault(source => source.File.Kind == LogKind.Errors && source.Supplied == supplied))
+                .FirstOrDefault(source => source is not null);
+
+    private sealed record Wanted(ProjectId? Project, string? Path, IReadOnlyList<SuppliedPackage> RunsOn);
+
+    /// <summary>Whether a Project's logs are other files now: its first one came, or a new day began.</summary>
+    private async Task<bool> HasMovedAsync(LogSourceItem source)
+    {
+        if (_projectLogs is not { } own || source is not { Log: not null, Project: { } project })
+        {
+            return false;
+        }
+
+        var listed = Sources.Where(other => other.Project?.Id == project.Id && other.Log is not null).Select(other => other.Log!).ToHashSet();
+
+        return !listed.SetEquals(await own.OfAsync(project).ConfigureAwait(true));
+    }
+
     /// <summary>Reads the chosen log again if it changed. Called every second while the page is open.</summary>
     public async Task FollowAsync()
     {
@@ -216,7 +304,18 @@ public sealed partial class LogsViewModel : ObservableObject
 
         try
         {
-            if (await Task.Run(() => _files.StampOf(source.File.Path)).ConfigureAwait(true) != _stamp && source == Selected)
+            // Looked for every time and not only read: a link may stand in its place now, and is not followed.
+            if (await HasMovedAsync(source).ConfigureAwait(true))
+            {
+                if (source == Selected)
+                {
+                    await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+                }
+
+                return;
+            }
+
+            if (IsThere && await Task.Run(() => _files.StampOf(source.File.Path)).ConfigureAwait(true) != _stamp && source == Selected)
             {
                 Reading = ReadAsync();
                 await Reading.ConfigureAwait(true);
@@ -267,6 +366,12 @@ public sealed partial class LogsViewModel : ObservableObject
             return;
         }
 
+        if (!IsThere)
+        {
+            Explain();
+            return;
+        }
+
         var from = _next;
         var before = _read.Count > (_unfinished ? 1 : 0) ? _read[^(_unfinished ? 2 : 1)].Level : LogLineLevel.Normal;
 
@@ -303,7 +408,13 @@ public sealed partial class LogsViewModel : ObservableObject
         }
         else if (_unfinished)
         {
+            _read[^1].Entry?.LetGo(_read[^1]);
             _read.RemoveAt(_read.Count - 1);
+        }
+
+        if (source.Project is not null)
+        {
+            Group(added);
         }
 
         _stamp = tail.Stamp;
@@ -313,24 +424,78 @@ public sealed partial class LogsViewModel : ObservableObject
 
         if (_read.Count > MostLines)
         {
-            _read.RemoveRange(0, _read.Count - MostLines);
+            var first = _read.Count - MostLines;
+
+            // Not from the middle of a stack trace, whose entry would be gone.
+            while (first < _read.Count && _read[first].IsInTrace)
+            {
+                first++;
+            }
+
+            _read.RemoveRange(0, first);
             _partial = true;
             replaced = true;
         }
 
-        if (replaced || added.Length > MostAdded)
+        // What is searched for may be in the stack trace of a line that is not shown.
+        if (replaced || added.Length > MostAdded || (IsSearching && added.Any(line => line.IsInTrace)))
         {
             Show();
             return;
         }
 
-        foreach (var line in added.Where(IsShown))
+        foreach (var line in added.Where(line => line.Entry is { } entry ? entry.IsOpen && IsShown(entry) : IsShown(line)))
         {
             Lines.Add(line);
         }
 
         Explain();
     }
+
+    /// <summary>Puts each stack trace under the line it belongs to.</summary>
+    private void Group(IReadOnlyList<LogLineItem> added)
+    {
+        var before = _read.LastOrDefault();
+
+        foreach (var line in added)
+        {
+            if (before is not null && LogTraceText.IsPart(line.Text, before.IsInTrace))
+            {
+                (before.Entry ?? before).Take(line);
+            }
+
+            before = line;
+        }
+    }
+
+    /// <summary>Shows the stack trace under a line, or hides it.</summary>
+    [RelayCommand]
+    private void ToggleTrace(LogLineItem? entry)
+    {
+        if (entry is not { HasTrace: true } || !Lines.Contains(entry))
+        {
+            return;
+        }
+
+        entry.IsOpen = !entry.IsOpen;
+        var at = Lines.IndexOf(entry) + 1;
+
+        while (at < Lines.Count && Lines[at].Entry == entry)
+        {
+            Lines.RemoveAt(at);
+        }
+
+        foreach (var line in TraceOf(entry))
+        {
+            Lines.Insert(at++, line);
+        }
+    }
+
+    private bool IsSearching => Search.Trim().Length > 0;
+
+    /// <summary>What is shown of a stack trace: all of an open one, and of a closed one what was searched for.</summary>
+    private IEnumerable<LogLineItem> TraceOf(LogLineItem entry) =>
+        entry.IsOpen ? entry.Trace : IsSearching ? entry.Trace.Where(IsShown) : [];
 
     private bool IsShown(LogLineItem line) =>
         (Filter switch
@@ -343,7 +508,19 @@ public sealed partial class LogsViewModel : ObservableObject
 
     private void Show()
     {
-        Lines = [.. _read.Where(IsShown)];
+        var shown = new List<LogLineItem>();
+
+        foreach (var line in _read.Where(line => !line.IsInTrace))
+        {
+            // Together with its stack trace, or what was found in one would stand there without its error.
+            if (IsShown(line) || (IsSearching && line.Trace.Any(IsShown)))
+            {
+                shown.Add(line);
+                shown.AddRange(TraceOf(line));
+            }
+        }
+
+        Lines = [.. shown];
         Explain();
     }
 
@@ -351,17 +528,47 @@ public sealed partial class LogsViewModel : ObservableObject
     {
         CopyCommand.NotifyCanExecuteChanged();
 
-        Note = _stamp is null ? string.Empty
+        // Said first: whoever looks for an error here has to know that none is written.
+        var off = Selected is { Log: { Off.Count: > 0 } log }
+            ? Strings.Format(nameof(Strings.Logs_Off), string.Join(", ", log.Off.Select(name => $"\u200E{name}\u200E")), log.SetIn)
+            : string.Empty;
+
+        Note = off.Length > 0 ? off
+            : Selected is { Log.IsThere: false } ? Strings.Logs_NotYet
+            : _stamp is null ? string.Empty
             : _read.Count == 0 ? _cleared ? Strings.Logs_Nothing_New : Strings.Logs_Nothing_Written
             : Lines.Count == 0 ? Filter == LogFilter.All ? Strings.Logs_Nothing_Found : Strings.Logs_Nothing_Wrong
             : _partial ? Strings.Format(nameof(Strings.Logs_Partial), _read.Count)
             : string.Empty;
     }
 
-    [RelayCommand(CanExecute = nameof(HasSelection))]
+    /// <summary>Lets the project write this log, in its own settings file.</summary>
+    [RelayCommand(CanExecute = nameof(OffersSwitch))]
+    private async Task TurnOnAsync()
+    {
+        if (_projectLogs is not { } own || Selected is not { Project: { } project, Log: { } log })
+        {
+            return;
+        }
+
+        var switched = await own.TurnOnAsync(project).ConfigureAwait(true);
+
+        if (switched.IsSuccess)
+        {
+            await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+        else
+        {
+            StatusMessage = $"{OperationText.Describe(switched, Strings.Logs_ReadFailed)} {Strings.Format(nameof(Strings.Logs_TurnOn_ByHand), string.Join(", ", log.Off.Select(name => $"\u200E{name}\u200E")), log.SetIn)}";
+        }
+    }
+
+    private bool CanOpenFile => HasSelection && IsThere;
+
+    [RelayCommand(CanExecute = nameof(CanOpenFile))]
     private void OpenFile() => Say(_dialogs.OpenTextFile(Path));
 
-    [RelayCommand(CanExecute = nameof(HasSelection))]
+    [RelayCommand(CanExecute = nameof(CanOpenFile))]
     private void OpenFolder() => Say(_dialogs.OpenFolder(System.IO.Path.GetDirectoryName(Path)!));
 
     private void Say(bool opened) =>
@@ -377,8 +584,13 @@ public sealed partial class LogsViewModel : ObservableObject
             ? chosen.OfType<LogLineItem>().ToHashSet(ReferenceEqualityComparer.Instance)
             : null;
 
-        // In the order of the log, whatever order they were clicked in.
-        _dialogs.Copy(string.Join(Environment.NewLine, Lines.Where(line => picked?.Contains(line) != false).Select(line => line.Text)));
+        // In the order of the log, whatever order they were clicked in, and an error with the stack trace that is closed
+        // under it. Of one that was searched in, that is all of it too, and once.
+        var copied = Lines.Where(line => picked?.Contains(line) != false)
+            .SelectMany(line => line is { IsOpen: false, HasTrace: true } ? line.Trace.Prepend(line) : [line])
+            .Distinct();
+
+        _dialogs.Copy(string.Join(Environment.NewLine, copied.Select(line => line.Text)));
     }
 
     /// <summary>Hides everything up to now, to see only what the next attempt writes.</summary>

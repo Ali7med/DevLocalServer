@@ -52,6 +52,16 @@ internal sealed class FakeVersionManager : IVersionManager
         return Task.FromResult(Installed.TryGetValue(packageId, out var records) ? records : []);
     }
 
+    /// <summary>How often everything was asked for at once.</summary>
+    public int AllAsked { get; private set; }
+
+    public Task<IReadOnlyList<InstallationRecord>> AllInstalledAsync(CancellationToken cancellationToken = default)
+    {
+        AllAsked++;
+
+        return Task.FromResult<IReadOnlyList<InstallationRecord>>([.. Installed.Values.SelectMany(records => records)]);
+    }
+
     public Task<OperationResult<InstallationRecord>> ResolveAsync(
         PackageId packageId,
         string? requestedVersion = null,

@@ -103,6 +103,23 @@ public sealed class ProjectCreatorTests
         Assert.False(_builder.Written.ContainsKey("FILE"));
     }
 
+    /// <summary>A project that could not sign in to its own database would end with the first page (CR-109).</summary>
+    [Fact]
+    public async Task The_settings_sign_in_as_the_user_said()
+    {
+        await Creator().CreateAsync(Request());
+        Assert.Equal((string.Empty, "store://admin@127.0.0.1"), (_builder.Written["PASSWORD"], _builder.Written["URL"]));
+
+        var server = _databases.Servers.FindIndex(one => one.PackageId == Store);
+        _databases.Servers[server] = _databases.Servers[server] with
+        {
+            Connection = new DatabaseConnection { PackageId = Store, Id = "1", User = "admin", Password = "a b@/c" },
+        };
+        await Creator().CreateAsync(Request("Other"));
+
+        Assert.Equal(("a b@/c", "store://admin:a%20b%40%2Fc@127.0.0.1"), (_builder.Written["PASSWORD"], _builder.Written["URL"]));
+    }
+
     [Fact]
     public async Task Without_a_database_server_it_is_set_up_for_a_file()
     {
@@ -304,7 +321,7 @@ public sealed class ProjectCreatorTests
                         Without = new Dictionary<string, string> { ["FILE"] = "shop.sqlite" },
                         With =
                         [
-                            new PackageSettings([Store], new Dictionary<string, string> { ["DATABASE"] = "127.0.0.1:{port}/{database}/{user}", ["HOST"] = "127.0.0.1", ["PORT"] = "{port}" }),
+                            new PackageSettings([Store], new Dictionary<string, string> { ["DATABASE"] = "127.0.0.1:{port}/{database}/{user}", ["HOST"] = "127.0.0.1", ["PORT"] = "{port}", ["PASSWORD"] = "{password}", ["URL"] = "store://{login}@127.0.0.1" }),
                             new PackageSettings([Mail], new Dictionary<string, string> { ["MAIL"] = "{mailPort}" }),
                             new PackageSettings([Maker], new Dictionary<string, string> { ["OTHER"] = "x" }),
                         ],

@@ -39,7 +39,7 @@ namespace DevServer.App.ViewModels;
 /// screen last asked for (CR-34 consequence 4).
 /// </para>
 /// </remarks>
-public sealed partial class EnvironmentsViewModel : ObservableObject
+public sealed partial class EnvironmentsViewModel : ObservableObject, ITabPage
 {
     private readonly IEnvironmentOperations _environments;
     private readonly IVersionManager _versions;
@@ -60,6 +60,7 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
     private readonly IProjectOperations _projects;
 
     private readonly IFixes _fixes;
+    private readonly IDialogService? _dialogs;
     private readonly ILogger<EnvironmentsViewModel> _log;
 
     public EnvironmentsViewModel(
@@ -69,8 +70,10 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
         ISuppliedServiceControl supplied,
         IProjectOperations projects,
         IFixes fixes,
-        ILogger<EnvironmentsViewModel> log)
+        ILogger<EnvironmentsViewModel> log,
+        IDialogService? dialogs = null)
     {
+        _dialogs = dialogs;
         _environments = environments;
         _versions = versions;
         _catalog = catalog;
@@ -102,6 +105,8 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ActivateCommand))]
     [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeactivateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RenameCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteCommand))]
     private bool isLoading;
 
     [ObservableProperty]
@@ -111,6 +116,8 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ActivateCommand))]
     [NotifyCanExecuteChangedFor(nameof(FixCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeactivateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RenameCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteCommand))]
     private bool isBusy;
 
     [ObservableProperty]
@@ -217,7 +224,7 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
             foreach (var environment in environments.OrderBy(e => e.Name, StringComparer.Ordinal))
             {
                 // A row that is there is kept, so that reading again closes nothing the user has open.
-                var item = Environments.FirstOrDefault(row => row.Id == environment.Id)
+                var item = Environments.FirstOrDefault(row => row.Id == environment.Id && row.Name == environment.Name)
                     ?? new EnvironmentListItem(environment, names);
                 var states = await ObserveAsync(environment, cancellationToken).ConfigureAwait(true);
 
@@ -396,6 +403,60 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
             Strings.Environments_DeactivateFailed,
             cancellationToken);
 
+    /// <summary>
+    /// Gives it the name that was typed. It is the user's own from then on, and stays when no Project uses it any more.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanControl))]
+    private Task RenameAsync(EnvironmentListItem? item) =>
+        item is null || item.NewName.Trim() is not { Length: > 0 } name || name == item.Name
+            ? Task.CompletedTask
+            : ChangeAsync(
+                item,
+                () => _environments.ChangeAsync(item.Definition with { Name = name, IsAutomatic = false }),
+                Strings.Environments_RenameFailed);
+
+    /// <summary>Deletes one that no Project uses. What is in it stays installed.</summary>
+    [RelayCommand(CanExecute = nameof(CanControl))]
+    private Task DeleteAsync(EnvironmentListItem? item) =>
+        item is null || _dialogs?.Ask(new DialogContent(
+            Strings.Format(nameof(Strings.Environments_Delete_Title), item.Name),
+            Strings.Environments_Delete_Message,
+            Strings.Environments_Delete,
+            Strings.Common_Cancel,
+            IsDestructive: true)) == false
+            ? Task.CompletedTask
+            : ChangeAsync(item, () => _projects.RemoveEnvironmentAsync(item.Id), Strings.Environments_DeleteFailed);
+
+    private async Task ChangeAsync(EnvironmentListItem item, Func<Task<OperationResult>> change, string fallback)
+    {
+        IsBusy = true;
+        About(item.Id);
+        string? reason = null;
+
+        try
+        {
+            var result = await change().ConfigureAwait(true);
+            reason = result.IsSuccess ? null : OperationText.Describe(result, fallback);
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "{Environment} could not be changed", item.Id.Value);
+            reason = fallback;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+
+        if (reason is not null)
+        {
+            _subject = item.Id;
+            StatusMessage = reason;
+        }
+    }
+
     // Whether there is a fix is not asked: without one the button is not shown, and a fix that is found while
     // or after something else was done would leave its button grey, because nothing asks again (CR-68).
     private bool CanFix(EnvironmentListItem? item) => IsIdle && item is not null;
@@ -568,15 +629,14 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
         AvailablePackages.Clear();
 
         var catalog = await _catalog.ReadAsync(cancellationToken).ConfigureAwait(true);
+        var installed = (await _versions.AllInstalledAsync(cancellationToken).ConfigureAwait(true))
+            .ToLookup(record => record.PackageId, record => record.Version);
 
         foreach (var summary in catalog.Value ?? [])
         {
             names[summary.PackageId] = summary.Name;
 
-            var installed = await _versions.InstalledAsync(summary.PackageId, cancellationToken)
-                .ConfigureAwait(true);
-
-            if (installed.Count == 0)
+            if (!installed.Contains(summary.PackageId))
             {
                 continue;
             }
@@ -584,7 +644,7 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
             AvailablePackages.Add(new AvailablePackageOption(
                 summary.PackageId,
                 summary.Name,
-                [.. installed.Select(record => record.Version)]));
+                [.. installed[summary.PackageId]]));
         }
 
         SelectedSupplyPackage = AvailablePackages.FirstOrDefault(option => option.PackageId == chosen);
@@ -599,7 +659,11 @@ public sealed partial class EnvironmentsViewModel : ObservableObject
 }
 
 /// <summary>An installed Package a new Environment may supply, with its installed versions.</summary>
-public sealed record AvailablePackageOption(PackageId PackageId, string Name, IReadOnlyList<string> Versions);
+public sealed record AvailablePackageOption(PackageId PackageId, string Name, IReadOnlyList<string> Versions)
+{
+    /// <summary>What a screen reader says of it.</summary>
+    public override string ToString() => Name;
+}
 
 /// <summary>One Package staged to be supplied by the Environment being created.</summary>
 public sealed record PendingSupplyItem(PackageId PackageId, string Name, string Version)

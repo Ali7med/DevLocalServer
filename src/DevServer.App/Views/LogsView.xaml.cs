@@ -82,6 +82,9 @@ public partial class LogsView : UserControl
         ToEnd.Visibility = _atEnd ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    /// <summary>Whoever opens a stack trace reads it from its beginning, and is not taken to the end of the log.</summary>
+    private void OnToggleTrace(object sender, RoutedEventArgs e) => _atEnd = false;
+
     private void OnToEnd(object sender, RoutedEventArgs e)
     {
         _atEnd = true;

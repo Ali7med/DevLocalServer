@@ -79,6 +79,27 @@
                                Margin="{StaticResource Space.InlineGapEnd}"/>
                     <TextBlock Text="{Binding CreatedAt, Mode=OneTime}" Style="{StaticResource CaptionText}"/>
                 </WrapPanel>
+
+                <WrapPanel Margin="{StaticResource Space.StackGap}">
+                    <TextBox Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource FormTextInput}"
+                             Width="{StaticResource Size.FormFieldNarrow}"
+                             VerticalAlignment="Center"
+                             AutomationProperties.Name="{x:Static res:Strings.Environments_Field_Name}"/>
+                    <Button Content="{x:Static res:Strings.Environments_Rename}"
+                            Command="{Binding DataContext.RenameCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Style="{StaticResource SecondaryButton}"
+                            Margin="{StaticResource Space.InlineGap}"/>
+                    <!-- Only when no project uses it, which is said above. -->
+                    <Button Content="{x:Static res:Strings.Environments_Delete}"
+                            pres:Glyph.Data="{StaticResource Icon.Delete}"
+                            Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            IsEnabled="{Binding IsUnused}"
+                            Style="{StaticResource DangerButton}"
+                            Margin="{StaticResource Space.InlineGap}"/>
+                </WrapPanel>
             </StackPanel>
         </DataTemplate>
 
@@ -143,7 +164,9 @@
                     </Button>
                     <Button Command="{Binding DataContext.ToggleDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                             CommandParameter="{Binding}"
-                            Style="{StaticResource DetailsButton}"/>
+                            Style="{StaticResource DetailsButton}"
+                            ToolTip="{x:Static res:Strings.Services_ShowDetails}"
+                            AutomationProperties.Name="{x:Static res:Strings.Services_ShowDetails}"/>
                 </StackPanel>
 
                 <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2">
@@ -297,6 +320,7 @@
                                 Content="{x:Static res:Strings.Environments_Refresh}"
                                 pres:Glyph.Data="{StaticResource Icon.Refresh}"
                                 Command="{Binding LoadCommand}"
+                                pres:Shortcut.Action="Refresh"
                                 Style="{StaticResource SubtleButton}"/>
                         <Button Grid.Column="2"
                                 Content="{x:Static res:Strings.Environments_Create_Heading}"

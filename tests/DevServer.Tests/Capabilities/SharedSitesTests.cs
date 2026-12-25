@@ -185,6 +185,9 @@ public sealed class SharedSitesTests
     /// <summary>The catalog, the installer and the program, as far as sharing sees them.</summary>
     private sealed class Outside : IDeclaredTunnelSource, ITunnels, IPackageInstaller
     {
+        public Task<OperationResult<IReadOnlyList<ApprovalItem>>> PreviewAsync(
+            IReadOnlyList<WantedPackage> wanted, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
         private readonly Dictionary<PackageId, IReadOnlyList<InstallationRecord>> _records = [];
 
         public Outside() => Versions = new FakeVersionManager { Installed = _records };

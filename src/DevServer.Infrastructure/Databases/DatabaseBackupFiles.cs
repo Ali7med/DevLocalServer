@@ -14,7 +14,7 @@ namespace DevServer.Infrastructure.Databases;
 /// </summary>
 internal sealed class DatabaseBackupFiles : IDatabaseBackupFiles
 {
-    private const string Suffix = ".sql.gz";
+    private const string Packed = ".gz";
 
     private const string TimeFormat = "yyyy-MM-dd HHmmss'Z'";
 
@@ -32,7 +32,7 @@ internal sealed class DatabaseBackupFiles : IDatabaseBackupFiles
             try
             {
                 return Directory.Exists(folder)
-                    ? [.. Directory.EnumerateFiles(folder, "*" + Suffix, new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 2 })
+                    ? [.. Directory.EnumerateFiles(folder, "*" + Packed, new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 2 })
                         .Select(file => Describe(folder, file)).OfType<DatabaseBackup>()]
                     : [];
             }
@@ -50,18 +50,20 @@ internal sealed class DatabaseBackupFiles : IDatabaseBackupFiles
         string version,
         string database,
         DateTimeOffset takenAt,
-        BackupReason reason)
+        BackupReason reason,
+        string extension = "sql")
     {
+        var suffix = $".{extension}{Packed}";
         var name = string.Create(
             CultureInfo.InvariantCulture,
             $"{takenAt.UtcDateTime.ToString(TimeFormat, CultureInfo.InvariantCulture)} {WordOf(reason)}");
         var place = Path.Combine(folder, $"{package.Value} {version}", database);
-        var path = Path.Combine(place, name + Suffix);
+        var path = Path.Combine(place, name + suffix);
 
         // Two in the same second keep apart.
         for (var number = 2; File.Exists(path); number++)
         {
-            path = Path.Combine(place, string.Create(CultureInfo.InvariantCulture, $"{name} {number}{Suffix}"));
+            path = Path.Combine(place, string.Create(CultureInfo.InvariantCulture, $"{name} {number}{suffix}"));
         }
 
         return path;
@@ -80,7 +82,7 @@ internal sealed class DatabaseBackupFiles : IDatabaseBackupFiles
                 return null;
             }
 
-            var words = parts[2][..^Suffix.Length].Split(' ');
+            var words = Path.GetFileNameWithoutExtension(parts[2][..^Packed.Length]).Split(' ');
 
             if (words.Length < 3 ||
                 !DateTime.TryParseExact(
@@ -167,6 +169,9 @@ internal sealed class DatabaseBackupFiles : IDatabaseBackupFiles
     {
         BackupReason.Scheduled => "scheduled",
         BackupReason.BeforeRestore => "replaced",
+        BackupReason.BeforeImport => "imported",
+        BackupReason.BeforeDelete => "deleted",
+        BackupReason.Rescued => "rescued",
         _ => "asked",
     };
 
@@ -174,6 +179,9 @@ internal sealed class DatabaseBackupFiles : IDatabaseBackupFiles
     {
         "scheduled" => BackupReason.Scheduled,
         "replaced" => BackupReason.BeforeRestore,
+        "imported" => BackupReason.BeforeImport,
+        "deleted" => BackupReason.BeforeDelete,
+        "rescued" => BackupReason.Rescued,
         "asked" => BackupReason.Asked,
         _ => null,
     };

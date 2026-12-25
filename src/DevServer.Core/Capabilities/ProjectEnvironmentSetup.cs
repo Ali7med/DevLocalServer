@@ -250,6 +250,7 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
             {
                 Name = string.Join(", ", supplies.Select(supplied => $"{NameOf(supplied.PackageId, names)} {supplied.Version}")),
                 Supplies = supplies,
+                IsAutomatic = true,
             },
             cancellationToken);
 
@@ -286,7 +287,7 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
                     : await SuppliesOneAsync(environment, pick.Alternatives, cancellationToken).ConfigureAwait(false);
             }
 
-            if (covers)
+            if (covers && await HasOnlyAskedForAsync(environment, needed, cancellationToken).ConfigureAwait(false))
             {
                 fitting.Add(environment);
             }
@@ -299,6 +300,20 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
             .ThenBy(environment => environment.Supplies.Count)
             .ThenBy(environment => environment.CreatedAt)
             .FirstOrDefault();
+    }
+
+    /// <summary>Whether it starts nothing that somebody else installed, unless that is what is wanted (CR-107).</summary>
+    private async Task<bool> HasOnlyAskedForAsync(DevelopmentEnvironment environment, List<Pick> needed, CancellationToken cancellationToken)
+    {
+        foreach (var supplied in environment.Supplies.Where(supplied => !needed.Any(pick => Is(supplied, pick))))
+        {
+            if ((await _versions.InstalledAsync(supplied.PackageId, cancellationToken).ConfigureAwait(false)).Any(record => record.Outside is not null))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private async Task<bool> SuppliesOneAsync(
@@ -336,7 +351,9 @@ public sealed class ProjectEnvironmentSetup : IProjectEnvironmentSetup
         {
             var installed = await _versions.InstalledAsync(package, cancellationToken).ConfigureAwait(false);
 
-            if (installed.Count == 0)
+            // One that somebody else installed is only ever used when it was chosen: a Project needs more for it, and it is
+            // not this application's to start for whoever did not ask.
+            if (installed.Count == 0 || installed[0].Outside is not null)
             {
                 continue;
             }

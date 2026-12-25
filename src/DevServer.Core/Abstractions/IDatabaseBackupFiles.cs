@@ -16,7 +16,8 @@ public interface IDatabaseBackupFiles
         string version,
         string database,
         DateTimeOffset takenAt,
-        BackupReason reason);
+        BackupReason reason,
+        string extension = "sql");
 
     /// <summary>Its description once it is there.</summary>
     DatabaseBackup? Describe(string folder, string file);

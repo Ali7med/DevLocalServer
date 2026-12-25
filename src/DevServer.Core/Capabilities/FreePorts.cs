@@ -1,7 +1,7 @@
 using System.Globalization;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
-using DevServer.Core.Modules.VersionManager;
+using DevServer.Core.Modules.ServiceManager;
 
 namespace DevServer.Core.Capabilities;
 
@@ -15,29 +15,15 @@ public sealed class FreePorts : IFreePorts
 
     private const int InsteadOfALowOne = 8080;
 
-    private readonly IPackageIndexSource _catalog;
-    private readonly IVersionManager _versions;
-    private readonly IPackageConfigurationStore _configuration;
+    private readonly IInstalledServices _installed;
+    private readonly IDeclaredValueSource _values;
     private readonly IPortProbe _ports;
 
-    public FreePorts(
-        IPackageIndexSource catalog,
-        IVersionManager versions,
-        IPackageConfigurationStore configuration,
-        IPortProbe ports)
+    public FreePorts(IInstalledServices installed, IDeclaredValueSource values, IPortProbe ports)
     {
-        _catalog = catalog;
-        _versions = versions;
-        _configuration = configuration;
+        _installed = installed;
+        _values = values;
         _ports = ports;
-    }
-
-    /// <summary>Whether a configuration value is a port. Every declaration names them so.</summary>
-    public static bool IsPort(string name)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-
-        return name.EndsWith("port", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Where to look for another one than this.</summary>
@@ -49,10 +35,75 @@ public sealed class FreePorts : IFreePorts
         InstallationRecord? except = null,
         CancellationToken cancellationToken = default)
     {
-        var taken = await TakenAsync(except, cancellationToken).ConfigureAwait(false);
-        var port = wanted;
+        var owners = await OwnersAsync(except, cancellationToken).ConfigureAwait(false);
 
-        while (port < Last && (taken.Contains(port) || await _ports.IsInUseAsync(port, cancellationToken).ConfigureAwait(false)))
+        return await NextAsync(new WantedPort(wanted), owners.ContainsKey, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<int>> ChooseAsync(
+        IReadOnlyList<WantedPort> wanted,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(wanted);
+
+        if (wanted.Count == 0)
+        {
+            return [];
+        }
+
+        var owners = await OwnersAsync(except: null, cancellationToken).ConfigureAwait(false);
+        var chosen = new List<int>(wanted.Count);
+
+        foreach (var one in wanted)
+        {
+            chosen.Add(await NextAsync(one, port => owners.ContainsKey(port) || chosen.Contains(port), cancellationToken).ConfigureAwait(false));
+        }
+
+        return chosen;
+    }
+
+    /// <inheritdoc />
+    public async Task<PortHolder?> HolderAsync(
+        int port,
+        InstallationRecord? except = null,
+        CancellationToken cancellationToken = default)
+    {
+        if ((await OwnersAsync(except, cancellationToken).ConfigureAwait(false)).TryGetValue(port, out var owner))
+        {
+            return new PortHolder(owner);
+        }
+
+        return await _ports.IsInUseAsync(port, cancellationToken).ConfigureAwait(false)
+            ? new PortHolder(await _ports.DescribeListenerAsync(port, cancellationToken).ConfigureAwait(false))
+            : null;
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyDictionary<string, int> PortsOf(ServiceSubject subject)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+
+        var ports = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        foreach (var (name, value) in subject.ConfigurationValues)
+        {
+            if (_values.Setting(subject.Installation.PackageId, name).Kind == DeclaredValueKind.Port &&
+                int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var port))
+            {
+                ports[name] = port;
+            }
+        }
+
+        return ports;
+    }
+
+    private async Task<int> NextAsync(WantedPort wanted, Func<int, bool> isTaken, CancellationToken cancellationToken)
+    {
+        var port = wanted.Port;
+
+        while (port < Last && (isTaken(port) ||
+            (wanted.IsSuggested && await _ports.IsInUseAsync(port, cancellationToken).ConfigureAwait(false))))
         {
             port = After(port);
         }
@@ -60,35 +111,24 @@ public sealed class FreePorts : IFreePorts
         return port;
     }
 
-    /// <summary>Those another installation is set to use. It may be stopped now and started later.</summary>
-    private async Task<HashSet<int>> TakenAsync(InstallationRecord? except, CancellationToken cancellationToken)
+    /// <summary>Those another installation is set to use, and whose they are. It may be stopped now and started later.</summary>
+    private async Task<Dictionary<int, string>> OwnersAsync(InstallationRecord? except, CancellationToken cancellationToken)
     {
-        var taken = new HashSet<int>();
-        var listed = await _catalog.ReadAsync(cancellationToken).ConfigureAwait(false);
+        var owners = new Dictionary<int, string>();
 
-        foreach (var package in listed.Value ?? [])
+        foreach (var other in await _installed.ListAsync(cancellationToken).ConfigureAwait(false))
         {
-            foreach (var record in await _versions.InstalledAsync(package.PackageId, cancellationToken).ConfigureAwait(false))
+            if (other.Record.PackageId == except?.PackageId && other.Record.Version == except.Version)
             {
-                if (record.PackageId == except?.PackageId && record.Version == except.Version)
-                {
-                    continue;
-                }
+                continue;
+            }
 
-                var read = await _configuration
-                    .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
-                    .ConfigureAwait(false);
-
-                foreach (var (name, value) in read.Value?.Values ?? new Dictionary<string, string>(StringComparer.Ordinal))
-                {
-                    if (IsPort(name) && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var port))
-                    {
-                        taken.Add(port);
-                    }
-                }
+            foreach (var port in PortsOf(other.Subject).Values)
+            {
+                owners.TryAdd(port, other.Title);
             }
         }
 
-        return taken;
+        return owners;
     }
 }

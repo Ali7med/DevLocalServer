@@ -33,16 +33,7 @@ public sealed class ModuleTests : IDisposable
         return id.Value;
     }
 
-    private static PackageCatalogProvider Shipped()
-    {
-        var provider = new PackageCatalogProvider();
-
-        provider.Set(PackageCatalog.Load(Directory
-            .EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "Content", "Declarations"), "*.json")
-            .Select(file => KeyValuePair.Create(file, File.ReadAllText(file)))));
-
-        return provider;
-    }
+    private static PackageCatalogProvider Shipped() => ShippedDeclarations.Provider();
 
     private static DeclaredOperationPlanner Planner(PackageCatalogProvider catalog) => new(catalog, new DeclaredValueSource(catalog));
 
@@ -375,7 +366,7 @@ public sealed class ModuleTests : IDisposable
         var read = await new InstalledModules(new DeclaredModuleSource(Shipped()), NullLogger<InstalledModules>.Instance).ReadAsync(php);
 
         Assert.Equal("extensions", read!.Value);
-        Assert.Equal(["curl", "gd", "mongodb", "redis", "xdebug"], read.Modules.Select(module => module.Name));
+        Assert.Equal(["curl", "gd", "mongodb", "pdo_sqlsrv", "redis", "sqlsrv", "xdebug"], read.Modules.Select(module => module.Name));
         Assert.Equal(["redis"], read.Modules.Where(module => module.IsSetByUser).Select(module => module.Name));
 
         var xdebug = read.Modules[^1];

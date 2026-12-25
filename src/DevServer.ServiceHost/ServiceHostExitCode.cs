@@ -11,8 +11,7 @@ namespace DevServer.ServiceHost;
 /// service has no one to read it to at the moment it fails.
 /// </para>
 /// <para>
-/// These are also what the Service Control Manager sees when the service ends, so they
-/// are what a configured recovery action reacts to. <see cref="Ok"/> means the service was
+/// <see cref="Ok"/> means the service was
 /// asked to stop and did; every other value means it stopped because something was wrong,
 /// and that distinction is the difference between "the user stopped it" and "restart it".
 /// </para>

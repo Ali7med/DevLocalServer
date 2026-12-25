@@ -29,7 +29,7 @@ builder.Services.AddInfrastructure();
 builder.Services.AddPackageDefinitions();
 builder.Services.AddModules();
 builder.Services.AddSingleton<Ready>();
-builder.Services.AddSingleton<PageVisitor>();
+builder.Services.AddSingleton<ProjectLogReader>();
 
 builder.Services
     .AddMcpServer(options =>
@@ -44,7 +44,8 @@ builder.Services
             """
             DevServer runs local web projects on this Windows computer: PHP in several versions, nginx, Apache, MySQL, MariaDB, PostgreSQL and more.
             Find a project with devserver_list_projects. Run its commands (php, composer, npm, artisan) with the programs devserver_get_project names, because the ones on PATH may be another version.
-            After changing code, devserver_open_page shows what the page answers, what it passed to dump() or dd(), and what PHP wrote to its error log meanwhile.
+            After changing code, devserver_open_page shows what the page answers, what it passed to dump() or dd(), and what PHP and the project itself wrote to their logs meanwhile.
+            An error of a queue job or of an earlier request is in the project's own log: devserver_read_log with the project's name.
             Nothing here installs, removes or deletes anything. The user does that in the DevServer window.
             """;
     })

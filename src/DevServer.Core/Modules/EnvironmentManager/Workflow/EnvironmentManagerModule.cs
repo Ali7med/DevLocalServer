@@ -97,6 +97,7 @@ public sealed class EnvironmentManagerModule : IEnvironmentOperations
             Id = EnvironmentId.New(),
             Name = request.Name,
             Supplies = request.Supplies,
+            IsAutomatic = request.IsAutomatic,
 
             // From the injected clock (Rule 12). Read from a static, two Environments created
             // inside one test would carry times that differ by whatever the machine was doing
@@ -131,6 +132,10 @@ public sealed class EnvironmentManagerModule : IEnvironmentOperations
             ? OperationResult.Failure(Problem.Error(ProblemCodes.EnvironmentNameMissing, component: Component))
             : await _store.ReplaceAsync(environment, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <inheritdoc />
+    public Task<OperationResult> RemoveAsync(EnvironmentId environmentId, CancellationToken cancellationToken = default) =>
+        _store.RemoveAsync(environmentId, cancellationToken);
 
     /// <inheritdoc />
     /// <remarks>

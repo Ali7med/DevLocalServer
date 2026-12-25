@@ -1,0 +1,190 @@
+<UserControl x:Class="DevServer.App.Views.RunningNowView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pres="clr-namespace:DevServer.App.Presentation"
+             xmlns:res="clr-namespace:DevServer.App.Resources"
+             xmlns:vm="clr-namespace:DevServer.App.ViewModels"
+             Focusable="False">
+
+    <!--
+        What runs now, in one strip under the projects: which servers, on which port, and what is being downloaded and
+        installed. It says more only about what went wrong, with what can be done about it. Everything else about
+        servers is one press away (CR-82).
+    -->
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Shown"/>
+
+        <DataTemplate x:Key="RunningChip" DataType="{x:Type vm:HomeServiceItem}">
+            <StackPanel Orientation="Horizontal"
+                        Margin="{StaticResource Space.InlineGapWideEnd}"
+                        MinHeight="24"
+                        Background="Transparent"
+                        ToolTip="{Binding UsedBy}">
+                <Border Style="{StaticResource ServiceDot}" VerticalAlignment="Center" Margin="{StaticResource Space.InlineGapEnd}"/>
+                <TextBlock Text="{Binding Label, Mode=OneTime}" Style="{StaticResource BodyText}" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding PortText, Mode=OneTime}"
+                           Style="{StaticResource CaptionText}"
+                           VerticalAlignment="Center"
+                           Margin="{StaticResource Space.InlineGap}"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="TroubledRow" DataType="{x:Type vm:HomeServiceItem}">
+            <Grid Visibility="{Binding IsTroubled, Converter={StaticResource Shown}}" Margin="{StaticResource Space.StackGap}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <WrapPanel>
+                        <TextBlock Text="{Binding Label, Mode=OneTime}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="{StaticResource Space.InlineGapEnd}"/>
+                        <TextBlock Text="{x:Static res:Strings.Home_Services_Terminated}" Style="{StaticResource WhenTerminated}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{x:Static res:Strings.Home_Services_RequirementNotRunning}" Style="{StaticResource WhenImpaired}" VerticalAlignment="Center"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Failure}" Style="{StaticResource ServiceFailure}"/>
+                    <WrapPanel>
+                        <Button Style="{StaticResource SettingsFileButton}"/>
+                        <Button Style="{StaticResource ShowLogButton}"/>
+                    </WrapPanel>
+                </StackPanel>
+
+                <!-- What helps most, on the line itself: the fix where there is one, and otherwise another try. -->
+                <Button Grid.Column="1" Style="{StaticResource FixButton}" VerticalAlignment="Top" Margin="{StaticResource Space.InlineGapWide}"/>
+                <Button Grid.Column="1"
+                        Content="{x:Static res:Strings.Services_Start}"
+                        pres:Glyph.Data="{StaticResource Icon.Play}"
+                        Command="{Binding DataContext.StartServiceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        CommandParameter="{Binding}"
+                        VerticalAlignment="Top">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource StartServiceButton}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Fix}" Value="{x:Null}"/>
+                                        <Condition Binding="{Binding IsRunning}" Value="False"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="WorkLine" DataType="{x:Type vm:LiveWorkItem}">
+            <Grid Margin="{StaticResource Space.StackGap}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Name}" Style="{StaticResource BodyText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1"
+                           Text="{Binding Progress.Text}"
+                           Style="{StaticResource CaptionText}"
+                           VerticalAlignment="Center"
+                           Margin="{StaticResource Space.InlineGap}"/>
+                <ProgressBar Grid.Column="2"
+                             Style="{StaticResource OperationProgress}"
+                             Value="{Binding Progress.Percent, Mode=OneWay}"
+                             IsIndeterminate="{Binding Progress.IsIndeterminate, Mode=OneWay}"
+                             VerticalAlignment="Center"
+                             Margin="{StaticResource Space.InlineGapWide}"
+                             AutomationProperties.Name="{Binding Name}"/>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Background="{DynamicResource SurfaceBrush}" Padding="32,12">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Setter Property="Visibility" Value="Collapsed"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding HasStrip}" Value="True">
+                        <Setter Property="Visibility" Value="Visible"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Live.HasItems}" Value="True">
+                        <Setter Property="Visibility" Value="Visible"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
+
+        <!-- Never so much of the window that the projects have no room. -->
+        <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Style="{StaticResource PageStack}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{x:Static res:Strings.Running_Heading}" Style="{StaticResource BodyText}" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level2"/>
+                        <ItemsControl ItemsSource="{Binding Active}"
+                                      ItemTemplate="{StaticResource RunningChip}"
+                                      Focusable="False"
+                                      AutomationProperties.Name="{x:Static res:Strings.Running_Heading}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding RestingNotice}" Style="{StaticResource ServiceNote}" Margin="{StaticResource Space.TightGap}"/>
+                        <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource ServiceNote}" Foreground="{DynamicResource WarningBrush}"/>
+                    </StackPanel>
+                    <Button Grid.Column="1"
+                            Content="{x:Static res:Strings.Running_All}"
+                            Command="{Binding OpenServicesCommand}"
+                            Style="{StaticResource SubtleButton}"
+                            VerticalAlignment="Top"/>
+                    <Button Grid.Column="2"
+                            Content="{x:Static res:Strings.Running_StopAll}"
+                            pres:Glyph.Data="{StaticResource Icon.Stop}"
+                            Command="{Binding StopAllCommand}"
+                            VerticalAlignment="Top"
+                            Margin="{StaticResource Space.InlineGap}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding AnyServiceRunning}" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <!-- In the same place, because it undoes the other. -->
+                    <Button Grid.Column="2"
+                            Content="{x:Static res:Strings.Home_Services_StartAgain}"
+                            pres:Glyph.Data="{StaticResource Icon.Play}"
+                            Command="{Binding StartAgainCommand}"
+                            VerticalAlignment="Top"
+                            Margin="{StaticResource Space.InlineGap}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasLastSet}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding Live.Items}"
+                              ItemTemplate="{StaticResource WorkLine}"
+                              Focusable="False"
+                              AutomationProperties.Name="{x:Static res:Strings.Work_Now}"/>
+                <ItemsControl ItemsSource="{Binding Active}" ItemTemplate="{StaticResource TroubledRow}" Focusable="False"/>
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+</UserControl>

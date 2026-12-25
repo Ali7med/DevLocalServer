@@ -1,4 +1,5 @@
 using DevServer.Core.Domain;
+using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Results;
 
 namespace DevServer.Core.Abstractions;
@@ -9,6 +10,9 @@ public interface IProjectCreator
     /// <summary>The kinds that can be made.</summary>
     Task<IReadOnlyList<ProjectTypeMarks>> KindsAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>What has to be installed before one of this kind can be made, and what could be.</summary>
+    Task<NewProjectNeeds> NeedsAsync(ProjectType type, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Makes one. When it cannot be finished, everything it made is taken away again.
     /// </summary>
@@ -16,6 +20,25 @@ public interface IProjectCreator
         NewProjectRequest request,
         IProgress<NewProjectProgress>? progress = null,
         CancellationToken cancellationToken = default);
+}
+
+/// <param name="Missing">What it cannot be made without: of several that would do, the one its kind names first.</param>
+/// <param name="Database">
+/// A database server, when it could use one and none is installed. It is made without one too, so the user chooses.
+/// Null for a kind that has none, that has to have one, and where one is there.
+/// </param>
+public sealed record NewProjectNeeds(IReadOnlyList<WantedPackage> Missing, WantedPackage? Database = null)
+{
+    /// <summary>The database servers that are there and would do, the one that is used without a choice first.</summary>
+    public IReadOnlyList<DatabaseChoice> Choices { get; init; } = [];
+}
+
+/// <summary>One server a new Project can keep its data in.</summary>
+/// <param name="Module">A part of the runtime that it needs for that and that is not on yet, or null.</param>
+public sealed record DatabaseChoice(SuppliedPackage Server, string Name, string? Module = null)
+{
+    /// <summary>What a screen reader says of it in a list.</summary>
+    public override string ToString() => Name;
 }
 
 public sealed record NewProjectRequest
@@ -26,6 +49,9 @@ public sealed record NewProjectRequest
     public required string Parent { get; init; }
 
     public required ProjectType Type { get; init; }
+
+    /// <summary>The server its database is made on, or null for the one its kind is best with.</summary>
+    public SuppliedPackage? Database { get; init; }
 }
 
 public sealed record NewProject

@@ -26,29 +26,10 @@ namespace DevServer.Tests.Packages;
 /// </remarks>
 public sealed class ShippedCatalogTests
 {
-    /// <summary>
-    /// The declaration files as they are copied beside the executable.
-    /// </summary>
-    private static IReadOnlyDictionary<string, string> ShippedDocuments()
-    {
-        var directory = Path.Combine(AppContext.BaseDirectory, "Content", "Declarations");
-
-        Assert.True(
-            Directory.Exists(directory),
-            $"Shipped declarations were not copied to the output at {directory}. " +
-            "The content items in DevServer.App.csproj are what put them there.");
-
-        return Directory.EnumerateFiles(directory, "*.json")
-            .ToDictionary(
-                file => Path.GetFileName(file) ?? file,
-                File.ReadAllText,
-                StringComparer.Ordinal);
-    }
-
     [Fact]
     public void Every_shipped_declaration_is_valid()
     {
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         // Named codes rather than a count, so a failure says which rule was broken.
         Assert.Empty(catalog.Problems.Select(p => $"{p.Component}: {p.Code} {p.Detail}"));
@@ -63,11 +44,12 @@ public sealed class ShippedCatalogTests
     public void A_database_server_makes_a_database_as_it_described_one(string package, string said, string statement)
     {
         Assert.True(PackageId.TryCreate(package, out var id));
-        var databases = PackageCatalog.Load(ShippedDocuments()).Find(id.Value).Value!.Databases!;
+        var databases = ShippedDeclarations.Catalog.Find(id.Value).Value!.Databases!;
         var options = DatabaseOptions.Read(said);
 
         var arguments = databases.CreateAs
-            .Select(way => way.Arguments.Select(argument => DatabaseOptions.Fill(argument.Replace("{port}", "1", StringComparison.Ordinal), options)).ToList())
+            .Select(way => way.Arguments.Select(argument => DatabaseOptions.Fill(
+                argument.Replace("{port}", "1", StringComparison.Ordinal).Replace("{host}", "here", StringComparison.Ordinal).Replace("{user}", "me", StringComparison.Ordinal), options)).ToList())
             .First(way => !way.Contains(null));
 
         Assert.Contains(statement, arguments[^1]);
@@ -80,12 +62,72 @@ public sealed class ShippedCatalogTests
     [InlineData("{collation}", "{order}")]
     public void A_server_that_describes_what_it_cannot_make_is_refused(string from, string to)
     {
-        var documents = ShippedDocuments().ToDictionary(StringComparer.Ordinal);
+        var documents = ShippedDeclarations.Documents.ToDictionary(StringComparer.Ordinal);
         documents["mysql.json"] = documents["mysql.json"].Replace(from, to, StringComparison.Ordinal);
 
         Assert.Contains(
             PackageCatalog.Load(documents).Problems,
             problem => problem is { Code: ProblemCodes.DeclarationDatabasesInvalid, Detail: "createAs" });
+    }
+
+    [Theory]
+    [InlineData("\"backslash\"", "\"backslashes\"", "backslashes")]
+    [InlineData("(?<cut>", "(", null)]
+    [InlineData("\"\\\\bSONAME", "\"(\\\\bSONAME", null)]
+    [InlineData("\"^FLUSH", "\"FLUSH", null)]
+    [InlineData("\"^FLUSH", "\"^(FLUSH", null)]
+    [InlineData("\"^FLUSH", "\"^(?=F)FLUSH", null)]
+    [InlineData("\"^FLUSH", "\"^(F)\\\\1LUSH", null)]
+    public void How_a_file_is_read_has_to_be_understood(string from, string to, string? detail)
+    {
+        var documents = ShippedDeclarations.Documents.ToDictionary(StringComparer.Ordinal);
+        Assert.Contains(from, documents["mysql.json"], StringComparison.Ordinal);
+        documents["mysql.json"] = documents["mysql.json"].Replace(from, to, StringComparison.Ordinal);
+
+        var problem = Assert.Single(PackageCatalog.Load(documents).Problems, problem => problem.Code == ProblemCodes.DeclarationDatabasesInvalid);
+        Assert.True(detail is null || problem.Detail == detail);
+    }
+
+    /// <summary>Two installed versions can have the same databases, and then a database of one is a database of the other.</summary>
+    [Theory]
+    [InlineData("mysql", "8.4.11", "8.4.13", true)]
+    [InlineData("postgresql", "18.6", "18.7", true)]
+    [InlineData("postgresql", "17.12", "18.7", false)]
+    public void Where_a_server_keeps_its_databases_is_known(string package, string one, string other, bool isSame)
+    {
+        Assert.True(PackageId.TryCreate(package, out var id));
+        var provider = ShippedDeclarations.Provider();
+        var source = new DeclaredDatabaseSource(provider, new DeclaredServiceEndpointSource(provider));
+
+        Assert.StartsWith(@"D:\data", FolderOf(one), StringComparison.Ordinal);
+        Assert.Equal(isSame, FolderOf(one) == FolderOf(other));
+
+        string FolderOf(string version) => source.Server(
+            FakeVersionManager.Record(id.Value, version) with { DataDirectory = @"D:\data" },
+            new Dictionary<string, string> { ["port"] = "3308" })!.Folder!;
+    }
+
+    [Theory]
+    [InlineData("mysql")]
+    [InlineData("mariadb")]
+    [InlineData("postgresql")]
+    public void Every_database_server_says_how_a_file_is_read_and_what_is_in_a_database(string package)
+    {
+        Assert.True(PackageId.TryCreate(package, out var id));
+        var databases = ShippedDeclarations.Catalog.Find(id.Value).Value!.Databases!;
+
+        Assert.NotNull(databases.Content);
+        Assert.NotEmpty(databases.Import!.LeaveOut);
+
+        // Without these a file could run programs, or an error in it would pass for a success.
+        Assert.Contains(package == "postgresql" ? "--set=ON_ERROR_STOP=1" : "--binary-mode", databases.Import.Program.Arguments);
+        Assert.True(package == "postgresql" ? databases.Import.Before.Count > 0 : databases.Import.Program.Arguments.Contains("--local-infile=0"));
+
+        // What a server gives out it has to take back, however large one value in it is.
+        Assert.Equal(package != "postgresql", databases.Ready is { } ready && ready.Arguments[^1].Contains("max_allowed_packet", StringComparison.Ordinal));
+        Assert.All(
+            package == "postgresql" ? [] : new[] { databases.Save, databases.Load, databases.Import.Program },
+            program => Assert.Contains("--max-allowed-packet=1G", program.Arguments));
     }
 
     [Fact]
@@ -100,11 +142,12 @@ public sealed class ShippedCatalogTests
         // `node` is not a shape: it is the second archive, and it is here because it is a
         // runtime a user of this application actually needs. Named anyway, because a
         // catalog entry silently disappearing is the failure this test exists to catch.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         var ids = catalog.Declarations.Select(d => d.Id.Value).ToArray();
 
-        Assert.Equal(25, catalog.Count);
+        Assert.Equal(28, catalog.Count);
+        Assert.Contains("php-pdo-sqlsrv", ids);
         Assert.Contains("rust", ids);
         Assert.Contains("w64devkit", ids);
         Assert.Contains("laravel-cli", ids);
@@ -146,6 +189,7 @@ public sealed class ShippedCatalogTests
         // What sites use beside a relational database, what one of them runs on, and how PHP
         // speaks to both (CR-71).
         Assert.Contains("mongodb", ids);
+        Assert.Contains("mongodb-tools", ids);
         Assert.Contains("garnet", ids);
         Assert.Contains("dotnet", ids);
         Assert.Contains("phpredis", ids);
@@ -166,7 +210,7 @@ public sealed class ShippedCatalogTests
         // `03` lists repair as a Package operation. A shipped declaration without one
         // would make the repair slice undemonstrable for that package, which is the kind
         // of gap that surfaces in Phase 6 rather than now.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         foreach (var declaration in catalog.Declarations.Where(declaration => declaration.PartOf is null))
         {
@@ -185,7 +229,7 @@ public sealed class ShippedCatalogTests
     {
         // releases/ holds only the newest patch of each branch, so a pinned version answers
         // 404 there after the next release; releases/archives/ keeps every build.
-        var php = PackageCatalog.Load(ShippedDocuments()).Declarations.Single(d => d.Id.Value == "php");
+        var php = ShippedDeclarations.Catalog.Declarations.Single(d => d.Id.Value == "php");
 
         Assert.All(php.Versions, version => Assert.StartsWith(
             "https://downloads.php.net/~windows/releases/archives/", version.Source, StringComparison.Ordinal));
@@ -195,7 +239,7 @@ public sealed class ShippedCatalogTests
     public void Every_program_says_where_a_copy_of_it_may_be()
     {
         // Without that the list says "Not installed" to somebody who has it (CR-86).
-        var silent = PackageCatalog.Load(ShippedDocuments()).Declarations
+        var silent = ShippedDeclarations.Catalog.Declarations
             .Where(declaration => declaration.PartOf is null && declaration.Tool is null)
             .Where(declaration => declaration.Discovery is { SearchPath.Count: 0, WellKnown.Count: 0, Registry.Count: 0 })
             .Select(declaration => declaration.Id.Value);
@@ -209,7 +253,7 @@ public sealed class ShippedCatalogTests
     {
         // Without both, mysqld installs no console handler: a stop kills it in the middle of
         // its work and every start is a crash recovery.
-        var mysql = PackageCatalog.Load(ShippedDocuments()).Declarations.Single(d => d.Id.Value == "mysql");
+        var mysql = ShippedDeclarations.Catalog.Declarations.Single(d => d.Id.Value == "mysql");
 
         Assert.All(mysql.Operations.Values.SelectMany(steps => steps).OfType<DefineServiceStep>(), service =>
         {
@@ -224,7 +268,7 @@ public sealed class ShippedCatalogTests
         // A declaration naming a template that was not packaged fails at install, on the
         // user's machine, after they chose to install it. It is a packaging defect and
         // belongs here.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
         var templates = Path.Combine(AppContext.BaseDirectory, "Content", "Templates");
 
         var referenced = catalog.Declarations
@@ -246,7 +290,7 @@ public sealed class ShippedCatalogTests
     public void A_web_server_with_https_refuses_unknown_names_there_too_or_not_at_all()
     {
         // Half of it would look finished: refused without HTTPS and answered with it.
-        var documents = ShippedDocuments().ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal);
+        var documents = ShippedDeclarations.Documents.ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.Ordinal);
         documents["nginx.json"] = documents["nginx.json"].Replace("\"secureUnknownTemplate\"", "\"misspelled\"", StringComparison.Ordinal);
 
         var problem = Assert.Single(PackageCatalog.Load(documents).Problems);
@@ -272,7 +316,7 @@ public sealed class ShippedCatalogTests
         // Checked through the PRODUCTION renderer rather than by scanning for braces here. A
         // second reader would be a second idea of what a placeholder looks like, and the two
         // would disagree about exactly the template nobody thought to test.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
         var templates = Path.Combine(AppContext.BaseDirectory, "Content", "Templates");
 
         var faults = new List<string>();
@@ -315,7 +359,7 @@ public sealed class ShippedCatalogTests
         // resolution happens against configuration that does not exist yet, so a test
         // reading numbers out of these files would pass by finding none — proving nothing
         // while looking thorough.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         var literals = catalog.Declarations
             .SelectMany(d => d.Operations.Values.SelectMany(steps => steps))
@@ -338,7 +382,7 @@ public sealed class ShippedCatalogTests
         // Every_shipped_declaration_is_valid already proves nothing was excluded: the
         // loader drops an invalid declaration rather than failing, so a test that only
         // inspected what loaded could otherwise pass by inspecting less.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         var illegal = catalog.Declarations
             .SelectMany(d => d.Operations.Keys
@@ -362,7 +406,7 @@ public sealed class ShippedCatalogTests
         // container to expand and nothing to execute — which none of the original six
         // could express: extractArchive needs an archive, and runInstaller *runs* what it
         // was handed, which is exactly what must not happen to a file that is the tool.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         Assert.Equal(7, Enum.GetValues<StepKind>().Length);
 
@@ -381,7 +425,7 @@ public sealed class ShippedCatalogTests
         // "it was repaired". Absence is reported as an unsupported operation instead —
         // the difference between the application saying it did nothing and the
         // application saying it did something it did not do.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         var empty = catalog.Declarations
             .SelectMany(d => d.Operations.Where(o => o.Value.Count == 0)
@@ -400,7 +444,7 @@ public sealed class ShippedCatalogTests
         // to lose — and unlike an install, there is nothing to undo it with, because a
         // removal's restore point captures the record and the rendered configuration and
         // deliberately not the payload.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         var escaping = catalog.Declarations
             .SelectMany(RemovalSteps)
@@ -422,7 +466,7 @@ public sealed class ShippedCatalogTests
         // whether it means to delete it, rewrite it, or merely pass it to something that
         // will. Asserted on the mention, not on the intent, because the intent is not
         // visible in a declaration.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         var mentions = catalog.Declarations
             .SelectMany(RemovalSteps)
@@ -445,7 +489,7 @@ public sealed class ShippedCatalogTests
         // an archive or rendering a template while tearing the package down recreates
         // exactly what is about to be deleted, and leaves it behind if the removal then
         // stops partway.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         var writing = catalog.Declarations
             .SelectMany(RemovalSteps)
@@ -477,7 +521,7 @@ public sealed class ShippedCatalogTests
         //
         // An archive that unpacks itself is a program too, and is told where by 7-Zip's own
         // `-o`. It registers nothing with Windows, so deleting its files is the whole of it.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         foreach (var declaration in catalog.Declarations)
         {
@@ -504,7 +548,7 @@ public sealed class ShippedCatalogTests
         // new versioned root beside the old one, but `{dataDir}` is shared across both,
         // so an initializer in an update points at data that already exists just as
         // surely as one in a repair.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         var reinitializing = catalog.Declarations
             .SelectMany(d => d.Operations
@@ -525,7 +569,7 @@ public sealed class ShippedCatalogTests
         // never appears. The validator already refuses a name outside the substitution set;
         // this is the stricter claim about the shipped files, that every suggestion belongs
         // to work the Package actually declares.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         var provider = new PackageCatalogProvider();
         provider.Set(catalog);
@@ -554,6 +598,30 @@ public sealed class ShippedCatalogTests
     }
 
     [Fact]
+    public void Every_shipped_declaration_says_what_kind_of_setting_each_of_its_values_is()
+    {
+        // And says what the screens knew by name before (`17` §3.18): an installation made earlier must not
+        // find its port turned into a text.
+        var catalog = ShippedDeclarations.Catalog;
+        var provider = new PackageCatalogProvider();
+        provider.Set(catalog);
+        var source = new DeclaredValueSource(provider);
+
+        foreach (var declaration in catalog.Declarations)
+        {
+            var values = Enum.GetValues<PackageOperation>()
+                .SelectMany(operation => source.Required(declaration.Id, operation).Value?.Values ?? [])
+                .DistinctBy(value => value.Name)
+                .ToArray();
+
+            Assert.Equal(
+                values.Select(value => value.Name).Order(StringComparer.Ordinal),
+                declaration.Values.Where(value => value.Value.Kind is not null).Select(value => value.Key).Order(StringComparer.Ordinal));
+            Assert.All(values, value => Assert.Equal(ValueDeclaration.ByName(value.Name), value.Setting.Kind));
+        }
+    }
+
+    [Fact]
     public void Only_a_web_server_suggests_a_port_below_1024_and_only_the_browser_s_own()
     {
         // Until 2026-12-23 this forbade every such port, because CR-13 runs this application as
@@ -564,7 +632,7 @@ public sealed class ShippedCatalogTests
         // Asserted on the suggestions rather than on the steps: `No_shipped_declaration_
         // hardcodes_a_port` above already forbids a literal inside a step, and this is the
         // one place a number is now allowed to appear at all.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         var privileged = catalog.Declarations
             .Where(declaration => declaration.Defaults.TryGetValue("port", out var port) &&
@@ -584,7 +652,7 @@ public sealed class ShippedCatalogTests
         // both and accepts what they are offered. Installing the second one now moves it to a
         // free port, so web servers may both ask for 80, where an address needs no number.
         // For anything else a different number is still the better suggestion.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         var suggested = catalog.Declarations
             .Where(declaration => declaration.Defaults.ContainsKey("port") && declaration.Type != PackageType.WebServer)
@@ -609,7 +677,7 @@ public sealed class ShippedCatalogTests
         // because CR-39 removed those defaults — the address is now offered from the installed
         // runtime, not shipped in the server. The invariant is unchanged and its subject is the
         // same servers; only the fact identifying them moved from a default to a substitution.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         var forwarders = catalog.Declarations.Where(SubstitutesRuntimeAddress).ToArray();
 
@@ -632,7 +700,7 @@ public sealed class ShippedCatalogTests
         // screen reads offers 127.0.0.1:{the runtime's own declared service port}, so a fresh
         // install of a runtime and a server works with no typing and the two cannot disagree.
         // Decidable here, over shipped content, rather than on the user's machine.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         var provider = new PackageCatalogProvider();
         provider.Set(catalog);
@@ -695,7 +763,7 @@ public sealed class ShippedCatalogTests
         // reported as "this Package declares no service" rather than as a failure. So a
         // declaration whose service substitutes a value it never suggests would install,
         // register nothing, and appear on no screen — with nothing anywhere saying why.
-        var catalog = PackageCatalog.Load(ShippedDocuments());
+        var catalog = ShippedDeclarations.Catalog;
 
         var provider = new PackageCatalogProvider();
         provider.Set(catalog);

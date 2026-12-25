@@ -20,7 +20,7 @@ namespace DevServer.Packages.Declarations;
 /// the format tidy. The comments say which consequence.
 /// </para>
 /// </remarks>
-public static class DeclarationValidator
+public static partial class DeclarationValidator
 {
     /// <summary>Substitutions the interpreter resolves. A declaration may use no others.</summary>
     /// <remarks>
@@ -120,6 +120,7 @@ public static class DeclarationValidator
 
         ValidateDiscovery(declaration.Discovery, component, problems);
         ValidateDefaults(declaration, component, problems);
+        ValidateValues(declaration, component, problems);
         ValidateSites(declaration.Sites, component, problems);
         ValidateUpdates(declaration.Updates, component, problems);
         ValidateTool(declaration.Tool, component, problems);
@@ -221,6 +222,29 @@ public static class DeclarationValidator
     }
 
     /// <summary>
+    /// Checks what is said about each value: that it is a value somebody decides, that the kind is one there is,
+    /// and that only a port has a place, because what is shown there is its address on this computer.
+    /// </summary>
+    private static void ValidateValues(PackageDeclaration declaration, string component, List<Problem> problems)
+    {
+        foreach (var (name, value) in declaration.Values)
+        {
+            var kind = ValueDeclaration.Describe(declaration, name).Kind;
+
+            if (!KnownPlaceholders.Contains($"{{{name}}}", StringComparer.Ordinal) ||
+                DeclaredValueSource.OperationSupplied.Contains(name, StringComparer.Ordinal) ||
+                (value.Kind is { } word && !ValueDeclaration.Kinds.ContainsKey(word)) ||
+                (value.Place is { } place && (kind != DeclaredValueKind.Port || place.Length == 0 || !place.All(char.IsAsciiLetter))) ||
+
+                // The switches write into the value `modules` names, and no other has any.
+                (kind == DeclaredValueKind.Modules) != (declaration.Modules?.Value == name))
+            {
+                problems.Add(Problem.Error(ProblemCodes.DeclarationValueInvalid, component, name));
+            }
+        }
+    }
+
+    /// <summary>
     /// Both files are this application's to write and read, so they stay inside the installation.
     /// </summary>
     private static void ValidateSites(SitesDeclaration? sites, string component, List<Problem> problems)
@@ -284,6 +308,11 @@ public static class DeclarationValidator
             problems.Add(Problem.Error(ProblemCodes.DeclarationToolInvalid, component, "connections"));
         }
 
+        if (tool.Connections.Any(connection => connection.OpenDatabase?.Contains(DeclaredDatabaseServer.DatabasePlaceholder, StringComparison.Ordinal) == false))
+        {
+            problems.Add(Problem.Error(ProblemCodes.DeclarationToolInvalid, component, "openDatabase"));
+        }
+
         if (!tool.ConnectionsFile.StartsWith(DeclaredSiteSource.RootPrefix, StringComparison.Ordinal))
         {
             problems.Add(Problem.Error(ProblemCodes.DeclarationToolInvalid, component, tool.ConnectionsFile));
@@ -308,12 +337,24 @@ public static class DeclarationValidator
         void Refuse(string detail) =>
             problems.Add(Problem.Error(ProblemCodes.DeclarationDatabasesInvalid, component, detail));
 
-        if (databases.User.Length == 0)
+        // One that asks for nobody after an installation says how somebody signs in all the same.
+        if (databases.User.Length == 0 && databases.Connect is null)
         {
             Refuse("user");
         }
 
-        foreach (var program in databases.OfOne.Prepend(databases.List))
+        // Without the setting the password would be left out, and without the places every server would be this one.
+        if (databases.Connect is { } connect &&
+            (connect.Password.Length == 0 || connect.Port is < 1 or > 65535 ||
+                databases.OfOne.Append(databases.List).Any(program => !NamesPlace(program, DeclaredDatabaseSource.HostPlaceholder) ||
+                    !NamesPlace(program with { Arguments = databases.Connect.Changed(program.Arguments) }, DeclaredDatabaseSource.UserPlaceholder) || !NamesPlace(program, DeclaredDatabaseSource.PortPlaceholder))))
+        {
+            Refuse("connect");
+        }
+
+        static bool NamesPlace(DatabaseProgram program, string place) => program.Arguments.Any(argument => argument.Contains(place, StringComparison.Ordinal));
+
+        foreach (var program in databases.OfOne.Concat(new[] { databases.List, databases.Ready }.OfType<DatabaseProgram>()))
         {
             if (program.Executable.Length == 0)
             {
@@ -321,8 +362,16 @@ public static class DeclarationValidator
                 continue;
             }
 
-            RequireContainedPath(program.Executable, component, problems);
-            RequireRelative(program.Executable, component, problems);
+            if (program.Executable.StartsWith(DeclaredDatabaseServer.ProgramsPlaceholder, StringComparison.Ordinal) && databases.Programs is null)
+            {
+                Refuse("programs");
+            }
+
+            if (!program.Executable.StartsWith(DeclaredDatabaseServer.OwnMark))
+            {
+                RequireContainedPath(program.Executable.Replace(DeclaredDatabaseServer.ProgramsPlaceholder, string.Empty, StringComparison.Ordinal), component, problems);
+                RequireRelative(program.Executable, component, problems);
+            }
         }
 
         if (databases.OfOne.Any(program => !program.Arguments.Any(argument =>
@@ -338,8 +387,59 @@ public static class DeclarationValidator
             Refuse("createAs");
         }
 
+        if (databases.Import is { } import)
+        {
+            // A word nobody knows would let a file be read in another way than whoever wrote it meant.
+            foreach (var word in import.Syntax.Where(word => DatabaseImportDeclaration.SyntaxOf(word) is null))
+            {
+                Refuse(word);
+            }
+
+            foreach (var pattern in import.Starts.Where(pattern => !IsReadable(pattern, isStart: true))
+                .Concat(import.Refuse.Where(pattern => !IsReadable(pattern, isStart: false))))
+            {
+                Refuse(pattern);
+            }
+
+            // One that does not say what to cut would cut nothing, and one line too many would be read as the file.
+            foreach (var pattern in import.Cut.Where(pattern => !pattern.Contains($"(?<{DeclaredDatabaseImport.CutGroup}>", StringComparison.Ordinal))
+                .Concat(import.Before.Concat(import.After).Where(line => line.AsSpan().IndexOfAny('\r', '\n') >= 0)))
+            {
+                Refuse(pattern);
+            }
+
+            // One that does not say which database is named would refuse every file, or none.
+            foreach (var pattern in import.Naming.Where(pattern => !pattern.Contains($"(?<{DeclaredDatabaseImport.DatabaseGroup}>", StringComparison.Ordinal)))
+            {
+                Refuse(pattern);
+            }
+
+            if (import.OtherFormats.Any(string.IsNullOrEmpty))
+            {
+                Refuse("otherFormats");
+            }
+        }
+
+        // Most are tried on the start of a statement, and nowhere else in it.
+        static bool IsReadable(string pattern, bool isStart)
+        {
+            try
+            {
+                // Without the option that makes it fast to use and slow to make: the whole catalog is read at every start.
+                return (!isStart || pattern.StartsWith('^')) && !NeedsToLookAround().IsMatch(pattern) &&
+                    new Regex(pattern, DeclaredDatabaseImport.PatternOptions & ~RegexOptions.NonBacktracking) is not null;
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
+
         static IEnumerable<string> OptionsIn(DatabaseProgram way) => way.Arguments
-            .Select(argument => argument.Replace(DeclaredDatabaseSource.PortPlaceholder, string.Empty, StringComparison.Ordinal))
+            .Select(argument => argument
+                .Replace(DeclaredDatabaseSource.PortPlaceholder, string.Empty, StringComparison.Ordinal)
+                .Replace(DeclaredDatabaseSource.HostPlaceholder, string.Empty, StringComparison.Ordinal)
+                .Replace(DeclaredDatabaseSource.UserPlaceholder, string.Empty, StringComparison.Ordinal))
             .SelectMany(DatabaseOptions.NamesIn);
 
         static bool Writes(DatabaseProgram? describe, string name) =>
@@ -354,8 +454,7 @@ public static class DeclarationValidator
     {
         // One module is one file, placed by the only step there is.
         if (declaration.PartOf is not null &&
-            (declaration.Updates is null ||
-             declaration.Operations.Count != 1 ||
+            (declaration.Operations.Count != 1 ||
              declaration.Operations.GetValueOrDefault(OperationName.Install) is not [PlaceArtifactStep]))
         {
             problems.Add(Problem.Error(ProblemCodes.DeclarationModulesInvalid, component, "partOf"));
@@ -767,4 +866,8 @@ public static class DeclarationValidator
             problems.Add(Problem.Error(ProblemCodes.DeclarationTimeoutNotPositive, component));
         }
     }
+
+    /// <summary>What <see cref="RegexOptions.NonBacktracking"/> cannot do: look ahead or back, refer back, and group for good.</summary>
+    [GeneratedRegex(@"^(?:[^\\]|\\.)*?(?:\(\?(?:[=!>(]|<[=!])|\\[1-9Gk])", RegexOptions.Singleline)]
+    private static partial Regex NeedsToLookAround();
 }

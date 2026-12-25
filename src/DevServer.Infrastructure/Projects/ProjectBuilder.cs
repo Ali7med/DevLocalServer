@@ -7,7 +7,10 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Capabilities;
+using DevServer.Core.Domain;
 using DevServer.Core.Results;
+using DevServer.Infrastructure.Discovery;
+using DevServer.Infrastructure.Logging;
 using DevServer.Infrastructure.Repository;
 using DevServer.Infrastructure.Packages.Steps;
 using DevServer.Infrastructure.Storage;
@@ -18,13 +21,9 @@ namespace DevServer.Infrastructure.Projects;
 /// <summary>Makes a new Project's folder and fills it (CR-65).</summary>
 internal sealed partial class ProjectBuilder : IProjectBuilder
 {
-    private const string SearchPath = "PATH";
-
     /// <summary>How many of a program's last lines explain a failure.</summary>
     private const int KeptLines = 15;
 
-    /// <summary>What a program can be called on Windows, in the order a prompt looks for it.</summary>
-    private static readonly string[] ProgramSuffixes = [".exe", ".bat", ".cmd"];
 
     /// <summary>A program that says nothing for this long is stuck, on a question or on the network.</summary>
     private static readonly TimeSpan SilenceLimit = TimeSpan.FromMinutes(10);
@@ -37,10 +36,12 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
     private readonly HttpClient _http;
     private readonly IDownloads _downloads;
     private readonly ILogger<ProjectBuilder> _log;
+    private readonly IEnvironmentFacts _facts;
     private readonly ConcurrentDictionary<string, bool> _claimed = new(StringComparer.OrdinalIgnoreCase);
 
-    public ProjectBuilder(HttpClient http, ILogger<ProjectBuilder> log, IDownloads? downloads = null)
+    public ProjectBuilder(HttpClient http, ILogger<ProjectBuilder> log, IDownloads? downloads = null, IEnvironmentFacts? facts = null)
     {
+        _facts = facts ?? new WindowsEnvironmentFacts();
         _downloads = downloads ?? new Downloads();
         _http = http;
         _log = log;
@@ -178,7 +179,7 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
             .Select(argument => argument.Replace(ProjectWork.FolderPlaceholder, name, StringComparison.Ordinal))
             .ToArray();
 
-        var result = await RunAsync(tools, work.Run ?? string.Empty, arguments, work.Patience ?? SilenceLimit, activity, cancellationToken)
+        var result = await RunAsync(tools, work, arguments, work.Patience ?? SilenceLimit, activity, cancellationToken)
             .ConfigureAwait(false);
 
         return result.IsSuccess && work.Makes is { } makes
@@ -246,18 +247,15 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
 
     private async Task<OperationResult> RunAsync(
         ProjectToolset tools,
-        string program,
+        ProjectWork work,
         IReadOnlyList<string> arguments,
         TimeSpan patience,
         IProgress<string>? activity,
         CancellationToken cancellationToken)
     {
-        // Only among the Project's own tools: another copy on this computer would be another version.
-        var executable = tools.Tools
-            .SelectMany(tool => ProgramSuffixes.Select(suffix => Path.Combine(tool.Directory, program + suffix)))
-            .FirstOrDefault(File.Exists);
+        var program = work.Run ?? string.Empty;
 
-        if (executable is null)
+        if (ProjectPrograms.Find(tools, work, _facts) is not { } executable)
         {
             return OperationResult.Failure(Problem.Error(ProblemCodes.ProjectWorkFailed, program, "not found"));
         }
@@ -279,9 +277,10 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
             start.ArgumentList.Add(argument);
         }
 
-        start.Environment[SearchPath] = string.Join(
-            Path.PathSeparator,
-            tools.Tools.Select(tool => tool.Directory).Append(Environment.GetEnvironmentVariable(SearchPath)));
+        start.Environment[SearchPath.Variable] = SearchPath.Compose(
+            tools.Tools.Select(tool => tool.Directory),
+            Environment.GetEnvironmentVariable(SearchPath.Variable),
+            tools.OtherVersions);
 
         // Colours would arrive as signs in the text.
         start.Environment["NO_COLOR"] = "1";
@@ -294,7 +293,7 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
 
         void Hear(object sender, DataReceivedEventArgs received)
         {
-            var line = received.Data is { } data ? ColourCode().Replace(data, string.Empty).Trim() : string.Empty;
+            var line = received.Data is { } data ? PlainLine.Of(data).Trim() : string.Empty;
 
             if (line.Length == 0)
             {
@@ -442,7 +441,7 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
             await download.EndAsync(DownloadOutcome.Completed).ConfigureAwait(false);
 
             var refusal = await Task
-                .Run(() => ArchiveExtractor.Extract(file, folder, work.Strip, archive.Host, _log, cancellationToken), cancellationToken)
+                .Run(() => ArchiveExtractor.Extract(file, folder, work.Strip, archive.Host, _log, cancellationToken, out _), cancellationToken)
                 .ConfigureAwait(false);
 
             return refusal is null ? OperationResult.Success() : OperationResult.Failure(refusal);
@@ -544,15 +543,21 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
 
         try
         {
-            var source = File.Exists(target) || file.From is null ? target : Path.Combine(folder, file.From);
-            var text = File.ReadAllText(source);
-            var written = ProjectSettingsText.Write(text, file.Format, values);
+            var example = file.From is null ? target : Path.Combine(folder, file.From);
+            var text = SettingsFile.Read(folder, File.Exists(target) ? target : example);
 
-            await WholeFile.WriteAsync(target, Encoding.UTF8.GetBytes(written)).ConfigureAwait(false);
+            // One with nothing in it is as good as none.
+            if (string.IsNullOrWhiteSpace(text.Text) && File.Exists(example))
+            {
+                text = SettingsFile.Read(folder, example);
+            }
+
+            WholeFile.TakeAwayLeft(target);
+            await SettingsFile.WriteAsync(folder, target, text with { Text = ProjectSettingsText.Write(text.Text, file.Format, values) }).ConfigureAwait(false);
 
             return OperationResult.Success();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or EncoderFallbackException)
         {
             _log.LogError(ex, "{File} could not be written", target);
             return OperationResult.Failure(Problem.Error(ProblemCodes.ProjectSettingsNotWritten, file.File, ex.Message));
@@ -634,7 +639,7 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
             {
                 var path = Path.Combine(folder, file.File);
                 return File.Exists(path)
-                    ? ProjectSettingsText.Read(File.ReadAllText(path), file.Format, names)
+                    ? ProjectSettingsText.Read(SettingsFile.Read(folder, path).Text, file.Format, names)
                     : new Dictionary<string, string>(StringComparer.Ordinal);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -673,9 +678,6 @@ internal sealed partial class ProjectBuilder : IProjectBuilder
             // Already gone.
         }
     }
-
-    [GeneratedRegex(@"\x1B\[[0-9;?]*[A-Za-z]")]
-    private static partial Regex ColourCode();
 
     [GeneratedRegex(@"^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$", RegexOptions.IgnoreCase)]
     private static partial Regex ReservedName();

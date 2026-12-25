@@ -5,7 +5,6 @@ using DevServer.Core.Domain;
 using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Modules.ProjectManager;
 using DevServer.Core.Modules.ServiceManager;
-using DevServer.Core.Modules.VersionManager;
 using DevServer.Core.Results;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -26,12 +25,12 @@ internal sealed class Tools(
     IServiceOperations services,
     IServiceEndpointSource endpoints,
     IPackageIndexSource catalog,
-    IVersionManager versions,
-    IPackageConfigurationStore configuration,
+    IInstalledServices installations,
     IPackageModules modules,
     IDatabases databases,
     ILogFiles logs,
-    PageVisitor visitor)
+    ProjectLogReader projectLogs,
+    IPageVisitor visitor)
 {
     private const int MostLogLines = 500;
 
@@ -94,7 +93,7 @@ internal sealed class Tools(
 
     // Not read-only: a page can do anything, and only its own project's.
     [McpServerTool(Name = "devserver_open_page", Title = "Open a page of a project", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Requests a page of a running project with GET, as a browser would but without running its JavaScript. Answers with the status, the body (up to 20,000 characters), where it redirects to, every value the page passed to dump() or dd() with file and line, and what was written to the error logs meanwhile. Redirects are not followed.")]
+    [Description("Requests a page of a running project with GET, as a browser would but without running its JavaScript. Answers with the status, the body (up to 20,000 characters), where it redirects to, every value the page passed to dump() or dd() with file and line, and what was written meanwhile to the error logs of its servers and to the project's own log. Redirects are not followed.")]
     public async Task<PageAnswer> OpenPageAsync(
         [Description("The project's name, or its folder.")] string project,
         [Description("The path on the site, with its query. For example: /products?page=2")] string path = "/",
@@ -119,7 +118,9 @@ internal sealed class Tools(
             .Where(package => package.Type == PackageType.DatabaseServer).Select(package => package.PackageId).ToHashSet();
         var subjects = ((await resolver.ResolveAsync(found.Id, cancellationToken).ConfigureAwait(false)).Value ?? [])
             .Where(subject => !databaseServers.Contains(subject.Installation.PackageId)).ToList();
-        var answer = await visitor.VisitAsync(address, subjects, cancellationToken).ConfigureAwait(false);
+        var answer = await visitor.VisitAsync(
+            new PageRequest { Address = address, Servers = subjects, OwnLogs = token => projectLogs.PathsAsync(found, token), TakesDumps = true },
+            cancellationToken).ConfigureAwait(false);
 
         return answer.Failure is null
             ? answer
@@ -157,30 +158,46 @@ internal sealed class Tools(
             : throw new McpException(Explain.Say($"{server} {subject.Installation.Version} is {report.State} now.", report.Problems));
     }
 
-    [McpServerTool(Name = "devserver_read_log", Title = "Read a server's logs", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Reads the newest lines of the logs of one server, newest last. PHP's error log is the one with errors from project code.")]
+    [McpServerTool(Name = "devserver_read_log", Title = "Read logs", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Reads the newest lines of the logs of one project or of one server, newest last. Give a project for errors in its code: Laravel and WordPress catch them and write them to a log of their own, and the commands that run with a project (a queue worker, a program of its own) have theirs here too. Give the server php for PHP projects without a log of their own, and for errors that end PHP itself.")]
     public async Task<LogList> ReadLogAsync(
-        [Description("The server's id from devserver_list_servers, for example php or nginx.")] string server,
-        [Description("The version, when several are installed.")] string? version = null,
+        [Description("The server's id from devserver_list_servers, for example php or nginx. Leave it out when you give a project.")] string? server = null,
+        [Description("The project's name, or its folder, to read what the project writes itself.")] string? project = null,
+        [Description("The version of the server, when several are installed.")] string? version = null,
         [Description("How many lines of each log, 1 to 500.")] int lines = 50,
         [Description("Only lines that contain this text, whatever its case.")] string? contains = null,
         CancellationToken cancellationToken = default)
     {
-        var subject = await ServerAsync(server, version, cancellationToken).ConfigureAwait(false);
+        var wanted = Math.Clamp(lines, 1, MostLogLines);
         var read = new List<LogText>();
 
-        foreach (var file in await logs.OfAsync(subject.Installation, cancellationToken).ConfigureAwait(false))
+        if (string.IsNullOrWhiteSpace(server) && string.IsNullOrWhiteSpace(project))
         {
-            var tail = await logs.ReadAsync(file.Path, 0, cancellationToken).ConfigureAwait(false);
-            read.Add(new LogText(
-                file.Kind.ToString().ToLowerInvariant(),
-                file.Path,
-                [
-                    .. (tail?.Lines ?? [])
-                        .Where(line => line.Length > 0 && (contains is null || line.Contains(contains, StringComparison.OrdinalIgnoreCase)))
-                        .TakeLast(Math.Clamp(lines, 1, MostLogLines))
-                        .Select(line => PageVisitor.Cut(line, 2_000)),
-                ]));
+            throw new McpException("Say which project or which server. devserver_list_projects and devserver_list_servers name them.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(project))
+        {
+            var found = await FindAsync(project, cancellationToken).ConfigureAwait(false);
+            read.AddRange(await projectLogs.ReadAsync(found, wanted, contains, cancellationToken).ConfigureAwait(false));
+
+            if (read.Count == 0 && string.IsNullOrWhiteSpace(server))
+            {
+                throw new McpException($"{found.Name} writes no log of its own that DevServer knows of. Errors in PHP code are in the log of the server php.");
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(server))
+        {
+            var subject = await ServerAsync(server, version, cancellationToken).ConfigureAwait(false);
+
+            foreach (var file in await logs.OfAsync(subject.Installation, cancellationToken).ConfigureAwait(false))
+            {
+                read.Add(new LogText(
+                    file.Kind.ToString().ToLowerInvariant(),
+                    file.Path,
+                    await ProjectLogReader.TailAsync(logs, file.Path, wanted, contains, cancellationToken).ConfigureAwait(false)));
+            }
         }
 
         return new LogList(read);
@@ -243,20 +260,7 @@ internal sealed class Tools(
     /// <summary>Every installation that runs as a service.</summary>
     private async Task<IReadOnlyList<ServiceSubject>> InstalledAsync(CancellationToken cancellationToken)
     {
-        var found = new List<ServiceSubject>();
-
-        foreach (var package in (await catalog.ReadAsync(cancellationToken).ConfigureAwait(false)).Value ?? [])
-        {
-            foreach (var record in await versions.InstalledAsync(package.PackageId, cancellationToken).ConfigureAwait(false))
-            {
-                var values = await configuration.ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken).ConfigureAwait(false);
-                found.Add(new ServiceSubject
-                {
-                    Installation = record,
-                    ConfigurationValues = values.Value?.Values ?? new Dictionary<string, string>(StringComparer.Ordinal),
-                });
-            }
-        }
+        var found = (await installations.ListAsync(cancellationToken).ConfigureAwait(false)).Select(entry => entry.Subject).ToArray();
 
         var reports = await services.StatusAsync(found, cancellationToken).ConfigureAwait(false);
 
@@ -343,7 +347,8 @@ internal sealed record ServerState(string Id, string Version, bool IsRunning, in
 
 internal sealed record LogList(IReadOnlyList<LogText> Logs);
 
-internal sealed record LogText(string Kind, string Path, IReadOnlyList<string> Lines);
+/// <param name="Note">Why there is nothing in it, or null.</param>
+internal sealed record LogText(string Kind, string Path, IReadOnlyList<string> Lines, string? Note = null);
 
 internal sealed record DatabaseList(IReadOnlyList<DatabaseNames> Servers);
 

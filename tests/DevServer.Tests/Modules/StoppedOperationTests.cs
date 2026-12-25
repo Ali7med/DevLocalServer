@@ -151,23 +151,15 @@ public sealed class StoppedOperationTests : IDisposable
         Assert.Equal(OperationOutcome.Declined, Assert.Single(_history.Entries).Outcome);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Settings_that_cannot_be_written_leave_the_server_running_with_the_old_ones(bool locksRoot)
+    [Fact]
+    public async Task Settings_that_cannot_be_written_leave_the_server_running_with_the_old_ones()
     {
-        _registry = new FakeServiceRegistry { LocksInstallRoot = locksRoot };
-        _registry.Seed(Name, ServiceRunState.Running);
-
         var report = await Build(new FakeStepExecutor { FailAt = "1:renderTemplate" }).RepairAsync(Repair());
 
         Assert.False(report.Result.IsSuccess);
         Assert.Equal([Name.Value], _registry.Stops);
         Assert.Equal([Name.Value], _registry.Starts);
-        Assert.Equal(ServiceRunState.Running, _registry.Query(Name).State);
-
-        // Where the entry has to go to unlock the folder, it comes back as it was.
-        Assert.Equal(locksRoot ? [OldPort] : [], _registry.Registrations.Select(registration => registration.Arguments[0]));
+        AssertTheServiceIsAsItWas();
     }
 
     [Theory]
@@ -268,7 +260,66 @@ public sealed class StoppedOperationTests : IDisposable
         Assert.Empty(_points.Points);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_step_that_fails_after_it_began_does_not_say_that_nothing_was_changed(bool hadBegun)
+    {
+        var executor = new FakeStepExecutor { FailAt = "1:extractArchive", FailsHalfWay = hadBegun };
+
+        var report = await Build(executor).RepairAsync(Repair("extractArchive"));
+
+        Assert.False(report.Result.IsSuccess);
+        Assert.Equal(hadBegun, report.Result.IsPartial);
+        Assert.Equal("StepFailed", report.Result.Problems[0].Code);
+        Assert.Equal(hadBegun ? ["1:extractArchive"] : [], report.Result.IncompleteSteps);
+        Assert.Equal(
+            hadBegun ? OperationOutcome.PartiallyCompleted : OperationOutcome.Failed,
+            Assert.Single(_history.Entries).Outcome);
+        AssertTheServiceIsAsItWas();
+    }
+
     // ---- a removal ----
+
+    [Theory]
+    [InlineData(ServiceRunState.Running)]
+    [InlineData(ServiceRunState.Stopped)]
+    public async Task A_removal_that_a_locked_file_stops_puts_the_service_entry_back(ServiceRunState before)
+    {
+        _registry.Seed(Name, before);
+        await _store.AddAsync(Record());
+        _remover.Fails = Problem.Error(ProblemCodes.RemovalPathNotDeleted, Package.Value);
+
+        // Its own settings go with the folder, so they have to be read before that.
+        _remover.OnDeleted = () => _configuration.With(Saved("0"), Root);
+
+        var report = await Build().RemoveAsync(new RemovalRequest { InstallationRecord = Record() });
+
+        Assert.False(report.Result.IsSuccess);
+        Assert.Equal(ProblemCodes.RemovalPathNotDeleted, report.Result.Problems[0].Code);
+        Assert.Single(await _store.GetAllAsync());
+        Assert.Equal(ServiceRunState.Stopped, _registry.Query(Name).State);
+        Assert.Equal(OldPort, Assert.Single(_registry.Registrations).Arguments[0]);
+
+        // Its program may be gone, so it is not started, and it is not one that ended by itself.
+        Assert.Empty(_registry.Starts);
+        Assert.True(_registry.Query(Name).WasAskedToStop);
+
+        _remover.Fails = null;
+        Assert.True((await Build().RemoveAsync(new RemovalRequest { InstallationRecord = Record() })).Result.IsSuccess);
+        Assert.False(_registry.Query(Name).IsRegistered);
+    }
+
+    [Fact]
+    public async Task A_removal_that_a_locked_file_stops_makes_no_entry_where_there_was_none()
+    {
+        _registry = new FakeServiceRegistry();
+        _remover.Fails = Problem.Error(ProblemCodes.RemovalPathNotDeleted, Package.Value);
+
+        await Build().RemoveAsync(new RemovalRequest { InstallationRecord = Record() });
+
+        Assert.Empty(_registry.Registrations);
+    }
 
     [Fact]
     public async Task Stop_during_the_deletion_finishes_the_removal()
@@ -382,6 +433,112 @@ public sealed class StoppedOperationTests : IDisposable
         Assert.Equal(
             wasThere ? OperationOutcome.PartiallyCompleted : OperationOutcome.Declined,
             Assert.Single(_history.Entries).Outcome);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_installation_that_did_not_finish_takes_only_a_folder_of_its_own_away(bool wasThere)
+    {
+        _registry = new FakeServiceRegistry();
+        _remover.IsThere = wasThere;
+
+        var stopped = await Build(new FakeStepExecutor { OnExecuting = _ => _stop.Cancel() }).InstallAsync(Install(), cancellationToken: _stop.Token);
+        Assert.True(stopped.Result.IsCancelled);
+        await Build(new FakeStepExecutor { FailAt = "1:extractArchive" }).InstallAsync(Install());
+
+        Assert.Equal(wasThere ? 0 : 2, _remover.Deleted.Count);
+        Assert.All(_remover.Deleted, record => Assert.Equal(stopped.InstalledRoot, record.InstallRoot));
+    }
+
+    [Fact]
+    public async Task One_that_is_stopped_does_not_take_away_what_another_installs_in_the_same_folder()
+    {
+        _registry = new FakeServiceRegistry();
+        var order = new List<string>();
+        Task<InstallReport>? second = null;
+        var isAsked = false;
+        IPackageOperations packages = null!;
+        packages = Build(new FakeStepExecutor
+        {
+            OnExecuting = _ =>
+            {
+                order.Add("written");
+
+                // While the first is unpacked a page asks for the same version, and the first is stopped.
+                if (!isAsked)
+                {
+                    isAsked = true;
+                    second = packages.InstallAsync(Install());
+                    _stop.Cancel();
+                }
+            },
+        });
+        _remover.OnDeleted = () => order.Add("deleted");
+
+        var first = await packages.InstallAsync(Install(), cancellationToken: _stop.Token);
+
+        Assert.True(first.Result.IsCancelled);
+        Assert.True((await second!).Result.IsSuccess);
+        Assert.Equal(["written", "deleted", "written"], order);
+        Assert.Single(await _store.GetAllAsync());
+    }
+
+    [Fact]
+    public async Task One_that_waited_for_another_to_install_the_same_finds_it_there()
+    {
+        _registry = new FakeServiceRegistry();
+        Task<InstallReport>? second = null;
+        var isAsked = false;
+        IPackageOperations packages = null!;
+        var executor = new FakeStepExecutor
+        {
+            OnExecuting = _ =>
+            {
+                if (!isAsked)
+                {
+                    isAsked = true;
+                    second = packages.InstallAsync(Install());
+                }
+            },
+        };
+        packages = Build(executor);
+
+        Assert.True((await packages.InstallAsync(Install())).Result.IsSuccess);
+
+        Assert.Equal(ProblemCodes.PackageVersionAlreadyInstalled, Assert.Single((await second!).Result.Problems).Code);
+        Assert.Single(executor.Executed);
+        Assert.Empty(_remover.Deleted);
+    }
+
+    [Fact]
+    public async Task An_installation_that_was_recorded_or_never_began_deletes_nothing()
+    {
+        _registry = new FakeServiceRegistry();
+
+        Assert.True((await Build().InstallAsync(Install())).Result.IsSuccess);
+        await Build(repository: new FakeRepositoryOperations { Fails = true }).InstallAsync(Install() with { Version = "2.0.0" });
+        await Build(approval: FakeApprovalService.Refusing()).InstallAsync(Install() with { Version = "2.0.0" });
+
+        Assert.Empty(_remover.Deleted);
+    }
+
+    [Theory]
+    [InlineData("runInstaller", 0)]
+    [InlineData("extractArchive", 1)]
+    public async Task What_a_shared_tool_s_installer_did_is_left_to_its_own_uninstaller(string kind, int deleted)
+    {
+        _registry = new FakeServiceRegistry();
+        var request = Install() with
+        {
+            Placement = PackagePlacement.Shared,
+            SharedProgramsRoot = Path.Combine(Path.GetTempPath(), "shared"),
+            Plan = Plan("install", kind),
+        };
+
+        await Build(new FakeStepExecutor { OnExecuting = _ => _stop.Cancel() }).InstallAsync(request, cancellationToken: _stop.Token);
+
+        Assert.Equal(deleted, _remover.Deleted.Count);
     }
 
     private static readonly DeclaredArtifact Artifact = new() { Location = "sample-1.0.0.zip", IntegrityReference = "sample/1.0.0" };

@@ -1,9 +1,12 @@
 using DevServer.App.Presentation;
-using DevServer.App.ViewModels;
 using DevServer.App.Resources;
-using DevServer.Core.Modules.ProjectManager;
+using DevServer.App.ViewModels;
+using DevServer.Core.Modules.EnvironmentManager;
+using DevServer.Core.Results;
 using DevServer.Core.Abstractions;
+using DevServer.Core.Capabilities;
 using DevServer.Core.Domain;
+using DevServer.Core.Modules.ProjectManager;
 using DevServer.Tests.Support;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -33,19 +36,23 @@ public sealed class LogsViewModelTests
 
     private LogsViewModel Page(params string[] versions) => new(
         _files,
-        new FakePackageIndexSource { Packages = [Package("nginx", "nginx")] },
-        new FakeVersionManager
-        {
-            Installed = new Dictionary<PackageId, IReadOnlyList<InstallationRecord>>
+        new InstalledServices(
+            new FakePackageIndexSource { Packages = [Package("nginx", "nginx")] },
+            new FakeVersionManager
             {
-                [Id("nginx")] = [.. versions.Select(version => FakeVersionManager.Record(Id("nginx"), version))],
+                Installed = new Dictionary<PackageId, IReadOnlyList<InstallationRecord>>
+                {
+                    [Id("nginx")] = [.. versions.Select(version => FakeVersionManager.Record(Id("nginx"), version))],
+                },
             },
-        },
+            new FakePackageConfigurationStore()),
         _projects,
         _processes,
         _dialogs,
-        NullLogger<LogsViewModel>.Instance);
+        NullLogger<LogsViewModel>.Instance,
+        _own);
 
+    private readonly ProjectLogsOf _own = new();
     private readonly FakeProjectOperations _projects = new();
     private readonly FakeProjectProcesses _processes = new();
 
@@ -55,6 +62,14 @@ public sealed class LogsViewModelTests
         await page.LoadCommand.ExecuteAsync(null);
         await page.Reading;
         return page;
+    }
+
+    [Fact]
+    public void The_name_of_a_log_cannot_be_made_to_read_as_another_one()
+    {
+        var log = new ProjectLog { Name = "storage/\u202Egol.exe.log", Set = "x", Path = "x" };
+
+        Assert.Equal("\u200Estorage/gol.exe.log\u200E", new LogSourceItem("Shop", new LogFile(LogKind.Errors, "x")) { Log = log }.KindText);
     }
 
     [Fact]
@@ -79,8 +94,8 @@ public sealed class LogsViewModelTests
 
         var page = await Loaded();
 
-        Assert.Equal($"\u2066Shop: {Strings.Process_Queue}\u2069", page.Sources[^1].Title);
-        Assert.Equal(2, page.Sources.Count);
+        // The projects come first.
+        Assert.Equal([$"\u2066Shop: {Strings.Process_Queue}\u2069", "\u2066nginx 1.0\u2069"], page.Sources.Select(source => source.Title));
     }
 
     [Fact]
@@ -256,6 +271,189 @@ public sealed class LogsViewModelTests
     [InlineData("no error here", LogLineLevel.Normal)]
     public void The_words_of_the_common_programs_are_understood(string line, LogLineLevel expected) =>
         Assert.Equal(expected, Assert.Single(LogLevelText.Of([line])));
+
+    // ----- what a project writes itself ----------------------------------------------------
+
+    private const string Trace =
+        "[2026-12-24 10:00:00] local.ERROR: No price {\"exception\":\"[object] (RuntimeException(code: 0): No price at D:\\\\shop\\\\app\\\\Order.php:5)\n" +
+        "[stacktrace]\n#0 D:\\shop\\routes\\web.php(9): App\\Order->pay()\n#1 {main}\n\"} \n";
+
+    private async Task<Project> AddAsync(string name, params ProjectLog[] logs)
+    {
+        Assert.True(ProjectType.TryCreate("laravel", out var type));
+        var project = (await _projects.RegisterAsync(new ProjectRegistrationRequest { Name = name, Location = $@"D:\{name}", Type = type.Value })).Value!;
+        _own.Logs[project.Id] = [.. logs];
+        return project;
+    }
+
+    private static ProjectLog Log(string name, ProjectLogState state = ProjectLogState.There, params string[] off) => new()
+    {
+        Name = name, Set = "storage/logs/laravel.log", Path = $@"D:\shop\{name}", State = state, Off = off, SetIn = off.Length > 0 ? "wp-config.php" : null,
+    };
+
+    [Fact]
+    public async Task The_projects_come_first_and_the_one_that_was_asked_for_is_open()
+    {
+        await AddAsync("shop", Log("a.log"));
+        var blog = await AddAsync("blog", Log("b.log"));
+        var page = Page("1.0");
+
+        page.OpenWhenListed(blog.Id, path: null, []);
+        await page.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal(["\u2066shop\u2069", "\u2066blog\u2069", "\u2066nginx 1.0\u2069"], page.Sources.Select(source => source.Title));
+        Assert.Equal(@"D:\shop\b.log", page.Path);
+
+        // Only once: whoever chose another one keeps it.
+        page.Selected = page.Sources[0];
+        await page.LoadCommand.ExecuteAsync(null);
+        Assert.Equal(@"D:\shop\a.log", page.Path);
+    }
+
+    [Fact]
+    public async Task One_whose_code_writes_no_log_leads_to_the_errors_of_what_it_runs_on()
+    {
+        await AddAsync("shop", Log("a.log"));
+        var plain = await AddAsync("plain");
+        var page = Page("1.0");
+
+        page.OpenWhenListed(plain.Id, path: null, [new SuppliedPackage { PackageId = Id("nginx"), Version = "1.0" }]);
+        await page.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal("\u2066nginx 1.0\u2069", page.Selected!.Title);
+    }
+
+    [Fact]
+    public async Task A_stack_trace_is_closed_under_its_error_and_can_be_opened()
+    {
+        await AddAsync("shop", Log("a.log"));
+        _files.Text = $"[2026-12-24 09:00:00] local.INFO: fine\n{Trace}[2026-12-24 10:00:01] local.CRITICAL: worse\n";
+        var page = await Loaded();
+
+        Assert.Equal(3, page.Lines.Count);
+        var error = page.Lines[1];
+        Assert.Equal((LogLineLevel.Error, true, LogLineLevel.Error), (error.Level, error.HasTrace, page.Lines[2].Level));
+
+        page.ToggleTraceCommand.Execute(error);
+        Assert.Equal(7, page.Lines.Count);
+        Assert.StartsWith("#1 {main}", page.Lines[4].Text);
+        Assert.True(page.Lines[4].IsInTrace);
+        Assert.All(page.Lines.Skip(1), line => Assert.Equal(LogLineLevel.Error, line.Level));
+
+        page.ToggleTraceCommand.Execute(error);
+        Assert.Equal(3, page.Lines.Count);
+
+        // Whoever copies the error wants to send all of it.
+        page.CopyCommand.Execute(new List<LogLineItem> { error });
+        Assert.Equal(Trace.TrimEnd('\n').Replace("\n", Environment.NewLine), Assert.Single(_dialogs.Copied));
+    }
+
+    [Fact]
+    public async Task What_is_searched_for_is_found_inside_a_closed_stack_trace_and_shown_with_its_error()
+    {
+        await AddAsync("shop", Log("a.log"));
+        _files.Text = $"[2026-12-24 09:00:00] local.INFO: fine\n{Trace}";
+        var page = await Loaded();
+
+        page.Search = "routes";
+        Assert.Equal([false, true], page.Lines.Select(line => line.IsInTrace));
+
+        page.Search = string.Empty;
+        Assert.Equal(2, page.Lines.Count);
+    }
+
+    [Fact]
+    public async Task A_stack_trace_that_arrives_later_goes_under_its_error()
+    {
+        await AddAsync("shop", Log("a.log"));
+        var parts = Trace.Split("[stacktrace]");
+        _files.Text = parts[0];
+        var page = await Loaded();
+        var lines = page.Lines;
+
+        _files.Text += "[stacktrace]" + parts[1] + "[2026-12-24 10:00:01] local.INFO: next\n";
+        await page.FollowAsync();
+
+        Assert.Same(lines, page.Lines);
+        Assert.Equal(2, page.Lines.Count);
+        Assert.True(page.Lines[0].HasTrace);
+    }
+
+    [Fact]
+    public async Task A_log_that_is_not_there_yet_says_so_and_opens_with_its_first_entry()
+    {
+        var project = await AddAsync("shop", Log("storage/logs", ProjectLogState.NotYet));
+        var page = Page();
+        await page.LoadCommand.ExecuteAsync(null);
+
+        Assert.Equal((Strings.Logs_NotYet, string.Empty, 0), (page.Note, page.StatusMessage, _files.Reads));
+        Assert.False(page.OpenFileCommand.CanExecute(null));
+
+        _files.Text = "[1] local.ERROR: first\n";
+        _own.Logs[project.Id] = [Log("laravel.log")];
+        await page.FollowAsync();
+        await page.Reading;
+
+        Assert.Single(page.Lines);
+        Assert.Equal(@"D:\shop\laravel.log", page.Path);
+    }
+
+    [Fact]
+    public async Task On_a_new_day_the_new_file_is_followed()
+    {
+        var project = await AddAsync("shop", Log("laravel-23.log"));
+        _files.Text = "yesterday\n";
+        var page = await Loaded();
+
+        _own.Logs[project.Id] = [Log("laravel-24.log")];
+        _files.Text = "today\n";
+        await page.FollowAsync();
+        await page.Reading;
+
+        Assert.Equal((@"D:\shop\laravel-24.log", "today"), (page.Path, Assert.Single(page.Lines).Text));
+    }
+
+    [Fact]
+    public async Task One_that_is_turned_off_says_what_keeps_it_and_can_be_turned_on()
+    {
+        await AddAsync("shop", Log("wp-content/debug.log", ProjectLogState.Off, "WP_DEBUG", "WP_DEBUG_LOG"));
+        var page = Page();
+        await page.LoadCommand.ExecuteAsync(null);
+
+        Assert.True(page.OffersSwitch);
+        Assert.Contains("WP_DEBUG_LOG", page.Note);
+        Assert.Contains("wp-config.php", page.Note);
+
+        _own.Refusal = Problem.Error(ProblemCodes.ProjectLogNotTurnedOn);
+        await page.TurnOnCommand.ExecuteAsync(null);
+        Assert.Contains("WP_DEBUG_LOG", page.StatusMessage);
+
+        _own.Refusal = null;
+        await page.TurnOnCommand.ExecuteAsync(null);
+        Assert.Equal((false, Strings.Logs_NotYet, string.Empty), (page.OffersSwitch, page.Note, page.StatusMessage));
+        Assert.False(page.TurnOnCommand.CanExecute(null));
+    }
+
+    private sealed class ProjectLogsOf : IProjectLogs
+    {
+        public Dictionary<ProjectId, IReadOnlyList<ProjectLog>> Logs { get; } = [];
+
+        public Problem? Refusal { get; set; }
+
+        public Task<IReadOnlyList<ProjectLog>> OfAsync(Project project, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Logs.GetValueOrDefault(project.Id) ?? []);
+
+        public Task<OperationResult> TurnOnAsync(Project project, CancellationToken cancellationToken = default)
+        {
+            if (Refusal is { } refusal)
+            {
+                return Task.FromResult(OperationResult.Failure(refusal));
+            }
+
+            Logs[project.Id] = [.. Logs[project.Id].Select(log => log with { State = ProjectLogState.NotYet, Off = [], SetIn = null })];
+            return Task.FromResult(OperationResult.Success());
+        }
+    }
 
     /// <summary>One file, kept as text.</summary>
     private sealed class Files : ILogFiles

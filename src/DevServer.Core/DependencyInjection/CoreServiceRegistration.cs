@@ -56,6 +56,9 @@ public static class CoreServiceRegistration
 
         services.TryAddSingleton<IVersionManager, VersionManagerModule>();
 
+        // A capability, and read by nearly everything below.
+        services.TryAddSingleton<IInstalledServices, InstalledServices>();
+
         // No module edges out of it (§6.6), which is why it can be registered without
         // anything else in this file being present.
         services.TryAddSingleton<IRepositoryOperations, RepositoryManagerModule>();
@@ -160,22 +163,30 @@ public static class CoreServiceRegistration
         services.TryAddSingleton<IDatabases, Databases>();
         services.TryAddSingleton<IProjectSettings, ProjectSettings>();
 
+        // CR-108. And what can be read of them when a server does not start any more.
+        services.TryAddSingleton<IDatabaseRescue, DatabaseRescue>();
+
         // CR-70. The Projects' names under .test.
         services.TryAddSingleton<ISiteNames, SiteNames>();
 
         // CR-69. A Project's environment in one file, and built from it.
         services.TryAddSingleton<IProjectBlueprints, ProjectBlueprints>();
+        services.TryAddSingleton<IProjectPreparation, ProjectPreparation>();
+        services.TryAddSingleton<IProjectLogs, ProjectLogs>();
+        services.TryAddSingleton<ISiteCheck, SiteCheck>();
 
         // CR-68. The one thing to do about a problem, and what it needs for that.
         services.TryAddSingleton<IFreePorts, FreePorts>();
         services.TryAddSingleton<IPackageInstaller, PackageInstaller>();
         services.TryAddSingleton<IProblemFixes, ProblemFixes>();
+        services.TryAddSingleton<IServiceFailures, ServiceFailures>();
 
         // CR-67. Sites and databases from another tool.
         services.TryAddSingleton<IProjectImporter, ProjectImporter>();
 
         // CR-66. Copies of them, made on request and on a schedule.
         services.TryAddSingleton<IDatabaseBackups, DatabaseBackups>();
+        services.TryAddSingleton<IProjectDatabases, ProjectDatabases>();
         services.TryAddSingleton<IDumps, Dumps>();
 
         // CR-85. What is downloaded, whoever does it.
@@ -183,6 +194,7 @@ public static class CoreServiceRegistration
         services.TryAddSingleton<IPackageActivity, PackageActivity>();
         services.TryAddSingleton<IRunningWork, RunningWork>();
         services.TryAddSingleton<IProjectActivity>(_ => new ProjectActivity());
+        services.TryAddSingleton<IKeptDiskUsage, KeptDiskUsage>();
         services.TryAddSingleton<ISharedSites, SharedSites>();
         services.TryAddSingleton<IProjectCreator, ProjectCreator>();
 

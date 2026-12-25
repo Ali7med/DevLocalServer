@@ -157,13 +157,16 @@
                 <!-- What the providers answered when last asked (CR-54). Beside what asks them. -->
                 <TextBlock Text="{Binding VersionCheckText}"
                            Style="{StaticResource CaptionText}"
+                           TextWrapping="Wrap"
+                           MaxWidth="320"
                            VerticalAlignment="Center"
                            Margin="{StaticResource Space.InlineGapEnd}"
                            AutomationProperties.LiveSetting="Polite"/>
                 <Button Style="{StaticResource SubtleButton}"
                         Content="{x:Static res:Strings.Packages_Refresh}"
                         pres:Glyph.Data="{StaticResource Icon.Refresh}"
-                        Command="{Binding CheckVersionsCommand}"/>
+                        Command="{Binding CheckVersionsCommand}"
+                        pres:Shortcut.Action="Refresh"/>
             </StackPanel>
         </Grid>
 
@@ -308,6 +311,7 @@
                          Text="{Binding SearchTerm, UpdateSourceTrigger=PropertyChanged, Delay=120}"
                          Style="{StaticResource SearchBox}"
                          Tag="{x:Static res:Strings.Packages_SearchTerm_Placeholder}"
+                         pres:Shortcut.Action="Find"
                          AutomationProperties.Name="{x:Static res:Strings.Packages_SearchTerm_Placeholder}"/>
 
                 <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,8,-8,8">

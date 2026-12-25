@@ -61,6 +61,12 @@ internal sealed partial class JobObject : IDisposable
     /// </summary>
     private const uint LimitKillOnJobClose = 0x00002000;
 
+    /// <summary><c>JobObjectBasicProcessIdList</c>, from winnt.h.</summary>
+    private const int JobObjectBasicProcessIdList = 3;
+
+    /// <summary><c>ERROR_MORE_DATA</c>: the list is longer than the room for it.</summary>
+    private const int ErrorMoreData = 234;
+
     private IntPtr _handle;
 
     private JobObject(IntPtr handle) => _handle = handle;
@@ -152,6 +158,39 @@ internal sealed partial class JobObject : IDisposable
         }
     }
 
+    /// <summary>The ids of the processes that are in the job now. Empty when Windows does not say.</summary>
+    internal unsafe int[] ProcessIds()
+    {
+        // Two numbers, and then one id for each process. One tool does not start this many; if it
+        // did, the call fails and still gives the first of them.
+        const int most = 512;
+        var length = (2 * sizeof(uint)) + (most * sizeof(UIntPtr));
+        var buffer = stackalloc byte[length];
+
+        new Span<byte>(buffer, length).Clear();
+
+        if (_handle == IntPtr.Zero ||
+            (!QueryInformationJobObject(_handle, JobObjectBasicProcessIdList, (IntPtr)buffer, (uint)length, IntPtr.Zero) &&
+             Marshal.GetLastPInvokeError() != ErrorMoreData))
+        {
+            return [];
+        }
+
+        var ids = new int[Math.Min(most, ((uint*)buffer)[1])];
+        var listed = (UIntPtr*)(buffer + (2 * sizeof(uint)));
+
+        for (var index = 0; index < ids.Length; index++)
+        {
+            ids[index] = (int)listed[index];
+        }
+
+        return ids;
+    }
+
+    /// <summary>Whether this very process is in the job. An id alone may be another program's by now.</summary>
+    internal bool Contains(IntPtr processHandle) =>
+        _handle != IntPtr.Zero && IsProcessInJob(processHandle, _handle, out var isIn) && isIn;
+
     [StructLayout(LayoutKind.Sequential)]
     private struct BasicLimitInformation
     {
@@ -198,6 +237,19 @@ internal sealed partial class JobObject : IDisposable
         int informationClass,
         IntPtr information,
         uint informationLength);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool QueryInformationJobObject(
+        IntPtr job,
+        int informationClass,
+        IntPtr information,
+        uint informationLength,
+        IntPtr returnLength);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsProcessInJob(IntPtr process, IntPtr job, [MarshalAs(UnmanagedType.Bool)] out bool result);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

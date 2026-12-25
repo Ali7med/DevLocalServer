@@ -41,9 +41,6 @@ public sealed class ServiceManagerModule : IServiceOperations
     /// </remarks>
     private static readonly TimeSpan ReadinessInterval = TimeSpan.FromMilliseconds(250);
 
-    /// <summary>Two seconds of waiting for a port that was just released.</summary>
-    private const int PortReleaseAttempts = 8;
-
     private readonly IDeclaredServiceSource _declared;
 
     /// <summary>
@@ -173,7 +170,7 @@ public sealed class ServiceManagerModule : IServiceOperations
         {
             // It read its settings when it started. Without this a new Project would be started,
             // reported as running and answered by another one's folder.
-            var stopped = await StopAsync(name, cancellationToken).ConfigureAwait(false);
+            var stopped = await StopAsync(name, service.ReadinessPort, cancellationToken).ConfigureAwait(false);
 
             if (!stopped.IsSuccess)
             {
@@ -183,7 +180,10 @@ public sealed class ServiceManagerModule : IServiceOperations
             running = false;
         }
 
-        if (!running && await HolderOfPortAsync(service, cancellationToken).ConfigureAwait(false) is { } holder)
+        // Asked again: the program AI tools use, or the window, may have started this very service meanwhile, and then
+        // it is the service itself that has the port.
+        if (!running && await HolderOfPortAsync(service, cancellationToken).ConfigureAwait(false) is { } holder &&
+            _registry.Query(name).State != ServiceRunState.Running)
         {
             _log.LogWarning("Service {Service} was not started: {Holder}", name.Value, holder);
 
@@ -233,14 +233,9 @@ public sealed class ServiceManagerModule : IServiceOperations
             return null;
         }
 
-        for (var attempt = 0; attempt < PortReleaseAttempts; attempt++)
+        if (await _ports.IsReleasedAsync(port, cancellationToken).ConfigureAwait(false))
         {
-            if (!await _ports.IsInUseAsync(port, cancellationToken).ConfigureAwait(false))
-            {
-                return null;
-            }
-
-            await Task.Delay(ReadinessInterval, cancellationToken).ConfigureAwait(false);
+            return null;
         }
 
         var holder = await _ports.DescribeListenerAsync(port, cancellationToken).ConfigureAwait(false);
@@ -274,12 +269,14 @@ public sealed class ServiceManagerModule : IServiceOperations
                 [Problem.Warning(ProblemCodes.ServiceNotRegistered, name.Value)]);
         }
 
-        var stopped = await StopAsync(name, cancellationToken).ConfigureAwait(false);
+        var stopped = await StopAsync(
+            name, entry.State == ServiceRunState.Running ? service.ReadinessPort : null, cancellationToken).ConfigureAwait(false);
 
         return Observe(subject, service, name, [.. stopped.Problems]);
     }
 
-    private async Task<OperationResult> StopAsync(ServiceName name, CancellationToken cancellationToken)
+    /// <param name="usedPort">The port it answers on, when it was running.</param>
+    private async Task<OperationResult> StopAsync(ServiceName name, int? usedPort, CancellationToken cancellationToken)
     {
         // Whoever looks meanwhile sees a service that is gone, and must not take that for a crash.
         _stopping.AddOrUpdate(name.Value, 1, (_, stops) => stops + 1);
@@ -295,6 +292,13 @@ public sealed class ServiceManagerModule : IServiceOperations
                 // asked for would report the next observation as an unexpected termination. The same
                 // goes for a web server that is only started again to read its sites (CR-88).
                 _started.TryRemove(name.Value, out _);
+
+                // "Stopped" is taken to mean that the port can be used. Not reported when it stays
+                // taken: another program may have it, and the next start says which.
+                if (usedPort is { } port && !await _ports.IsReleasedAsync(port, CancellationToken.None).ConfigureAwait(false))
+                {
+                    _log.LogWarning("Service {Service} has stopped and port {Port} is still in use", name.Value, port);
+                }
             }
 
             return stopped;
@@ -354,13 +358,14 @@ public sealed class ServiceManagerModule : IServiceOperations
 
         // Crash detection, and the only place it can happen: this application asked for a
         // start, the machine says the service is not running, and nothing asked it to stop — a
-        // repair does, through the registry, and starts it again or leaves that to who asked.
+        // repair, a removal and the program AI tools start do, through the registry, which says so.
         // Neither half of that sentence is knowable from the other side alone.
         var terminated =
             record is not null &&
             _stopping.GetValueOrDefault(name.Value) == 0 &&
             entry.IsRegistered &&
             entry.State is ServiceRunState.Stopped &&
+            !entry.WasAskedToStop &&
             !IsHeld(name);
 
         // Once: a page that is open looks every few seconds.

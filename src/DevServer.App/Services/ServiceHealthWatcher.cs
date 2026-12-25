@@ -1,6 +1,6 @@
 using DevServer.Core.Abstractions;
+using DevServer.Core.Domain;
 using DevServer.Core.Modules.ServiceManager;
-using DevServer.Core.Modules.VersionManager;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.App.Services;
@@ -8,13 +8,11 @@ namespace DevServer.App.Services;
 /// <summary>The realization of <see cref="IServiceHealthWatcher"/>.</summary>
 /// <remarks>
 /// <para>
-/// <see cref="ReadSubjectsAsync"/> mirrors <c>ServicesViewModel.ReadSubjectsAsync</c>
-/// deliberately and by name: both ask the same three contracts the same question — every
-/// installed version, paired with the configuration its service was declared against — and
-/// a third implementation of "how do I get subjects" would be the drift a shared source of
-/// truth is supposed to prevent. What is duplicated here is the assembly, not a rule; the
-/// rule (what counts as a problem) lives only in <see cref="Classify"/>, which reads two
-/// booleans straight off <see cref="ServiceReport"/> and invents nothing beyond them.
+/// What is installed comes from <see cref="IInstalledServices"/>, as for every page. It is kept
+/// here and read again only when something was written: asking every five seconds for as long as
+/// the window is open read every settings file each time, for a list that seldom changes. What
+/// counts as a problem lives only in <see cref="Classify"/>, which reads two booleans straight
+/// off <see cref="ServiceReport"/> and invents nothing beyond them.
 /// </para>
 /// <para>
 /// Registered as a singleton and started once, by <see cref="TrayIconService"/>. Nothing
@@ -38,33 +36,42 @@ internal sealed class ServiceHealthWatcher : IServiceHealthWatcher
     /// </remarks>
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
 
-    private readonly IPackageIndexSource _catalog;
-    private readonly IVersionManager _versions;
-    private readonly IPackageConfigurationStore _configuration;
+    private readonly IInstalledServices _installed;
+    private readonly IInstalledChanges _changes;
     private readonly IServiceOperations _services;
     private readonly ILogger<ServiceHealthWatcher> _log;
 
     /// <summary>The last answer that was written to the log.</summary>
     private (int Count, ServiceHealthSnapshot Snapshot)? _said;
 
+    /// <summary>What is installed, as it was last read, and what tells whether that is still so.</summary>
+    private IReadOnlyList<InstalledService>? _kept;
+    private InstalledStamp? _keptAt;
+
+    /// <summary>The installations of the last reading, kept or not: their files are what is looked at.</summary>
+    private InstallationRecord[] _records = [];
+
     private CancellationTokenSource? _cts;
     private Task? _loop;
 
     public ServiceHealthWatcher(
-        IPackageIndexSource catalog,
-        IVersionManager versions,
-        IPackageConfigurationStore configuration,
+        IInstalledServices installed,
+        IInstalledChanges changes,
         IServiceOperations services,
         ILogger<ServiceHealthWatcher> log)
     {
-        _catalog = catalog;
-        _versions = versions;
-        _configuration = configuration;
+        _installed = installed;
+        _changes = changes;
         _services = services;
         _log = log;
     }
 
     public event EventHandler<ServiceHealthSnapshot>? HealthChanged;
+
+    public event EventHandler<IReadOnlyList<string>>? Ended;
+
+    /// <summary>What had ended by itself at the last look, by where it is installed. Null before the first one.</summary>
+    private HashSet<string>? _ended;
 
     public ServiceHealthSnapshot Current { get; private set; } = ServiceHealthSnapshot.Healthy;
 
@@ -127,11 +134,11 @@ internal sealed class ServiceHealthWatcher : IServiceHealthWatcher
         }
     }
 
-    private async Task PollOnceAsync(CancellationToken cancellationToken)
+    internal async Task PollOnceAsync(CancellationToken cancellationToken)
     {
         try
         {
-            var subjects = await ReadSubjectsAsync(cancellationToken).ConfigureAwait(false);
+            var subjects = await InstalledAsync(cancellationToken).ConfigureAwait(false);
 
             IReadOnlyList<ServiceReport> reports = subjects.Count == 0
                 ? []
@@ -154,6 +161,7 @@ internal sealed class ServiceHealthWatcher : IServiceHealthWatcher
             }
 
             Apply(snapshot);
+            Tell(subjects, reports);
         }
         catch (OperationCanceledException)
         {
@@ -181,6 +189,25 @@ internal sealed class ServiceHealthWatcher : IServiceHealthWatcher
         HealthChanged?.Invoke(this, snapshot);
     }
 
+    /// <summary>Tells of what has ended since the last look, all of it at once.</summary>
+    private void Tell(IReadOnlyList<InstalledService> subjects, IReadOnlyList<ServiceReport> reports)
+    {
+        var ended = subjects.Zip(reports)
+            .Where(pair => pair.Second is { IsRegistered: true, TerminatedUnexpectedly: true })
+            .DistinctBy(pair => pair.First.Subject.Installation.InstallRoot)
+            .ToDictionary(pair => pair.First.Subject.Installation.InstallRoot, pair => NameOf(pair.First.Name, pair.Second));
+        var before = _ended;
+        _ended = [.. ended.Keys];
+
+        if (before is not null && ended.Where(server => !before.Contains(server.Key)).Select(server => server.Value).ToArray() is { Length: > 0 } names)
+        {
+            Ended?.Invoke(this, names);
+        }
+    }
+
+    private static string NameOf(string packageName, ServiceReport report) =>
+        string.IsNullOrWhiteSpace(report.DisplayName) ? packageName : report.DisplayName;
+
     /// <summary>Which report earns a red icon, and why — the only rule this file owns.</summary>
     /// <remarks>
     /// The owner's own wording: red the instant any <em>registered</em> service reports
@@ -189,7 +216,7 @@ internal sealed class ServiceHealthWatcher : IServiceHealthWatcher
     /// registered yet — the ordinary state of most installs — never reads as a problem.
     /// </remarks>
     private static ServiceHealthSnapshot Classify(
-        IReadOnlyList<(ServiceSubject Subject, string PackageName)> subjects,
+        IReadOnlyList<InstalledService> subjects,
         IReadOnlyList<ServiceReport> reports)
     {
         for (var index = 0; index < reports.Count && index < subjects.Count; index++)
@@ -203,12 +230,12 @@ internal sealed class ServiceHealthWatcher : IServiceHealthWatcher
 
             if (report.TerminatedUnexpectedly)
             {
-                return Problem(subjects[index].PackageName, report, ServiceHealthProblemKind.Terminated);
+                return Problem(subjects[index].Name, report, ServiceHealthProblemKind.Terminated);
             }
 
             if (report.IsRunning && report.RequirementNotRunning)
             {
-                return Problem(subjects[index].PackageName, report, ServiceHealthProblemKind.Impaired);
+                return Problem(subjects[index].Name, report, ServiceHealthProblemKind.Impaired);
             }
         }
 
@@ -221,41 +248,40 @@ internal sealed class ServiceHealthWatcher : IServiceHealthWatcher
         ServiceHealthProblemKind kind) => new()
         {
             IsHealthy = false,
-            ServiceDisplayName = string.IsNullOrWhiteSpace(report.DisplayName) ? packageName : report.DisplayName,
+            ServiceDisplayName = NameOf(packageName, report),
             Problem = kind,
         };
 
-    /// <summary>
-    /// Every installed version, paired with the name to show and the configuration its
-    /// service was declared against — the same question <c>ServicesViewModel</c> asks the
-    /// same three contracts (see this type's remarks).
-    /// </summary>
-    private async Task<List<(ServiceSubject Subject, string PackageName)>> ReadSubjectsAsync(
-        CancellationToken cancellationToken)
+    /// <summary>What is installed: the list that is kept, as long as nothing was written since it was read.</summary>
+    private async Task<IReadOnlyList<InstalledService>> InstalledAsync(CancellationToken cancellationToken)
     {
-        var subjects = new List<(ServiceSubject, string)>();
-        var catalog = await _catalog.ReadAsync(cancellationToken).ConfigureAwait(false);
+        // Before reading: what is written meanwhile is then a change at the next look.
+        var now = _changes.Stamp(_records);
 
-        foreach (var summary in catalog.Value ?? [])
+        if (_kept is { } kept && _keptAt == now)
         {
-            foreach (var record in await _versions.InstalledAsync(summary.PackageId, cancellationToken)
-                .ConfigureAwait(false))
-            {
-                var configuration = await _configuration
-                    .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
-                    .ConfigureAwait(false);
-
-                subjects.Add((
-                    new ServiceSubject
-                    {
-                        Installation = record,
-                        ConfigurationValues = configuration.Value?.Values
-                            ?? new Dictionary<string, string>(StringComparer.Ordinal),
-                    },
-                    summary.Name));
-            }
+            return kept;
         }
 
-        return subjects;
+        _kept = null;
+
+        var before = _records;
+        var installed = await _installed.ListAsync(cancellationToken).ConfigureAwait(false);
+        _records = Records(installed);
+
+        // Not kept when it may be wrong only for now. Nothing at all is also what a store says that could
+        // not be read, and a settings file may have been in use. Nor when other files were looked at than
+        // those that were read: a setting saved in between would never be seen. Each costs one more reading.
+        if (now.Store is not null && installed.Count > 0 && installed.All(entry => entry.Settings.IsSuccess) &&
+            _records.Select(record => record.InstallRoot).SequenceEqual(before.Select(record => record.InstallRoot)))
+        {
+            _kept = installed;
+            _keptAt = now;
+        }
+
+        return installed;
     }
+
+    private static InstallationRecord[] Records(IReadOnlyList<InstalledService> installed) =>
+        [.. installed.Select(entry => entry.Record)];
 }

@@ -77,4 +77,7 @@ public sealed class PackageVersionItem
     /// a weaker guarantee.
     /// </remarks>
     public bool InLocalCache { get; }
+
+    /// <summary>What a screen reader says of the row.</summary>
+    public override string ToString() => $"{Version}, {AvailabilityText}";
 }

@@ -59,13 +59,54 @@ internal sealed class FakeDatabases : IDatabases
     public Task<IReadOnlyList<DatabaseServer>> ServersAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<DatabaseServer>>([.. Servers]);
 
-    public Task<DatabaseServer?> ServerAsync(PackageId package, string version, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Servers.FirstOrDefault(server => server.PackageId == package && server.Version == version));
+    /// <summary>Those the user added (CR-109).</summary>
+    public List<DatabaseServer> Added { get; } = [];
 
-    public Task<OperationResult<IReadOnlyList<string>>> ListAsync(DatabaseServer server, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Failing.Contains("list")
+    public List<DatabaseKind> Kinds { get; } = [];
+
+    /// <summary>What was tried before it was saved.</summary>
+    public List<DatabaseConnection> Tried { get; } = [];
+
+    public DatabaseServer Add(DatabaseConnection connection, bool answers, params string[] databases)
+    {
+        var server = Server(connection.PackageId, connection.Id, answers);
+        server = server with { Connection = connection, Declared = server.Declared with { User = connection.User, Host = connection.Host, Port = connection.Port } };
+        Added.Add(server);
+        Content[Key(server)] = [.. databases];
+
+        return server;
+    }
+
+    public Task<IReadOnlyList<DatabaseServer>> AddedAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<DatabaseServer>>([.. Added]);
+
+    public Task<IReadOnlyList<DatabaseKind>> KindsAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<DatabaseKind>>([.. Kinds]);
+
+    public Task<OperationResult<IReadOnlyList<string>>> TryAsync(
+        DatabaseConnection connection, DatabaseServer? server, CancellationToken cancellationToken = default)
+    {
+        Tried.Add(connection);
+
+        return Task.FromResult(Failing.Contains("try")
+            ? OperationResult<IReadOnlyList<string>>.Failure(Problem.Error(ProblemCodes.DatabaseCommandFailed, "client", "Access denied for this user"))
+            : OperationResult<IReadOnlyList<string>>.Success(["shop"]));
+    }
+
+    public Task<DatabaseServer?> ServerAsync(PackageId package, string version, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Servers.Concat(Added).FirstOrDefault(server => server.PackageId == package && server.Version == version));
+
+    /// <summary>How often a server was asked, for which a program is started each time.</summary>
+    public int Listed { get; private set; }
+
+    public Task<OperationResult<IReadOnlyList<string>>> ListAsync(DatabaseServer server, CancellationToken cancellationToken = default)
+    {
+        Listed++;
+
+        return Task.FromResult(Failing.Contains("list")
             ? OperationResult<IReadOnlyList<string>>.Failure(Refusal)
             : OperationResult<IReadOnlyList<string>>.Success([.. Content[Key(server)]]));
+    }
 
     public Task<OperationResult<string>> CreateAsync(DatabaseServer server, string wanted, CancellationToken cancellationToken = default)
     {
@@ -84,6 +125,13 @@ internal sealed class FakeDatabases : IDatabases
     {
         Content[Key(server)].Add(database);
         return Task.FromResult(Done($"make {database}"));
+    }
+
+    public async Task<OperationResult> MayMakeAsync(DatabaseServer server)
+    {
+        var name = $"devserver_check_{Operations.Count}";
+        var made = await MakeAsync(server, name);
+        return made.IsSuccess ? await RemoveAsync(server, name) : made;
     }
 
     public async Task<OperationResult<string>> CreateLikeAsync(
@@ -126,6 +174,35 @@ internal sealed class FakeDatabases : IDatabases
 
     public Task<OperationResult> LoadAsync(DatabaseServer server, string database, string file, CancellationToken cancellationToken = default) =>
         Task.FromResult(Done($"load {database} {Path.GetFileName(file)}"));
+
+    /// <summary>What a file from elsewhere says about where it goes.</summary>
+    public DatabaseFileContent FileContent { get; set; } = new([], []);
+
+    /// <summary>Why a file from elsewhere is refused, or null.</summary>
+    public Problem? FileRefusal { get; set; }
+
+    /// <summary>The databases with nothing in them.</summary>
+    public HashSet<string> Empty { get; } = new(StringComparer.Ordinal);
+
+    public Task<OperationResult<bool>> IsEmptyAsync(DatabaseServer server, string database, CancellationToken cancellationToken = default) =>
+        Task.FromResult(OperationResult<bool>.Success(Empty.Contains(database)));
+
+    public Task<OperationResult<DatabaseFileContent>> InspectAsync(
+        DatabaseServer server, string file, IProgress<DatabaseFileProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        progress?.Report(new DatabaseFileProgress(1, 2));
+        return Task.FromResult(FileRefusal is { } refusal
+            ? OperationResult<DatabaseFileContent>.Failure(refusal)
+            : OperationResult<DatabaseFileContent>.Success(FileContent));
+    }
+
+    public Task<OperationResult> ImportAsync(
+        DatabaseServer server, string database, string file, IProgress<DatabaseFileProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        progress?.Report(new DatabaseFileProgress(1, 2));
+        var done = Done($"import {database} {Path.GetFileName(file)}");
+        return Task.FromResult(cancellationToken.IsCancellationRequested ? OperationResult.Cancelled() : done);
+    }
 
     private OperationResult Done(string operation)
     {

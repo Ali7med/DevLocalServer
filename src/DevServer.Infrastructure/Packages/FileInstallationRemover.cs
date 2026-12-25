@@ -33,6 +33,14 @@ internal sealed class FileInstallationRemover : IInstallationRemover
         _log = log;
     }
 
+    /// <inheritdoc />
+    public bool HasRoot(InstallationRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+
+        return Directory.Exists(record.InstallRoot);
+    }
+
     public Task<RemovalOutcome> DeleteAsync(
         InstallationRecord record,
         CancellationToken cancellationToken = default)
@@ -180,8 +188,14 @@ internal sealed class FileInstallationRemover : IInstallationRemover
             return;
         }
 
+        // Not into a link: what it leads to is somebody else's.
         var candidates = Directory
-            .EnumerateDirectories(directory, "*", SearchOption.AllDirectories)
+            .EnumerateDirectories(directory, "*", new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = false,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+            })
             .OrderByDescending(path => path.Count(c => c == Path.DirectorySeparatorChar))
             .ToArray();
 
@@ -296,6 +310,15 @@ internal sealed class FileInstallationRemover : IInstallationRemover
 
         try
         {
+            // A link to a folder goes, and what is in that folder stays. A tool for packages links the
+            // folder of a program the user is writing into the installation it belongs to.
+            if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint))
+            {
+                Directory.Delete(directory);
+                deleted.Add(directory);
+                return;
+            }
+
             foreach (var file in Directory.EnumerateFiles(directory))
             {
                 if (dataDirectory is not null && IsWithin(file, dataDirectory))

@@ -1,4 +1,5 @@
 using DevServer.Core.Abstractions;
+using DevServer.Core.Domain;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.Projects;
 using DevServer.Packages.Declarations;
@@ -122,6 +123,18 @@ public sealed class ShippedProjectTypesTests : IDisposable
     [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "create": { "fetch": [{ "run": "a" }], "finish": [{ "run": "a", "with": ["Not An Id"] }] } } ] }""")]
     [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "settings": { "file": "../a", "format": "env" } } ] }""")]
     [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "settings": { "file": "a", "format": "xml" } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "restore": { "files": [{ "minutes": 1 }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "restore": { "files": [{ "run": "a", "gives": ["../b"] }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "restore": { "files": [{ "run": "a", "by": "Not An Id" }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "restore": { "files": [{ "run": "a", "where": { "file": "../b" } }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "restore": { "files": [{ "run": "a", "places": [{ "folder": "ApplicationData", "relative": "../b" }] }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "restore": { "finish": [{ "gives": ["b"] }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "restore": { "runs": [{ "program": "../b", "by": "node" }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "restore": { "files": [{ "run": "a", "instead": "b" }] } } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "logs": [{ "file": "../b.log" }] } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "logs": [{ "file": "*/b.log" }] } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "logs": [{ "file": "b.log", "needs": ["X"] }] } ] }""")]
+    [InlineData("""{ "types": [ { "id": "x", "name": "x", "all": ["a"], "settings": { "file": "a", "format": "env", "fileDatabases": [{ "file": "b" }] } } ] }""")]
     public void A_wrong_list_is_refused_as_a_whole(string content) =>
         Assert.Equal(ProblemCodes.ProjectTypesUnreadable, Assert.Single(DeclaredProjectTypes.Parse(content).Problems).Code);
 
@@ -131,10 +144,32 @@ public sealed class ShippedProjectTypesTests : IDisposable
         var folder = Path.Combine(AppContext.BaseDirectory, "Content", "Declarations");
         var shipped = Directory.GetFiles(folder, "*.json").Select(Path.GetFileNameWithoutExtension).ToHashSet();
 
+        // Or among the servers that have an installer of their own (CR-107).
+        shipped.UnionWith(OutsideServersTests.Shipped().Select(kind => kind.Id.Value));
+
         Assert.All(
             Shipped().SelectMany(type => type.Needs.Concat(type.Uses).Concat(type.Create?.Needs ?? [])
-                .Concat(type.Settings?.With.Select(settings => settings.Packages) ?? [])).SelectMany(group => group),
+                .Concat(type.Settings?.With.Select(settings => settings.Packages) ?? [])).SelectMany(group => group)
+                .Concat(Brought()),
             package => Assert.Contains(package.Value, shipped));
+
+        static IEnumerable<PackageId> Brought() => Shipped().Where(type => type.Restore is not null).SelectMany(type =>
+            type.Restore!.Files.Concat(type.Restore.Finish).Select(work => work.By).OfType<PackageId>()
+                .Concat(type.Restore.Runs.Select(needed => needed.By)));
+    }
+
+    /// <summary>
+    /// Laravel puts the address between brackets, so whatever is written behind it becomes a part of the name of a server
+    /// that nobody has (CR-107).
+    /// </summary>
+    [Fact]
+    public void The_address_of_a_server_that_somebody_else_installed_is_written_as_it_is()
+    {
+        var part = Shipped().Single(type => type.Type.Value == "laravel").Settings!.With.Single(settings => settings.Module is not null);
+
+        Assert.Equal("{server}", part.Values["DB_HOST"]);
+        Assert.Equal((string.Empty, "{user}", "{password}"), (part.Values["DB_PORT"], part.Values["DB_USERNAME"], part.Values["DB_PASSWORD"]));
+        Assert.Equal(("php", "pdo_sqlsrv"), (part.Module!.Package.Value, part.Module.Name));
     }
 
     private static IReadOnlyList<ProjectTypeMarks> Shipped()

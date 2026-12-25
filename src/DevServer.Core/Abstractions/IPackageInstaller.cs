@@ -6,10 +6,18 @@ namespace DevServer.Core.Abstractions;
 /// <summary>Installs Packages with the settings this application would suggest (CR-68).</summary>
 /// <remarks>
 /// For when the user asked for something that needs them. Whoever wants another version, port or
-/// folder installs from the Packages page. Each one is still approved by the user.
+/// folder installs from the Packages page. The user is asked once for all of them, and every operation still
+/// asks for itself and is answered from that (<see cref="IApprovalService.RequestTogetherAsync"/>).
 /// </remarks>
 public interface IPackageInstaller
 {
+    /// <summary>
+    /// What <see cref="InstallAsync"/> would install now, in its order, with what each needs before it. Changes nothing
+    /// and asks nobody. Empty when everything is there.
+    /// </summary>
+    Task<OperationResult<IReadOnlyList<ApprovalItem>>> PreviewAsync(
+        IReadOnlyList<WantedPackage> wanted, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Installs each of them that is not there yet, and before it whatever it needs. Stops at the
     /// first that fails or is declined; what was installed until then stays.

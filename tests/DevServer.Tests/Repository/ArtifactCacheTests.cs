@@ -55,6 +55,31 @@ public sealed class ArtifactCacheTests
     }
 
     [Fact]
+    public async Task What_is_kept_is_listed_by_version_and_goes_one_by_one()
+    {
+        using var directory = new TemporaryDirectory();
+        var paths = new TestAppPaths(directory);
+        var cache = new FileArtifactCache(paths);
+        Assert.Empty(await cache.ListAsync());
+
+        foreach (var (file, size) in new[] { (@"one\1.0\a.zip", 10), (@"one\1.0\part\b.zip", 5), (@"one\2.0\a.zip", 40), (@"two\1.0\c.zip", 1) })
+        {
+            var path = Path.Combine(paths.DefaultDownloadDirectory, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllBytesAsync(path, new byte[size]);
+        }
+
+        Assert.Equal(
+            [new KeptDownload("one", "2.0", 40), new KeptDownload("one", "1.0", 15), new KeptDownload("two", "1.0", 1)], await cache.ListAsync());
+
+        // A name that leads out of the folder is not one of those that are listed.
+        Assert.Equal(16, await cache.RemoveAsync([new KeptDownload("one", "1.0", 15), new KeptDownload("two", "1.0", 1), new KeptDownload("..", "x", 1)]));
+
+        Assert.Equal([new KeptDownload("one", "2.0", 40)], await cache.ListAsync());
+        Assert.False(Directory.Exists(Path.Combine(paths.DefaultDownloadDirectory, "two")));
+    }
+
+    [Fact]
     public async Task Presence_is_all_it_reports()
     {
         // §12.6. The file planted here is not the artifact and could never verify, and the

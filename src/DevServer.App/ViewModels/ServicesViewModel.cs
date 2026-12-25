@@ -7,7 +7,6 @@ using DevServer.App.Services;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.ServiceManager;
-using DevServer.Core.Modules.VersionManager;
 using Microsoft.Extensions.Logging;
 
 namespace DevServer.App.ViewModels;
@@ -40,34 +39,15 @@ namespace DevServer.App.ViewModels;
 /// thread that owns it (`13` §11.2 rules 5 and 6). No visual value appears in this file.
 /// </para>
 /// </remarks>
-public sealed partial class ServicesViewModel : ObservableObject
+public sealed partial class ServicesViewModel : ObservableObject, ITabPage
 {
     private readonly IServiceOperations _services;
-    private readonly IVersionManager _versions;
 
-    /// <summary>
-    /// The catalog, for the one thing a row needs that an installation record does not
-    /// carry: what to call the Package on screen.
-    /// </summary>
-    /// <remarks>
-    /// An installation record holds an identifier, which `17` §3.1 says is never displayed.
-    /// The index is the L2 projection that answers with a display name and a description
-    /// code — the same one the Packages screen reads — so this screen does not invent a
-    /// second way to name a Package.
-    /// </remarks>
-    private readonly IPackageIndexSource _catalog;
+    /// <summary>What is installed, with its settings and its name.</summary>
+    private readonly IInstalledServices _installed;
 
-    /// <summary>
-    /// Each installed version's configuration, because a declared service substitutes it.
-    /// </summary>
-    /// <remarks>
-    /// An outward capability contract, the position <see cref="IUserPathRegistry"/> already
-    /// occupies on the Packages screen. The values are what turn a declared
-    /// <c>{port}</c> into the port this installation actually serves on, and without them
-    /// the Service Manager would answer that a Package which plainly has a server declares
-    /// none.
-    /// </remarks>
-    private readonly IPackageConfigurationStore _configuration;
+    /// <summary>Which of its settings is the folder a web server publishes.</summary>
+    private readonly IDeclaredValueSource _values;
 
     private readonly IWebTools _tools;
 
@@ -78,9 +58,8 @@ public sealed partial class ServicesViewModel : ObservableObject
 
     public ServicesViewModel(
         IServiceOperations services,
-        IVersionManager versions,
-        IPackageIndexSource catalog,
-        IPackageConfigurationStore configuration,
+        IInstalledServices installed,
+        IDeclaredValueSource values,
         IWebTools tools,
         IDialogService dialogs,
         IFixes fixes,
@@ -89,9 +68,8 @@ public sealed partial class ServicesViewModel : ObservableObject
     {
         Live = live;
         _services = services;
-        _versions = versions;
-        _catalog = catalog;
-        _configuration = configuration;
+        _installed = installed;
+        _values = values;
         _tools = tools;
         _dialogs = dialogs;
         _fixes = fixes;
@@ -196,6 +174,11 @@ public sealed partial class ServicesViewModel : ObservableObject
     /// <summary>Whether nothing is in flight.</summary>
     public bool IsIdle => !IsLoading && !IsBusy;
 
+    private string RootFolderOf(ServiceSubject subject) => subject.ConfigurationValues
+        .Where(value => _values.Setting(subject.Installation.PackageId, value.Key).Kind == DeclaredValueKind.Folder)
+        .Select(value => value.Value)
+        .FirstOrDefault() ?? string.Empty;
+
     /// <summary>The row whose button was pressed, or the chosen one when a caller names none.</summary>
     private bool CanControl(ServiceListItem? item) => IsIdle && (item ?? Selected) is { IsRegistered: true };
 
@@ -225,8 +208,8 @@ public sealed partial class ServicesViewModel : ObservableObject
 
         try
         {
-            var subjects = await ReadSubjectsAsync(cancellationToken).ConfigureAwait(true);
-            var reports = await _services.StatusAsync(subjects.Keys.ToArray(), cancellationToken)
+            var installed = await _installed.EverythingAsync(cancellationToken).ConfigureAwait(true);
+            var reports = await _services.StatusAsync([.. installed.Select(entry => entry.Subject)], cancellationToken)
                 .ConfigureAwait(true);
 
             // Read before the list is emptied, which empties the selection with it.
@@ -245,8 +228,7 @@ public sealed partial class ServicesViewModel : ObservableObject
                     continue;
                 }
 
-                var subject = subjects.Keys.ElementAt(index);
-                var item = new ServiceListItem(subject, subjects[subject]);
+                var item = new ServiceListItem(installed[index].Subject, installed[index].Name, RootFolderOf(installed[index].Subject));
 
                 item.Apply(report);
                 Services.Add(item);
@@ -525,42 +507,5 @@ public sealed partial class ServicesViewModel : ObservableObject
 
         Summarise();
         await OfferFixesAsync().ConfigureAwait(true);
-    }
-
-    /// <summary>
-    /// Every installed version, paired with the name to show and the configuration its
-    /// service was declared against.
-    /// </summary>
-    /// <remarks>
-    /// A configuration that cannot be read yields an empty one rather than dropping the
-    /// version. The Service Manager then reports what it can — most likely that nothing is
-    /// declared, because a <c>{port}</c> with no value will not resolve — and the row is
-    /// absent for a reason the user can act on, instead of the installation silently not
-    /// appearing on a screen that lists installations.
-    /// </remarks>
-    private async Task<Dictionary<ServiceSubject, string>> ReadSubjectsAsync(CancellationToken cancellationToken)
-    {
-        var subjects = new Dictionary<ServiceSubject, string>();
-        var catalog = await _catalog.ReadAsync(cancellationToken).ConfigureAwait(true);
-
-        foreach (var summary in catalog.Value ?? [])
-        {
-            foreach (var record in await _versions.InstalledAsync(summary.PackageId, cancellationToken)
-                .ConfigureAwait(true))
-            {
-                var configuration = await _configuration
-                    .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
-                    .ConfigureAwait(true);
-
-                subjects[new ServiceSubject
-                {
-                    Installation = record,
-                    ConfigurationValues = configuration.Value?.Values
-                        ?? new Dictionary<string, string>(StringComparer.Ordinal),
-                }] = summary.Name;
-            }
-        }
-
-        return subjects;
     }
 }

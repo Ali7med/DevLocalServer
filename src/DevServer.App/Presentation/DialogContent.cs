@@ -30,6 +30,7 @@ namespace DevServer.App.Presentation;
 /// The word on a third button that does what the confirming one does and more, or null for none. It is
 /// the destructive one then.
 /// </param>
+/// <param name="OptionLabel">What the user can choose beside the answer, or null for nothing. It begins not chosen.</param>
 public sealed record DialogContent(
     string Title,
     string Message,
@@ -37,7 +38,20 @@ public sealed record DialogContent(
     string? DeclineLabel,
     bool IsDestructive,
     string? AlternativeLabel = null,
-    string? FurtherLabel = null);
+    string? FurtherLabel = null,
+    string? OptionLabel = null)
+{
+    /// <summary>
+    /// What is behind "Show details": the technical side of what the message says, for whoever wants to read it. Never
+    /// something the answer depends on. Empty for nothing.
+    /// </summary>
+    public string Details { get; init; } = string.Empty;
+
+    public bool HasDetails => Details.Length > 0;
+}
+
+/// <summary>The answer, and whether what stood beside it was chosen with one that says yes.</summary>
+public sealed record DialogReply(DialogAnswer Answer, bool IsOptionChosen = false);
 
 /// <summary>What the user answered.</summary>
 public enum DialogAnswer

@@ -58,6 +58,12 @@
     "port": "80"
   },
 
+  "values": {
+    "port": { "kind": "port" },
+    "documentRoot": { "kind": "folder" },
+    "runtimeAddress": { "kind": "address" }
+  },
+
   "sites": {
     "template": "nginx-site.conf.template",
     "file": "{root}/conf/sites.conf",

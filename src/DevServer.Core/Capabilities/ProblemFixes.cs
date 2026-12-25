@@ -3,7 +3,6 @@ using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.PackageManager;
 using DevServer.Core.Modules.ServiceManager;
-using DevServer.Core.Modules.VersionManager;
 using DevServer.Core.Results;
 
 namespace DevServer.Core.Capabilities;
@@ -16,8 +15,7 @@ public sealed class ProblemFixes : IProblemFixes
     private const string Component = "ProblemFixes";
 
     private readonly IPackageIndexSource _catalog;
-    private readonly IVersionManager _versions;
-    private readonly IPackageConfigurationStore _configuration;
+    private readonly IInstalledServices _installed;
     private readonly IServiceEndpointSource _endpoints;
     private readonly IDeclaredDependencySource _dependencies;
     private readonly IServiceOperations _services;
@@ -27,11 +25,12 @@ public sealed class ProblemFixes : IProblemFixes
     private readonly IProjectEnvironmentSetup _setup;
     private readonly IProjectSettings _settings;
     private readonly IFreePorts _ports;
+    private readonly IPackageModules? _modules;
+    private readonly IDatabaseRescue? _rescue;
 
     public ProblemFixes(
         IPackageIndexSource catalog,
-        IVersionManager versions,
-        IPackageConfigurationStore configuration,
+        IInstalledServices installed,
         IServiceEndpointSource endpoints,
         IDeclaredDependencySource dependencies,
         IServiceOperations services,
@@ -40,11 +39,14 @@ public sealed class ProblemFixes : IProblemFixes
         IPackageInstaller installer,
         IProjectEnvironmentSetup setup,
         IProjectSettings settings,
-        IFreePorts ports)
+        IFreePorts ports,
+        IPackageModules? modules = null,
+        IDatabaseRescue? rescue = null)
     {
+        _rescue = rescue;
+        _modules = modules;
         _catalog = catalog;
-        _versions = versions;
-        _configuration = configuration;
+        _installed = installed;
         _endpoints = endpoints;
         _dependencies = dependencies;
         _services = services;
@@ -65,7 +67,7 @@ public sealed class ProblemFixes : IProblemFixes
         ArgumentNullException.ThrowIfNull(problems);
         ArgumentNullException.ThrowIfNull(context);
 
-        IReadOnlyList<Installed>? installed = null;
+        IReadOnlyList<InstalledService>? installed = null;
 
         foreach (var problem in problems)
         {
@@ -84,7 +86,7 @@ public sealed class ProblemFixes : IProblemFixes
                 continue;
             }
 
-            installed ??= await InstalledAsync(cancellationToken).ConfigureAwait(false);
+            installed ??= await _installed.ListAsync(cancellationToken).ConfigureAwait(false);
 
             // The problem names the service it is about. Where it does not, it is the one that was asked for.
             var about = await PickAsync(
@@ -159,6 +161,13 @@ public sealed class ProblemFixes : IProblemFixes
                         ProblemCodes.ServiceStartFailed, Component)
                     : repaired;
 
+            case ProblemFix.Rescue rescue when _rescue is not null:
+                var rescued = await _rescue.RescueAsync(rescue.Service, cancellationToken: cancellationToken).ConfigureAwait(false);
+                return rescued.IsSuccess ? OperationResult.Success() : rescued.IsCancelled ? OperationResult.Cancelled() : OperationResult.Failure([.. rescued.Problems]);
+
+            case ProblemFix.TurnOnModule module:
+                return await TurnOnAsync(module, cancellationToken).ConfigureAwait(false);
+
             case ProblemFix.ChooseEnvironment choose:
                 var chosen = await _setup.ChooseAgainAsync(choose.Project, cancellationToken).ConfigureAwait(false);
                 return chosen.IsSuccess && chosen.Value?.Missing.Count is null or 0
@@ -182,7 +191,7 @@ public sealed class ProblemFixes : IProblemFixes
     /// Of several versions of what the problem names: a running one lacks what it needs, and any other
     /// problem is one of a service that does not run.
     /// </summary>
-    private async Task<Installed?> PickAsync(IReadOnlyList<Installed> named, string code, CancellationToken cancellationToken)
+    private async Task<InstalledService?> PickAsync(IReadOnlyList<InstalledService> named, string code, CancellationToken cancellationToken)
     {
         if (named.Count < 2)
         {
@@ -212,8 +221,8 @@ public sealed class ProblemFixes : IProblemFixes
 
     private async Task<ProblemFix?> FixAsync(
         string code,
-        Installed about,
-        IReadOnlyList<Installed> installed,
+        InstalledService about,
+        IReadOnlyList<InstalledService> installed,
         CancellationToken cancellationToken)
     {
         switch (code)
@@ -232,12 +241,17 @@ public sealed class ProblemFixes : IProblemFixes
             case ProblemCodes.DiagnosticServiceTerminatedUnexpectedly:
                 return new ProblemFix.StartOther(about.Subject, about.Title);
 
+            // A repair replaces the program and leaves the data alone, so it changes nothing about files that are damaged.
+            case ProblemCodes.ServiceStartFailed or ProblemCodes.ServiceNotReady or ProblemCodes.ServiceTerminatedUnexpectedly
+                when _rescue is not null && await _rescue.IsDamagedAsync(about.Subject, cancellationToken).ConfigureAwait(false):
+                return new ProblemFix.Rescue(about.Subject, about.Title);
+
             default:
                 return new ProblemFix.Repair(about.Subject, about.Title, SettingsOnly: false);
         }
     }
 
-    private async Task<ProblemFix?> FixPortAsync(Installed about, IReadOnlyList<Installed> installed, CancellationToken cancellationToken)
+    private async Task<ProblemFix?> FixPortAsync(InstalledService about, IReadOnlyList<InstalledService> installed, CancellationToken cancellationToken)
     {
         if (PortOf(about) is not { } port)
         {
@@ -256,23 +270,23 @@ public sealed class ProblemFixes : IProblemFixes
         }
 
         // Its own other ports count as free for it, and are not: a file store listens twice.
-        var own = about.Subject.ConfigurationValues
-            .Where(value => FreePorts.IsPort(value.Key) && value.Key != PortValue)
-            .Select(value => value.Value)
-            .ToHashSet(StringComparer.Ordinal);
+        var own = _ports.PortsOf(about.Subject)
+            .Where(entry => entry.Key != PortValue)
+            .Select(entry => entry.Value)
+            .ToHashSet();
         var free = port;
 
         do
         {
             free = await _ports.NextAsync(FreePorts.After(free), about.Subject.Installation, cancellationToken).ConfigureAwait(false);
         }
-        while (own.Contains(free.ToString(CultureInfo.InvariantCulture)));
+        while (own.Contains(free));
 
         return new ProblemFix.ChangePort(about.Subject, about.Title, port, free);
     }
 
     /// <summary>The installation it hands work to: the one whose address it holds, or any that would do.</summary>
-    private Installed? RequirementOf(Installed about, IReadOnlyList<Installed> installed)
+    private InstalledService? RequirementOf(InstalledService about, IReadOnlyList<InstalledService> installed)
     {
         var requires = _dependencies.Own(about.Subject.Installation.PackageId).Value?.Requires ?? [];
         var able = installed
@@ -306,7 +320,7 @@ public sealed class ProblemFixes : IProblemFixes
         // Everything that was told the old address, or the site behind it would answer "bad gateway".
         var problems = new List<Problem>();
 
-        foreach (var other in await InstalledAsync(cancellationToken).ConfigureAwait(false))
+        foreach (var other in await _installed.ListAsync(cancellationToken).ConfigureAwait(false))
         {
             if (!other.Subject.ConfigurationValues.Values.Contains(AddressOf(fix.From)))
             {
@@ -336,18 +350,55 @@ public sealed class ProblemFixes : IProblemFixes
         return problems.Count == 0 ? OperationResult.Success() : OperationResult.SuccessWithProblems([.. problems]);
     }
 
+    /// <summary>What is on is read again: the button may have been there for a while.</summary>
+    private async Task<OperationResult> TurnOnAsync(ProblemFix.TurnOnModule fix, CancellationToken cancellationToken)
+    {
+        var record = fix.Service.Installation;
+        var now = (await _installed.OfAsync(record.PackageId, cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault(entry => IsSame(entry.Subject, fix.Service))?.Subject;
+
+        if (now is null || _modules is null || await _modules.ReadAsync(record, cancellationToken).ConfigureAwait(false) is not { } modules)
+        {
+            return OperationResult.Failure(Problem.Error(ProblemCodes.RequestedVersionNotInstalled, record.PackageId.Value, record.Version));
+        }
+
+        var on = ModuleList.Parse(now.ConfigurationValues.GetValueOrDefault(modules.Value));
+
+        if (on.Contains(fix.Module, StringComparer.OrdinalIgnoreCase))
+        {
+            return OperationResult.Success();
+        }
+
+        var values = new Dictionary<string, string>(now.ConfigurationValues, StringComparer.Ordinal)
+        {
+            [modules.Value] = ModuleList.Format(on.Append(fix.Module)),
+        };
+        var ran = (await _services.StatusAsync(now, cancellationToken).ConfigureAwait(false)).IsRunning;
+        var written = await WriteAsync(now, values, settingsOnly: true, cancellationToken, fix.IsFetched ? [fix.Module] : []).ConfigureAwait(false);
+
+        // It read its settings when it started.
+        return written.IsSuccess && ran
+            ? ServiceOutcome.Started(
+                await _services.RestartAsync(
+                    new ServiceStartRequest { Subject = now with { ConfigurationValues = values }, RequestedBy = ServiceRequester.Person }, CancellationToken.None).ConfigureAwait(false),
+                ProblemCodes.ServiceStartFailed, Component)
+            : written;
+    }
+
     /// <summary>The repair the Packages page does when settings are saved, or the whole one.</summary>
     private async Task<OperationResult> WriteAsync(
         ServiceSubject subject,
         IReadOnlyDictionary<string, string> values,
         bool settingsOnly,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<string>? fetched = null)
     {
         var planned = _planner.PlanRepair(new RepairPlanRequest
         {
             InstallationRecord = subject.Installation,
             SuppliedValues = values,
             SettingsOnly = settingsOnly,
+            ModulesToFetch = fetched ?? [],
         });
 
         return planned.Value is { } request
@@ -364,30 +415,7 @@ public sealed class ProblemFixes : IProblemFixes
         return ServiceOutcome.Started(report, ProblemCodes.ServiceStartFailed, Component);
     }
 
-    private async Task<IReadOnlyList<Installed>> InstalledAsync(CancellationToken cancellationToken)
-    {
-        var listed = await _catalog.ReadAsync(cancellationToken).ConfigureAwait(false);
-        var found = new List<Installed>();
-
-        foreach (var package in listed.Value ?? [])
-        {
-            foreach (var record in await _versions.InstalledAsync(package.PackageId, cancellationToken).ConfigureAwait(false))
-            {
-                var resolved = await ServiceSubjectFactory
-                    .ResolveAsync(record.PackageId, record.Version, _versions, _configuration, Component, cancellationToken)
-                    .ConfigureAwait(false);
-
-                if (resolved.Value is { } subject)
-                {
-                    found.Add(new Installed(subject, $"{package.Name} {record.Version}"));
-                }
-            }
-        }
-
-        return found;
-    }
-
-    private int? PortOf(Installed entry) =>
+    private int? PortOf(InstalledService entry) =>
         _endpoints.Endpoints(entry.Subject.Installation.PackageId, entry.Subject.ConfigurationValues) is [{ } endpoint, ..] ? endpoint.Port : null;
 
     private static string AddressOf(int port) => string.Create(CultureInfo.InvariantCulture, $"127.0.0.1:{port}");
@@ -396,7 +424,7 @@ public sealed class ProblemFixes : IProblemFixes
         ServiceName.Derive(subject.Installation.PackageId, subject.Installation.Version).Value;
 
     /// <summary>Diagnostics names the Package, and with a port after it when there is one.</summary>
-    private bool IsNamedBy(Installed entry, string? component)
+    private bool IsNamedBy(InstalledService entry, string? component)
     {
         var parts = component?.Split(':') ?? [];
 
@@ -407,6 +435,4 @@ public sealed class ProblemFixes : IProblemFixes
     private static bool IsSame(ServiceSubject one, ServiceSubject other) =>
         one.Installation.PackageId == other.Installation.PackageId &&
         string.Equals(one.Installation.Version, other.Installation.Version, StringComparison.Ordinal);
-
-    private sealed record Installed(ServiceSubject Subject, string Title);
 }

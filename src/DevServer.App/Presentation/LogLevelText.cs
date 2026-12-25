@@ -63,17 +63,18 @@ internal static partial class LogLevelText
     private static bool Continues(string line) =>
         line.Length == 0 || char.IsWhiteSpace(line[0]) || line[0] == '#' || Detail().IsMatch(line);
 
-    // PHP's stack trace, as PHP and as Xdebug write it, and what PostgreSQL adds about the error it has just reported.
-    [GeneratedRegex(@"^Stack trace:|\bPHP (?:Stack trace:|  *\d+\. )|\] (?:DETAIL|HINT|STATEMENT|CONTEXT|QUERY|LOCATION):", RegexOptions.CultureInvariant)]
+    // PHP's stack trace, as PHP, Xdebug and Laravel write it, and what PostgreSQL adds about the error it has just reported.
+    [GeneratedRegex(@"^Stack trace:|^\[(?:stacktrace|previous exception)\]|^""\}|\bPHP (?:Stack trace:|  *\d+\. )|\] (?:DETAIL|HINT|STATEMENT|CONTEXT|QUERY|LOCATION):", RegexOptions.CultureInvariant)]
     private static partial Regex Detail();
 
     [GeneratedRegex("""^\S+ \S+ .*?\[[^\]]+\] "[^"]*" (\d{3}) """, RegexOptions.CultureInvariant)]
     private static partial Regex Request();
 
     // [error] nginx, [core:error] Apache, [ERROR] MySQL and MariaDB, [Error] and [Critical] the
-    // service host, [ERR] and [FTL] this application, ERROR: PostgreSQL, "PHP Fatal error:" PHP.
+    // service host, [ERR] and [FTL] this application, ERROR: PostgreSQL, "PHP Fatal error:" PHP,
+    // local.CRITICAL: Laravel, whose local.ERROR: is known by its end.
     [GeneratedRegex(
-        @"\[(?:\w+:)?(?:error|critical|crit|alert|emerg|err|ftl)\]|\b(?:ERROR|FATAL|PANIC):|\bPHP (?:Fatal|Parse|Recoverable fatal|Core|Compile) error:|level=(?:error|fatal)\b",
+        @"\.(?:CRITICAL|ALERT|EMERGENCY): |\bWordPress database error |\[(?:\w+:)?(?:error|critical|crit|alert|emerg|err|ftl)\]|\b(?:ERROR|FATAL|PANIC):|\bPHP (?:Fatal|Parse|Recoverable fatal|Core|Compile) error:|level=(?:error|fatal)\b",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex Error();
 

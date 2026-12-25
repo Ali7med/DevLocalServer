@@ -57,6 +57,7 @@ internal static class ArchiveExtractor
     /// <param name="label">The step label, for the reported problem's component.</param>
     /// <param name="log">Where refusals are recorded for diagnosis.</param>
     /// <param name="cancellationToken">Stops between entries.</param>
+    /// <param name="hasWritten">Whether any file was written, or may have been written in part.</param>
     /// <returns>Null when every entry was written; the first refusal otherwise.</returns>
     internal static Problem? Extract(
         string archivePath,
@@ -65,8 +66,10 @@ internal static class ArchiveExtractor
         string label,
         ILogger log,
         CancellationToken cancellationToken,
+        out bool hasWritten,
         IReadOnlyCollection<string>? skip = null)
     {
+        hasWritten = false;
         string destinationRoot;
         string terminatedRoot;
 
@@ -90,7 +93,7 @@ internal static class ArchiveExtractor
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                var refusal = ExtractEntry(entry, destinationRoot, terminatedRoot, strip, skip ?? [], label, log);
+                var refusal = ExtractEntry(entry, destinationRoot, terminatedRoot, strip, skip ?? [], label, log, ref hasWritten);
 
                 if (refusal is not null)
                 {
@@ -123,6 +126,15 @@ internal static class ArchiveExtractor
             log.LogError(ex, "Extraction into {Root} failed for step {Step}", destinationRoot, label);
             return Problem.Error(ProblemCodes.StepExtractFailed, label, $"{destinationRoot}: {ex.GetType().Name}");
         }
+    }
+
+    /// <summary>Whether writing failed because the file is in use or may not be written, which leaves it as it was.</summary>
+    internal static bool WasNotOpened(Exception ex)
+    {
+        const int sharingViolation = 32;
+        const int lockViolation = 33;
+
+        return ex is UnauthorizedAccessException || (ex is IOException && (ex.HResult & 0xFFFF) is sharingViolation or lockViolation);
     }
 
     /// <summary>One entry of an archive of either kind, written by <paramref name="WriteTo"/> while it is the current one.</summary>
@@ -184,7 +196,8 @@ internal static class ArchiveExtractor
         int strip,
         IReadOnlyCollection<string> skip,
         string label,
-        ILogger log)
+        ILogger log,
+        ref bool hasWritten)
     {
         if (entry.IsLink)
         {
@@ -245,7 +258,20 @@ internal static class ArchiveExtractor
         // Overwriting is correct here and only here: update and repair re-extract over an
         // existing installation on purpose (`17` §4.1), and a step that refused to
         // overwrite would make repair a no-op that reports success.
-        entry.WriteTo(destination);
+        var before = hasWritten;
+        hasWritten = true;
+
+        try
+        {
+            entry.WriteTo(destination);
+        }
+        catch (Exception ex) when (WasNotOpened(ex))
+        {
+            // It was never opened, so it is as it was. Whatever else fails may leave half a file.
+            hasWritten = before;
+            throw;
+        }
+
         return null;
     }
 

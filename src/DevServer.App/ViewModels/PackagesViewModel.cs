@@ -70,36 +70,22 @@ namespace DevServer.App.ViewModels;
 /// design system.
 /// </para>
 /// </remarks>
-public sealed partial class PackagesViewModel : ObservableObject
+public sealed partial class PackagesViewModel : ObservableObject, ITabPage
 {
     private readonly IRepositoryOperations _repositories;
     private readonly IPackageOperations _packages;
     private readonly IPackageOperationPlanner _planner;
     private readonly IProviderReleases _releases;
-    private readonly IDeclaredRuntimeAddressSource _runtimeAddresses;
     /// <summary>The value every service declares its port under.</summary>
     private const string PortName = "port";
-
-    /// <summary>The setting that names the folder a web server publishes.</summary>
-    internal const string RootFolderName = "documentRoot";
 
     private readonly IVersionManager _versions;
 
     /// <summary>The selected installed version's own configuration (T-306; CR-5).</summary>
     private readonly IPackageConfigurationStore _configuration;
-    private readonly IPortProbe _ports;
+    private readonly IInstalledServices _installed;
 
     private readonly IAppPaths _paths;
-
-    /// <summary>
-    /// Application Configuration, for the one preference this screen owns: which Packages
-    /// the catalog shows.
-    /// </summary>
-    /// <remarks>
-    /// An L5 application service contract (`14` §8.2 Category C consumer of an L3 contract),
-    /// not a module: what to look at is a user preference and no workflow depends on it.
-    /// </remarks>
-    private readonly IApplicationSettingsService _settings;
 
     /// <summary>
     /// The search path, read only — to answer whether this installation is the one that runs.
@@ -132,11 +118,12 @@ public sealed partial class PackagesViewModel : ObservableObject
     private readonly IWebTools _tools;
     private readonly IDialogService _dialogs;
     private readonly IServiceOperations _services;
-    private readonly IRuntimeAddresses _runtimes;
     private readonly IUserSettingsFiles _settingsFiles;
-    private readonly IPackageModules _modules;
     private readonly IProjectUpdates _projects;
     private readonly LiveWork _live;
+    private readonly CopiesElsewhere _copies;
+    private readonly PackageList _list;
+    private readonly PackageSettingsForm _form;
     private readonly ILogger<PackagesViewModel> _log;
 
     /// <summary>
@@ -201,14 +188,6 @@ public sealed partial class PackagesViewModel : ObservableObject
     [ObservableProperty]
     private bool hasLoaded;
 
-    /// <summary>
-    /// Narrows <see cref="LoadCommand"/>'s read to Packages whose identifier or name
-    /// contains this term (T-402; `06`).
-    /// </summary>
-    /// <remarks>The list follows it while it is typed. See <c>IsListed</c> for what matches.</remarks>
-    [ObservableProperty]
-    private string searchTerm = string.Empty;
-
     /// <summary>Whether the catalog was read and holds no Package.</summary>
     /// <remarks>
     /// A state of its own rather than "the list is short". It is false while loading and
@@ -241,21 +220,11 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// starts no work and cannot leave a stale answer behind from a selection the user has
     /// already moved off.
     /// </remarks>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection))]
-    [NotifyPropertyChangedFor(nameof(ShowInstall))]
-    [NotifyPropertyChangedFor(nameof(ShowUpdate))]
-    [NotifyPropertyChangedFor(nameof(UpdateButtonText))]
-    [NotifyPropertyChangedFor(nameof(NextLineButtonText))]
-    [NotifyPropertyChangedFor(nameof(HasSeveralInstalled))]
-    [NotifyPropertyChangedFor(nameof(OffersDiscovery))]
-    [NotifyCanExecuteChangedFor(nameof(InstallCommand))]
-    [NotifyCanExecuteChangedFor(nameof(InstallNextLineCommand))]
-    [NotifyCanExecuteChangedFor(nameof(UpdateCommand))]
-    [NotifyCanExecuteChangedFor(nameof(DiscoverCommand))]
-    [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
-    [NotifyCanExecuteChangedFor(nameof(RepairCommand))]
-    private PackageListItem? selectedPackage;
+    public PackageListItem? SelectedPackage
+    {
+        get => _list.Selected;
+        set => _list.Selected = value;
+    }
 
     /// <summary>
     /// The declared version an installation would take.
@@ -389,9 +358,11 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// <summary>
     /// Puts beside each Package what is being done with it, whichever page began that (CR-87).
     /// </summary>
-    private void ShowProgress()
+    private void ShowProgress() => ShowProgress(_list.All);
+
+    private void ShowProgress(IReadOnlyList<PackageListItem> rows)
     {
-        foreach (var row in _catalog)
+        foreach (var row in rows)
         {
             row.Progress = _live.Of(row.PackageId) ?? (row.PackageId == _workingOn?.PackageId ? OperationProgress : null);
         }
@@ -407,13 +378,13 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// <summary>While the page is on the screen.</summary>
     public void Attach()
     {
-        _left = false;
+        _left = _list.IsLeft = false;
         _following ??= _live.Follow(ShowProgress, ReadAgain);
     }
 
     public void Detach()
     {
-        _left = true;
+        _left = _list.IsLeft = true;
         _following?.Dispose();
         _following = null;
     }
@@ -514,10 +485,11 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// <param name="tools">Which Packages are pages, and what opens them.</param>
     /// <param name="dialogs">Opens a page in the browser, and a folder in File Explorer.</param>
     /// <param name="services">Restarts a server its new settings have to reach.</param>
-    /// <param name="runtimes">Where the installed runtimes answer, to choose one instead of typing it.</param>
     /// <param name="settingsFiles">Which settings files the user may write in.</param>
-    /// <param name="modules">The parts of an installation that are turned on one by one.</param>
     /// <param name="live">What is running now, also what another page began.</param>
+    /// <param name="copies">What the user has already, from another source.</param>
+    /// <param name="list">The rows, what of them is listed, and the chosen one. This page's own.</param>
+    /// <param name="form">The settings of the chosen one. This page's own.</param>
     /// <param name="log">
     /// Where a defect goes. The user is told that something could not be done; what actually
     /// happened is written here, which is the split `11` requires and the reason nothing on
@@ -528,46 +500,44 @@ public sealed partial class PackagesViewModel : ObservableObject
         IPackageOperations packages,
         IPackageOperationPlanner planner,
         IProviderReleases releases,
-        IDeclaredRuntimeAddressSource runtimeAddresses,
         IVersionManager versionManager,
         IPackageConfigurationStore configuration,
-        IPortProbe ports,
+        IInstalledServices installed,
         IAppPaths paths,
-        IApplicationSettingsService settings,
         IUserPathRegistry userPath,
         IMachinePathRegistry machinePath,
         INavigationService navigation,
         IWebTools tools,
         IDialogService dialogs,
         IServiceOperations services,
-        IRuntimeAddresses runtimes,
         IUserSettingsFiles settingsFiles,
-        IPackageModules modules,
         IProjectUpdates projects,
         LiveWork live,
+        CopiesElsewhere copies,
+        PackageList list,
+        PackageSettingsForm form,
         ILogger<PackagesViewModel> log)
     {
         _live = live;
+        _copies = copies;
+        _list = list;
+        _form = form;
         _userPath = userPath;
         _machinePath = machinePath;
         _navigation = navigation;
         _tools = tools;
         _dialogs = dialogs;
         _services = services;
-        _runtimes = runtimes;
         _settingsFiles = settingsFiles;
-        _modules = modules;
         _projects = projects;
         _repositories = repositories;
         _packages = packages;
         _planner = planner;
         _releases = releases;
-        _runtimeAddresses = runtimeAddresses;
         _versions = versionManager;
         _configuration = configuration;
-        _ports = ports;
+        _installed = installed;
         _paths = paths;
-        _settings = settings;
         _log = log;
 
         _progress = new Progress<RetrievalProgress>(
@@ -583,73 +553,125 @@ public sealed partial class PackagesViewModel : ObservableObject
         Title = Strings.Packages_Title;
         Description = Strings.Packages_Description;
 
+        _list.PropertyChanged += OnListChanged;
+        _form.PropertyChanged += (_, e) => OnPropertyChanged(e);
+        _form.Changed += (_, _) => RaiseValuesChanged();
     }
 
-    /// <summary>The Packages the catalog offers, in the order it offers them.</summary>
-    /// <remarks>
-    /// Replaced wholesale by a completed read rather than added to as answers arrive: a
-    /// half-filled list is indistinguishable from a short one, and the collection is bound,
-    /// so every change to it has to happen on the user-interface thread.
-    /// </remarks>
-    public ObservableCollection<PackageListItem> Packages { get; } = [];
+    // ----- the list and the settings, under the names the views bind to --------------------
 
-    /// <summary>
-    /// The settings the selected Package's operations substitute, as the user fills them
-    /// in.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>CR-29(b).</b> Read from <see cref="IPackageOperationPlanner.RequiredValues"/>
-    /// rather than known here: which values a Package needs is stated by its declaration,
-    /// and this layer may not read one (Rule 3). Empty for most Packages, and an empty list
-    /// is what collapses the whole area rather than leaving an empty box on screen.
-    /// </para>
-    /// <para>
-    /// The union across all four operations rather than one list per button. They are the
-    /// <em>Package's</em> settings — one port serves its installation, its update and its
-    /// repair — and a form that changed as the user moved between four buttons would be
-    /// asking them the same question in four places. It is also the safe direction: a value
-    /// only the repair substitutes is collected before the install runs, so the repair
-    /// cannot be the operation that discovers it is missing.
-    /// </para>
-    /// </remarks>
-    public ObservableCollection<PackageValue> RequiredValues { get; } = [];
+    /// <inheritdoc cref="PackageList.Packages"/>
+    public ObservableCollection<PackageListItem> Packages => _list.Packages;
 
-    /// <summary>Whether this Package asks the user to decide anything at all.</summary>
-    public bool HasRequiredValues => RequiredValues.Count > 0;
+    /// <inheritdoc cref="PackageList.SearchTerm"/>
+    public string SearchTerm
+    {
+        get => _list.SearchTerm;
+        set => _list.SearchTerm = value;
+    }
 
-    /// <summary>
-    /// Whether every value the selected Package's operations substitute has been decided.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The gate on all four operations. Approval is asked for inside the operation, so a
-    /// screen that let one start with a value missing would put the question in front of
-    /// the user and then refuse — consent collected for work this application already knew
-    /// could not be carried out (C23, `14` §12.5).
-    /// </para>
-    /// <para>
-    /// Recomputed on every keystroke, because each field notifies. Checking it when a
-    /// button is pressed would leave the button enabled over an incomplete form, which is
-    /// the version of this that teaches the user the button is unreliable.
-    /// </para>
-    /// </remarks>
-    public bool AreValuesSupplied => RequiredValues.All(value => value.IsSupplied);
+    /// <inheritdoc cref="PackageList.Filter"/>
+    public PackageFilter Filter
+    {
+        get => _list.Filter;
+        set => _list.Filter = value;
+    }
 
-    /// <summary>
-    /// The last complete set of rows, before the visibility preference was applied.
-    /// </summary>
-    /// <remarks>
-    /// Held so a change to the preference re-filters what is already in hand. Reloading
-    /// instead would ask the modules four questions per Package to answer one about display.
-    /// </remarks>
-    private IReadOnlyList<PackageListItem> _catalog = [];
+    public bool ShowsAll
+    {
+        get => _list.ShowsAll;
+        set => _list.ShowsAll = value;
+    }
 
-    /// <summary>
-    /// Everything that is installed, whatever is typed in the search. <see cref="Packages"/> is only
-    /// what the list shows, and is never the answer to what this computer has.
-    /// </summary>
-    private IEnumerable<PackageListItem> InstalledRows => _catalog.Where(row => row.HasInstalledVersions);
+    public bool ShowsInstalled
+    {
+        get => _list.ShowsInstalled;
+        set => _list.ShowsInstalled = value;
+    }
+
+    public bool ShowsUpdates
+    {
+        get => _list.ShowsUpdates;
+        set => _list.ShowsUpdates = value;
+    }
+
+    /// <inheritdoc cref="PackageList.UpdatesFilterText"/>
+    public string UpdatesFilterText => _list.UpdatesFilterText;
+
+    /// <inheritdoc cref="PackageList.NothingMatches"/>
+    public bool NothingMatches => _list.NothingMatches;
+
+    public bool HasCatalog => _list.HasCatalog;
+
+    /// <inheritdoc cref="PackageList.LookingElsewhere"/>
+    internal Task LookingElsewhere => _list.LookingElsewhere;
+
+    /// <inheritdoc cref="PackageSettingsForm.RequiredValues"/>
+    public ObservableCollection<PackageValue> RequiredValues => _form.RequiredValues;
+
+    /// <inheritdoc cref="PackageSettingsForm.HasRequiredValues"/>
+    public bool HasRequiredValues => _form.HasRequiredValues;
+
+    /// <inheritdoc cref="PackageSettingsForm.AreValuesSupplied"/>
+    public bool AreValuesSupplied => _form.AreValuesSupplied;
+
+    /// <inheritdoc cref="PackageSettingsForm.Modules"/>
+    public ObservableCollection<PackageModuleItem> Modules => _form.Modules;
+
+    /// <inheritdoc cref="PackageSettingsForm.Additions"/>
+    public ObservableCollection<PackageModuleItem> Additions => _form.Additions;
+
+    public bool HasModules => _form.HasModules;
+
+    public bool HasAdditions => _form.HasAdditions;
+
+    public string ModulesHeading => _form.ModulesHeading;
+
+    public bool ShowModules
+    {
+        get => _form.ShowModules;
+        set => _form.ShowModules = value;
+    }
+
+    /// <summary>Passes on what changed in the list. Another chosen Package is more than one property.</summary>
+    private void OnListChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(PackageList.Selected))
+        {
+            OnPropertyChanged(e);
+            return;
+        }
+
+        ShowSelected(SelectedPackage);
+
+        OnPropertyChanged(nameof(SelectedPackage));
+        OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(ShowInstall));
+        OnPropertyChanged(nameof(ShowUpdate));
+        OnPropertyChanged(nameof(UpdateButtonText));
+        OnPropertyChanged(nameof(NextLineButtonText));
+        OnPropertyChanged(nameof(HasSeveralInstalled));
+        OnPropertyChanged(nameof(OffersDiscovery));
+
+        InstallCommand.NotifyCanExecuteChanged();
+        InstallNextLineCommand.NotifyCanExecuteChanged();
+        UpdateCommand.NotifyCanExecuteChanged();
+        DiscoverCommand.NotifyCanExecuteChanged();
+        RemoveCommand.NotifyCanExecuteChanged();
+        RepairCommand.NotifyCanExecuteChanged();
+    }
+
+    private void RaiseValuesChanged()
+    {
+        SaveSettingsCommand.NotifyCanExecuteChanged();
+        UndoSettingsCommand.NotifyCanExecuteChanged();
+        FetchModuleCommand.NotifyCanExecuteChanged();
+
+        InstallCommand.NotifyCanExecuteChanged();
+        UpdateCommand.NotifyCanExecuteChanged();
+        RemoveCommand.NotifyCanExecuteChanged();
+        RepairCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>
     /// Conditions reported while the list was read, already localized.
@@ -843,9 +865,8 @@ public sealed partial class PackagesViewModel : ObservableObject
             // is told the list could not be read, with no path and no exception text in it.
             _log.LogError(exception, "The package list could not be read");
 
-            Packages.Clear();
+            _list.Clear();
             Notices.Clear();
-            SelectedPackage = null;
             HasNotices = false;
             StatusMessage = Strings.Packages_LoadFailed;
         }
@@ -915,7 +936,7 @@ public sealed partial class PackagesViewModel : ObservableObject
                         [.. DependencyProblems(dependencyReport)]);
                 }
 
-                await ChooseFreePortAsync(values, token).ConfigureAwait(true);
+                await _form.ChooseFreePortsAsync(values, token).ConfigureAwait(true);
 
                 var planned = _planner.PlanInstall(new InstallPlanRequest
                 {
@@ -932,7 +953,7 @@ public sealed partial class PackagesViewModel : ObservableObject
                     // Package's hosted data goes to — the second only when something
                     // declared actually writes there. The command is disabled while either
                     // is outstanding, so reaching here means the plan can be composed.
-                    SuppliedValues = SuppliedValues(values),
+                    SuppliedValues = PackageSettingsForm.Supplied(values),
                     DataDirectory = dataDirectory,
                 });
 
@@ -959,16 +980,19 @@ public sealed partial class PackagesViewModel : ObservableObject
     private async Task<bool> IsWantedBesideAsync(PackageListItem row, CancellationToken cancellationToken)
     {
         if (row.HasInstalledVersions ||
-            await CopyElsewhere.FindAsync(_planner, _packages, row.PackageId, _log, cancellationToken).ConfigureAwait(true) is not { } copy)
+            await _copies.FindAgainAsync(row.PackageId, cancellationToken).ConfigureAwait(true) is not { } copy)
         {
             return !cancellationToken.IsCancellationRequested;
         }
 
         row.ShowCopyElsewhere(copy);
 
-        return _dialogs.Confirm(
+        return _dialogs.Ask(new DialogContent(
             Strings.Format(nameof(Strings.Packages_Install_Beside_Title), row.Name),
-            Strings.Format(nameof(Strings.Packages_Install_Beside), row.Name, copy.Version ?? Strings.Packages_Elsewhere_VersionUnknown, copy.Root));
+            Strings.Format(nameof(Strings.Packages_Install_Beside), row.Name, copy.Version ?? Strings.Packages_Elsewhere_VersionUnknown, copy.Root),
+            Strings.Packages_Install_Beside_Confirm,
+            Strings.Common_Cancel,
+            IsDestructive: false));
     }
 
     private bool CanInstallNextLine => CanInstall && SelectedPackage is { HasNextLine: true };
@@ -1014,9 +1038,9 @@ public sealed partial class PackagesViewModel : ObservableObject
                         "Packages_Outcome_Discover_Refused", planned.Problems);
                 }
 
-                var outcome = await _packages.DiscoverAsync(request, token).ConfigureAwait(true);
+                var outcome = await _copies.DiscoverAsync(request, token).ConfigureAwait(true);
 
-                if ((outcome.Found.FirstOrDefault(copy => copy.Version is not null) ?? outcome.Found.FirstOrDefault()) is { } found)
+                if (CopiesElsewhere.Best(outcome) is { } found)
                 {
                     row.ShowCopyElsewhere(found);
                 }
@@ -1114,7 +1138,7 @@ public sealed partial class PackagesViewModel : ObservableObject
                     // has them now. The data directory is left to the record when nothing
                     // declared writes to one, which is what keeps an update pointing at the
                     // directory the previous version created rather than at a new one.
-                    SuppliedValues = SuppliedValues(values),
+                    SuppliedValues = PackageSettingsForm.Supplied(values),
                     DataDirectory = dataDirectory,
                 });
 
@@ -1237,7 +1261,7 @@ public sealed partial class PackagesViewModel : ObservableObject
                     // the record, not from the declaration (`17` §3.5 rule 8) — but a
                     // Package that ships its own uninstaller may, and a removal refused
                     // for a value nobody asked for would strand the installation.
-                    SuppliedValues = SuppliedValues(values),
+                    SuppliedValues = PackageSettingsForm.Supplied(values),
                 });
 
                 if (planned.Value is not { } request)
@@ -1291,9 +1315,9 @@ public sealed partial class PackagesViewModel : ObservableObject
             return Task.CompletedTask;
         }
 
-        var values = SuppliedValues(RequiredValues);
+        var values = PackageSettingsForm.Supplied(RequiredValues);
         var before = _loadedPackageConfiguration?.Values;
-        var modules = ModulesToFetch();
+        var modules = _form.ModulesToFetch();
 
         return RunAsync(
             async token =>
@@ -1396,7 +1420,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// above the one that is disabled.
     /// </remarks>
     private bool CanInstall =>
-        IsIdle && !IsWorkingHere && SelectedPackage is not null && SelectedVersion is not null && AreValuesSupplied && AreValuesUsable;
+        IsIdle && !IsWorkingHere && SelectedPackage is not null && SelectedVersion is not null && AreValuesSupplied && _form.AreValuesUsable;
 
     /// <summary>
     /// Whether an update can be attempted: something of this Package is installed, and
@@ -1666,7 +1690,7 @@ public sealed partial class PackagesViewModel : ObservableObject
 
         Publish(rows, problems);
 
-        LookElsewhere(rows);
+        _list.LookElsewhere();
     }
 
     /// <summary>How long an answer from the providers is good for.</summary>
@@ -1690,6 +1714,12 @@ public sealed partial class PackagesViewModel : ObservableObject
     {
         VersionCheckText = Strings.Packages_Check_Running;
 
+        // Pressed, it is the button Refresh, and what the user installed since is looked for too.
+        if (!_checkingByItself)
+        {
+            _copies.Forget();
+        }
+
         try
         {
             var check = await _releases.CheckAsync().ConfigureAwait(true);
@@ -1710,13 +1740,41 @@ public sealed partial class PackagesViewModel : ObservableObject
     }
 
     /// <summary>Asks by itself when the last answer is old, so that nobody has to remember to.</summary>
-    internal Task CheckVersionsWhenDueAsync(DateTimeOffset now) =>
-        CheckVersionsCommand.IsRunning || (_releases.LastChecked is { } last && now - last < CheckInterval)
-            ? Task.CompletedTask
-            : CheckVersionsCommand.ExecuteAsync(null);
+    internal async Task CheckVersionsWhenDueAsync(DateTimeOffset now)
+    {
+        if (CheckVersionsCommand.IsRunning || (_releases.LastChecked is { } last && now - last < CheckInterval))
+        {
+            return;
+        }
+
+        _checkingByItself = true;
+
+        try
+        {
+            await CheckVersionsCommand.ExecuteAsync(null).ConfigureAwait(true);
+        }
+        finally
+        {
+            _checkingByItself = false;
+        }
+    }
+
+    /// <summary>Whether the check that runs was not asked for by the user.</summary>
+    private bool _checkingByItself;
+
+    /// <summary>More names than this push everything else out of the heading. Without the internet it is all of them.</summary>
+    private const int MostUnreadNamed = 3;
 
     private static string Describe(ProviderCheck check)
     {
+        if (check.Unread.Count > MostUnreadNamed)
+        {
+            var many = Strings.Format(nameof(Strings.Packages_Check_Unread_Many), check.Unread.Count);
+
+            // Whether there is something new nobody knows then.
+            return check.Added.Count == 0 ? many : $"{Strings.Format(nameof(Strings.Packages_Check_Found), check.Added.Count)} {many}";
+        }
+
         var found = check.Added.Count == 0
             ? Strings.Packages_Check_NothingNew
             : Strings.Format(nameof(Strings.Packages_Check_Found), check.Added.Count);
@@ -1726,48 +1784,6 @@ public sealed partial class PackagesViewModel : ObservableObject
             : $"{found} {Strings.Format(nameof(Strings.Packages_Check_Unread), string.Join(", ", check.Unread))}";
     }
 
-    /// <summary>The search for copies the user installed themselves, while it runs.</summary>
-    internal Task LookingElsewhere { get; private set; } = Task.CompletedTask;
-
-    private CancellationTokenSource? _lookingElsewhere;
-
-    /// <summary>
-    /// Asks, for every Package this application did not install, whether the machine already
-    /// has it.
-    /// </summary>
-    /// <remarks>
-    /// After the list is on screen and never before it. Confirming a version starts the tool
-    /// that was found, and one that is slow to answer must not hold back the whole list or keep
-    /// the buttons disabled. A newer read replaces a search still running, whose rows are gone.
-    /// </remarks>
-    private void LookElsewhere(IReadOnlyList<PackageListItem> rows)
-    {
-        _lookingElsewhere?.Cancel();
-
-        var search = new CancellationTokenSource();
-        _lookingElsewhere = search;
-
-        LookingElsewhere = Task.WhenAll(rows
-            .Where(row => !row.HasInstalledVersions)
-            .Select(async row =>
-            {
-                var copy = await CopyElsewhere
-                    .FindAsync(_planner, _packages, row.PackageId, _log, search.Token)
-                    .ConfigureAwait(true);
-
-                if (copy is not null && !search.IsCancellationRequested)
-                {
-                    row.ShowCopyElsewhere(copy);
-                }
-            }));
-    }
-
-    /// <summary>Puts a completed read in front of the user, and nothing before that.</summary>
-    /// <remarks>
-    /// One method because the order matters: the collections are filled first, then the
-    /// states that describe them are raised. Raising <see cref="HasLoaded"/> earlier would
-    /// let a binding read "loaded" while the list was still the previous one.
-    /// </remarks>
     /// <summary>
     /// Opens the page that lists every declared Package under its category, where the user also chooses
     /// which of them this list shows. A page and not a dialog: it reads the same catalog.
@@ -1775,110 +1791,12 @@ public sealed partial class PackagesViewModel : ObservableObject
     [RelayCommand]
     private void BrowseCatalog() => _navigation.NavigateTo(typeof(PackageBrowserViewModel));
 
-    // ----- what the list shows (CR-75) -----------------------------------------------
-
-    /// <summary>Which of the Packages are listed.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsAll))]
-    [NotifyPropertyChangedFor(nameof(ShowsInstalled))]
-    [NotifyPropertyChangedFor(nameof(ShowsUpdates))]
-    private PackageFilter filter;
-
-    public bool ShowsAll
-    {
-        get => Filter == PackageFilter.All;
-        set => Choose(value, PackageFilter.All);
-    }
-
-    public bool ShowsInstalled
-    {
-        get => Filter == PackageFilter.Installed;
-        set => Choose(value, PackageFilter.Installed);
-    }
-
-    public bool ShowsUpdates
-    {
-        get => Filter == PackageFilter.Updates;
-        set => Choose(value, PackageFilter.Updates);
-    }
-
-    /// <summary>With how many there are, so that nobody has to look to know there are none.</summary>
-    [ObservableProperty]
-    private string updatesFilterText = Strings.Packages_Filter_Updates;
-
-    /// <summary>Whether there is a catalog and nothing in it is what was asked for.</summary>
-    [ObservableProperty]
-    private bool nothingMatches;
-
-    [ObservableProperty]
-    private bool hasCatalog;
-
-    private void Choose(bool chosen, PackageFilter value)
-    {
-        if (chosen)
-        {
-            Filter = value;
-        }
-    }
-
-    partial void OnFilterChanged(PackageFilter value) => ShowRows();
-
-    partial void OnSearchTermChanged(string value) => ShowRows();
-
-    /// <summary>
-    /// Whether a row is listed now. What is typed looks through everything, also what the user chose not
-    /// to see in the list, and through the descriptions: Garnet is found by who looks for Redis.
-    /// </summary>
-    private bool IsListed(PackageListItem row)
-    {
-        var term = SearchTerm.Trim();
-
-        var asked = term.Length == 0
-            ? CatalogVisibility.IsVisible(_settings.Current.VisiblePackages, row.PackageId, row.HasInstalledVersions)
-            : new SearchRequest { Term = term }.Accepts(row.PackageId, row.Name) ||
-                row.Description.Contains(term, StringComparison.CurrentCultureIgnoreCase);
-
-        return asked && Filter switch
-        {
-            PackageFilter.Installed => row.HasInstalledVersions,
-            PackageFilter.Updates => row.IsUpdateAvailable,
-            _ => true,
-        };
-    }
-
-    /// <summary>
-    /// Brings the list to what is asked for. Rows that stay are left alone, so that the chosen one keeps
-    /// what the user is typing in its settings.
-    /// </summary>
-    private void ShowRows()
-    {
-        var wanted = _catalog.Where(IsListed).ToList();
-
-        for (var index = Packages.Count - 1; index >= 0; index--)
-        {
-            if (!wanted.Contains(Packages[index]))
-            {
-                Packages.RemoveAt(index);
-            }
-        }
-
-        for (var index = 0; index < wanted.Count; index++)
-        {
-            if (index >= Packages.Count || !ReferenceEquals(Packages[index], wanted[index]))
-            {
-                Packages.Insert(index, wanted[index]);
-            }
-        }
-
-        HasCatalog = _catalog.Count > 0;
-        NothingMatches = HasCatalog && Packages.Count == 0;
-
-        if (SelectedPackage is null || !Packages.Contains(SelectedPackage))
-        {
-            SelectedPackage = Packages.FirstOrDefault();
-        }
-    }
-
+    /// <summary>Puts a completed read in front of the user, and nothing before that.</summary>
+    /// <remarks>
+    /// One method because the order matters: the collections are filled first, then the
+    /// states that describe them are raised. Raising <see cref="HasLoaded"/> earlier would
+    /// let a binding read "loaded" while the list was still the previous one.
+    /// </remarks>
     private void Publish(IReadOnlyList<PackageListItem> rows, IReadOnlyList<Problem> problems)
     {
         // Remembered across the replacement so a refresh does not throw the user back to
@@ -1887,31 +1805,9 @@ public sealed partial class PackagesViewModel : ObservableObject
         // On a page that has just been opened, it is the one something is being done with (CR-87).
         var previous = SelectedPackage?.PackageId ?? _live.Any;
 
-        // Kept whole, so the chooser can offer every Package the catalog declares even while
-        // the list shows a subset. Filtering the source would make a Package unreachable the
-        // moment it was hidden, including from the control that hides it.
-        _catalog = rows;
-
         // The rows are new, and work may still be running on one of them.
-        ShowProgress();
-
-        var updates = rows.Count(row => row.IsUpdateAvailable);
-        UpdatesFilterText = updates == 0
-            ? Strings.Packages_Filter_Updates
-            : Strings.Format(nameof(Strings.Packages_Filter_UpdatesCount), updates);
-
-        // The same Package is a new row after a read, and is chosen again before the list is filled:
-        // choosing the first one in between would read its details for nothing.
-        var chosen = rows.FirstOrDefault(row => row.PackageId == previous && IsListed(row));
-        Packages.Clear();
-
-        if (chosen is not null)
-        {
-            Packages.Add(chosen);
-            SelectedPackage = chosen;
-        }
-
-        ShowRows();
+        ShowProgress(rows);
+        _list.Replace(rows, previous);
 
         Notices.Clear();
 
@@ -1934,7 +1830,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     private void ShowUnread()
     {
         if (IsBusy || _left || _result is not null || _live.Take() is not { } unread ||
-            _catalog.FirstOrDefault(row => row.PackageId == unread.Package) is not { } row)
+            _list.All.FirstOrDefault(row => row.PackageId == unread.Package) is not { } row)
         {
             return;
         }
@@ -1956,7 +1852,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// same reason — a port belongs to the Package that substitutes it, and carrying one
     /// across would offer the previous Package's setting under this Package's name.
     /// </remarks>
-    partial void OnSelectedPackageChanged(PackageListItem? value)
+    private void ShowSelected(PackageListItem? value)
     {
         SelectedVersion = value?.Versions.FirstOrDefault();
         ShowVersions = value is { HasInstalledVersions: false };
@@ -1973,7 +1869,7 @@ public sealed partial class PackagesViewModel : ObservableObject
         }
         else
         {
-            PublishRequiredValues(value?.PackageId);
+            ShowForm(value?.PackageId);
         }
 
         // A result that has been read goes when the user moves on; one that arrived while they
@@ -1990,265 +1886,8 @@ public sealed partial class PackagesViewModel : ObservableObject
         ShowingProjects = ShowProjectsAsync(value);
     }
 
-    /// <summary>
-    /// Rebuilds the fields the selected Package asks the user to fill in.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <b>CR-29(b), and the whole reason this screen can now install a Package that needs a
-    /// port.</b> The planner reads the declaration and reports which values each operation
-    /// substitutes and what, if anything, it suggests for each; the fields are built from
-    /// that answer and never from a list held here, because a list held here is one this
-    /// layer maintains about declarations it may not read (Rule 3).
-    /// </para>
-    /// <para>
-    /// Synchronous, and that is a property of the contract rather than a shortcut: the
-    /// planner projects a catalog already in memory and performs no IO (`14` §5.6), so
-    /// there is nothing to await and nothing to leave the user waiting on. A selection
-    /// change produces the form immediately.
-    /// </para>
-    /// <para>
-    /// Every operation is asked, including ones this Package does not declare — an
-    /// undeclared operation is reported rather than answered, and that report is not a
-    /// condition to show anyone. Most Packages declare no removal, and a screen that
-    /// surfaced that as a notice would put an explanation on screen for the ordinary case.
-    /// </para>
-    /// <para>
-    /// Each field notifies, and the notification is subscribed to, so a value the user
-    /// types re-decides whether the four operations may run. Without that the buttons would
-    /// stay disabled over a form the user had just completed.
-    /// </para>
-    /// </remarks>
-    private void PublishRequiredValues(PackageId? packageId)
-    {
-        foreach (var previous in RequiredValues)
-        {
-            previous.PropertyChanged -= OnRequiredValueChanged;
-        }
-
-        RequiredValues.Clear();
-        ClearModules();
-        _needsDataDirectory = false;
-
-        if (packageId is { } id)
-        {
-            // CR-39: the cross-package addresses to offer, keyed by the placeholder each
-            // fills. An installed dependency that declares a service (a web server's PHP)
-            // yields 127.0.0.1:{its port}; anything absent yields nothing, so the field stays
-            // empty and the CR-29b refusal applies until the developer supplies it. The
-            // installed set is the rows already read, all of them and not only the listed ones: a
-            // search for the web server hides the PHP it needs (CR-75). This stays a projection
-            // over declarations plus that set, performing no IO of its own.
-            var offered = _runtimeAddresses.Offered(id, [.. InstalledRows.Select(row => row.PackageId)]);
-
-            foreach (var operation in Enum.GetValues<PackageOperation>())
-            {
-                var required = _planner.RequiredValues(id, operation);
-
-                if (required.Value is not { } values)
-                {
-                    continue;
-                }
-
-                _needsDataDirectory |= values.RequiresDataDirectory;
-
-                foreach (var value in values.Values)
-                {
-                    // One field per name across every operation. The same port declared by
-                    // an install and a repair is one setting, and asking for it twice would
-                    // let the user give two answers to one question.
-                    if (RequiredValues.Any(existing => string.Equals(existing.Name, value.Name, StringComparison.Ordinal)))
-                    {
-                        continue;
-                    }
-
-                    // CR-39: an offered cross-package address takes the place of the declared
-                    // default — over it when the declaration also suggests one, in place of it
-                    // when the declaration suggests none (the web servers no longer ship a
-                    // runtimeAddress suggestion of their own). A value with neither stays
-                    // required and empty, where the CR-29b refusal holds until it is supplied.
-                    var suggestion = offered.GetValueOrDefault(value.Name) ?? value.DefaultValue;
-
-                    var field = new PackageValue
-                    {
-                        Name = value.Name,
-                        Label = PackageText.Value(value.Name),
-                        Hint = PackageText.ValueHint(value.Name),
-                        Kind = PackageText.ValueKind(value.Name),
-
-                        // Has a suggestion behind it whether the declaration offered one or the
-                        // dependency did — either way the field can be emptied and refilled
-                        // rather than blocking as an unanswered required value.
-                        HasDefault = suggestion is not null,
-
-                        // Pre-filled, and visibly so. A suggestion the user can see and
-                        // change before they approve anything is the difference between a
-                        // default and a value nobody chose (`14` CR-13).
-                        Text = suggestion ?? string.Empty,
-                        Suggestion = suggestion,
-                    };
-
-                    Check(field);
-                    field.PropertyChanged += OnRequiredValueChanged;
-                    RequiredValues.Add(field);
-                }
-            }
-        }
-
-        OnPropertyChanged(nameof(HasRequiredValues));
-        RaiseValuesChanged();
-
-        if (packageId is { } chosen)
-        {
-            ShowingChoices = ShowChoicesAsync(chosen, [.. RequiredValues]);
-        }
-    }
-
-    /// <summary>
-    /// Whether the selected Package hosts data outside its own installed root.
-    /// </summary>
-    /// <remarks>
-    /// Read from the declaration through the planner rather than assumed, and kept as a
-    /// flag rather than as a field: the location is one this application derives (CR-29b),
-    /// so there is nothing for the user to decide and nothing to show them. What it decides
-    /// is whether a plan carries one at all — recording a data directory for a Package that
-    /// hosts none would have a removal announce that it kept a directory nothing created.
-    /// </remarks>
-    private bool _needsDataDirectory;
-
-    private void OnRequiredValueChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (sender is not PackageValue field)
-        {
-            return;
-        }
-
-        if (string.Equals(e.PropertyName, nameof(PackageValue.Text), StringComparison.Ordinal))
-        {
-            Check(field);
-            CheckingPort = WarnAboutPortAsync(field);
-
-            if (field.Kind == PackageValueKind.Modules)
-            {
-                ReadModulesField();
-            }
-        }
-
-        if (e.PropertyName is nameof(PackageValue.IsChanged) or nameof(PackageValue.Problem))
-        {
-            RaiseValuesChanged();
-        }
-    }
-
-    private void RaiseValuesChanged()
-    {
-        OnPropertyChanged(nameof(AreValuesSupplied));
-        OnPropertyChanged(nameof(HasChanges));
-
-        SaveSettingsCommand.NotifyCanExecuteChanged();
-        UndoSettingsCommand.NotifyCanExecuteChanged();
-        FetchModuleCommand.NotifyCanExecuteChanged();
-
-        InstallCommand.NotifyCanExecuteChanged();
-        UpdateCommand.NotifyCanExecuteChanged();
-        RemoveCommand.NotifyCanExecuteChanged();
-        RepairCommand.NotifyCanExecuteChanged();
-    }
-
-    /// <summary>
-    /// Replaces a port that is already taken with one that is free (CR-53, `22` 1.7).
-    /// </summary>
-    /// <remarks>
-    /// Taken by any installed Package, running or not, because two of them would refuse each
-    /// other the day both are started. Taken by another program only when the port is the
-    /// suggested one: a port the user typed is theirs to clear. The field changes too, so the
-    /// choice can be seen.
-    /// </remarks>
-    private async Task ChooseFreePortAsync(IReadOnlyList<PackageValue> values, CancellationToken cancellationToken)
-    {
-        var fields = values.Where(value => value.Kind == PackageValueKind.Port).ToArray();
-
-        if (fields.Length == 0)
-        {
-            return;
-        }
-
-        var taken = await PortOwnersAsync(except: null, cancellationToken).ConfigureAwait(true);
-
-        foreach (var field in fields)
-        {
-            if (!int.TryParse(field.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var port))
-            {
-                continue;
-            }
-
-            var suggested = field.Text == field.Suggestion;
-
-            while (port < 65535 &&
-                (taken.ContainsKey(port) || (suggested && await _ports.IsInUseAsync(port, cancellationToken).ConfigureAwait(true))))
-            {
-                // Below 1024 every number belongs to some other service, so 81 is not the next best to 80.
-                port = port < 1024 ? 8080 : port + 1;
-            }
-
-            field.Text = port.ToString(CultureInfo.InvariantCulture);
-
-            // A Package with two ports needs two different ones.
-            taken.TryAdd(port, field.Label);
-        }
-    }
-
-    /// <summary>The port of every installed version, and whose it is.</summary>
-    private async Task<Dictionary<int, string>> PortOwnersAsync(InstallationRecord? except, CancellationToken cancellationToken)
-    {
-        var ports = new Dictionary<int, string>();
-
-        foreach (var row in InstalledRows.ToArray())
-        {
-            foreach (var record in await _versions.InstalledAsync(row.PackageId, cancellationToken).ConfigureAwait(true))
-            {
-                if (record.PackageId == except?.PackageId && record.Version == except.Version)
-                {
-                    continue;
-                }
-
-                var read = await _configuration
-                    .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
-                    .ConfigureAwait(true);
-
-                foreach (var (name, value) in read.Value?.Values ?? new Dictionary<string, string>(StringComparer.Ordinal))
-                {
-                    if (PackageText.ValueKind(name) == PackageValueKind.Port &&
-                        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var port))
-                    {
-                        ports.TryAdd(port, $"{row.Name} {record.Version}");
-                    }
-                }
-            }
-        }
-
-        return ports;
-    }
-
-    /// <summary>What the user has decided, keyed as the plan requests carry it.</summary>
-    /// <remarks>
-    /// From the fields as they were when the button was pressed: choosing another Package while
-    /// the operation runs replaces them with that one's. Blank entries
-    /// are dropped rather than passed as empty text: an empty value is not a decision, and
-    /// the planner treats a name it does not hold and a name holding nothing identically
-    /// (CR-29b) — which is what keeps the two from having to be checked separately.
-    /// </remarks>
-    private static IReadOnlyDictionary<string, string> SuppliedValues(IReadOnlyList<PackageValue> values)
-    {
-        var supplied = new Dictionary<string, string>(StringComparer.Ordinal);
-
-        foreach (var value in values.Where(value => value.IsSupplied))
-        {
-            supplied[value.Name] = value.Text.Trim();
-        }
-
-        return supplied;
-    }
+    private void ShowForm(PackageId? package) =>
+        _form.Show(package, [.. _list.Installed.Select(row => row.PackageId)]);
 
     /// <summary>
     /// Where the selected Package's hosted data lives, or null when it hosts none.
@@ -2268,7 +1907,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     /// </para>
     /// </remarks>
     private string? DataDirectoryFor(PackageId packageId) =>
-        _needsDataDirectory ? _versions.DataRoot(_paths.PackageDataDirectory, packageId) : null;
+        _form.NeedsDataDirectory ? _versions.DataRoot(_paths.PackageDataDirectory, packageId) : null;
 
     /// <summary>The Package the running, or last, operation is about.</summary>
     private PackageListItem? _workingOn;
@@ -2289,7 +1928,7 @@ public sealed partial class PackagesViewModel : ObservableObject
     partial void OnSelectedInstalledVersionChanged(string? value)
     {
         InstallPath = string.Empty;
-        _record = null;
+        _record = _form.Record = null;
         Places.Clear();
         ShadowNotice = string.Empty;
 
@@ -2303,7 +1942,7 @@ public sealed partial class PackagesViewModel : ObservableObject
 
         // Back to the suggestions, so a version whose own settings cannot be read is never
         // offered the ones of the version chosen before it.
-        PublishRequiredValues(package.PackageId);
+        ShowForm(package.PackageId);
 
         // Not awaited, because a property change notification cannot be. Every failure is
         // handled inside, so nothing escapes to the unobserved-task handler; the field is a
@@ -2325,7 +1964,7 @@ public sealed partial class PackagesViewModel : ObservableObject
             return;
         }
 
-        _record = record;
+        _record = _form.Record = record;
 
         var read = await _configuration
             .ReadAsync(packageId, version, record.InstallRoot, CancellationToken.None)
@@ -2351,31 +1990,9 @@ public sealed partial class PackagesViewModel : ObservableObject
         }
 
         _loadedPackageConfiguration = configuration;
-        ShowInstalledValues(configuration);
+        _form.ShowInstalled(configuration);
         ShowPlaces();
-        await ShowModulesAsync(record, generation).ConfigureAwait(true);
-    }
-
-    /// <summary>Fills the fields with what the installed version is using.</summary>
-    /// <remarks>
-    /// Over the declaration's suggestion, not only where there is none: a repair renders
-    /// what these fields hold, and a suggested port would replace the one in use.
-    /// </remarks>
-    private void ShowInstalledValues(PackageConfiguration configuration)
-    {
-        foreach (var field in RequiredValues)
-        {
-            if (configuration.Values.TryGetValue(field.Name, out var value) && !string.IsNullOrWhiteSpace(value))
-            {
-                field.Applied = value;
-                field.Text = value;
-            }
-            else if (field.Kind == PackageValueKind.Modules)
-            {
-                // Installed before there were switches: what is on is what was always on.
-                field.Applied = field.Suggestion;
-            }
-        }
+        await _form.ShowModulesAsync(record).ConfigureAwait(true);
     }
 
     /// <summary>

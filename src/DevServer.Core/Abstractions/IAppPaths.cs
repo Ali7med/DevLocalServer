@@ -40,7 +40,7 @@ public interface IAppPaths
     /// `11-NON_FUNCTIONAL_REQUIREMENTS.md` requires application data to be protected from
     /// unintended modification, and the installation directory is not writable for a
     /// standard user — so a packages root there would make every install fail, or force
-    /// the elevation `13-IMPLEMENTATION_PLAN.md` and CR-13 exist to avoid. The application
+    /// the elevation `docs/history/13-IMPLEMENTATION_PLAN.md` and CR-13 exist to avoid. The application
     /// runs as a standard user; the one place it can create version-isolated roots without
     /// asking for privilege is its own local data.
     /// </para>

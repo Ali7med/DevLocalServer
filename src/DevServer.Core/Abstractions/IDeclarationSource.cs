@@ -37,4 +37,10 @@ public interface IDeclarationSource
 
     /// <summary>The shipped list of Project kinds (CR-26), or null when it cannot be read.</summary>
     Task<string?> ReadProjectTypesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The shipped list of reasons why a first page fails, or null when it cannot be read.</summary>
+    Task<string?> ReadPageProblemsAsync(CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+
+    /// <summary>The servers with an installer of their own (CR-107), or null when it could not be read.</summary>
+    Task<string?> ReadOutsideServersAsync(CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
 }

@@ -1,0 +1,34 @@
+{
+  "id": "mongodb-tools",
+  "name": "MongoDB Database Tools",
+  "type": "DevelopmentTool",
+  "placement": "Managed",
+  "descriptionCode": "PackageDescription_MongoDbTools",
+  "revision": "1",
+  "versions": [
+    {
+      "version": "100.20.1",
+      "source": "https://fastdl.mongodb.org/tools/db/mongodb-database-tools-windows-x86_64-100.20.1.zip",
+      "reference": "mongodb-tools/100.20.1"
+    }
+  ],
+  "updates": {
+    "lists": ["https://downloads.mongodb.org/tools/db/release.json"],
+    "pattern": "\"url\":\\s*\"https://fastdl\\.mongodb\\.org/tools/db/mongodb-database-tools-windows-x86_64-(?<version>\\d+\\.\\d+\\.\\d+)\\.zip\",[^}]*?\"sha256\":\\s*\"(?<sha256>[0-9a-f]{64})\"",
+    "line": 1,
+    "source": "https://fastdl.mongodb.org/tools/db/mongodb-database-tools-windows-x86_64-{version}.zip"
+  },
+  "discovery": {
+    "path": ["mongodump.exe"],
+    "versionProbe": {
+      "executable": "bin/mongodump.exe",
+      "argument": "--version",
+      "pattern": "mongodump version: (\\d+\\.\\d+\\.\\d+)"
+    }
+  },
+  "operations": {
+    "install": [{ "kind": "extractArchive", "strip": 1 }],
+    "update": [{ "kind": "extractArchive", "strip": 1 }],
+    "repair": [{ "kind": "extractArchive", "strip": 1 }]
+  }
+}

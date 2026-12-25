@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.RepositoryManager;
@@ -93,8 +94,17 @@ internal sealed class InstallationWorkflow
     /// </remarks>
     private readonly ServiceRegistrar _services;
 
+    /// <summary>Takes away the folder of an installation that did not finish.</summary>
+    private readonly IInstallationRemover _remover;
+
     private readonly IClock _clock;
     private readonly ILogger _log;
+
+    /// <summary>
+    /// One installation at a time in each folder. A project that is made and a page can both ask for the
+    /// same version, and the one that was stopped then took away the folder the other had just filled.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _folders = new(StringComparer.OrdinalIgnoreCase);
 
     public InstallationWorkflow(
         OperationPipeline pipeline,
@@ -106,6 +116,7 @@ internal sealed class InstallationWorkflow
         IUserPathRegistry userPath,
         IDeclaredDependencySource dependencies,
         ServiceRegistrar services,
+        IInstallationRemover remover,
         IClock clock,
         ILogger log)
     {
@@ -118,6 +129,7 @@ internal sealed class InstallationWorkflow
         _userPath = userPath;
         _dependencies = dependencies;
         _services = services;
+        _remover = remover;
         _clock = clock;
         _log = log;
     }
@@ -145,6 +157,34 @@ internal sealed class InstallationWorkflow
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        SemaphoreSlim? held = null;
+
+        try
+        {
+            return await RunAsync(request, operationName, additionalEffects, progress, TakeAsync, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            held?.Release();
+        }
+
+        async Task TakeAsync(string root, CancellationToken token)
+        {
+            var folder = _folders.GetOrAdd(root, _ => new SemaphoreSlim(1));
+            await folder.WaitAsync(token).ConfigureAwait(false);
+            held = folder;
+        }
+    }
+
+    /// <param name="take">Called when the installation takes its folder in hand. It may wait for another one to let go.</param>
+    private async Task<InstallReport> RunAsync(
+        InstallRequest request,
+        string operationName,
+        IReadOnlyList<ApprovalEffect>? additionalEffects,
+        IProgress<RetrievalProgress>? progress,
+        Func<string, CancellationToken, Task> take,
+        CancellationToken cancellationToken)
+    {
         // Precondition. Installing over an existing version would overwrite an installation
         // another Project may be resolving to right now, and it would do so without a
         // restore point — because installation, correctly, captures none. Update is the
@@ -191,28 +231,18 @@ internal sealed class InstallationWorkflow
 
         RetrievedArtifact? artifact = null;
 
+        // Whether the folder came to be by this installation, and whether anything knows of it.
+        var isOwnRoot = false;
+        var isRecorded = false;
+
         // The record is built here as well as at the end, and the duplication is deliberate:
         // this is the earliest point at which the installed root and the identity are both
         // known, and the approval has to name the service registration *before* the user
         // consents rather than surprise them with a consent prompt after they already did.
-        var effects = WithServiceEffect(request, BuildRecord(request, root),
-            [.. additionalEffects ?? [], .. AdditionRetrieval.Effects(request.Plan)]);
+        var effects = EffectsOf(request, root, additionalEffects);
 
         var result = await _pipeline.ExecuteAsync(
-            new PackageOperationRequest
-            {
-                PackageId = request.PackageId,
-                Operation = operationName,
-                Version = request.Version,
-
-                // The plan, not steps. There are no steps yet and there cannot be: the
-                // artifact they act on is retrieved below, after the user approves. The
-                // pipeline describes the plan to the user, then takes the resolved steps
-                // from preparation and checks them against what it described.
-                Plan = request.Plan,
-                DeclarationRevision = request.DeclarationRevision,
-                Overwrites = request.Placement == PackagePlacement.Shared && existing.Count > 0,
-            },
+            OperationOf(request, operationName) with { Overwrites = request.Placement == PackagePlacement.Shared && existing.Count > 0 },
             derivedWork: async _ =>
             {
                 // Not stopped any more, here or below: the files are in place, and an installation
@@ -223,9 +253,15 @@ internal sealed class InstallationWorkflow
                 // that is not there.
                 var written = await SeedConfigurationAsync(request, root).ConfigureAwait(false);
 
-                return written.IsSuccess
-                    ? await RecordAsync(request, root).ConfigureAwait(false)
-                    : written;
+                if (!written.IsSuccess)
+                {
+                    return written;
+                }
+
+                var recorded = await RecordAsync(request, root).ConfigureAwait(false);
+                isRecorded = recorded.IsSuccess;
+
+                return recorded;
             },
             prepare: async token =>
             {
@@ -263,6 +299,25 @@ internal sealed class InstallationWorkflow
                     return additions.IsCancelled ? OperationResult<IReadOnlyList<ResolvedStep>>.Cancelled() : OperationResult<IReadOnlyList<ResolvedStep>>.Failure([.. additions.Problems]);
                 }
 
+                try
+                {
+                    await take(root, token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return OperationResult<IReadOnlyList<ResolvedStep>>.Cancelled();
+                }
+
+                // Asked again: another one may have just finished what this one was waiting for.
+                if ((await _versions.InstalledAsync(request.PackageId, CancellationToken.None).ConfigureAwait(false))
+                    .Any(record => string.Equals(record.Version, request.Version, StringComparison.Ordinal)))
+                {
+                    return OperationResult<IReadOnlyList<ResolvedStep>>.Failure(Problem.Error(
+                        ProblemCodes.PackageVersionAlreadyInstalled, request.PackageId.Value, request.Version));
+                }
+
+                isOwnRoot = !_remover.HasRoot(BuildRecord(request, root));
+
                 return _resolver.Resolve(
                     request.Plan,
                     new StepResolutionRequest
@@ -282,6 +337,11 @@ internal sealed class InstallationWorkflow
                 "Installation of {Package} {Version} did not complete",
                 request.PackageId.Value,
                 request.Version);
+
+            if (isOwnRoot && !isRecorded && MayDiscard(request))
+            {
+                await DiscardAsync(request, root).ConfigureAwait(false);
+            }
         }
         else
         {
@@ -438,6 +498,35 @@ internal sealed class InstallationWorkflow
         return problems;
     }
 
+    /// <summary>What the user is asked before an installation, for whoever asks about several at once.</summary>
+    internal ApprovalRequest Describe(InstallRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var root = request.Placement == PackagePlacement.Shared && !string.IsNullOrWhiteSpace(request.SharedProgramsRoot)
+            ? _versions.SharedRoot(request.SharedProgramsRoot, request.PackageId)
+            : _versions.VersionedRoot(request.PackagesRoot, request.PackageId, request.Version);
+
+        return OperationPipeline.Describe(OperationOf(request, OperationName), EffectsOf(request, root, additionalEffects: null));
+    }
+
+    private static PackageOperationRequest OperationOf(InstallRequest request, string operationName) => new()
+    {
+        PackageId = request.PackageId,
+        Operation = operationName,
+        Version = request.Version,
+
+        // The plan, not steps. There are no steps yet and there cannot be: the
+        // artifact they act on is retrieved after the user approves. The
+        // pipeline describes the plan to the user, then takes the resolved steps
+        // from preparation and checks them against what it described.
+        Plan = request.Plan,
+        DeclarationRevision = request.DeclarationRevision,
+    };
+
+    private IReadOnlyList<ApprovalEffect> EffectsOf(InstallRequest request, string root, IReadOnlyList<ApprovalEffect>? additionalEffects) =>
+        WithServiceEffect(request, BuildRecord(request, root), [.. additionalEffects ?? [], .. AdditionRetrieval.Effects(request.Plan)]);
+
     /// <summary>
     /// Names the service registration in the approval, when there is one to name.
     /// </summary>
@@ -500,6 +589,34 @@ internal sealed class InstallationWorkflow
         return problems.Count == 0
             ? result
             : OperationResult.SuccessWithProblems([.. result.Problems, .. problems]);
+    }
+
+    /// <summary>
+    /// Whether what a half-finished installation wrote is only in its own folder. An installer that puts
+    /// a shared tool in place also tells Windows about it, and only its own uninstaller undoes that.
+    /// </summary>
+    private static bool MayDiscard(InstallRequest request) =>
+        request.Placement != PackagePlacement.Shared || request.Plan.Steps.All(step => step.Kind != "runInstaller");
+
+    /// <summary>
+    /// Takes away the folder of an installation that did not finish. Nothing records it, so nothing
+    /// else ever would, and it can be hundreds of megabytes.
+    /// </summary>
+    private async Task DiscardAsync(InstallRequest request, string root)
+    {
+        // Without the paths outside the folder: this one has not come far enough to have made them.
+        var outcome = await _remover
+            .DeleteAsync(BuildRecord(request, root) with { CreatedPaths = [] }, CancellationToken.None)
+            .ConfigureAwait(false);
+
+        if (!outcome.IsComplete)
+        {
+            _log.LogWarning(
+                "The unfinished folder of {Package} {Version} could not be taken away completely: {Root}",
+                request.PackageId.Value,
+                request.Version,
+                root);
+        }
     }
 
     private async Task<OperationResult> SeedConfigurationAsync(

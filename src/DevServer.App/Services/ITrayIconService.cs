@@ -17,6 +17,9 @@ public interface ITrayIconService
     /// </summary>
     void Start();
 
+    /// <summary>Whether the icon is there. A window that goes behind it while it is not could not be brought back.</summary>
+    bool IsShown { get; }
+
     /// <summary>
     /// Shows the present state again, after the shell window was replaced and the language with it.
     /// </summary>

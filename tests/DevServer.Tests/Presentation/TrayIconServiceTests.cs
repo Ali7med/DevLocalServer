@@ -37,6 +37,8 @@ public sealed class TrayIconServiceTests
     [InlineData(0x0200, "None")]     // the pointer passes over it
     [InlineData(0x0201, "None")]     // pressed, and not yet let go
     [InlineData(0x10202, "Open")]    // only the low half is the message
+    [InlineData(0x0405, "Servers")]  // the notification about a server that ended
+    [InlineData(0x0404, "None")]     // the notification went by itself
     public void A_click_on_the_icon_is_answered(int message, string expected) =>
         Assert.Equal(expected, TrayIconService.Read(message).ToString());
 
@@ -172,6 +174,12 @@ public sealed class TrayIconServiceTests
     private sealed class StubHealthWatcher : IServiceHealthWatcher
     {
         public event EventHandler<ServiceHealthSnapshot>? HealthChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public event EventHandler<IReadOnlyList<string>>? Ended
         {
             add { }
             remove { }

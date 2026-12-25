@@ -12,6 +12,130 @@ Read that section first if you approved an earlier revision.
 
 ---
 
+# Index of the decisions
+
+Every decision has a number (CR) and its text in Section 21. A later one that changes an earlier one is named beside it.
+**Open** means that the owner has not answered; [`15`](15-TASK_BOARD.md) lists those with the rest of the open work.
+
+Text and comments that name `13`, `18`, `19`, `20` or `21`, a task (T-308), or an entry of the log before 2026-12-23 mean the files in
+[`docs/history`](docs/history/README.md). Their numbers and sections are unchanged.
+
+| # | Decision | State |
+|---|---|---|
+| [CR-1](#cr-1) | What a Package declares: a closed set of step kinds, in [`17`](17-PACKAGE_DECLARATION.md) | Built |
+| [CR-2](#cr-2) | The Environment Manager is a tenth module | Built |
+| [CR-3](#cr-3) | Services are registered Windows services | Replaced by [CR-49](#cr-49) |
+| [CR-4](#cr-4) | On exit, only what the application started is stopped | Built; [revision 2](#cr-4-revision-2): servers go on running |
+| [CR-5](#cr-5) | Configuration is JSON, a Package's inside its own version folder | Built; [corrected](#cr-5-corrected) |
+| [CR-6](#cr-6) | Files come from the vendor, and are checked against an index shipped with the application | Built; new versions: [CR-54](#cr-54) |
+| [CR-7](#cr-7) | Arabic and English, with right-to-left layout | Built |
+| [CR-8](#cr-8) | Installer, signing and self-update | Installer built, self-update built ([CR-52](#cr-52)). **Open:** the Windows certificate |
+| [CR-9](#cr-9) | There is a test project | Built |
+| [CR-10](#cr-10) | An invalid declaration is left out and reported, and the rest of the catalogue works | Built that way. **Open:** never confirmed |
+| [CR-11](#cr-11) | Serilog writes the log | Built |
+| [CR-12](#cr-12) | Operation History and the log are two records, and the history is bounded | Built |
+| [CR-13](#cr-13) | The application runs as a standard user | Built; [revision 2](#cr-13-revision-2): a separate helper asks for administrator rights |
+| [CR-14](#cr-14) | Removing a Package deletes its version folder and nothing else | Built |
+| [CR-15](#cr-15) | When a Project fits an Environment | Built |
+| [CR-16](#cr-16) | A service starts because the user asked, and web servers are set up by a written configuration file | Built |
+| [CR-17](#cr-17) | Copies already on the computer are looked for first and asked for their version second | Built; more places: [CR-86](#cr-86) |
+| [CR-18](#cr-18) | One instance for each user | Built |
+| [CR-19](#cr-19) | SQLite is used directly, without a mapping library | Built that way. **Open:** never confirmed |
+| [CR-20](#cr-20) | The toolchain | .NET 10 then, [.NET 11](#net-11) now |
+| [CR-21](#cr-21) | Development Profiles: what they are and which module has them | **Open**, nothing built |
+| [CR-22](#cr-22) | One contract for getting files, from the first phase on | Built |
+| [CR-23](#cr-23) | Restore points protect repair and removal | Built; [corrected](#cr-23-corrected): not updates |
+| [CR-24](#cr-24) | Many Projects can use one Environment | Built |
+| [CR-25](#cr-25) | An update carries the user's settings over and names those it cannot | Built |
+| [CR-26](#cr-26) | The kinds of Project are shipped data | Built |
+| [CR-27](#cr-27) | Whether the download folder can be moved | Refused today and said so. **Open** |
+| [CR-28](#cr-28) | A repair downloads what it needs, under one approval | Built |
+| [CR-29](#cr-29) | Who knows what depends on a Package, and where its data is | Built |
+| [CR-30](#cr-30) | A Package is placed as `shared` or `managed` | Built, except that an update of a shared tool leaves old files behind |
+| [CR-31](#cr-31) | MySQL is checked against Oracle's signature | Built |
+| [CR-32](#cr-32) | The user's `PATH` loses to a machine-wide installation, so the helper can write the machine's | Built |
+| [CR-33](#cr-33) | Redis has no official Windows build | [Deferred](#cr-33-answered), then answered with Garnet: [CR-71](#cr-71) |
+| [CR-34](#cr-34) | One service host runs every server program | Built |
+| [CR-35](#cr-35) | PHP is bound to a web server by a configuration file | Built |
+| [CR-36](#cr-36) | The folder of a privileged service is locked against its user | Nothing left to protect since [CR-49](#cr-49); its code is gone since [CR-94](#cr-94) |
+| [CR-37](#cr-37) | A killed host takes its program with it | Built |
+| [CR-38](#cr-38) | Suggested ports that no document names | In use. **Open:** never confirmed |
+| [CR-39](#cr-39) | PHP's address is offered instead of asked for | Built |
+| [CR-40](#cr-40) | PHP declares a service of its own | Built |
+| [CR-41](#cr-41) | Apache comes from Apache Lounge | Deferred 2026-08-01, reopened 2026-12-22 and built |
+| [CR-42](#cr-42) | A service can be given environment variables | Built |
+| [CR-43](#cr-43) | A contract outside the modules finds the services of a Project | Built |
+| [CR-44](#cr-44) | Whether the Health Manager may ask the Project Manager | **Open**: one kind of problem is not looked for |
+| [CR-45](#cr-45) | Whether a copy that was found can be registered | Never adopted today. **Open:** never confirmed |
+| [CR-46](#cr-46) | The order in which an Environment starts, and what a failure stops | Built |
+| [CR-47](#cr-47) | The service host does not wait for a console in Session 0 | Built |
+| [CR-48](#cr-48) | Stopping a Project leaves what another one needs | Built |
+| [CR-49](#cr-49) | Services run under the user's own account | Built. Replaces [CR-3](#cr-3); the old code is gone since [CR-94](#cr-94) |
+| [CR-50](#cr-50) | Local addresses: `.localhost` first, `.test` second | Built ([CR-53](#cr-53), [CR-70](#cr-70)) |
+| [CR-51](#cr-51) | Local sites and local HTTPS are part of Version 1 | Built ([CR-53](#cr-53), [CR-55](#cr-55)) |
+| [CR-52](#cr-52) | DevServer updates itself from GitHub releases | Built |
+| [CR-53](#cr-53) | One site for each Project | Built |
+| [CR-54](#cr-54) | New versions come from each Package's own provider | Built |
+| [CR-55](#cr-55) | Ports 80 and 443, and local HTTPS | Built |
+| [CR-56](#cr-56) | PostgreSQL, phpMyAdmin and Adminer | Built |
+| [CR-57](#cr-57) | A Project is given its Environment | Built |
+| [CR-58](#cr-58) | A terminal with the Project's own tools | Built |
+| [CR-59](#cr-59) | The details of a Package, and settings that take effect | Built |
+| [CR-60](#cr-60) | The PHP version is chosen on the Project | Built |
+| [CR-61](#cr-61) | A service is controlled on its own row | Built |
+| [CR-62](#cr-62) | PHP's extensions and Xdebug are switches | Built |
+| [CR-63](#cr-63) | One page for the logs | Built |
+| [CR-64](#cr-64) | Mailpit keeps the mail a site sends on this computer | Built |
+| [CR-65](#cr-65) | A new Laravel or WordPress project in one step | Built |
+| [CR-66](#cr-66) | Databases are backed up on a schedule and restored | Built |
+| [CR-67](#cr-67) | Sites and databases are brought over from XAMPP and Laragon | Built |
+| [CR-68](#cr-68) | What would fix a failure is a button beside it | Built; [CR-100](#cr-100): one question for all |
+| [CR-69](#cr-69) | One file describes what a Project runs on | Built |
+| [CR-70](#cr-70) | Projects also answer at `.test` | Built |
+| [CR-71](#cr-71) | MongoDB, and Garnet for what uses Redis | Built |
+| [CR-72](#cr-72) | What pages show with `dump()` is read in DevServer | Built |
+| [CR-73](#cr-73) | A Project's site can be opened to others for a while | Built; corrected: [CR-89](#cr-89) |
+| [CR-74](#cr-74) | AI tools can look after the Projects | Built |
+| [CR-75](#cr-75) | Projects first, updates within a line, and a list that can be scanned | Built; the menu: [CR-99](#cr-99) |
+| [CR-76](#cr-76) | PHP 7.4, 8.0 and 8.1 for old projects | Built |
+| [CR-77](#cr-77) | A Node.js version for each Project | Built |
+| [CR-78](#cr-78) | Commands that run with a Project | Built |
+| [CR-79](#cr-79) | Node.js and other programs have an address | Built |
+| [CR-80](#cr-80) | Laravel for Rust | Built |
+| [CR-81](#cr-81) | Search, file storage, and the command line of WordPress | Built |
+| [CR-82](#cr-82) | Active services are the active ones | Built; its place: [CR-99](#cr-99) |
+| [CR-83](#cr-83) | One card for each application, whatever versions it has | Built |
+| [CR-84](#cr-84) | A key of its own for a server every web page can reach | Built |
+| [CR-85](#cr-85) | Everything that is downloaded, on one page | Built |
+| [CR-86](#cr-86) | What is on the computer already, and a tray icon that answers | Built; changed: [CR-93](#cr-93), [CR-102](#cr-102) |
+| [CR-87](#cr-87) | What is running is seen everywhere, and a download can be paused | Built; the place of the mark: [CR-99](#cr-99) |
+| [CR-88](#cr-88) | A project that is being made says so, and the Projects page shows one thing at a time | Built; adding a folder: [CR-101](#cr-101) |
+| [CR-89](#cr-89) | A web server answers only names it knows, and a project is removed with one question | Built |
+| [CR-90](#cr-90) | Stop ends the work, and never what puts it right | Built |
+| [CR-91](#cr-91) | DevServer does not close in the middle of its work | Built |
+| [CR-92](#cr-92) | A database keeps its character set, an import says what is missing, and every push is tested | Built |
+| [CR-93](#cr-93) | One answer to what is installed, and a setting that says what it is | Built |
+| [CR-94](#cr-94) | A server keeps to its own files, Stop means stopped, and a report for who helps | Built |
+| [CR-95](#cr-95) | What a user reads first is tested, and a server speaks for itself | Built |
+| [CR-96](#cr-96) | A project from a repository says what it lacks, and its own log is read | Built |
+| [CR-97](#cr-97) | After a start the site is asked whether it answers | Built |
+| [CR-98](#cr-98) | Databases are made, brought in, taken out and deleted on their page | Built |
+| [CR-99](#cr-99) | The menu has six entries, and Projects is the first | Built; the menu itself: [CR-104](#cr-104) |
+| [CR-100](#cr-100) | One question for everything that is installed together | Built |
+| [CR-101](#cr-101) | A folder is enough to open a project | Built |
+| [CR-102](#cr-102) | DevServer can live beside the clock | Built |
+| [CR-103](#cr-103) | Going back to an earlier version loses nothing, and two processes take turns | Built |
+| [CR-104](#cr-104) | Home is the dashboard again, and Packages, Services and Downloads have entries of their own | Built. Replaces the menu of [CR-99](#cr-99) |
+| [CR-105](#cr-105) | The version, a look for updates when asked, and starting with Windows are in Settings | Built |
+| [CR-106](#cr-106) | The Downloads page shows the files that stayed, and removes the unused ones | Built |
+| [CR-107](#cr-107) | A server that somebody else installed is used, and never installed, repaired or removed | Built for SQL Server. An exception to [CR-45](#cr-45) |
+| [CR-108](#cr-108) | The databases of a server with damaged files are read into new files | Built for MySQL and MariaDB |
+| [CR-109](#cr-109) | The user says how a database server is signed in to, and adds servers of their own | Built for MySQL, MariaDB, PostgreSQL and SQL Server |
+| [CR-110](#cr-110) | The databases of MongoDB are listed, backed up, restored, moved and deleted | Built |
+| [—](#net-11) | Every project is built with .NET 11 | Built |
+
+---
+
 # 1. Purpose
 
 ## 1.1 Purpose of This Document
@@ -959,12 +1083,12 @@ them out of the plan makes Phase 3 look smaller than it is. The scope is fixed b
 - **Five operations** — create, assign to a Project, validate, activate,
   deactivate.
 - **Five states** — the full set that document defines, including the running and
-  stopped states. Section 14.5 of `13-IMPLEMENTATION_PLAN.md` previously listed
+  stopped states. Section 14.5 of `docs/history/13-IMPLEMENTATION_PLAN.md` previously listed
   only the three validation outcomes; that was an omission, now corrected.
 - **Validation before Project start**, which `04` and `08` Workflow 4 both
   require.
 
-`13-IMPLEMENTATION_PLAN.md` therefore carries these as a **conditional Phase 3
+`docs/history/13-IMPLEMENTATION_PLAN.md` therefore carries these as a **conditional Phase 3
 slice**: sized and sequenced now, assigned to a module the moment CR-2 is
 answered. What CR-2 decides is the owner, not the existence of the work.
 
@@ -2204,7 +2328,7 @@ accident, because `DevServer.Core` and `DevServer.Packages` do not reference it.
 Replacing the product is a change to those two places. This is what keeps `10`'s
 "implementation-defined" genuinely true rather than nominally true.
 
-`13-IMPLEMENTATION_PLAN.md` Section 6.1 records the dependency and its
+`docs/history/13-IMPLEMENTATION_PLAN.md` Section 6.1 records the dependency and its
 justification.
 
 ## 16.5 Relationship to Operation History
@@ -2387,7 +2511,7 @@ document. A violation is a defect, not a style disagreement.
 
 | # | Constraint | Source |
 |---|---|---|
-| C10 | Approved technology stack only: C#, .NET 10 LTS, WPF, MVVM | `10` |
+| C10 | Approved technology stack only: C#, .NET 11, WPF, MVVM ([changed 2026-12-22](#net-11)) | `10` |
 | C11 | Native Windows desktop application; web-based and hybrid desktop technologies are out of scope | `10` |
 | C12 | Windows 10 and Windows 11 only; no cross-platform support | Rule 17, `10`, `11` |
 | C13 | MVVM only; no alternative presentation pattern | `10` |
@@ -2504,6 +2628,8 @@ been built is how a review closes a finding without fixing it.
 
 ## 20.3 Buildability Against the Roadmap
 
+> **As it stood on 2026-07-31.** The requests called open here are answered, except CR-8 and CR-21. See the [index](#index-of-the-decisions).
+
 The architecture is checked against `09-IMPLEMENTATION_ROADMAP.md` to confirm no
 phase requires an element scheduled later:
 
@@ -2595,10 +2721,10 @@ phase begins.
 
 | # | Decision |
 |---|---|
-| **CR-7** | Arabic **and** English, with full right-to-left support. Implemented in Phase 1: string resources per culture, culture applied before any window is created, `FlowDirection` and `Language` set at the shell root, machine-readable values (paths, versions) pinned left-to-right. |
-| **CR-9** | A test project is authorized. `DevServer.Tests` exists; test-only dependencies never ship with the application. |
-| **CR-11** | Serilog is approved as the structured-logging sink. It is named only in the composition root and in one Infrastructure type; every other type logs through `ILogger<T>`. |
-| **CR-20** | .NET SDK 10.0.302 with the Windows Desktop runtime 10.0.10, confirmed present. The repository path contains `#`, which was smoke-tested against a WPF build before the solution was created. |
+| <a id="cr-7"></a>**CR-7** | Arabic **and** English, with full right-to-left support. Implemented in Phase 1: string resources per culture, culture applied before any window is created, `FlowDirection` and `Language` set at the shell root, machine-readable values (paths, versions) pinned left-to-right. |
+| <a id="cr-9"></a>**CR-9** | A test project is authorized. `DevServer.Tests` exists; test-only dependencies never ship with the application. |
+| <a id="cr-11"></a>**CR-11** | Serilog is approved as the structured-logging sink. It is named only in the composition root and in one Infrastructure type; every other type logs through `ILogger<T>`. |
+| <a id="cr-20"></a>**CR-20** | .NET SDK 10.0.302 with the Windows Desktop runtime 10.0.10, confirmed present. The repository path contains `#`, which was smoke-tested against a WPF build before the solution was created. **Since 2026-12-22 it is [.NET 11](#net-11).** |
 
 **Answered on 2026-07-31, closing the Phase 1 gates:**
 
@@ -2607,6 +2733,8 @@ phase begins.
 | **CR-13** | **The application runs as a standard user and never requests elevation**, and its machine-modification boundary is the current user's own scope. See below. |
 | **CR-18** | **Single instance per user.** A second launch activates the running instance and exits. See below. |
 | **CR-4** | **On exit, the application stops the services it started, and only those.** No prompt. See below. |
+
+<a id="cr-13"></a>
 
 **CR-13 — standard user, user-scoped boundary.**
 
@@ -2649,6 +2777,8 @@ child processes unless CR-3 is answered by revisiting this decision. It also set
 the Section 2.1 question: the single-process property holds, and C46's
 machine-modification boundary is the table above.
 
+<a id="cr-18"></a>
+
 **CR-18 — single instance per user.**
 
 A second launch signals the running instance to activate its window, then exits
@@ -2666,6 +2796,8 @@ The check runs at stage 1, before the store is opened and before any window exis
 so the second process consumes nothing it would have to release. Activation uses a
 named event — a signal, not a channel, which is why it does not reintroduce the
 service boundary Section 2.1 rules out.
+
+<a id="cr-4"></a>
 
 **CR-4 — stop what was started; leave the rest.**
 
@@ -2699,6 +2831,8 @@ that Phase 3 fills a stage that already exists rather than inventing one.
 | **CR-1** | **A dedicated specification was produced and its format demonstrated before approval: `17-PACKAGE_DECLARATION.md`.** The outcome is the closed-set one — six generic step kinds. Declarations are shipped product content; a user may not supply their own in Version 1. |
 | **CR-17** | **Detection is two-stage.** Locate read-only from three declared sources — a standard folder plus relative path, the user's `PATH`, or an `HKEY_CURRENT_USER` key. Then confirm by invoking the located executable with a declared version argument, bounded and captured. |
 
+<a id="cr-1"></a>
+
 **CR-1 — what the demonstration changed.**
 
 The format was not approved on argument. `17` §4 expresses install, update, repair,
@@ -2726,6 +2860,8 @@ Section 12.5 decorative, because the file naming what to verify would itself be
 unverified. Nothing in the format prevents a signed third-party catalog later — that
 is a Version 2 question with its own trust decision.
 
+<a id="cr-17"></a>
+
 **CR-17 — why the two stages are separated.**
 
 They carry different risk and deserve different rules. Locating is read-only and may
@@ -2748,6 +2884,8 @@ cannot support does more damage than one that admits uncertainty.
 | **CR-12** | **Distinct records, bounded by count.** Operation History is a structured, queryable record of state transitions; the log is a diagnostic stream. They differ in audience, schema and lifetime. The history keeps at most **1000 entries application-wide**, pruned oldest-first **at startup**. An entry is never pruned while a live restore point references it, nor while it is the most recent entry for a Package that is still installed. |
 | **CR-14** | **Removal deletes the versioned root and nothing else.** Configuration this application rendered inside that root goes with it. Anything outside it — a data directory, the user's own configuration, project files — is **retained and reported as retained**. Removal is recorded, not erased. A Package that something else depends on is not blocked from removal, but the approval names every referrer. |
 | **CR-23** | **Restore points protect update, repair and remove — not install.** Captured: the installation record, the rendered configuration under the versioned root, and the declared service definition. Not captured: the artifact payload, and any data directory outside the versioned root. A point is released on success, retained on failure, bounded at five per Package, and survives restart. A failed restore is **fatal and reported** (Section 17.2 class 3). |
+
+<a id="cr-12"></a>
 
 **CR-12 — why two records rather than one.**
 
@@ -2794,6 +2932,8 @@ on disk got there.
 path that can fail while deleting — and the operation reported as failed would then be
 the one the user just asked for, for a reason that had nothing to do with it.
 
+<a id="cr-14"></a>
+
 **CR-14 — removal stated as a boundary, not as a list.**
 
 Removal deletes exactly one **versioned root** — the path the Version Manager derives
@@ -2829,6 +2969,8 @@ What a removal's restore point captures follows from this, rather than the rever
 the installation record and the rendered configuration, because **restoring a removal
 means installing again from a verified source, not un-deleting the payload.**
 
+<a id="cr-23"></a>
+
 **CR-23 — restore points, and why install is excluded.**
 
 1. **Install has nothing prior to preserve.** It creates a root that did not exist, and
@@ -2860,6 +3002,8 @@ means installing again from a verified source, not un-deleting the payload.**
 | **CR-6** | **The Official Repository is the vendor's own HTTPS distribution point, declared per version. The trust root is a separate integrity index shipped with the application.** Nothing is hosted by this project. The Local Cache Repository is the application's own download directory, consulted first — and a cache hit **never** skips verification. |
 | **CR-22** | **Yes — one Core contract, realized once now and extended later.** Phase 2 builds the whole retrieval-and-verification path behind `IArtifactSource`. Phase 4 adds what `06` also requires and Phase 2 has no consumer for: search, cross-repository version listing, availability reporting, repository definitions as configuration. Phase 4 extends the surface; it does not replace the implementation. |
 
+<a id="cr-5"></a>
+
 **CR-5 — why `10` already decided this, and what was being read wrongly.**
 
 `10` assigns *Registered Projects*, *Installed Packages* and *Package Versions* to SQLite,
@@ -2886,6 +3030,8 @@ file from the restore point that captured it; and removing the version removes i
 settings, which is what CR-14 rule 1 already says happens to configuration inside the
 root. Put the file beside the root instead and each of those three has to be arranged by
 hand, correctly, every time.
+
+<a id="cr-5-corrected"></a>
 
 **⚠️ CR-5 — corrected, 2026-08-02. The second property was asserted before it was true.**
 The sentence above originally read that "Section 12.5's restore point already captures the
@@ -2921,6 +3067,8 @@ declared defaults and a port the user changed does not follow it. Whether an upd
 carry the previous configuration forward is a real question with a real answer either way,
 and answering it here — inside an answer about storage — would be settling it silently.
 
+<a id="cr-6"></a>
+
 **CR-6 — the vendor's source, and a trust root that is not the vendor's.**
 
 C45 requires the integrity reference to come from somewhere the artifact's own declaration
@@ -2948,6 +3096,8 @@ network, and **a cache hit is verified against the same index as a fresh downloa
 Skipping verification on a cache hit would make the cache directory the cheapest way to
 install anything on the machine — a file a user could be talked into placing, that the
 application would then extract and execute without checking.
+
+<a id="cr-22"></a>
 
 **CR-22 — one contract, and why Phase 2's half is not a stub.**
 
@@ -2977,6 +3127,8 @@ and no future caller can be written that forgets it.
 |---|---|
 | **CR-25** | **An update carries forward every value the new version still declares, and reports the ones it cannot.** A key the new declaration no longer declares is **dropped and named**, never written. A key that is new takes the new default. The carry is announced in the approval before anything is written, and the **previous version is not removed** — it stays installed, with its own configuration, resolvable by explicit version. |
 | **CR-23 — corrected** | **Update leaves the protected set.** Building it showed the premise was wrong: all three shipped update shapes install into a *new* versioned root and modify nothing prior. Protected operations are now **repair and remove**. |
+
+<a id="cr-25"></a>
 
 **CR-25 — three cases, and the middle one is the whole question.**
 
@@ -3012,6 +3164,8 @@ resolvable by naming its version. Removing it is a separate operation with a sep
 approval — bundling a deletion into an update would delete something the user approved an
 *installation* for.
 
+<a id="cr-23-corrected"></a>
+
 **⚠️ CR-23 — a correction to an earlier answer in this section.**
 
 CR-23 placed update in the protected set on the grounds that it "changes state the user
@@ -3042,6 +3196,8 @@ doing the work all along.
 | **CR-15** | **Compatible means the Environment supplies every Package the Project requires, at a version inside the Project's range.** It is the dependency check of `03` aimed at the Environment's package set instead of at the machine — the same rule, the same code, no new concept. |
 | **CR-2** | **A tenth module: the Environment Manager** (Section 6.10). Not folded into the Project Manager, because an Environment is shared and a thing several Projects share cannot be part of any one of them. |
 
+<a id="cr-24"></a>
+
 **CR-24 — the line that had to go, and why it is the right one.**
 
 `05-ENVIRONMENT_SYSTEM.md` says three things, and any two of them can hold:
@@ -3066,6 +3222,8 @@ database serving all five, which is what a shared Environment is *for*. Reading 
 one-to-one would make the phrase "when compatible" dead text, and dead text in a
 specification is usually a sign the reading is wrong.
 
+<a id="cr-15"></a>
+
 **CR-15 — compatibility is a check that already exists.**
 
 A Project is compatible with an Environment when **every Package the Project requires is
@@ -3086,6 +3244,8 @@ already unique by construction.
 **The two reasons are reported apart, because the user's next move differs**: a Package
 the Environment does not supply is added to the Environment; a Package at the wrong
 version is a version the Project or the Environment has to move.
+
+<a id="cr-2"></a>
 
 **CR-2 — why a tenth module rather than a bigger Project Manager.**
 
@@ -3121,6 +3281,8 @@ same way and for the same reason the operation pipeline refused update, repair a
 while CR-23 was open.
 
 **Answered on 2026-08-01, with the package operations slice:**
+
+<a id="cr-28"></a>
 
 **CR-28 — a repair retrieves, by the same path as an installation, under one approval.**
 
@@ -3186,6 +3348,8 @@ supply one, and the repair is refused and reported rather than quietly repaired 
 different version — which would be an update performed under the name of a repair. This is
 the same rule §10.4 and CR-14 already apply to removal: the record decides, not today's
 declaration.
+
+<a id="cr-29"></a>
 
 **CR-29 — both facts are established by the layer that owns them, and neither is
 composed by the layer that wants them.**
@@ -3259,6 +3423,8 @@ declaration's configuration defaults already carry one where the Package states 
 (`05`, slice 3.6); where it states none, the operation is refused rather than defaulted,
 and §12.5's reasoning about a guessed port applies unchanged.
 
+<a id="cr-30"></a>
+
 **CR-30 — Packages are placed by a declared attribute: `shared` or `managed`.**
 
 Raised and answered together on 2026-08-01, from a product requirement: the tools a
@@ -3327,6 +3493,8 @@ and swap — which is the same install-then-replace ordering this answer already
 level lower. It is **not built**, and an update of a shared tool is accordingly not yet
 equivalent to a clean install of it.
 
+<a id="cr-32"></a>
+
 **⛔ CR-32 — the user's `PATH` cannot win against a machine-wide installation, and CR-30's
 answer said it could.**
 
@@ -3369,6 +3537,8 @@ also the common one for exactly the tools `Shared` was introduced for.
 installations too.** The widest of the three, chosen after the cost was stated. **This
 reverses CR-13**, and the reversal is recorded below rather than by editing CR-13's text,
 so the original decision and its reasoning stay readable beside what replaced them.
+
+<a id="cr-13-revision-2"></a>
 
 ## CR-13 revision 2 — elevation is permitted, through a separate elevated helper
 
@@ -3425,6 +3595,8 @@ the one CR-32 describes and the shadowing is reported rather than resolved.
   precedence. The declaration needs a rendered `composer.bat` beside it, and does not have
   one yet.
 
+<a id="cr-31"></a>
+
 **CR-31 — MySQL has no digest this build can use, and it is not installable because of it.**
 
 > **Answered by the owner 2026-12-22: verify Oracle's own PGP signature. Built the same day.**
@@ -3465,6 +3637,8 @@ that hive as within scope. The machine `PATH` is not, and a `shared` tool is the
 the *user's* `PATH` — which is what a developer's shell reads anyway, and which requires no
 privilege to set or to undo.
 
+<a id="cr-3"></a>
+
 ## CR-3 — registered Windows services, through the elevated helper
 
 > **Superseded 2026-12-22 by CR-49.** Services run under the user's own account.
@@ -3500,6 +3674,8 @@ a **service name**, a **display name**, a **start type**, an **account**, and a 
 detail, and it is raised as **CR-34** below rather than filled in by whoever writes the code
 first.
 
+<a id="cr-4-revision-2"></a>
+
 ## CR-4 revision 2 — a registered service outlives the application, and that is not CR-4's case
 
 Recorded beside CR-4, not over it. **This is a revision of a closed decision and not an
@@ -3518,6 +3694,8 @@ system records as the user's.
 **So: on exit, child processes are stopped as CR-4 requires, and registered services are
 left alone.** Whether a service runs is answered in the Service Manager, deliberately, and
 not as a side effect of closing the window.
+
+<a id="cr-33"></a>
 
 ## CR-33 — Redis has no official Windows build, and every option is a different product
 
@@ -3540,6 +3718,8 @@ So any Redis entry in this catalog ships something that is not Redis-on-Windows:
 **Recommended: (3), with a visible line in the catalog saying why.** A developer who looks
 for Redis and finds nothing assumes the application is incomplete; one who finds a sentence
 explaining that no official Windows build exists has learned something true.
+
+<a id="cr-34"></a>
 
 ## CR-34 — how a service gets registered, and where that knowledge lives
 
@@ -3595,6 +3775,8 @@ the trust chain, unlike everything else in the catalog which comes from a vendor
 published digest. That cost is real and is the reason this is a request rather than a
 decision already taken.
 
+<a id="cr-16"></a>
+
 ## CR-16 — answered: a service starts because the user asked it to, and the wiring is a rendered configuration file
 
 **Answered by the owner on 2026-08-01**, in the same sentence that answered CR-35: *the user
@@ -3625,6 +3807,8 @@ rather than reconstructed at the end.
 **What this unblocks and what it does not.** The Service Manager's control surface and the
 configuration binding are now decided. **CR-34 remains open**, and it is the only decision
 left between this and a registered service that starts.
+
+<a id="cr-35"></a>
 
 ## CR-35 — how PHP is bound to a web server: a configuration file, the way XAMPP does it
 
@@ -3683,6 +3867,8 @@ must be *running*, and no declaration in this catalog starts one: `17` §3.5 rul
 for a runtime it does not contain, and the runtime's own declaration defines no service. Static
 files are served; a dynamic request fails until a developer starts the listener themselves.
 That is **CR-40**, and it is the first thing a user of either web server will actually hit.
+
+<a id="cr-36"></a>
 
 ## CR-36 — a privileged service running an image out of a directory the user can write
 
@@ -3754,6 +3940,8 @@ regression, and every part of it is true of the design as approved rather than o
 implementation of it — but it should be answered before anything ships to someone who did not
 write it.
 
+<a id="cr-37"></a>
+
 ## CR-37 — a killed host orphans its child, and the screen would be right about the wrong thing
 
 **ANSWERED by the owner 2026-08-02 — the Job Object.** The service host creates a Job Object with
@@ -3787,6 +3975,8 @@ ask a developer to reason about a process they did not start — but it is inter
 privileged image, which is exactly the kind of addition that should be decided rather than
 slipped in.
 
+<a id="cr-38"></a>
+
 ## CR-38 — a suggested default that no document states
 
 Raised 2026-08-01 while building the placeholder work, and recorded because it was **decided
@@ -3808,6 +3998,8 @@ protocol, so neither is arbitrary — but no document in this project states any
 is the whole of what this request is about. `8081` in particular exists only because two
 declarations may not suggest the same port and 8080 was taken, which is `3308`'s reasoning
 exactly one round later.
+
+<a id="cr-47"></a>
 
 ## CR-47 — the service host never starts on a real machine: `AllocConsole` hangs in Session 0
 
@@ -3873,6 +4065,8 @@ Counted answered on the same basis CR-33 and CR-41 are: a decision is recorded, 
 also built and its identifier now matches the register. If the owner prefers (2), the change is
 to this file first and `ConsoleSignal` second — the recommendation was taken, not ratified.
 
+<a id="cr-49"></a>
+
 ## CR-49 — services run under the user's own account
 
 **Raised and answered by the owner 2026-12-22.** Supersedes **CR-3** (registered Windows
@@ -3904,6 +4098,8 @@ account first; it must never come back as `LocalSystem`.
 **Nothing to migrate.** Until 2026-12-22 the application looked for the service host in the
 wrong folder and refused every registration, so no installation can own a Windows service.
 
+<a id="cr-50"></a>
+
 ## CR-50 — local addresses: `.localhost` first, `.test` second
 
 **Answered by the owner 2026-12-22.** A Project is served at `{name}.localhost`. Browsers send
@@ -3914,10 +4110,14 @@ built, not assumed.
 `.test` comes second, as a choice, because it means editing the Windows hosts file through the
 elevated helper. This reopens the name-resolution half of CR-16 for that step only.
 
+<a id="cr-51"></a>
+
 ## CR-51 — Local Sites and Local HTTPS join Version 1
 
 **Answered by the owner 2026-12-22**, giving effect to decision 1 of `21`. Amends `01` and
 `09` to 1.1 and narrows R6 in `13`. The remaining order of work is `22`.
+
+<a id="cr-52"></a>
 
 ## CR-52 — DevServer updates itself from GitHub releases
 
@@ -3937,6 +4137,8 @@ copies trust only it, so losing it means every user installs the next version by
 was not installed by the installer, or a release without a signature, gets the button too, and it
 opens the release page instead. Windows still says "unknown publisher"; CR-8's certificate
 question stays open.
+
+<a id="cr-53"></a>
 
 ## CR-53 — one site per Project
 
@@ -3967,6 +4169,8 @@ next free port. A web server installed before this needs one repair, and the sta
 **Measured, as CR-50 asked:** Edge, `curl.exe`, .NET and Windows' own lookup all find
 `name.localhost` on Windows 11. Stopping one Project leaves the services another one needs (CR-48).
 
+<a id="cr-54"></a>
+
 ## CR-54 — new versions come from each Package's own provider
 
 Built 2026-12-23, on the owner's instruction: *every version must be updatable from its provider,
@@ -3992,6 +4196,8 @@ that names another server is dropped.
 in `provider-releases.json`, so it is offered offline. A version that cannot be verified yet gives
 way to the one before it. An installed version stays listed, because a repair downloads it again.
 
+<a id="cr-26"></a>
+
 ## CR-26 — answered: the kinds of Project are shipped data
 
 **Answered by the owner 2026-12-23**, who asked for Laravel and WordPress to be recognised. The
@@ -4011,6 +4217,8 @@ catalogue is the four kinds `04` names plus WordPress, in `Content/ProjectTypes.
 **The wrong answer the question feared** is answered by showing it. The kind and the folder's name
 appear in the form before anything is registered, nothing the user typed is replaced, and any other
 kind can be typed. A folder that fits nothing still asks.
+
+<a id="cr-55"></a>
 
 ## CR-55 — ports 80 and 443, and local HTTPS
 
@@ -4042,6 +4250,8 @@ and are renewed at a start in the last 60 days.
 
 **Open:** PHP does not trust the authority, so a site that calls another over HTTPS is refused.
 
+<a id="cr-57"></a>
+
 ## CR-57 — a Project is given its Environment
 
 **Answered by the owner 2026-12-23**, who asked for it. Registering a Project used to leave the user
@@ -4060,6 +4270,8 @@ smallest is taken, because everything in it is started with the Project.
 **It never decides over the user.** An assigned Environment is kept, nothing is installed, and a kind
 typed by hand is left alone. When something is missing nothing is created: the screen names it, and
 pressing Start later sets the Project up.
+
+<a id="cr-58"></a>
 
 ## CR-58 — a terminal with the Project's own tools
 
@@ -4081,6 +4293,8 @@ is one. Weakening that setting for the user is not this application's to do. It 
 `start`, which always gives a new window: started directly, it wrote into the window DevServer had
 been started from.
 
+<a id="cr-60"></a>
+
 ## CR-60 — the PHP version is chosen on the Project
 
 Built 2026-12-23. It completes `22`, 1.3.
@@ -4093,6 +4307,8 @@ The other Projects stay where they are.
 **Only installed versions are listed**, and the choice takes effect at the next start, which restarts
 the web server because the site changed (CR-53). The list belongs to whatever runtime the
 Environment supplies; no code names PHP.
+
+<a id="cr-56"></a>
 
 ## CR-56 — PostgreSQL, phpMyAdmin and Adminer
 
@@ -4122,6 +4338,8 @@ are installed side by side, and moving the data is the user's own export and imp
 
 **The vendor's archive holds pgAdmin**, 850 MB beside a 170 MB server. It is not extracted.
 
+<a id="cr-59"></a>
+
 ## CR-59 — The details of a Package, and settings that take effect
 
 Built 2026-12-23, on the owner's instruction.
@@ -4145,6 +4363,8 @@ never stops a removal.
 **The order is that of use**: what it is and its main action, what is happening, addresses and folders,
 settings, versions, then the terminal, repair and removal.
 
+<a id="cr-48"></a>
+
 ## CR-48 — stopping a Project leaves what another one needs
 
 **Answered by the owner 2026-12-23**: a Project's Stop leaves running the services another running
@@ -4167,6 +4387,8 @@ services running would look as if it had failed.
 taking its site away would restart that server under the Project still in use. A Restart still restarts
 every service of the Project, shared ones too. Stop on the Services and Environments pages is about
 those services and stops them for everybody; an Environment's row says which Projects use it.
+
+<a id="cr-61"></a>
 
 ## CR-61 — a service is controlled on its own row
 
@@ -4202,6 +4424,8 @@ until its end.
 **A Project is Running only when its site is served.** Services another Project had started made it
 look running while its address answered with somebody else's page.
 
+<a id="cr-65"></a>
+
 ## CR-65 — A new Laravel or WordPress project in one step
 
 Built 2026-12-23, on the owner's instruction (`22`, 2.2).
@@ -4228,8 +4452,10 @@ user's website and not a program DevServer runs. *Decided for the owner while aw
 **The last step of WordPress is the user's**: its page asks for the title and the first account.
 
 **Databases are worked with through the programs they came with** (`databases`, `17` §3.12). They connect
-as the account of a fresh installation, which has no password. A server the user gave one is refused, and
+as the account of a fresh installation, which has no password, or as the user said ([CR-109](#cr-109)). A server that refuses
 says so. A name reaches the programs only in letters none of them can misread.
+
+<a id="cr-66"></a>
 
 ## CR-66 — Databases are backed up on a schedule and restored
 
@@ -4254,7 +4480,9 @@ it. The five last ones made before a restore are kept.
 list to lose, and a folder copied to another computer is complete. A backup of a version that is gone is
 shown under the version that replaced it.
 
-**A server whose account was given a password is not backed up**, and says so on its page.
+**A server whose account was given a password is not backed up** until that password is given here too ([CR-109](#cr-109)). Its page says so.
+
+<a id="cr-67"></a>
 
 ## CR-67 — Sites and databases are brought over from XAMPP and Laragon
 
@@ -4280,6 +4508,8 @@ number, so nothing the user already has here is replaced. Half a database is rem
 
 **Nobody connects before the server says it is ready.** MariaDB 10.4, which XAMPP brings, ends when it is
 spoken to while it starts.
+
+<a id="cr-68"></a>
 
 ## CR-68 — What would fix a failure is a button beside it
 
@@ -4309,6 +4539,8 @@ this computer.
 ports, PHP's real address, and the folder `www` for a web server. Every Package is still approved by the
 user. Who wants other settings installs from Packages.
 
+<a id="cr-69"></a>
+
 ## CR-69 — One file describes what a Project runs on
 
 Built 2026-12-23, on the owner's instruction (`22`, 3.2).
@@ -4332,6 +4564,8 @@ is on. An extension is only ever switched on, because another Project may need i
 address or a path, and one wrong entry refuses the whole file. Because the preparation runs the Project's
 own code, the user is asked first and told so.
 
+<a id="cr-70"></a>
+
 ## CR-70 — Projects also answer at .test
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.2 and CR-50, which put `.localhost` first).
@@ -4347,6 +4581,8 @@ own would ask only once, but it would have to run always and own a port that oth
 **The helper that may change that file accepts names under `.test` and nothing else**, and sends them only
 to this computer: whoever can write there could send a bank's address elsewhere. It keeps every other
 line as it was. Turning it off and uninstalling take the names out again.
+
+<a id="cr-71"></a>
 
 ## CR-71 — MongoDB, and Garnet for what uses Redis
 
@@ -4376,6 +4612,8 @@ in archives, so `placeArtifact` can take one file out of one. A driver is what a
 not load in PHP 8.5.9 from July: PHP starts without them and says so only in a log. What a library
 calls is written in it, so it is compared with what PHP has, and the user is told to update PHP first.
 
+<a id="cr-72"></a>
+
 ## CR-72 — What pages show with dump() is read in DevServer
 
 Built 2026-12-23, from the list of what competitors have (Herd calls it Dumps).
@@ -4399,6 +4637,8 @@ is text and is never run.
 
 **PHP installed earlier needs one repair**, because its settings file has to name the new file. The page says so
 and has the button; only the settings are written, and the user's own part of them stays.
+
+<a id="cr-73"></a>
 
 ## CR-73 — A Project's site can be opened to others for a while
 
@@ -4424,6 +4664,8 @@ told, and sends its visitors to a name they cannot open.
 
 **The program gets an empty settings file.** Without one it reads the settings of a tunnel the user may have,
 and would open that instead.
+
+<a id="cr-74"></a>
 
 ## CR-74 — AI tools can look after the Projects
 
@@ -4456,6 +4698,8 @@ than the application, so the program has a folder of its own, as the service hos
 installing at once and from working against each other. This one never installs, reads the same record of what
 runs as the window does, and starts and stops as the window would. An update ends it before it replaces files.
 
+<a id="cr-75"></a>
+
 ## CR-75 — Projects first, updates within a line, and a list that can be scanned
 
 Built 2026-12-23. The owner chose these three from the notes of the design tour.
@@ -4487,6 +4731,8 @@ box of check marks that was under the list; those are on the page that shows the
 again, no longer holds: the list is narrowed from what was read. It looks in descriptions too, so whoever looks
 for Redis finds Garnet, and it also finds what the user chose not to list.
 
+<a id="cr-76"></a>
+
 ## CR-76 — PHP 7.4, 8.0 and 8.1 for old projects
 
 Built 2026-12-23. Who comes from XAMPP or Laragon often brings a project that needs one of them, and Herd, Laragon and
@@ -4501,6 +4747,8 @@ Open Server offer them.
   page there.
 - Xdebug is offered for all three. The Redis driver is for 8.0 and 8.1 and the MongoDB driver for 8.1: nobody
   publishes one that can be verified for the others, and the switch is then not there.
+
+<a id="cr-77"></a>
 
 ## CR-77 — A Node.js version per Project
 
@@ -4517,6 +4765,8 @@ Built 2026-12-23.
   update now, for PHP too: a new Project is given the default, so it would have begun on the version just left.
 
 **Known:** what `npm install -g` put into one version is not in another, as with nvm.
+
+<a id="cr-78"></a>
 
 ## CR-78 — Commands that run with a Project
 
@@ -4536,6 +4786,8 @@ Built 2026-12-23. A queue worker, the scheduler and Vite were left to terminals 
 - They are kept with the Project's settings on this computer and not in `devserver.json`: that file comes with a
   repository, and should not decide what runs on whoever opens it.
 
+<a id="cr-79"></a>
+
 ## CR-79 — Node.js and other programs have an address
 
 Built 2026-12-23. A Node.js Project was recognised and had no address.
@@ -4553,6 +4805,8 @@ Built 2026-12-23. A Node.js Project was recognised and had no address.
 - A Project whose own program ended does not count as running.
 
 **Known:** nginx and Apache are declared to need PHP, so who only uses Node.js installs PHP too.
+
+<a id="cr-80"></a>
 
 ## CR-80 — Laravel for Rust
 
@@ -4581,6 +4835,8 @@ Node.js, and on Windows that is usually an evening.
 Mail does not go to Mailpit: this version of Laravel cannot send to a mail server yet. Behind HTTPS it writes its own full
 links with `http://` until the project trusts the web server (`trust_proxies`), which is the project's code.
 
+<a id="cr-82"></a>
+
 ## CR-82 — Active services are the active ones
 
 Built 2026-12-23. The overview listed every installed version under "Active services". With two or three versions of
@@ -4594,6 +4850,8 @@ each server, what runs was hard to find among what rests.
   page was opened or something was started, so whoever stops three one after the other gets three back.
 - **The page looks again every five seconds** while it can be seen, and draws only what changed. An unexpected end is written to
   the log once and not at every look.
+
+<a id="cr-81"></a>
 
 ## CR-81 — Search, file storage, and the command line of WordPress
 
@@ -4619,6 +4877,8 @@ a newer version, which sends its own version and nothing else, and has no switch
 when the path of the database has a space in it. Its makers have mended that after 3.0.1, and the next release comes by itself. RustFS does not make a bucket by itself; its page does. A project's settings do not follow
 when the files port is changed, as with the mail port.
 
+<a id="cr-83"></a>
+
 ## CR-83 — One card for each application, whatever versions it has
 
 Built 2026-12-23. The owner has four versions of PHP, and every one was a row of its own with the same name. Three designs
@@ -4636,6 +4896,8 @@ were shown, and the owner chose the first.
 smaller. It was 900 by 560, where the overview's second column left the first no room for names. In a narrow window that column
 now goes below.
 
+<a id="cr-84"></a>
+
 ## CR-84 — A key of its own for a server every web page can reach
 
 Built 2026-12-23, on the owner's word, after CR-81 was checked. Meilisearch ran without a key and allows requests from every
@@ -4651,6 +4913,8 @@ not chosen in CR-81. RustFS allows no other website, so its known key is enough 
 
 **Two ports of one package are always two.** RustFS listens twice, on 9000 and 9001. Where both were taken, as by two versions
 of PHP, an installation by one press gave it 9002 twice, and "Use port ... instead" could offer it its own other port.
+
+<a id="cr-85"></a>
 
 ## CR-85 — Everything that is downloaded, on one page
 
@@ -4668,6 +4932,8 @@ afterwards there was no trace of what came from where.
 **Known:** what Composer, npm and Cargo fetch is fetched by those programs, and is not seen here. A file from the cache is no download. One that runs
 when DevServer is closed is not in the list.
 
+<a id="cr-86"></a>
+
 ## CR-86 — What is on the computer already, and a tray icon that answers
 
 Built 2026-12-23, on three remarks of the owner.
@@ -4684,6 +4950,8 @@ Built 2026-12-23, on three remarks of the owner.
 - **Downloads is beside Settings** in the menu. This replaces its place in CR-85.
 
 **Known:** a copy in a folder of its own that is neither on the path nor running is not found, nor one inside XAMPP, Laragon, WSL or Docker.
+
+<a id="cr-87"></a>
 
 ## CR-87 — What is running is seen everywhere, and a download can be paused
 
@@ -4703,6 +4971,8 @@ back saw a page that knew nothing of it, and could begin the same install twice.
 
 **Known:** a paused download, like a running one, is lost when DevServer is closed. One that breaks off by itself still fails and begins again. A removal
 without steps of its own cannot be stopped, as before.
+
+<a id="cr-88"></a>
 
 ## CR-88 — A project that is being made says so, and the Projects page shows one thing at a time
 
@@ -4733,6 +5003,411 @@ nothing of the making, called the project stopped and offered to start it.
 **Known:** Laravel for Rust compiles all of itself before it is ready, and its installer cannot be told not to: 10 to 15 minutes the first time. When
 DevServer is ended while it makes a database, that database stays and can be removed on the Databases page.
 
+<a id="cr-89"></a>
+
+## CR-89 — A web server answers only names it knows, and a project is removed with one question
+
+Built 2026-12-24, the owner said to fix every finding of the review.
+
+**Names nobody knows are refused.** A web server refuses every host name that is no site's: nginx closes the connection, Apache answers 403, with and without HTTPS. Only `localhost` and `127.0.0.1` reach the folder chosen at install and the pages with a folder there, such as phpMyAdmin. What refuses is written at the end of `sites.conf` at every start, so servers installed earlier have it after their next start and need no repair. A name of the user's own that points here, or `host.docker.internal`, is refused as well. The public name of a shared site is no longer only in memory (corrects CR-73, and CR-74 where it did not see this): each is a small file under the application's data, held open by the process that shares and gone with it, so the window and the program AI tools start write the same settings. One that nobody holds is ignored and deleted. No public address is asked for while the web server would answer strangers, and sharing ends at once when the site is not served under its public name.
+
+**Removing is one question.** Removing a project asks first, in one window with the project's name: remove and keep the files, remove and move them to the Recycle Bin, or cancel, which changes nothing. Then its public address ends, it is stopped as Stop does it, the files go if that was chosen, and the registration goes last, so a folder that Windows will not move keeps its project and removing can be tried again. DevServer never deletes the files for good. Windows does that silently with what its bin cannot take, and does not say so beforehand for a folder that is too large, so the limit set in Windows, a bin that is off, network drives and paths that are too long are looked at first: the files then stay and the user is told. Should that miss a case, Windows is told to ask the user. The application takes back a project it has just made without asking, and leaves its files to who made them.
+
+<a id="cr-90"></a>
+
+## CR-90 — Stop ends the work, and never what puts it right
+
+Built 2026-12-24, on the findings of the review.
+
+- **Only the work can be stopped**: the download and the steps. The undo, the restore point and the history row run whatever was pressed.
+- **What has begun to be deleted is deleted.** A removal can be stopped until then. An installation can be stopped until its files are in place; after
+  that its record, its place on the search path and its service are finished too.
+- **History says what happened.** Stopped before anything changed is `Declined`, the word for the user's no. Stopped after that is
+  `PartiallyCompleted` with `OperationStoppedPartway`, also for a package that keeps one copy and was being written over. Finished is `Succeeded`, even
+  when Stop came late.
+- **A repair stops a service and keeps its entry.** The entry is written again when the repair or the saved settings worked. When they did not, it is the
+  old one, and the server runs again if it was running.
+- **While a repair has a server's files, the server is held** (`IPackageActivity.Hold`). It is not reported as one that ended by itself, and it is not
+  started on files that are half written. The missing entry used to see to both.
+- **The Repair button starts again what was running**, as saving settings does.
+- **The Packages page asks the whole catalogue what is installed**, never the listed rows. Since the search (CR-75) it had asked the rows, so
+  looking for nginx emptied its PHP address and hid the ports of other servers.
+
+**Known:** the restore point holds the settings and not the program, so a repair stopped while unpacking says that it stopped part-way and has to be
+run again. The hold is not seen by the MCP program.
+
+<a id="cr-91"></a>
+
+## CR-91 — DevServer does not close in the middle of its work
+
+Built 2026-12-24, on the findings of the review.
+
+DevServer does not close in the middle of its work (section 15.2, stages 2 and 3). One Core contract, IRunningWork, lists what must not be cut off: package operations, database backups and restores, imports, and making, setting up and moving projects. Each has a name, says whether it can still be stopped, and is held until it has ended and put back what it changed. Closing the window or Quit in the tray asks: close when done, stop and close, or keep open. What cannot be stopped, such as a restore that has begun to replace a database, is only waited for. Stopping may take a minute; after that DevServer stays open and says why. The installer and DevServer's own update ask nobody: they stop what they can and wait for a restore, however long it takes. Once DevServer has decided to close, they give it the usual fifteen seconds. A Windows sign-out gets four seconds. A change of the language replaces the window and asks nothing.
+
+A restore is written down before it replaces anything, and a start that finds one unfinished names the database and offers the copy that was made before it. That copy is the only whole one, so it stays, and stays offered, until a restore succeeds or the user declines it. The command that makes a database is not stopped once it has begun: the server may have made it already, and only what is known by name can be taken away again.
+
+The tray icon belongs to a hidden window of its own, because the window the user sees is replaced when the language changes. That window is an ordinary one and not message-only, or it would not hear that Explorer was started again.
+
+The elevated helper reads the machine PATH with its variables and writes it back as REG_EXPAND_SZ. Every file that is written beside its place and then moved is flushed to the disk first and has a temporary name used once. The schema version is read again inside the migration's transaction, because the window and the AI server can start together.
+
+<a id="cr-92"></a>
+
+## CR-92 — A database keeps its character set, an import says what is missing, and every push is tested
+
+Built 2026-12-24, on the findings of the review.
+
+- **A backup says how its database was made.** A dump holds the tables' character set and sort order, and not the database's own, so after a restore
+  the next table got the server's. The first line of a backup now holds it, as a comment: character set and collation, in PostgreSQL encoding, locale
+  and who provides it. It is in the file and not beside it, so it goes wherever the file goes.
+- **The declarations know the words.** `describe` asks and `createAs` creates (`17` §3.12). The Core carries names and values and knows none of them.
+- **What is read back is not trusted.** Only English letters, digits and a few signs reach a statement. An old backup without the line is restored as
+  before. When the values cannot be used, or the server refuses them, the database is made with the server's own, and that is said.
+- **An import names what did not come along:** folders Windows would not open, links, and the scheduled events of a database. A database with a folder
+  that could not be read is refused by name. Before, it arrived empty and was called done.
+- **Every push and pull request is built and tested** on GitHub, with warnings as errors. The installer script runs all tests before it publishes;
+  `-SkipTests` is for trying it out. Rule 7 keeps CI/CD out of the product, not out of looking after this repository.
+- **One file says which library versions are used** (`Directory.Packages.props`), and `global.json` which SDK. The tests ran newer
+  Microsoft.Extensions libraries than the application shipped; now both use 11.0.1. This replaces the reason CR-74 gave for the folder of the
+  AI tools' program: it stays apart because it is published with its own runtime.
+- **The six stores open the operational database in one place,** with one busy timeout for when the other program is writing. The stored formats are
+  the same.
+
+**Known:** events are named and not copied. PostgreSQL's own ICU rules, and Windows locale names with
+letters outside English, are not kept.
+
+<a id="cr-93"></a>
+
+## CR-93 — One answer to what is installed, and a setting that says what it is
+
+Built 2026-12-24, on the findings of the review.
+
+What is installed, with its settings, was put together by hand in about ten places, one question for each Package, and by the tray's watcher every five
+seconds.
+
+- **It is asked in one place** (`IInstalledServices`), with one question to the store. What the catalog no longer has comes last, under its identifier.
+- **The watcher keeps the list** and reads it again only when something was written, whoever wrote it: SQLite says whether another connection has, and each
+  settings file has a size and a time. It looks at the files before it reads them, so a save in between is not missed. The state of the servers is still
+  asked every five seconds. An empty list is never kept, because a store that cannot be read answers the same.
+- **The disk usage is kept with its time** (`IKeptDiskUsage`) and measured again after an operation, after a download or after six hours, and never twice at once.
+- **Copies the user has already are looked for once** (corrects CR-86, where each page looked every time it was opened): again with Refresh, with Discover
+  and before an install, four at a time, and not after the page is left.
+- **A declaration says what kind of setting a value is** and under which address a port is shown (`17` §3.18). Screens and the search for a free port knew it by
+  name, and by two different rules. Without a kind the name decides as before, so nothing installed changes.
+- **The names of the shipped tools are watched for in texts too.** The test read only the names of types and members, and `if (id == "…")` passed it.
+- **The settings form and the list of the Packages page are classes of their own.** The page keeps the operations.
+
+**Known:** the set of names a declaration may substitute stays closed (`17` §3.5, rule 3), so a new name is still a reviewed change. The main port is still the
+setting called `port`.
+
+<a id="cr-94"></a>
+
+## CR-94 — A server keeps to its own files, Stop means stopped, and a report for who helps
+
+Built 2026-12-24, on the findings of the review and an end-to-end run.
+
+- **A server does not take another version's files.** With its own library missing, PHP 8.5 took the one of PHP 8.6 from the user's search path, started, and
+  answered every page with 502. A server is now started without the folders of other versions of its own package, and of any other copy of its program. Every
+  other tool stays, because a page may run it by its bare name. Project commands and the terminal follow the same rule.
+- **Stopped means gone.** The host waits for everything its tool started, ends what is left, and is seen as running until its own process has ended. Stop then
+  waits up to two seconds for the port.
+- **A stop that was asked for is written down** until the next start, so that the window, the AI tools' program and a repair can tell it from a crash. Start, stop and
+  removal of one service take turns.
+- **What a repair stopped, it starts again**, also from Diagnostics. A removal that a locked file stops keeps the service entry, not started.
+- **One installation at a time works in a folder,** and one that did not finish takes away the folder it made, never one it found. A step that failed after it began
+  to write is partial, and nothing says that all was put back.
+- **A link is deleted and never followed.** Removing Node.js after `npm link` would have deleted the source of the linked project.
+- **The Windows service code is removed.** This replaces "What is kept and not offered" in CR-49, and ends what was left of CR-3 and CR-36. Nobody used it, part of it
+  ran with administrator rights, and it must never come back as `LocalSystem`. No installation can own such a service (CR-49). Git keeps the code. The helper now
+  changes only the machine's search path and `.test` names.
+- **A problem report can be saved from Diagnostics.** Versions, packages with ports, the last operations, findings and the end of each log. Known secrets and
+  whatever looks like one are taken out, also from PHP's list of calls and from database statements, and so are the user's and the computer's name. All of it is
+  shown before a file exists, and nothing is sent.
+
+**Known:** a server started by an earlier version is stopped the earlier way once. No filter finds every secret, which is why the report is shown first.
+
+<a id="cr-95"></a>
+
+## CR-95 — What a user reads first is tested, and a server speaks for itself
+
+Built 2026-12-24, on the findings of the review.
+
+- **Every screen is built in a test** as the application composes it, in both languages and both themes, and anything WPF cannot bind or find fails it. Words never
+  stand in the shared styles, which are read once and outlive a change of language.
+- **A server that does not start is reported with its name and the first line in which it complains,** because what it writes afterwards is a consequence. The line is taken
+  from what the server wrote in this attempt, never from its host, is shortened to what a person needs, and hides passwords and logins. Its log is one press away.
+- **When it complains about a file the user may write in, that file is offered before the repair,** because a repair keeps the user's lines and would fail again.
+- **A server that ran and then ended** shows the last thing it wrote, and calls it that, because it need not be the reason.
+- **Whoever has no settings begins with the language of Windows** when it is Arabic, and with its light or dark theme, which is followed until something else is chosen.
+  Existing settings are never changed by this. The installer speaks both languages.
+- **The keys belong to the controls:** a control says what it stands for, which writes the keys into its tooltip and lets the shell find it. Menu numbers are places and not
+  pages. No key is taken while text is typed.
+- **The edge of a field stands out by at least 3:1**, and a test counts it.
+
+<a id="cr-96"></a>
+
+## CR-96 — A project from a repository says what it lacks, and its own log is read
+
+Built 2026-12-24, on the feature review of the same day.
+
+The commonest beginning is a clone, and DevServer called it ready while its page could only fail.
+
+- **What a kind needs is data:** each step of its `restore` names what is there once it was done, for which projects it is, and which package brings its program. What is not
+  there is what the project lacks. "Ready" is said only when all of it is here; what cannot be known is said to be unknown.
+- **"Prepare it" is the same work as setting up from `devserver.json`** (CR-69), after the same question about trust. Settings, keys and databases that are there stay as they
+  are; only a missing key is filled in. A database on another server, port or user is the user's and is not looked for.
+- **It is one of the things `IProjectActivity` says** (CR-88), with the same mark, progress and stop. Cut short by the end of DevServer, the project is prepared again, never made
+  again: its files are the user's.
+- **What a project lacks is looked for when somebody can see it**, for the projects on the screen, three at a time, after the list is drawn. A database server is asked once, and
+  again when the page is opened, when something was done, or when the server was stopped in between.
+- **What a command stands in for is not missing.** A front end that is built is not needed while Vite runs. Preparing builds it, and the first page says when it was needed.
+- **One thing at a time is done with a project.** Making, preparing, starting, removing and importing exclude each other, also when they begin in the same moment.
+- **A project's settings file is somebody's.** It keeps its letters in whatever encoding it has, is never read or written through a link out of the project, and nothing is left beside it.
+- **The logs begin with the projects.** Laravel and WordPress catch errors and write them to a file no server knows of. The newest of a daily set is shown, and a stack trace is one
+  line until it is opened. A link out of the project's folder is never followed. AI tools read the same.
+- **WordPress writes its log only when told to.** The page says so and can turn it on. Only a plain line in `wp-config.php` is changed.
+
+**Known:** without a lock file the libraries are named and not installed. pnpm and yarn have to be there already. Stack traces are grouped in projects' logs only. A database
+made by hand elsewhere is seen when the page is opened again.
+
+<a id="cr-97"></a>
+
+## CR-97 — After a start the site is asked whether it answers
+
+Built 2026-12-24, on the feature review of the same day.
+
+"Running" meant only that the servers run. The first page is asked for once, with GET, and the project's page says "Answers in 120 ms" or what is wrong in one sentence, with the
+project's own file and line.
+
+- **Known reasons are data** (`PageProblems.json`, `17` §3.16.1), each with the one button that helps. None deletes or overwrites anything.
+- **An answer that can be right is never called an error**, and what another project wrote to the same log is left out.
+- **A project that still lacks something is not asked by itself**, because its code was not trusted yet. The automatic check can be turned off in Settings.
+- **The AI tools and the window use the same visitor**, with the same limits: only the project's own site, no redirects, 8 MB and one minute.
+- **The folder the browser opens is a setting of its own.** It was one of any number of keys and values that could be typed, and the only one that anything read.
+
+**Known:** only `/` is looked at. A reason nobody wrote down shows the last error line and the log.
+
+<a id="cr-98"></a>
+
+## CR-98 — Databases are made, brought in, taken out and deleted on their page
+
+Built 2026-12-24, on the feature review of the same day.
+
+"The client sent me a 300 MB dump" needed the command line, and the databases of removed projects stayed without a word.
+
+- **A file from somebody else is not a backup.** It can make and enter databases of its own, and hold commands that start programs. It is read to its end first, statement by
+  statement. What makes or enters a database is left out, and the page says which one the file came from. Several databases in one file, tables tied to another name, or a command
+  for the client program refuse the file before anything is touched.
+- **How a server's language is read is in its declaration** (`import`, `content`). The code knows quotes, comments and delimiters, and no product.
+- **What is there is saved first.** Into a database that is not empty the user chooses between replacing and adding. Failed or stopped, it is put back; a new one is taken away
+  again. When DevServer is ended in between, the next start offers the copy, as after a restore.
+- **Nothing is deleted without a copy that was read back.** The backup made before a deletion stays until the user deletes it.
+- **An import outlives its page.** The next Databases page shows it, can stop it, and says once how it ended.
+- **Removing a project names its database,** which is kept. One box in the same question backs it up and deletes it, not offered while another project uses it. It is found only by
+  computer, port and name in the project's own settings file, never by a name alone.
+
+- **A project's database is found by one rule**, whichever account it uses. No port means the usual one, and installed versions that share a data folder share their databases.
+- **Accounts, owners, rights and server settings in a file are left out,** and the page says so. So is DEFINER. What reaches out of the database, or cannot be judged beforehand, refuses the file.
+- **What makes room for a new copy never takes the last whole one:** the five newest copies made before a restore or an import stay, and the oldest of the last seven days. A file that is being read is never thinned out.
+- **What is there is saved before an unfinished restore is put back,** because somebody may have worked in it since.
+- **The server's limits are raised before a file is read into it,** until it is started again. A value that could be saved could not always be read back.
+
+**Known:** the check keeps out what a dump never holds. It is no protection against a file made to do harm: a routine can put a statement together when it runs, and an import has every right on
+the server. Two databases whose names differ only in capital letters are both left alone. A new database gets the server's character set, not the one in the file's CREATE DATABASE.
+
+<a id="cr-99"></a>
+
+## CR-99 — The menu has six entries, and Projects is the first
+
+Built 2026-12-24, on the owner's instruction to do what the review proposed.
+
+Projects, Databases, Mail, Problems, Tools and Settings. This replaces the menu and overview of CR-75 and CR-82, the place of Downloads in CR-86 and the place of its mark in CR-87.
+
+- **Projects is the start page** and shows under the list what runs now, with its port, Stop all and Start again. With nothing there yet, it is three ways to begin and the language.
+- **Mail is there only when something catches mail.**
+- **What is wrong is in one place**, Problems, with a mark in the menu: errors and logs, dumps, and the check of everything.
+- **Tools** holds the packages, the catalog, their services and the downloads.
+- **"About and storage" in Settings** has the folders, their sizes, a way to free the download cache, and the program's own state.
+- **Environments and the full list of services appear only with "Show advanced"**, which is on for whoever made an environment of their own.
+- **An environment DevServer made goes with its last project.** One the user made stays, and can be renamed, or deleted when no project uses it.
+- **The mark on Problems** is there for what the check of everything found and for servers that ended by themselves, and goes when that is put right.
+- **A new window goes on where the one it replaces was**, as after a change of the language.
+- **The real window is walked through** by `tests/DevServer.EndToEnd --window`, on a Windows desktop of its own. For that alone `App` takes its folders, its name and its stand-ins from
+  outside (`Surroundings`).
+
+<a id="cr-100"></a>
+
+## CR-100 — One question for everything that is installed together
+
+Built 2026-12-24, on the owner's instruction to do what the review proposed.
+
+This changes how CR-68 asks, not that it asks.
+
+- **What a new project brings is said before anything is pressed**, with versions and size, and a tick for a database that is optional.
+- **One question approves the list**, with the technical side under "Show details". Each package still asks for itself, is answered only for exactly what was approved, and is
+  logged. "Prepare it", setting up from a file and a fix that installs several ask the same way. The AI tools still refuse.
+- **The button names the action**, and red means that something is removed or stopped.
+
+**Known:** some packages have no known size, and the text then says "more than".
+
+<a id="cr-101"></a>
+
+## CR-101 — A folder is enough to open a project
+
+Built 2026-12-24, on the owner's instruction to do what the review proposed.
+
+Chosen or dropped, a known project is added, started and opened. Name and kind can be changed later on its page. A folder of several projects offers them all and starts none. One that
+is not ready is shown with "Prepare it". Folders dropped one after another wait their turn, and one inside a project that is listed is asked about first. This replaces the form of CR-88 for adding a folder, except where the kind cannot be told.
+
+<a id="cr-102"></a>
+
+## CR-102 — DevServer can live beside the clock
+
+Built 2026-12-24, on the owner's instruction to do what the review proposed.
+
+This extends the tray part of CR-86.
+
+- **The icon lists the latest five projects** with their site, Start or Stop, and the editor, and says once when a server ends by itself.
+- **Closing the window ends DevServer unless the user chose otherwise,** and Quit always ends it. Work in progress is asked about only when DevServer really ends.
+- **Editors are data.** Which ones, and where they are installed, is in `ProjectTypes.json`. The first one found is used until the user chooses.
+
+<a id="cr-103"></a>
+
+## CR-103 — Going back to an earlier version loses nothing, and two processes take turns
+
+Built 2026-12-24, found by updating a copy of the old version.
+
+- **`settings.json` never holds a word an earlier version does not know.** It takes such a file for a damaged one and begins with its own settings. "As Windows" is written as the
+  theme that was shown, and `themeFollowsWindows` beside it.
+- **Settings that could not be read, or are not valid, are never overwritten without a copy.**
+- **A service is started, stopped or removed by one process of DevServer at a time,** the window or the AI tools' program. Two of them starting the same one had told each other
+  that the port was taken.
+
+**Known:** a web server that was running before the update answers unknown names until its next start. Repairing PHP while a project's own command uses it fails, and does not say why.
+
+<a id="cr-104"></a>
+
+## CR-104 — Home is the dashboard again, and Packages, Services and Downloads have entries of their own
+
+Built 2026-12-25, on the owner's instruction after using CR-99: "page home must come back because it's like a dashboard". Six entries hid what is used every day, and several versions of
+one program looked as if they were gone.
+
+- **Home comes first, and answers in the order the questions come:** whether all is well, in one sentence that names what is not; what is newer, when the databases were saved last and how much
+  disk is used; every server, with a button to start or stop it; and the projects. Only the sentence is its own. The rest are the parts the other pages use, so pressing Start there is pressing
+  Start here.
+- **It does not say what it does not know.** Before the machine has answered it is looking, and a figure that does not apply to this computer is not there.
+- **The menu:** Home, Projects, Databases, Mail, Packages, Services, Environments, Problems, and at its foot Downloads and Settings. Mail is there when something catches mail, and Environments
+  with "Show advanced". It is one list, so that the arrow keys go through all of it and the numbers follow its order.
+- **Services is the full list again.** What was a second page of servers under Tools is a part of Home.
+- **What CR-99 said about Problems, "About and storage" and environments stays.**
+
+<a id="cr-105"></a>
+
+## CR-105 — The version, a look for updates when asked, and starting with Windows are in Settings
+
+Built 2026-12-25, on the owner's instruction.
+
+- **The first card of Settings says which DevServer this is** and what the last look for a newer one came to, also when it failed. "Check for updates" looks now. It is the same offer as the
+  button in the menu, which goes on looking every six hours.
+- **"Start DevServer when I sign in to Windows" is off until it is turned on.** Windows holds the answer, in the list of programs it starts for this user, and no setting of ours repeats it: the
+  user can turn it off in Task Manager too, and the switch then shows that. It needs no administrator rights. The uninstaller takes the entry away.
+- **Started that way it opens without a window,** behind its icon (`--quiet`). Without an icon the window is shown, because there would be no way to it. No server is started by it.
+
+<a id="cr-106"></a>
+
+## CR-106 — The Downloads page shows the files that stayed, and removes the unused ones
+
+Built 2026-12-25, on the owner's question where the old files are. "Free up space" was at the end of Settings, and nobody found it.
+
+- **Every version whose files were kept is on the list, with its size and whether it is installed.** Unused is what no installed version came from. One button removes those, one all of them, and
+  each row its own. Each asks first.
+- **Nothing that runs needs them.** A repair of an installed version reads them, and downloads them again when they are gone.
+- **Not while something is downloaded or installed,** as before. "Free up space" stays in Settings.
+
+<a id="cr-107"></a>
+
+## CR-107 — A server that somebody else installed is used, and never installed, repaired or removed
+
+Built 2026-12-25, on the owner's instruction: SQL Server was on the computer and DevServer did not know it. It has an installer of its own, runs as a service of Windows, and cannot be unpacked
+from an archive like the others.
+
+- **It is no Package.** `OutsideServers.json` says how such a server is found among the services of Windows, how it is connected to, and what is said to it. It is not in the catalog, so nothing
+  can offer to install it.
+- **CR-45 stands: no installation is recorded.** What describes it is made anew each time Windows is asked, and is marked (`InstallationRecord.Outside`). Who asks what is installed does not get
+  it. Who shows servers, or works with what is in them, asks for everything (`IInstalledServices.EverythingAsync`). So no page can repair, update or remove it.
+- **An instance is told from another by its name,** which is its version here. The version of the program changes under it.
+- **Windows asks before it is started or stopped.** The program with administrator rights has two more verbs, and accepts the names SQL Server gives its services and no other. "Stop all", "Start
+  again" and stopping a project leave it alone: other programs use it.
+- **The user's own Windows account is what it is worked with.** No password is asked for, kept or written. TCP, which is off in a new SQL Server, is not needed and not turned on.
+- **A backup is its own kind of file,** `.bak`. The server writes and reads it itself, as an account that cannot see the user's folders. So it goes through one folder that account is let into,
+  which is gone again afterwards. A `.bak` from elsewhere is imported in the same way. Its `.sql` files are not read here.
+- **It is not backed up on the schedule.** What is in it may have nothing to do with DevServer, and be of any size.
+- **A project uses it only when it was chosen.** The form for a new project has a choice of database server when there is one. Laravel gets its settings, and PHP the extension `pdo_sqlsrv` by
+  Microsoft, which is fetched and turned on with it. That exists for PHP 8.4 and newer.
+- **The extension has no list of new versions.** One archive holds the files for several lines of PHP, and the next one can leave a line out. A new one comes with a new DevServer.
+
+**Known:** Microsoft's driver for PHP needs PHP 8.4, 8.5 or 8.6 in a recent build: 8.5.9 is too old for it, and 8.5.14 is not. Nothing is changed then, and the reason is said. It speaks through
+an ODBC driver of Microsoft, and takes version 17 before 18. With 18 alone Laravel refuses the certificate every new SQL Server makes for itself, until `trust_server_certificate` is switched on in
+the project's `config/database.php`, where it stands as a comment. SQL Server 2025 brings both.
+
+The program `sqlcmd`, which comes with SQL Server or its tools, has to be there. It prints question marks for a line with an emoji in it, which matters to nothing that is done here.
+
+<a id="cr-108"></a>
+
+## CR-108 — The databases of a server with damaged files are read into new files
+
+Built 2026-12-25, on the owner's question how DevServer deals with the known fault of MySQL in XAMPP: after a power cut it does not start, and people copy the files of a new installation over it.
+
+- **That is not what is done.** On MariaDB it loses the accounts. On MySQL 8 the list of every table is in one of those files, and all tables are gone while their files are still there.
+- **Nothing is written over.** New files are made. A copy of the damaged ones is opened, first gently and then less so, until every database was read whole. Then the damaged folder gets another
+  name, the new one its place, and the databases go into it. The damaged folder is never deleted here.
+- **What is tried is in the declaration** (`17` §3.12, `rescue`), in an order that was found by damaging real servers: the server's own recovery, one internal file taken from a new installation,
+  and on MariaDB, when nothing opens any more, the files of each table brought into new ones.
+- **A table that cannot be read does not cost the others.** Each is asked for alone then, and what is missing is told by name.
+- **It is offered only when the server says that its files are damaged.** A wrong setting, a taken port or a full disk have other buttons.
+- **It ends well or changes nothing.** What was read is among the backups before anything is moved. When the new files cannot be filled, or DevServer ends in the middle, the old folder goes back.
+
+**Known:** on MySQL, a damaged `mysql.ibd` cannot be helped, because it is the only place that says what the tables are. Accounts are not brought back.
+
+<a id="cr-109"></a>
+
+## CR-109 — The user says how a database server is signed in to, and adds servers of their own
+
+Built 2026-12-25, on the owner's instruction that the connection behind the backups can be changed, and new ones added.
+
+- **Two things, in one form.** Every server on the Databases page shows who signs in and where. *Change* gives an installed one another user and password. *Add connection* adds one by its address: another computer, a container, a hosting company.
+- **It is tried before it is saved**, and what the server answered is shown. One that is switched off now can be saved all the same.
+- **A password is kept by Windows' own protection** for the signed-in user (DPAPI) in `connections.json`. It is given to a program in its environment and never on its command line, which every other program could read, and it is in no log.
+- **An added server is only used where the user points at it.** Nothing that is done by itself sees one: not a new project, not an import from another tool, not a remedy. `IDatabases.AddedAsync` is apart from `ServersAsync` for that. Backups of another server are never shown under it, because one press would write them to somebody's computer. What replaces or deletes there says on which server that is.
+- **Nothing is replaced with an account that could not make it again.** A database is replaced by deleting it and making it anew. So a database with a name nobody has is made and removed first; when the server refuses that, nothing is touched.
+- **Automatic backups are chosen for each.** An added server is saved unless the user unticks it, and is looked at once an hour and not every ten minutes.
+- **A project gets the same account.** `{password}` and `{login}` in `ProjectTypes.json` are filled with what was given, or the first page would fail.
+- **Every kind is offered, also one that is not installed.** The owner saw only MySQL in the list, because only MySQL was installed, and took the others for missing. One without its programs says so and is installed
+  from the form, which keeps what was filled in. For SQL Server the form names Microsoft's programs, which this application does not install.
+- **SQL Server writes its backup itself**, so one on another computer needs a folder both can open. The file goes through it and is gone again. It can be named by its instance, and the user of Windows can sign in. Without a
+  port there is nothing to knock at, so such a one is signed in to, for six seconds at most.
+- **After a rescue (CR-108) the password is forgotten**, because the accounts are new.
+
+**Known:** Garnet is not on the Databases page, installed or added: it has no databases with names. MySQL reads a password with letters outside English in the character set of Windows, so such a password can be refused. A server is encrypted to when it offers that, and its certificate is not checked.
+
+<a id="cr-110"></a>
+
+## CR-110 — The databases of MongoDB are listed, backed up, restored, moved and deleted
+
+Built 2026-12-25, on the owner's instruction that every kind of database can be added.
+
+- **MongoDB is delivered without a client and without its backup tools.** The tools (`mongodump`, `mongorestore`) are a Package of their own, `mongodb-tools`, 45 MB. `databases.programs` names it. Somebody who only wants to reach a server
+  somewhere else installs the tools and not the server, which is 810 MB. An installed server without them shows its databases and offers them.
+- **Four short commands are given by DevServer itself**: list, delete, what is in a database, and whether an account may write. MongoDB's shell would be one more download for them, and its driver one more library. `MongoCommand` speaks the
+  wire protocol (OP_MSG, MongoDB 3.6 and later) and signs in with SCRAM-SHA-256 or SCRAM-SHA-1. It is called with arguments like the programs of the other servers, so everything around it is the same.
+- **The password is on no command line and on no disk.** The tools read it from a file or an argument only. The file is a pipe that this user alone can open, for as long as the program runs.
+- **There is no "New database".** MongoDB makes one when something is first written into it, and an empty one cannot be. `makesItself` says so, and the page tells it.
+- **A backup is an archive** (`.archive`, or `.archive.gz`). It says itself which databases are in it, so one with several is refused, and one from another database is told, as with SQL. It goes into whatever database was chosen.
+- **Encryption has to be asked for**, because MongoDB does not find that out by itself. As with the others the certificate is not checked.
+
+**Known:** an address that begins with `mongodb+srv://`, as MongoDB Atlas gives out, is not understood; one of its servers can be added by its own name, and only the primary one takes a restore. An account has to be one of the database `admin`.
+
+<a id="cr-64"></a>
+
 ## CR-64 — Mailpit: the mail a site sends stays on this computer
 
 Built 2026-12-23, on the owner's instruction (`22`, 1.9).
@@ -4750,6 +5425,8 @@ because a program that listens twice needs two ports, and no Package is given on
 
 **A project gets it when it is installed**: Laravel, WordPress and PHP list it under `uses`, so it starts
 with the project. Its messages are in its own folder and go when it is removed.
+
+<a id="cr-62"></a>
 
 ## CR-62 — PHP's extensions and Xdebug are switches
 
@@ -4777,6 +5454,8 @@ that nobody has when they first try it. When no editor is waiting, a page takes 
 **Each file is downloaded on a connection of its own.** The server of xdebug.org garbles the request that
 follows a file on the same connection; `curl` meets the same fault.
 
+<a id="cr-63"></a>
+
 ## CR-63 — One page for the logs
 
 Built 2026-12-23, on the owner's instruction.
@@ -4790,6 +5469,8 @@ was there until now and leaves the file alone. The last megabyte is read, and th
 
 **The colours are a reading aid.** Whether a line is an error is told from the words the common programs
 use. A line no rule knows is shown as it is, and "Everything" leaves nothing out.
+
+<a id="cr-41"></a>
 
 ## CR-41 — answered: Apache is deferred, and the owner's own test is what decided it
 
@@ -4847,6 +5528,8 @@ which now says what is known rather than what was suspected.
 prior builds; a distributor with an organisational security process appearing; the ASF
 resuming Windows binaries; or this project accepting a bundle-scoped digest, which it should
 not.
+
+<a id="cr-40"></a>
 
 ## CR-40 — answered: PHP declares its own service, and every boundary stays where it was
 
@@ -4929,6 +5612,8 @@ the shipped catalog. It is *suggestions* agreeing rather than a fact being offer
 how many requests a process serves before exiting from an **environment variable**, and
 `defineService` cannot carry one. That is a finding, not an obstacle routed around.
 
+<a id="cr-33-answered"></a>
+
 ## CR-33 — answered: Redis is deferred, and it is deferred *pending a solution*, not dropped
 
 **Answered by the owner on 2026-08-02**, and the wording of the instruction is part of the
@@ -4949,11 +5634,13 @@ mentions.
    official Windows build exists has learned something true, and learned it from us rather
    than after an hour of their own searching.
 2. **It goes on a register that is read**, not into a task that quietly ages. Section 4 of
-   `15-TASK_BOARD.md` now carries a Deferred list; an item there has a reason and a condition
+   `docs/history/15-TASK_BOARD.md` now carries a Deferred list; an item there has a reason and a condition
    that would reopen it, and an item with neither is a defect in the entry.
 3. **The condition that reopens this one is specific:** an official native Windows build, or
    this project adopting WSL/containers as a supported shape. Not "when someone has time" —
    that is how a deferral becomes a silent cancellation.
+
+<a id="cr-8"></a>
 
 ## CR-8 — decided in part 2026-08-02: an installer, unsigned now and signing-ready. Signing route still open.
 
@@ -5016,6 +5703,8 @@ layout the running application already expects (`ServiceHost\` beside the app) �
 signature later is a build step, not a redesign. That work is **gated by CR-8** and is not being
 done in the "unblocked" sweep; it waits on the owner naming the deliverable and the signing path.
 
+<a id="cr-42"></a>
+
 ## CR-42 — answered: `defineService` gains an `environment` map, and the listener is told never to self-exit
 
 **ANSWERED by the owner 2026-08-02 — the first way out, not the cheapest.** `defineService` gains
@@ -5038,6 +5727,8 @@ declared variables into the service image path as a closed host option (beside `
 arguments in, no channel, consistent with everything else the elevated boundary does. The
 variables are the declaration's; nothing an unelevated caller supplies can inject one.
 
+<a id="cr-39"></a>
+
 ## CR-39 — answered: the screen offers the dependency's installed address instead of asking for it
 
 **ANSWERED by the owner 2026-08-02 — the first option: a member answers an installed Package's
@@ -5059,6 +5750,8 @@ runtime somewhere this application did not put it — offered, not imposed.
 declaring its own gateway service — "depends on CR-39, because the two Packages must agree on a
 value nothing can offer." That value can now be offered, so the agreement is the application's
 to propose rather than the developer's to reconcile.
+
+<a id="cr-43"></a>
 
 ## CR-43 — answered: a capability contract at Category A, and the Project Manager gains no edge
 
@@ -5108,6 +5801,8 @@ if the owner would rather the Environment Manager simply held a Service Manager 
 change is this contract, its implementation, and one entry in
 `ModuleEdgeTests.PermittedEdges`. Recording it here is what makes that a decision they can
 still take rather than one taken for them by whoever wrote the file.
+
+<a id="cr-46"></a>
 
 ## CR-46 — answered: dependency order, and failure contained to what depends on it
 
@@ -5171,6 +5866,22 @@ Stop should skip services another still-running Project shares. It is not a defe
 answer; it is the question CR-24's cardinality makes unavoidable the first time two Projects
 share an Environment, and it was raised rather than settled inside the work that found it.
 
+<a id="net-11"></a>
+
+## .NET 11 — the framework every project is built with
+
+**In use since 2026-12-22, written down here on 2026-12-24.** All projects moved from .NET 10 to .NET 11 at once, because that is the SDK the
+computer they are built on has. `global.json` names it. Nothing recorded the change when it was made, which Rule 15 asks for, so `10` and C10 went on
+naming .NET 10 LTS. Both are corrected now.
+
+- **They move together.** The application copies the service host and the elevated helper out of their own output folders, and the tests load all of
+  them, so one project on another version breaks the build.
+- **Two libraries went.** `Microsoft.Extensions.Logging.Abstractions` and `Microsoft.Extensions.DependencyInjection.Abstractions` are part of the
+  framework now. The Core still depends on nothing.
+- **Users need nothing.** The installer carries the framework with it.
+
+**What it costs:** .NET 11 is not a long-term release, which is what `10` had asked for. Its support has to be followed, and the next version taken in time.
+
 **Answered so far:** CR-1, CR-2, **CR-3**, CR-4 (+ revision 2), CR-5, CR-6, CR-7, CR-9,
 CR-11, CR-12, CR-13 (+ revision 2), CR-14, CR-15, **CR-16**, CR-17, CR-18, CR-20, CR-22,
 CR-23, CR-24, CR-25, CR-28, CR-29, CR-30, CR-32, **CR-33**, **CR-34**, **CR-35**,
@@ -5200,9 +5911,13 @@ answered above rather than left waiting on the owner. Of the eleven, **five bloc
 CR-8, CR-21, CR-26, CR-31 and CR-44 — and six block nothing: CR-10, CR-19, CR-27, CR-38,
 CR-45 and CR-48.
 
+**Corrected 2026-12-24: the two counts above are those of 2026-08-13.** Since then CR-26, CR-31 and CR-48 were answered, CR-33 and CR-41 were
+answered again, and CR-49 to CR-110 were added. Open now are **CR-8** (only the Windows certificate), **CR-21** and **CR-44**, and five that block
+nothing: CR-10, CR-19, CR-27, CR-38 and CR-45. The [index](#index-of-the-decisions) says how each decision stands.
+
 **This section is the single register of open decisions for the whole project.**
 It consolidates and supersedes the questions formerly numbered Q1–Q20 in
-`13-IMPLEMENTATION_PLAN.md`, which no longer maintains its own list; the `13`
+`docs/history/13-IMPLEMENTATION_PLAN.md`, which no longer maintains its own list; the `13`
 column below is retained for traceability only. Section 20.3 restates the
 Blocking column and never overrides it.
 
@@ -5231,7 +5946,7 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-7** | **Scope of the Language setting.** `05-CONFIGURATION_SYSTEM.md` lists Language as an application setting, but no document specifies localization, supported languages, or right-to-left layout. If more than one language is required — Arabic in particular — RTL support is a structural decision for the presentation layer and must be settled before views are built, not after. | Yes — Phase 1 | Q8 |
 | **CR-8** | **Distribution, installation and self-update.** `05-CONFIGURATION_SYSTEM.md` lists Update Preferences, implying the application updates itself, but no document specifies how the application is packaged, installed or updated. Three answers are needed together: what the deliverable is (installer, package, or build output), whether it is code-signed, and whether self-update is in Version 1 scope or the setting governs package updates only. `09`'s release criteria cannot be evaluated without them, and an unsigned deliverable is blocked by the operating system's reputation checks on a user's first run. | Yes — Phase 6 | Q20 |
 | **CR-9** | **Automated test project.** `12` places unit and integration tests outside its scope, calling them implementation decisions. Is a test project authorized, and are test-only dependencies acceptable under `10`'s justification requirement? | Yes — Phase 1 | Q14 |
-| **CR-10** | **Invalid declaration policy at startup.** Sections 11.5 and 14.2 assume an individual invalid Package Template is excluded and reported while the remaining catalog stays usable. Is that the intended behavior, or must an invalid declaration prevent startup? | No | new |
+| <a id="cr-10"></a>**CR-10** | **Invalid declaration policy at startup.** Sections 11.5 and 14.2 assume an individual invalid Package Template is excluded and reported while the remaining catalog stays usable. Is that the intended behavior, or must an invalid declaration prevent startup? | No | new |
 | **CR-11** | **Logging library approval.** `10` states logging technology is implementation-defined but requires structured logging and documented justification for every dependency. Is an external structured-logging library approved, or must logging be implemented without one? | Yes — Phase 1 | Q11 |
 | **CR-12** | **Operation History versus the log.** `10` assigns Operation History and Diagnostics History to SQLite; `02` defines a Logging Manager; `11` requires recording operational events. Are these distinct by intent (queryable history plus diagnostic log), and what retention applies to the history data so it does not grow without bound? Blocking because the answer is the schema: every state-modifying slice from Phase 2 onward records into this store, and retention that is decided afterwards is a migration. | Yes — **Phase 2** | Q10 |
 | **CR-13** | **Administrator privileges and the machine-modification boundary.** Does the application require elevation, and how far may it modify the machine? Installing to shared locations, registering services, binding privileged ports and modifying system files all require elevation; running elevated by default carries consequences `11` would weigh against, and every artifact retrieved from the network would then be handled with administrative privilege (Section 12.5). The answer determines the application manifest, the process model, install locations, and whether Section 2.1's single-process property survives. Answer alongside CR-16, which asks the same question from the Project-start side. | **Yes — Phase 1** | Q16 |
@@ -5240,9 +5955,9 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-16** | **Meaning of "start required components".** `08` Workflow 4 requires starting the components a Project needs. Does this include writing or modifying web server configuration for the project, and does it include modifying system-level host name resolution? Both are common expectations for this product category; neither appears in `00`–`12`; Rule 10 forbids adding them on assumption. | Yes — Phase 3 | Q19 |
 | **CR-17** | **Existing-installation detection method.** `03` requires detecting supported tools already installed on the operating system. How far should detection go — declared well-known locations, the system search path, the Windows registry, or a combination? Each has different false-positive characteristics, and `11`'s security requirements constrain what may be executed to probe a candidate. The answer also shapes the declaration format (CR-1), because whatever detection reads must be declarable. | Yes — Phase 2 | Q15 |
 | **CR-18** | **Single instance.** May multiple instances run simultaneously? Two instances sharing one operational store and controlling the same services has direct consequences for Rule 12, C21, C22 and C30. This is a startup-behavior decision, not a preference: Section 14.2 stage 9 opens the operational store and declares failure there fatal, so whether that open is exclusive must be settled before the startup sequence is built. | **Yes — Phase 1** | Q13 |
-| **CR-19** | **Data-access approach.** Is a lightweight mapping library over the storage provider acceptable if the query surface grows, or must Version 1 use the provider alone? (`10` permits NuGet with justification; Rule 8 prefers the simplest sufficient approach.) | No | Q12 |
+| <a id="cr-19"></a>**CR-19** | **Data-access approach.** Is a lightweight mapping library over the storage provider acceptable if the query surface grows, or must Version 1 use the provider alone? (`10` permits NuGet with justification; Rule 8 prefers the simplest sufficient approach.) | No | Q12 |
 | **CR-20** | **Platform toolchain confirmation.** `10` mandates .NET 10 LTS and mentions "Visual Studio 2022/2026". Which is the target development environment, and is the required SDK available? | Yes — Phase 1 | Q1 |
-| **CR-21** | **Development Profiles — owner and definition.** `01-PRODUCT_VISION.md` lists Development Profiles in the Version 1 capability set and `10` assigns their storage to JSON, but no document defines what a profile *is*, no module in Section 6 owns it, and no phase in `09` schedules it. It is the only Version 1 capability with neither an owner nor a question. Either define it and assign an owner, or remove it from `01` by a recorded decision (Rule 15). Leaving it as it stands guarantees that `09`'s release criterion "all specification documents are implemented" fails at Phase 6. | Yes — Phase 3 | new |
+| <a id="cr-21"></a>**CR-21** | **Development Profiles — owner and definition.** `01-PRODUCT_VISION.md` lists Development Profiles in the Version 1 capability set and `10` assigns their storage to JSON, but no document defines what a profile *is*, no module in Section 6 owns it, and no phase in `09` schedules it. It is the only Version 1 capability with neither an owner nor a question. Either define it and assign an owner, or remove it from `01` by a recorded decision (Rule 15). Leaving it as it stands guarantees that `09`'s release criterion "all specification documents are implemented" fails at Phase 6. | Yes — Phase 3 | new |
 | **CR-22** | **Package source during Phase 2.** `09` places Package Management (Phase 2) before Repository (Phase 4), but installation needs a source. Is it correct to implement a minimal retrieval path in Phase 2 behind the same Core contract that Phase 4 completes, and if not, what source does Phase 2 use? Without an answer, Phase 2 either cannot demonstrate an installation or grows half a Repository Manager. | Yes — Phase 2 | Q7 (restored) |
 | **CR-24** | **Environment-to-Project cardinality.** `05-ENVIRONMENT_SYSTEM.md` contradicts itself: under Environment Components an Environment may reference "One Project", while under Environment Assignment "Multiple Projects may reference the same Environment when compatible". This document and `13` both reproduce only the second sentence. The two readings produce different storage shapes — one-to-one or many-to-one — and choosing one while answering CR-5 would settle a specification conflict by implementation, which C36 and C34 prohibit. CR-15 asks for the compatibility *criterion*, not the cardinality; this is the separate question. | Yes — Phase 3 | new |
 | **CR-23** | **Restore-point policy.** Rule 13 requires safe recovery and `07` requires the environment to be "preserved as safely as possible" on failure, but no document states what is captured before a modifying operation, or for which operations. Which classes require a restore point — repair only, or also installation, update and removal? What is captured — configuration files, service configured state, installed layout? How long is it retained, and does a failed restore escalate to a reported fatal condition? Until this is answered, C43 has a requirement and no mechanism. | Yes — Phase 2 | new |
@@ -5256,8 +5971,8 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-41** | **A catalog entry whose only available trust root is one person.** The Apache Software Foundation ships **no Windows binaries** — verified 2026-08-01, `downloads.apache.org/httpd/binaries/` holds none and the project points at third-party distributors instead. So unlike every other entry in this catalog there is no vendor location to declare, and `apache.json` declares Apache Lounge, which is where Windows builds of this server actually come from. Apache Lounge **does** publish SHA-256 and SHA-512 beside each archive in exactly the form §12.6 already accepts, so the entry is one line from being publishable — and it was deliberately left a placeholder, because publishing it makes the trust root for a network-facing server one named individual with no stated support policy. That is a product decision in CR-31's and CR-33's class, not one for whoever writes the file. Three ways out: accept Apache Lounge and record why; find or require a distributor with an organisational security process; or leave Apache declarable and uninstallable and say so on screen. **Shipped meanwhile as the third**: it appears in the catalog, configures correctly, declares its service and refuses to install with `repository.integrity_entry_placeholder`. | No — but Apache cannot be installed until it is answered | new |
 | **CR-42** | **A service whose tool is configured by an environment variable, which `defineService` cannot carry.** Raised 2026-08-02 while building CR-40's answer, and raised rather than settled inside it. The gateway process PHP now declares decides **how many requests one process serves before it exits** from an environment variable — PHP's own IIS instructions set it explicitly rather than relying on whatever the built-in value is, and no `.ini` directive substitutes for it (verified against `ini.core`, which documents two `fastcgi.*` directives and no request count). `defineService` carries an executable, arguments, a readiness probe and CR-34's four registration fields, and **nothing in `17` can express an environment variable for a service**; the generic host passes on its own environment and no declaration reaches it. What a user would meet is a listener that stops on its own after some number of requests, the host following its child out, and a service reported `Stopped` with `service.terminated_unexpectedly` beside it — correct, and pointing at nothing they can act on. Three ways out: add an `environment` map to `defineService`, which is a `17` change reviewed as an architecture change on the seventh-step-kind terms; teach the generic host to accept declared variables as arguments, which puts the same field in a different file and buys nothing; or establish what the built-in value is on the builds this catalog actually ships and decide it is acceptable — the only one that costs nothing and the one nobody has done, because it needs a machine with the tool installed rather than a document. **Not blocking**: before CR-40 there was no service at all, so nothing here is a regression. | No — but before a developer is asked to rely on it for a working day | new |
 | **CR-43** | **Which module resolves a Project's supplied Packages into startable services.** Raised 2026-08-06 while closing the gap `14` §6.10 recorded for T-304 — CR-24's answer, plus `ProjectEnvironmentAssigner`, now stores which Environment a Project needs, and raised rather than assumed is what that reference does not yet buy: T-308's Project half, starting the Project's required components. Starting one of an Environment's supplied Packages needs its `InstallationRecord` (the Version Manager) and its resolved configuration values (the Configuration Manager) to build the `ServiceSubject` that `IServiceOperations.StartAsync` already accepts — `ServicesViewModel.ReadSubjectsAsync` proves the shape works today, from the presentation layer, where both edges are already reachable. §6.11 grants the Project Manager none of that: only the Package Manager, the Service Manager, and now the Environment Manager. Three ways out, and none is free: grant the Project Manager two more edges, which is the module `02` scoped to the fewest connections in the graph gaining the most; grow the Package Manager a member that resolves both facts at once, so the existing edge suffices — the shape T-307's own `StatusAsync` edge already takes, one question rather than a workflow; or add a new outward capability contract at Category A, belonging to no module, the shape `IDeclaredServiceSource` already uses to cross exactly this kind of boundary without a module edge at all. **Recommended: the third** — fewest edges, and it reuses a pattern this application already trusts — but it is the owner's call, not this session's. | Yes — Phase 3 (slice 3.8, Project half) | new |
-| **CR-44** | **Health Manager has no edge into the Project Manager, so Missing Project Dependency can never run.** Raised 2026-08-09 while building T-501's fifth category. `07`'s five diagnostic categories include a Project referencing a Package it does not have; §6.7/§13.1 rule 5 name the Health Manager's edges as exactly Configuration Manager, Service Manager and Package Manager, and `ModuleEdgeTests.PermittedEdges["HealthManager"]` encodes the same three — Project Manager is not among them, in the diagram or in the test. **The data this category needs now exists and did not before**: Wave 3 built `IProjectOperations.VerifyRequirementsAsync`, returning a `ProjectRequirementReport` naming exactly the unmet Package requirements a Project has. Unlike Unavailable Service — whose edge into the Service Manager was already granted by `02`/`14` and only needed drawing, closed the same day this CR was raised — this one is a genuine gap: no edge licenses the Health Manager to ask the Project Manager anything, so wiring it would be Working Rule 2's forbidden workaround, not a code task. **Recommended:** grant a narrow, read-only query edge, Health Manager → Project Manager, the same shape as the Service Manager one — a rule that calls `VerifyRequirementsAsync` per registered Project and nothing else, consistent with `14` §13.1 rule 1 (a rule never modifies). Until answered, the category is honestly reported `NotAssessed` with `ProblemCodes.DiagnosticProjectSystemUnavailable`, which is a stale reason code left over from before Projects existed and should be renamed if this CR is answered rather than reused for a condition it no longer describes. | Yes — Phase 5 (slice 5.1, one category) | new |
-| **CR-45** | **A discovered installation cannot be registered — `InstallationRecord` asks for facts discovery cannot honestly answer.** Raised 2026-08-09 while building T-208's Discover command. CR-17 answers *how* an existing installation is found; this is the question CR-17 left open — what happens to that answer. Today `DiscoverAsync` reports a `DiscoveredInstallation` (`Root`, `ExecutablePath`, `Source`, `Version?`) to the screen and nothing more: `DiscoverAsync` is read-only by design (`14`'s own remark on `RunAsync`'s `refreshAfter: false` — "discovery never mutates the machine"), and no workflow carries its answer into `IInstalledPackageStore.AddAsync`, so a Package this application finds already on the machine is found again on every subsequent load rather than becoming one this application knows it has. **The gap is not merely a missing method call.** `InstallationRecord` requires `DeclarationRevision` (the declaration in force when the install ran), `InstalledAt`, and `CreatedPaths` — "what removal deletes," per the record's own doc comment — and a pre-existing installation this application did not perform has none of the three: no revision was in force *for this application's install*, no install time is known, and which paths a foreign installer created is not discoverable by a probe that only confirms a version. Inventing values for any of them (an empty `CreatedPaths`, today's declaration revision, discovery time as `InstalledAt`) would be exactly the silent misrepresentation `InstallationRecord`'s doc comment warns against — a later repair or removal would act as though this application had created what it never touched, breaking Rule 16 and C26 on the first Package a user discovers rather than installs. **Two ways out, and neither is a small addition to the current type:** register a discovered installation as its own record shape — same identity fields, `CreatedPaths` absent or explicitly unknown, removal and repair refusing rather than guessing against it — or leave discovery as a pure answer with no registration at all, and require a user who wants this application to manage a found tool to run Repair (or Install) over it deliberately, which already carries a real `InstallationRecord`. **Recommended: the second** — it costs nothing new, and asking removal/repair to branch on a partial record is the kind of special case Rule 8 already argues against — but it is a product answer (does "discover" mean "adopt"), not this session's to assume. **Not blocking**: Discover is complete and honest as a query; nothing above is a regression. | No | new |
+| <a id="cr-44"></a>**CR-44** | **Health Manager has no edge into the Project Manager, so Missing Project Dependency can never run.** Raised 2026-08-09 while building T-501's fifth category. `07`'s five diagnostic categories include a Project referencing a Package it does not have; §6.7/§13.1 rule 5 name the Health Manager's edges as exactly Configuration Manager, Service Manager and Package Manager, and `ModuleEdgeTests.PermittedEdges["HealthManager"]` encodes the same three — Project Manager is not among them, in the diagram or in the test. **The data this category needs now exists and did not before**: Wave 3 built `IProjectOperations.VerifyRequirementsAsync`, returning a `ProjectRequirementReport` naming exactly the unmet Package requirements a Project has. Unlike Unavailable Service — whose edge into the Service Manager was already granted by `02`/`14` and only needed drawing, closed the same day this CR was raised — this one is a genuine gap: no edge licenses the Health Manager to ask the Project Manager anything, so wiring it would be Working Rule 2's forbidden workaround, not a code task. **Recommended:** grant a narrow, read-only query edge, Health Manager → Project Manager, the same shape as the Service Manager one — a rule that calls `VerifyRequirementsAsync` per registered Project and nothing else, consistent with `14` §13.1 rule 1 (a rule never modifies). Until answered, the category is honestly reported `NotAssessed` with `ProblemCodes.DiagnosticProjectSystemUnavailable`, which is a stale reason code left over from before Projects existed and should be renamed if this CR is answered rather than reused for a condition it no longer describes. | Yes — Phase 5 (slice 5.1, one category) | new |
+| <a id="cr-45"></a>**CR-45** | **A discovered installation cannot be registered — `InstallationRecord` asks for facts discovery cannot honestly answer.** Raised 2026-08-09 while building T-208's Discover command. CR-17 answers *how* an existing installation is found; this is the question CR-17 left open — what happens to that answer. Today `DiscoverAsync` reports a `DiscoveredInstallation` (`Root`, `ExecutablePath`, `Source`, `Version?`) to the screen and nothing more: `DiscoverAsync` is read-only by design (`14`'s own remark on `RunAsync`'s `refreshAfter: false` — "discovery never mutates the machine"), and no workflow carries its answer into `IInstalledPackageStore.AddAsync`, so a Package this application finds already on the machine is found again on every subsequent load rather than becoming one this application knows it has. **The gap is not merely a missing method call.** `InstallationRecord` requires `DeclarationRevision` (the declaration in force when the install ran), `InstalledAt`, and `CreatedPaths` — "what removal deletes," per the record's own doc comment — and a pre-existing installation this application did not perform has none of the three: no revision was in force *for this application's install*, no install time is known, and which paths a foreign installer created is not discoverable by a probe that only confirms a version. Inventing values for any of them (an empty `CreatedPaths`, today's declaration revision, discovery time as `InstalledAt`) would be exactly the silent misrepresentation `InstallationRecord`'s doc comment warns against — a later repair or removal would act as though this application had created what it never touched, breaking Rule 16 and C26 on the first Package a user discovers rather than installs. **Two ways out, and neither is a small addition to the current type:** register a discovered installation as its own record shape — same identity fields, `CreatedPaths` absent or explicitly unknown, removal and repair refusing rather than guessing against it — or leave discovery as a pure answer with no registration at all, and require a user who wants this application to manage a found tool to run Repair (or Install) over it deliberately, which already carries a real `InstallationRecord`. **Recommended: the second** — it costs nothing new, and asking removal/repair to branch on a partial record is the kind of special case Rule 8 already argues against — but it is a product answer (does "discover" mean "adopt"), not this session's to assume. **Not blocking**: Discover is complete and honest as a query; nothing above is a regression. | No | new |
 | **CR-46** | **What activating an Environment actually means — order, failure, and whether a partial start is undone.** Raised 2026-08-13 while auditing Wave 3's remaining rows, and raised because the refusal it explains had been pointing at an answered request for twelve days. `IEnvironmentOperations.ActivateAsync` and `DeactivateAsync` refuse with `environment.activation_unavailable`, and the board still recorded the reason as **CR-3** — "CR-3 decides what a service is". CR-3 was answered 2026-08-01: a service is a registered Windows service, the Service Manager exists, and `IServiceOperations.StartAsync` starts one. **The refusal is still correct and the stated reason is not.** What no document settles is that an Environment supplies *several* Packages (`DevelopmentEnvironment.Supplies`), so activation is not one start but an ordered several, and three things are unstated: **the order** — a runtime's gateway before the web server that forwards to it is not the same as the reverse, and `SuppliedPackage` carries no rank and no declared dependency between the members of one Environment; **the failure semantics** — what an activation reports when the third of four services fails, given that `05`'s five states are closed and none of them says "partly running"; and **whether a partial start is rolled back** — stopping the two that came up is defensible and so is leaving them, but silently choosing either makes it this application's answer rather than the owner's, in the module least able to report what it did. **This is not CR-43 in different words.** CR-43 asks *which module may obtain* the `InstallationRecord` and resolved configuration a `ServiceSubject` needs; this asks *what the workflow does with them once it has them* — answering CR-43 alone leaves activation a loop with no stated order and no failure story, which is exactly the shape Rule 10 calls "added on assumption". Both must be answered before T-309 or T-308's Project half can be built, and they can be answered independently. **Shipped meanwhile as an honest refusal** with a stable code and a test, the shape the operation pipeline used for update, repair and remove while CR-23 was open; the contract's own remarks already carry this reasoning, so what this CR adds is the number that reasoning never had. | Yes — Phase 3 (slices 3.8 and 3.9) | new |
 | **CR-47** | **The service host never starts on a real machine: `AllocConsole` hangs in Session 0.** Found 2026-08-02 by the first real service registration and start ever attempted on an actual machine, not by review — and **raised then under the number 43**, colliding with the CR-43 this register already held; renumbered 2026-08-13, which is why this row is new while the request is not. A throwaway service registered cleanly through the elevated helper and appeared in `services.msc` exactly as declared, and **failed to start on every attempt**, with the Service Control Manager's own event 7009 — *"A timeout was reached (30000 milliseconds) while waiting for the … service to connect"* — preceded by no crash event and followed by nothing in the Application log, though the host writes there. `AllocConsole()` runs inside the hosted service's `StartAsync` so the CTRL_BREAK stop relay has a console to attach to; .NET's generic host does not report `SERVICE_RUNNING` until every `StartAsync` returns; and Session 0, where every Windows service runs, has no interactive window station, so the call can block indefinitely rather than fail cleanly. **No registered service could start at all, on any machine, for any tool** — it blocked every consequence of CR-3, CR-34, CR-36, CR-37, CR-40 and CR-42 that depends on a service actually running. Two ways out, both compatible with CR-34's "no per-tool variation": move console allocation off the startup-blocking path and degrade the stop relay to the CR-37 Job Object's termination when no console can be had; or replace the relay's dependence on a real console entirely, at the cost of it no longer being tool-agnostic by construction. **Recommended: the first.** | Yes — every service start, on every machine | new |
 | **CR-48** | **A Project's Stop leaves the services another running Project needs.** Raised 2026-08-13. **ANSWERED by the owner 2026-12-23 and built** | No — answered | — |
@@ -5297,17 +6012,42 @@ Four requests changed in this revision, and one former question was recovered:
 | **CR-86** | **What is on the computer already, and a tray icon that answers.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-87** | **What is running is seen everywhere, and a download can be paused.** The owner's instruction. **BUILT 2026-12-24** | No | — |
 | **CR-88** | **A project that is being made says so, and the Projects page shows one thing at a time.** The owner's instruction. **BUILT 2026-12-24** | No | — |
+| **CR-89** | **A web server answers only names it knows, and a project is removed with one question.** The owner's instruction ("fix every thing"). **BUILT 2026-12-24** | No | — |
+| **CR-90** | **Stop ends the work, and never what puts it right.** The owner's instruction ("fix every thing"). **BUILT 2026-12-24** | No | — |
+| **CR-91** | **DevServer does not close in the middle of its work.** The owner's instruction ("fix every thing"). **BUILT 2026-12-24** | No | — |
+| **CR-92** | **A database keeps its character set, an import says what is missing, and every push is tested.** The owner's instruction ("fix every thing"). **BUILT 2026-12-24** | No | — |
+| **CR-93** | **One answer to what is installed, and a setting that says what it is.** The owner's instruction ("fix every thing"). **BUILT 2026-12-24** | No | — |
+| **CR-94** | **A server keeps to its own files, Stop means stopped, and a report for who helps.** The owner's instruction ("fix every thing"). **BUILT 2026-12-24** | No | — |
+| **CR-95** | **What a user reads first is tested, and a server speaks for itself.** The owner's instruction ("fix every thing"). **BUILT 2026-12-24** | No | — |
+| **CR-96** | **A project from a repository says what it lacks, and its own log is read.** The owner's instruction ("fix every thing"). **BUILT 2026-12-24** | No | — |
+| **CR-97** | **After a start the site is asked whether it answers.** The owner's instruction ("fix every thing"). **BUILT 2026-12-24** | No | — |
+| **CR-98** | **Databases are made, brought in, taken out and deleted on their page.** The owner's instruction ("fix every thing"). **BUILT 2026-12-24** | No | — |
+| **CR-99** | **The menu has six entries, and Projects is the first.** The owner's instruction ("fix every thing"). **BUILT 2026-12-24** | No | — |
+| **CR-100** | **One question for everything that is installed together.** The owner's instruction ("fix every thing"). **BUILT 2026-12-24** | No | — |
+| **CR-101** | **A folder is enough to open a project.** The owner's instruction ("fix every thing"). **BUILT 2026-12-24** | No | — |
+| **CR-102** | **DevServer can live beside the clock.** The owner's instruction ("fix every thing"). **BUILT 2026-12-24** | No | — |
+| **CR-103** | **Going back to an earlier version loses nothing, and two processes take turns.** The owner's instruction ("fix every thing"). **BUILT 2026-12-24** | No | — |
+| **CR-104** | **Home is the dashboard again, and Packages, Services and Downloads have entries of their own.** The owner's instruction. **BUILT 2026-12-25** | No | — |
+| **CR-105** | **The version, a look for updates when asked, and starting with Windows are in Settings.** The owner's instruction. **BUILT 2026-12-25** | No | — |
+| **CR-106** | **The Downloads page shows the files that stayed, and removes the unused ones.** The owner's instruction. **BUILT 2026-12-25** | No | — |
+| **CR-107** | **A server that somebody else installed is used, and never installed, repaired or removed.** The owner's instruction, for SQL Server. **BUILT 2026-12-25** | No | — |
+| **CR-108** | **The databases of a server with damaged files are read into new files.** The owner's instruction, for MySQL and MariaDB. **BUILT 2026-12-25** | No | — |
+| **CR-109** | **The user says how a database server is signed in to, and adds servers of their own.** The owner's instruction. **BUILT 2026-12-25** | No | — |
+| **CR-110** | **The databases of MongoDB are listed, backed up, restored, moved and deleted.** The owner's instruction. **BUILT 2026-12-25** | No | — |
 | **CR-64** | **Mailpit: the mail a site sends stays on this computer.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-62** | **PHP's extensions and Xdebug are switches.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-63** | **One page for the logs.** The owner's instruction. **BUILT 2026-12-23** | No | — |
 | **CR-59** | **The details of a Package, and settings that take effect.** The owner's instruction. **BUILT 2026-12-23** | No | — |
-| **CR-27** | **Whether the Local Cache Repository's directory is relocatable by the user.** CR-6 defines the Local Cache Repository as "the application's own download directory" — singular, and the application's — while the Repository Definitions format carries a per-repository `directory` that a user edits by hand, and `06` puts repository storage implementation out of scope. The two cannot both be taken at face value. If the directory is configurable then "the cache" is not one place: several `LocalCache` definitions may each name a different one, and nothing in the approved documents says which of them a *download* is written into — which the single `IArtifactCache` registration and §12.6's "one type decides the layout" both assume has an answer. If it is not configurable, the field exists only to state where artifacts are kept, and any other value is a configuration error. **Version 1 takes the second reading and reports the first**: a `LocalCache` definition naming any other folder is refused with `repository_definitions.cache_directory_unsupported`, because the previous behaviour — accepting the value and never reading it — was a setting the application honoured silently in the negative (§17.4 rule 1, Rule 12). What is needed is the product decision: may a user relocate the cache, and if so, which of several named directories receives a download. Not blocking: the reporting behaviour is complete and the default configuration is unaffected. | No | new |
+| <a id="cr-27"></a>**CR-27** | **Whether the Local Cache Repository's directory is relocatable by the user.** CR-6 defines the Local Cache Repository as "the application's own download directory" — singular, and the application's — while the Repository Definitions format carries a per-repository `directory` that a user edits by hand, and `06` puts repository storage implementation out of scope. The two cannot both be taken at face value. If the directory is configurable then "the cache" is not one place: several `LocalCache` definitions may each name a different one, and nothing in the approved documents says which of them a *download* is written into — which the single `IArtifactCache` registration and §12.6's "one type decides the layout" both assume has an answer. If it is not configurable, the field exists only to state where artifacts are kept, and any other value is a configuration error. **Version 1 takes the second reading and reports the first**: a `LocalCache` definition naming any other folder is refused with `repository_definitions.cache_directory_unsupported`, because the previous behaviour — accepting the value and never reading it — was a setting the application honoured silently in the negative (§17.4 rule 1, Rule 12). What is needed is the product decision: may a user relocate the cache, and if so, which of several named directories receives a download. Not blocking: the reporting behaviour is complete and the default configuration is unaffected. | No | new |
 
 ---
 
 # 22. Approval
 
 **Status: revision 1.2 — corrected, awaiting re-approval.**
+
+> **The gates and phases below are as they stood on 2026-07-31.** The requests they call open are answered, except CR-8 and CR-21, and the checks
+> of G14 run with the tests. See the [index](#index-of-the-decisions).
 
 Phase 1 was implemented against revision 1.0 on 2026-07-31. Revision 1.1
 corrected the defects that implementation and review exposed. Revision 1.2
@@ -5385,7 +6125,7 @@ fixing it, which is the most expensive kind of documentation error.
 **Approval gate**
 
 1. This Solution Architecture is approved at this revision.
-2. `13-IMPLEMENTATION_PLAN.md` is approved at the matching revision.
+2. `docs/history/13-IMPLEMENTATION_PLAN.md` is approved at the matching revision.
 3. **Blocking is evaluated per slice, not per phase.** A slice may not begin
    until every clarification request it names is answered. The authoritative
    list of requests and their phases is Section 21; `13` names, per slice, which

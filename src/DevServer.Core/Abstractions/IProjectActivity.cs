@@ -29,6 +29,9 @@ public interface IProjectActivity
 /// <summary>Held by whoever does the job, until it is over.</summary>
 public interface IProjectJobHandle : IDisposable
 {
+    /// <summary>Which of <see cref="IProjectActivity.Current"/> it is.</summary>
+    Guid Id { get; }
+
     /// <summary>Cancelled by the caller's own token, or by <see cref="IProjectActivity.Stop"/>.</summary>
     CancellationToken Token { get; }
 
@@ -76,7 +79,7 @@ public enum ProjectJobKind
     /// <summary>A new one, from nothing (CR-65).</summary>
     Make,
 
-    /// <summary>One that is there, from the file that describes it (CR-69).</summary>
+    /// <summary>One that is there and lacks something on this computer, or is described by a file of its own (CR-69).</summary>
     SetUp,
 
     /// <summary>Several, out of another tool (CR-67).</summary>

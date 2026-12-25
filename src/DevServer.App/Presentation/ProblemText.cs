@@ -41,10 +41,34 @@ internal static class ProblemText
             return Strings.Get("Problem_Unknown");
         }
 
-        // Written around the name: with two web servers installed, "the web server" is not advice.
-        if (problem is { Code: ProblemCodes.WebToolServerOutdated, Component: { } component })
+        // Written around the name: with two web servers installed, "the web server" is not advice, and neither is
+        // "the database" where the file and the user mean two of them.
+        if (problem is
+            {
+                Code: ProblemCodes.WebToolServerOutdated or ProblemCodes.DatabaseFileSeveral or ProblemCodes.DatabaseFileTied or
+                    ProblemCodes.DatabaseFileFromAnother or ProblemCodes.DatabaseImportUndone or ProblemCodes.DatabaseImportPutBack or
+                    ProblemCodes.DatabaseImportLeft or ProblemCodes.DatabaseImportIncomplete or ProblemCodes.DatabaseNotDeleted or
+                    ProblemCodes.ProjectDatabaseKept or ProblemCodes.DatabaseFileAccounts or ProblemCodes.DatabaseMayNotCreate,
+                Component: { } component,
+            })
         {
             return Strings.Format(key, component);
+        }
+
+        if (problem is { Code: ProblemCodes.DatabaseServerUnreachable or ProblemCodes.DatabaseFolderMissing, Component: { } address })
+        {
+            return Strings.Format(key, LeftToRight(address));
+        }
+
+        // The statement itself: whoever knows the file has to find it there.
+        if (problem is { Code: ProblemCodes.DatabaseFileBeyond, Detail: { } statement })
+        {
+            return Strings.Format(key, LeftToRight(statement));
+        }
+
+        if (problem is { Code: ProblemCodes.DatabaseNameTwin, Component: { } one, Detail: { } other })
+        {
+            return Strings.Format(key, LeftToRight(one), LeftToRight(other));
         }
 
         // Which services and for whom, or a Stop that left some running looks like one that failed.
@@ -71,7 +95,7 @@ internal static class ProblemText
     /// inside an Arabic sentence their numbers and brackets would otherwise change places.
     /// </summary>
     /// <remarks>A mark on each side. WPF does not lay out the embedding and isolate characters.</remarks>
-    private static string LeftToRight(string detail) => $"\u200E{detail}\u200E";
+    internal static string LeftToRight(string detail) => $"\u200E{detail}\u200E";
 
     /// <summary>
     /// Converts a problem code such as <c>configuration.file_corrupt</c> into the

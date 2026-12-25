@@ -67,9 +67,17 @@ public enum RunningWorkKind
 
     CreateProject,
 
-    /// <summary>Making what a Project's own file describes.</summary>
+    /// <summary>Bringing what a Project lacks on this computer, or what its own file describes.</summary>
     PrepareProject,
 
     /// <summary>Taking the Projects along to a new version of what they run on.</summary>
     MoveProjects,
+
+    /// <summary>Reading a file into a database.</summary>
+    ImportDatabase,
+
+    ExportDatabase,
+
+    /// <summary>Saving a database and then deleting it.</summary>
+    DeleteDatabase,
 }

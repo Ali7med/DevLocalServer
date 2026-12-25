@@ -6,7 +6,7 @@ namespace DevServer.Core.Domain;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="Failed"/> earns its place: 13-IMPLEMENTATION_PLAN.md §13.5 requires that a
+/// <see cref="Failed"/> earns its place: docs/history/13-IMPLEMENTATION_PLAN.md §13.5 requires that a
 /// failed installation leave the Package visibly failed rather than silently
 /// half-installed. A lifecycle without it forces the choice between lying (Ready) and
 /// forgetting (Available), and both hide a partial state that Rule 13 requires to be

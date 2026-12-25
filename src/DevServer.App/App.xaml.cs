@@ -11,6 +11,7 @@ using DevServer.App.Views;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Configuration;
 using DevServer.Core.DependencyInjection;
+using DevServer.Core.Modules.EnvironmentManager;
 using DevServer.Core.Results;
 using DevServer.Infrastructure.DependencyInjection;
 using DevServer.Infrastructure.Discovery;
@@ -20,6 +21,7 @@ using DevServer.Packages.Declarations;
 using DevServer.Packages.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Win32;
 using Serilog;
 
 namespace DevServer.App;
@@ -49,9 +51,6 @@ namespace DevServer.App;
 /// </remarks>
 public partial class App : Application
 {
-    /// <summary>Identifier for the per-user single-instance objects (CR-18).</summary>
-    private const string InstanceId = "DevServer";
-
     /// <summary>Closes the running instance and its services instead of starting one.</summary>
     private const string ShutdownArgument = "--shutdown";
 
@@ -63,6 +62,9 @@ public partial class App : Application
 
     /// <summary>With the argument above: nobody is there to answer Windows' question.</summary>
     private const string UnattendedArgument = "--unattended";
+
+    /// <summary>Whether the first window waits behind the icon until it is asked for (CR-105).</summary>
+    private bool _isQuiet;
 
     /// <summary>
     /// How long shutdown waits for any one stage before reporting it and moving on
@@ -82,6 +84,9 @@ public partial class App : Application
     private SingleInstanceGuard? _instance;
     private Leaving? _leaving;
     private bool _shutdownRan;
+
+    /// <summary>The installed application's, unless a run beside it brings its own.</summary>
+    internal Surroundings Around { get; init; } = new();
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -123,11 +128,18 @@ public partial class App : Application
         // before any window exists, so a second process releases nothing because it
         // acquired nothing. Two instances would share one operational store and control
         // the same child processes, breaking C21, C22 and Rule 12.
-        _instance = SingleInstanceGuard.Acquire(InstanceId);
+        _instance = SingleInstanceGuard.Acquire(Around.RunsAs);
+
+        // Windows starts it, and nobody asked to see a window.
+        _isQuiet = e.Args.Contains(StartWithWindows.QuietArgument, StringComparer.OrdinalIgnoreCase);
 
         if (!_instance.IsPrimary)
         {
-            _instance.SignalPrimary();
+            if (!_isQuiet)
+            {
+                _instance.SignalPrimary();
+            }
+
             Shutdown(0);
             return;
         }
@@ -250,13 +262,13 @@ public partial class App : Application
     /// <returns>False when something is still running, which the installer reports.</returns>
     private async Task<bool> CloseEverythingAsync()
     {
-        var paths = new AppPaths();
+        var paths = Around.CreatePaths();
         LoggingBootstrapper.Initialize(paths.LogDirectory);
 
         try
         {
             _instance = await SingleInstanceGuard
-                .CloseRunningAsync(InstanceId, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(200))
+                .CloseRunningAsync(Around.RunsAs, TimeSpan.FromSeconds(15), TimeSpan.FromMilliseconds(200))
                 .ConfigureAwait(true);
 
             if (_instance is null)
@@ -268,12 +280,8 @@ public partial class App : Application
             // Held until this process ends, so nothing is started again behind the installer.
             await using var services = BuildServices(paths);
 
-            if (services.GetRequiredService<IServiceRegistry>() is not UserServiceRegistry registry)
-            {
-                return true;
-            }
-
-            var stopped = await registry.StopAllAsync().ConfigureAwait(true);
+            // The programs it started itself, and not the servers Windows runs.
+            var stopped = await services.GetRequiredService<UserServiceRegistry>().StopAllAsync().ConfigureAwait(true);
             var ended = await AiProgram.EndAsync().ConfigureAwait(true);
             Log.Information("Shutdown requested; services stopped: {Stopped}, AI program ended: {Ended}", stopped.IsSuccess, ended);
 
@@ -290,7 +298,7 @@ public partial class App : Application
     {
         // Stage 3 — resolve locations. Pure string work; nothing touches the disk yet,
         // which is what allows logging to be configured from the result.
-        var paths = new AppPaths();
+        var paths = Around.CreatePaths();
 
         // Stage 4 — logging, so every later stage has somewhere to report.
         var logging = LoggingBootstrapper.Initialize(paths.LogDirectory);
@@ -319,6 +327,11 @@ public partial class App : Application
         var log = _services.GetRequiredService<ILogger<App>>();
         log.LogInformation("DevServer starting");
 
+#if DEBUG
+        // Before the first window, which is when WPF decides whether to keep this trace at all.
+        BindingErrorLog.Start(log);
+#endif
+
         // Stage 7 — Application Configuration. Never fatal: a settings file must not be
         // able to stop the application (05-CONFIGURATION_SYSTEM.md).
         _settings = _services.GetRequiredService<IApplicationSettingsService>();
@@ -333,6 +346,8 @@ public partial class App : Application
         // in the user's own language.
         ApplyLanguage(_settings.Current.Language);
         _services.GetRequiredService<IThemeService>().Apply(_settings.Current.Theme);
+
+        SystemEvents.UserPreferenceChanged += OnWindowsChanged;
 
         // Stage 9 — operational storage. Fatal: the application cannot function without it.
         var store = _services.GetRequiredService<IOperationalStore>();
@@ -423,6 +438,11 @@ public partial class App : Application
 
         log.LogInformation("Catalog loaded with {Count} package(s)", catalog.Count);
 
+        // Before the menu, which shows two pages more to whoever uses them.
+        await AdvancedDefault
+            .DecideAsync(_settings, _services.GetRequiredService<IEnvironmentOperations>())
+            .ConfigureAwait(true);
+
         // Stage 11 — show the shell.
         Watch(_services.GetRequiredService<Leaving>());
         ShowShell();
@@ -434,6 +454,17 @@ public partial class App : Application
         // application that failed to start.
         _services.GetRequiredService<ITrayIconService>().Start();
 
+        if (_isQuiet)
+        {
+            _isQuiet = false;
+
+            // Without an icon there would be no way to it.
+            if (!_services.GetRequiredService<ITrayIconService>().IsShown)
+            {
+                MainWindow?.Show();
+            }
+        }
+
         // CR-66. Backups that are due, now and then.
         _services.GetRequiredService<IBackupScheduler>().Start();
 
@@ -442,6 +473,9 @@ public partial class App : Application
 
         // Stage 12 — deferred load. Each screen reads what it shows when it is opened.
         log.LogInformation("DevServer started");
+
+        // Before anybody starts that server. It asks nothing: the files go back where they were.
+        await _services.GetRequiredService<IDatabaseRescue>().UndoUnfinishedAsync().ConfigureAwait(true);
 
         // Last, because it asks the user something and can take as long as a restore does.
         await _services.GetRequiredService<UnfinishedRestores>().OfferAsync().ConfigureAwait(true);
@@ -463,13 +497,14 @@ public partial class App : Application
         return PackageCatalog.Load(documents);
     }
 
-    private ServiceProvider BuildServices(AppPaths paths)
+    private ServiceProvider BuildServices(IAppPaths paths)
     {
         var services = new ServiceCollection();
+        Around.Replace(services);
 
         // Registered as an instance because it was needed before the container existed.
         // AddInfrastructure uses TryAdd, so this registration is the one that stands.
-        services.AddSingleton<IAppPaths>(paths);
+        services.AddSingleton(paths);
 
         services.AddInfrastructure();
 
@@ -506,11 +541,15 @@ public partial class App : Application
     {
         var previous = MainWindow;
 
-        var window = _services!.GetRequiredService<ShellWindow>();
+        var window = InPlaceOf(previous, _services!.GetRequiredService<ShellWindow>);
         MainWindow = window;
 
-        KeepWhileWorking(window, _services!.GetRequiredService<Leaving>(), () => MainWindow);
-        window.Show();
+        KeepWhileWorking(window, _services!.GetRequiredService<Leaving>(), () => MainWindow, GoesBehindIcon);
+
+        if (!_isQuiet)
+        {
+            window.Show();
+        }
 
         // Replace only after the new window exists, so the application is never
         // momentarily without one — which would end the session under the default
@@ -526,12 +565,37 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Makes a window that takes the place of another.</summary>
+    /// <remarks>
+    /// It opens its first page as soon as it is made, and everybody who follows the navigation hears of that. The one that goes
+    /// would show that page too, and take leave of it when it closes: the page would no longer hear what goes on.
+    /// </remarks>
+    internal static ShellWindow InPlaceOf(Window? previous, Func<ShellWindow> create)
+    {
+        (previous?.DataContext as ShellViewModel)?.Dispose();
+        return create();
+    }
+
+    /// <summary>The user wants it, and there is an icon to come back from.</summary>
+    private bool GoesBehindIcon() =>
+        _settings?.Current.KeepInTray == true && _services?.GetService<ITrayIconService>()?.IsShown == true;
+
     /// <summary>
     /// Lets the window close only when nothing is cut off by it, whichever way it is closed. Otherwise the user is asked.
     /// </summary>
     /// <param name="current">The main window. Another one means that this one was replaced.</param>
-    internal static void KeepWhileWorking(Window window, Leaving leaving, Func<Window?> current) => window.Closing += (_, closing) =>
+    /// <param name="goesBehindIcon">
+    /// Whether closing it only puts it behind the tray icon. What is running goes on there, so nobody is asked about it.
+    /// </param>
+    internal static void KeepWhileWorking(Window window, Leaving leaving, Func<Window?> current, Func<bool>? goesBehindIcon = null) => window.Closing += (_, closing) =>
     {
+        if (current() == window && !leaving.IsDecided && goesBehindIcon?.Invoke() == true)
+        {
+            closing.Cancel = true;
+            window.Hide();
+            return;
+        }
+
         if (!leaving.Holds(isReplaced: current() != window))
         {
             return;
@@ -585,6 +649,15 @@ public partial class App : Application
         {
             ApplyLanguage(settings.Language);
             ShowShell();
+        }
+    }
+
+    /// <summary>The user changed something in Windows. Light or dark comes under "general", with much else.</summary>
+    private void OnWindowsChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category == UserPreferenceCategory.General)
+        {
+            Dispatcher.InvokeAsync(() => _services?.GetService<IThemeService>()?.FollowWindows());
         }
     }
 
@@ -652,7 +725,8 @@ public partial class App : Application
     {
         Resources.MergedDictionaries.Add(new ResourceDictionary
         {
-            Source = new Uri($"Resources/Themes/{AppTheme.Dark}.xaml", UriKind.Relative),
+            // With the name of the assembly, as ThemeService has it.
+            Source = new Uri($"/DevServer;component/Resources/Themes/{AppTheme.Dark}.xaml", UriKind.Relative),
         });
     }
 
@@ -756,6 +830,9 @@ public partial class App : Application
             {
                 _settings.Changed -= OnSettingsChanged;
             }
+
+            // Held by Windows' side of it for as long as the process lives.
+            SystemEvents.UserPreferenceChanged -= OnWindowsChanged;
 
             // The tray icon, removed explicitly rather than left to the container's
             // disposal order. Shell_NotifyIcon leaves a ghost entry in the notification

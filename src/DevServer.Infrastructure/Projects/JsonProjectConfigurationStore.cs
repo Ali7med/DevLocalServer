@@ -109,6 +109,9 @@ internal sealed class JsonProjectConfigurationStore : IProjectConfigurationStore
             AppPort = read.Value?.AppPort,
             AppIsOnIpv6 = read.Value?.AppIsOnIpv6 ?? false,
             IsUnfinished = read.Value?.IsUnfinished ?? false,
+            IsPreparing = read.Value?.IsPreparing ?? false,
+            UnfilledDatabase = read.Value?.UnfilledDatabase,
+            NotMissed = read.Value?.NotMissed ?? [],
         });
     }
 
@@ -135,6 +138,9 @@ internal sealed class JsonProjectConfigurationStore : IProjectConfigurationStore
                     AppPort = configuration.AppPort,
                     AppIsOnIpv6 = configuration.AppIsOnIpv6,
                     IsUnfinished = configuration.IsUnfinished,
+                    IsPreparing = configuration.IsPreparing,
+                    UnfilledDatabase = configuration.UnfilledDatabase,
+                    NotMissed = [.. configuration.NotMissed],
                 },
                 cancellationToken)
             .ConfigureAwait(false);
@@ -231,5 +237,11 @@ internal sealed class JsonProjectConfigurationStore : IProjectConfigurationStore
         public bool AppIsOnIpv6 { get; set; }
 
         public bool IsUnfinished { get; set; }
+
+        public bool IsPreparing { get; set; }
+
+        public string? UnfilledDatabase { get; set; }
+
+        public List<string>? NotMissed { get; set; }
     }
 }

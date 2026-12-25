@@ -6,6 +6,9 @@ namespace DevServer.Tests.Support;
 
 internal sealed class FakeProjectBlueprints : IProjectBlueprints
 {
+    public Task<IReadOnlyList<WantedPackage>> PackagesAsync(ProjectId projectId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<WantedPackage>>([]);
+
     /// <summary>What every folder describes, or null.</summary>
     public ProjectBlueprint? Blueprint { get; set; }
 

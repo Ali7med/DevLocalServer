@@ -53,5 +53,12 @@ public abstract record ProblemFix
     /// <summary>Gives a Project an Environment made of what is installed.</summary>
     public sealed record ChooseEnvironment(ProjectId Project) : ProblemFix;
 
+    /// <summary>Switches a module of an installation on, and starts it again when it runs.</summary>
+    /// <param name="IsFetched">Whether it has to be downloaded first.</param>
+    public sealed record TurnOnModule(ServiceSubject Service, string Name, string Module, bool IsFetched) : ProblemFix;
+
+    /// <summary>Reads the databases of a server out of its damaged files into new ones (CR-108).</summary>
+    public sealed record Rescue(ServiceSubject Service, string Name) : ProblemFix;
+
     public sealed record Install(IReadOnlyList<WantedPackage> Packages, IReadOnlyList<string> Names) : ProblemFix;
 }

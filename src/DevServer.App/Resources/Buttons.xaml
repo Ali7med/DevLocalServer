@@ -363,18 +363,4 @@
         </Setter>
     </Style>
 
-    <!--
-        The role for a quick action in a side column: a full-width row the user reads down.
-
-        SecondaryButton's measure is wrong for it — a column of centred labels at 88px
-        minimum reads as a keypad rather than as a list of places to go — so this stretches
-        and aligns its label to the leading edge, which mirrors with the shell.
-    -->
-    <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-        <Setter Property="HorizontalAlignment" Value="Stretch"/>
-        <Setter Property="HorizontalContentAlignment" Value="Left"/>
-        <Setter Property="MinHeight" Value="{StaticResource Size.ControlLarge}"/>
-        <Setter Property="Padding" Value="12,8"/>
-    </Style>
-
 </ResourceDictionary>

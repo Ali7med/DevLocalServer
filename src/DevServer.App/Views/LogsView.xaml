@@ -24,21 +24,35 @@
 
         <!-- The colour repeats what the line itself says, so it never carries the meaning alone. -->
         <DataTemplate x:Key="LineRow" DataType="{x:Type vm:LogLineItem}">
-            <TextBlock Text="{Binding Text, Mode=OneTime}" TextWrapping="Wrap">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource PathText}">
-                        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding Level, Mode=OneTime}" Value="Warning">
-                                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Level, Mode=OneTime}" Value="Error">
-                                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
+            <StackPanel>
+                <TextBlock Text="{Binding Text, Mode=OneTime}" TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource PathText}">
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Level, Mode=OneTime}" Value="Warning">
+                                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Level, Mode=OneTime}" Value="Error">
+                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                                </DataTrigger>
+                                <!-- Under the entry it belongs to. -->
+                                <DataTrigger Binding="{Binding IsInTrace, Mode=OneTime}" Value="True">
+                                    <Setter Property="Margin" Value="16,0,0,0"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <Button Content="{Binding TraceText}"
+                        Command="{Binding DataContext.ToggleTraceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        CommandParameter="{Binding}"
+                        Click="OnToggleTrace"
+                        Visibility="{Binding HasTrace, Converter={StaticResource Shown}}"
+                        Style="{StaticResource LinkButton}"
+                        HorizontalAlignment="Left"/>
+            </StackPanel>
         </DataTemplate>
 
         <!-- Close together, like text and not like a list of things to choose from. -->
@@ -119,6 +133,7 @@
                                 <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}"
                                          Style="{StaticResource SearchBox}"
                                          Tag="{x:Static res:Strings.Logs_Search}"
+                                         pres:Shortcut.Action="Find"
                                          AutomationProperties.Name="{x:Static res:Strings.Logs_Search}"/>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="{StaticResource Space.InlineGap}">
                                     <Button Style="{StaticResource IconButton}"
@@ -171,13 +186,25 @@
                                ToolTip="{Binding Path}"
                                Margin="{StaticResource Space.M}"/>
 
-                    <TextBlock DockPanel.Dock="Top"
-                               Text="{Binding Note}"
-                               Style="{StaticResource CaptionText}"
-                               TextWrapping="Wrap"
-                               Margin="{StaticResource Space.M}"
-                               AutomationProperties.LiveSetting="Polite"
-                               Visibility="{Binding HasNote, Converter={StaticResource Shown}}"/>
+                    <StackPanel DockPanel.Dock="Top"
+                                Margin="{StaticResource Space.M}"
+                                Visibility="{Binding HasNote, Converter={StaticResource Shown}}">
+                        <TextBlock Text="{Binding Note}"
+                                   Style="{StaticResource CaptionText}"
+                                   TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                        <StackPanel Visibility="{Binding OffersSwitch, Converter={StaticResource Shown}}">
+                            <Button Content="{x:Static res:Strings.Logs_TurnOn}"
+                                    Command="{Binding TurnOnCommand}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    HorizontalAlignment="Left"
+                                    Margin="{StaticResource Space.ItemGap}"/>
+                            <TextBlock Text="{x:Static res:Strings.Logs_TurnOn_Hint}"
+                                       Style="{StaticResource CaptionText}"
+                                       TextWrapping="Wrap"
+                                       Margin="{StaticResource Space.TightGap}"/>
+                        </StackPanel>
+                    </StackPanel>
 
                     <Grid>
                         <ListBox x:Name="LinesList"

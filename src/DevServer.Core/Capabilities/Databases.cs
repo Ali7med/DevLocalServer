@@ -2,7 +2,6 @@ using System.Globalization;
 using DevServer.Core.Abstractions;
 using DevServer.Core.Domain;
 using DevServer.Core.Modules.ServiceManager;
-using DevServer.Core.Modules.VersionManager;
 using DevServer.Core.Results;
 
 namespace DevServer.Core.Capabilities;
@@ -12,24 +11,24 @@ public sealed class Databases : IDatabases
 {
     private const string Component = "Databases";
 
-    private readonly IPackageIndexSource _catalog;
-    private readonly IVersionManager _versions;
-    private readonly IPackageConfigurationStore _configuration;
+    private readonly IInstalledServices _installed;
     private readonly IServiceOperations _services;
     private readonly IDeclaredDatabaseSource _declared;
     private readonly IDatabaseCommands _commands;
+    private readonly IDatabaseConnections? _connections;
+    private readonly IAddressProbe? _probe;
 
     public Databases(
-        IPackageIndexSource catalog,
-        IVersionManager versions,
-        IPackageConfigurationStore configuration,
+        IInstalledServices installed,
         IServiceOperations services,
         IDeclaredDatabaseSource declared,
-        IDatabaseCommands commands)
+        IDatabaseCommands commands,
+        IDatabaseConnections? connections = null,
+        IAddressProbe? probe = null)
     {
-        _catalog = catalog;
-        _versions = versions;
-        _configuration = configuration;
+        _connections = connections;
+        _probe = probe;
+        _installed = installed;
         _services = services;
         _declared = declared;
         _commands = commands;
@@ -38,17 +37,14 @@ public sealed class Databases : IDatabases
     /// <inheritdoc />
     public async Task<IReadOnlyList<DatabaseServer>> ServersAsync(CancellationToken cancellationToken = default)
     {
-        var listed = await _catalog.ReadAsync(cancellationToken).ConfigureAwait(false);
         var servers = new List<DatabaseServer>();
 
-        foreach (var package in (listed.Value ?? []).Where(package => package.Type == PackageType.DatabaseServer))
+        foreach (var entry in (await _installed.EverythingAsync(cancellationToken).ConfigureAwait(false))
+            .Where(entry => entry.Package?.Type == PackageType.DatabaseServer))
         {
-            foreach (var record in await _versions.InstalledAsync(package.PackageId, cancellationToken).ConfigureAwait(false))
+            if (await DescribeAsync(entry.Name, entry.Subject, cancellationToken).ConfigureAwait(false) is { } server)
             {
-                if (await DescribeAsync(package.Name, record.PackageId, record.Version, cancellationToken).ConfigureAwait(false) is { } server)
-                {
-                    servers.Add(server);
-                }
+                servers.Add(server);
             }
         }
 
@@ -61,11 +57,118 @@ public sealed class Databases : IDatabases
         string version,
         CancellationToken cancellationToken = default)
     {
-        var listed = await _catalog.ReadAsync(cancellationToken).ConfigureAwait(false);
+        if (Added.FirstOrDefault(connection => connection.PackageId == package && connection.Id == version) is { } added)
+        {
+            return await DescribeAsync(added, await InstalledAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        }
 
-        return (listed.Value ?? []).FirstOrDefault(entry => entry.PackageId == package) is { } known
-            ? await DescribeAsync(known.Name, package, version, cancellationToken).ConfigureAwait(false)
+        var installed = await _installed.OfAsync(package, cancellationToken).ConfigureAwait(false);
+
+        return installed.FirstOrDefault(entry => entry.Package is not null && entry.Record.Version == version) is { } found
+            ? await DescribeAsync(found.Name, found.Subject, cancellationToken).ConfigureAwait(false)
             : null;
+    }
+
+    private IEnumerable<DatabaseConnection> Added => _connections?.Current.Where(connection => connection.IsAdded) ?? [];
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<DatabaseServer>> AddedAsync(CancellationToken cancellationToken = default)
+    {
+        var added = Added.ToList();
+
+        if (added.Count == 0)
+        {
+            return [];
+        }
+
+        var installed = await InstalledAsync(cancellationToken).ConfigureAwait(false);
+
+        // At the same time: one that does not answer is waited for, and the others are not to wait with it.
+        return await Task.WhenAll(added.Select(connection => DescribeAsync(connection, installed, cancellationToken))).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<DatabaseKind>> KindsAsync(CancellationToken cancellationToken = default)
+    {
+        // Everything is asked for, because that is when the kinds that somebody else installs are read.
+        var installed = (await _installed.EverythingAsync(cancellationToken).ConfigureAwait(false)).Select(entry => entry.Record.PackageId).ToHashSet();
+
+        return [.. _declared.Kinds().Select(kind => kind.IsOutside ? kind : kind with { IsInstalled = installed.Contains(kind.Needs ?? kind.PackageId) })];
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<IReadOnlyList<string>>> TryAsync(
+        DatabaseConnection connection,
+        DatabaseServer? server,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+
+        if (server is null)
+        {
+            var added = await DescribeAsync(connection, await InstalledAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+
+            return added.IsRunning
+                ? await ListAsync(added, cancellationToken).ConfigureAwait(false)
+                : OperationResult<IReadOnlyList<string>>.Failure(added.Absence);
+        }
+
+        return (await _installed.OfAsync(server.PackageId, cancellationToken).ConfigureAwait(false)).FirstOrDefault(entry => entry.Record.Version == server.Version) is { } found &&
+            _declared.Server(found.Subject.Installation, found.Subject.ConfigurationValues, connection) is { } declared
+            ? await ListAsync(server with { Declared = declared }, cancellationToken).ConfigureAwait(false)
+            : OperationResult<IReadOnlyList<string>>.Failure(Problem.Error(ProblemCodes.DatabaseProgramMissing, server.Name));
+    }
+
+    /// <summary>
+    /// What is installed from here with databases in it, the newest of each kind first. Everything is asked for, because
+    /// that is when the kinds that somebody else installs are read.
+    /// </summary>
+    private async Task<IReadOnlyList<InstalledService>> InstalledAsync(CancellationToken cancellationToken) =>
+        [.. (await _installed.EverythingAsync(cancellationToken).ConfigureAwait(false))
+            .Where(entry => entry.Package?.Type == PackageType.DatabaseServer && entry.Record.Outside is null)];
+
+    private async Task<DatabaseServer> DescribeAsync(
+        DatabaseConnection connection,
+        IReadOnlyList<InstalledService> installed,
+        CancellationToken cancellationToken)
+    {
+        // The newest programs read what every older server writes.
+        var programs = installed.FirstOrDefault(entry => entry.Record.PackageId == connection.PackageId);
+        var declared = _declared.Elsewhere(connection) ??
+            (programs is null ? null : _declared.Server(programs.Subject.Installation, programs.Subject.ConfigurationValues, connection));
+
+        if (declared is not null && await PlacedAsync(declared, cancellationToken).ConfigureAwait(false) is var (placed, isThere))
+        {
+            declared = isThere ? placed : null;
+        }
+
+        var nothing = new DatabaseCommand(string.Empty, []);
+
+        var server = new DatabaseServer
+        {
+            PackageId = connection.PackageId,
+            Version = connection.Id,
+            Name = _declared.Kinds().FirstOrDefault(kind => kind.PackageId == connection.PackageId)?.Name ?? programs?.Name ?? connection.PackageId.Value,
+            Connection = connection,
+            HasPrograms = declared is not null,
+            IsRunning = declared is not null && connection.Port > 0 &&
+                (_probe is null || await _probe.AnswersAsync(connection.Host, connection.Port, cancellationToken).ConfigureAwait(false)),
+            Declared = declared ?? new DeclaredDatabaseServer
+            {
+                User = connection.User, Host = connection.Host, Port = connection.Port, Own = [],
+                List = nothing, Create = nothing, Remove = nothing, Save = nothing, Load = nothing,
+            },
+        };
+
+        if (declared is null || connection.Port > 0)
+        {
+            return server;
+        }
+
+        // There is no port to knock at, so it is signed in to.
+        var listed = await ListAsync(server, cancellationToken).ConfigureAwait(false);
+
+        return server with { IsRunning = listed.IsSuccess, Refusal = listed.Problems.Count > 0 ? listed.Problems[0] : null };
     }
 
     /// <inheritdoc />
@@ -142,6 +245,18 @@ public sealed class Databases : IDatabases
     }
 
     /// <inheritdoc />
+    public async Task<OperationResult> MayMakeAsync(DatabaseServer server)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+
+        var name = $"devserver_check_{Guid.NewGuid():N}";
+        var made = await RunAsync(server, server.Declared.Create, name, CancellationToken.None).ConfigureAwait(false);
+
+        // One that may make it and not remove it could not replace anything either.
+        return made.IsSuccess ? await RemoveAsync(server, name, CancellationToken.None).ConfigureAwait(false) : made;
+    }
+
+    /// <inheritdoc />
     public Task<OperationResult> MakeAsync(
         DatabaseServer server,
         string database,
@@ -149,7 +264,7 @@ public sealed class Databases : IDatabases
     {
         ArgumentNullException.ThrowIfNull(server);
 
-        return RunAsync(server, server.Declared.Create, database, cancellationToken);
+        return server.Declared.MakesItself ? Task.FromResult(OperationResult.Success()) : RunAsync(server, server.Declared.Create, database, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -232,7 +347,7 @@ public sealed class Databases : IDatabases
     }
 
     /// <inheritdoc />
-    public Task<OperationResult> LoadAsync(
+    public async Task<OperationResult> LoadAsync(
         DatabaseServer server,
         string database,
         string file,
@@ -240,9 +355,96 @@ public sealed class Databases : IDatabases
     {
         ArgumentNullException.ThrowIfNull(server);
 
-        return Request(server, server.Declared.Load, database) is { } request
-            ? _commands.LoadAsync(request, file, cancellationToken)
-            : Task.FromResult(Unusable(database));
+        if (Request(server, server.Declared.Load, database) is not { } request)
+        {
+            return Unusable(database);
+        }
+
+        await MakeReadyAsync(server, cancellationToken).ConfigureAwait(false);
+
+        return await _commands.LoadAsync(request, file, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A server can give out more than it takes in: a large value is saved and then refused. Without an answer the file
+    /// is read all the same, and the server says itself what it does not take.
+    /// </summary>
+    private async Task MakeReadyAsync(DatabaseServer server, CancellationToken cancellationToken)
+    {
+        if (server.Declared.Ready is { } ready)
+        {
+            await _commands.RunAsync(new DatabaseCommandRequest(ready, server.Declared.Environment), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult<bool>> IsEmptyAsync(
+        DatabaseServer server,
+        string database,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+
+        if (server.Declared.Content is not { } content)
+        {
+            return OperationResult<bool>.Success(false);
+        }
+
+        if (Request(server, content, database) is not { } request)
+        {
+            return OperationResult<bool>.Failure([.. Unusable(database).Problems]);
+        }
+
+        var said = await _commands.RunAsync(request, cancellationToken).ConfigureAwait(false);
+
+        return said.IsCancelled ? OperationResult<bool>.Cancelled()
+            : said.Value is { } names ? OperationResult<bool>.Success(string.IsNullOrWhiteSpace(names))
+            : OperationResult<bool>.Failure([.. said.Problems]);
+    }
+
+    /// <inheritdoc />
+    public Task<OperationResult<DatabaseFileContent>> InspectAsync(
+        DatabaseServer server,
+        string file,
+        IProgress<DatabaseFileProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+
+        return server.Declared.Import is { } import ? _commands.InspectAsync(import, file, progress, cancellationToken)
+            : server.Declared.Format is { } format ? _commands.InspectAsync(format, file, cancellationToken)
+            : Task.FromResult(OperationResult<DatabaseFileContent>.Failure(Problem.Error(ProblemCodes.DatabaseImportUnsupported, server.Name)));
+    }
+
+    /// <inheritdoc />
+    public async Task<OperationResult> ImportAsync(
+        DatabaseServer server,
+        string database,
+        string file,
+        IProgress<DatabaseFileProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+
+        if (server.Declared.Format is not null)
+        {
+            // It is the server's own kind of file, whoever made it. The server reads it whole.
+            return await LoadAsync(server, database, file, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (server.Declared.Import is not { } import)
+        {
+            return OperationResult.Failure(Problem.Error(ProblemCodes.DatabaseImportUnsupported, server.Name));
+        }
+
+        if (Request(server, import.Program, database) is not { } request)
+        {
+            return Unusable(database);
+        }
+
+        await MakeReadyAsync(server, cancellationToken).ConfigureAwait(false);
+
+        return await _commands.ImportAsync(request, import, file, progress, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<OperationResult> RunAsync(
@@ -273,36 +475,45 @@ public sealed class Databases : IDatabases
                         DeclaredDatabaseServer.DatabasePlaceholder, database, StringComparison.Ordinal))],
                 },
                 server.Declared.Environment)
+            {
+                Account = server.Declared.Account,
+                Exchange = server.Declared.Exchange,
+            }
             : null;
 
     private static OperationResult Unusable(string database) =>
         OperationResult.Failure(Problem.Error(ProblemCodes.DatabaseNameUnusable, database));
 
+    /// <summary>With the programs another Package brings, and whether they are there.</summary>
+    private async Task<(DeclaredDatabaseServer Declared, bool HasPrograms)> PlacedAsync(DeclaredDatabaseServer declared, CancellationToken cancellationToken) =>
+        declared.Programs is not { } package ? (declared, true)
+        : (await _installed.OfAsync(package, cancellationToken).ConfigureAwait(false)) is [var found, ..] ? (declared.WithPrograms(found.Record.InstallRoot), true)
+        : (declared, false);
+
     private async Task<DatabaseServer?> DescribeAsync(
         string name,
-        PackageId package,
-        string version,
+        ServiceSubject subject,
         CancellationToken cancellationToken)
     {
-        var resolved = await ServiceSubjectFactory
-            .ResolveAsync(package, version, _versions, _configuration, Component, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (resolved.Value is not { } subject ||
-            _declared.Server(subject.Installation, subject.ConfigurationValues) is not { } declared)
+        if (_declared.Server(subject.Installation, subject.ConfigurationValues) is not { } declared)
         {
             return null;
         }
 
+        (declared, var hasPrograms) = await PlacedAsync(declared, cancellationToken).ConfigureAwait(false);
         var status = await _services.StatusAsync(subject, cancellationToken).ConfigureAwait(false);
 
         return new DatabaseServer
         {
-            PackageId = package,
-            Version = version,
+            PackageId = subject.Installation.PackageId,
+            Version = subject.Installation.Version,
             Name = name,
             IsRunning = status.IsRunning,
+            HasPrograms = hasPrograms,
             Declared = declared,
+            Connection = _connections?.Current.FirstOrDefault(connection =>
+                !connection.IsAdded && connection.PackageId == subject.Installation.PackageId &&
+                string.Equals(connection.Id, declared.Folder ?? subject.Installation.Version, StringComparison.OrdinalIgnoreCase)),
         };
     }
 }

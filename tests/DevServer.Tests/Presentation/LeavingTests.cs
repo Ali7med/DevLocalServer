@@ -47,6 +47,51 @@ public sealed class LeavingTests
         Assert.False(_leaving.Holds(isReplaced: true));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_window_that_goes_behind_the_icon_takes_nothing_with_it_and_asks_nothing(bool isWorking) => WindowThread.Run(() =>
+    {
+        using var backup = isWorking ? Working() : null;
+        var shown = new Window();
+        var current = shown;
+        var (closed, goesBehind) = (0, true);
+        shown.Closed += (_, _) => closed++;
+        App.App.KeepWhileWorking(shown, _leaving, () => current, () => goesBehind);
+
+        shown.Close();
+        WindowThread.Pump();
+        Assert.Empty(_dialogs.Choices);
+        Assert.Equal((0, false, false), (closed, _leaving.IsDecided, _leaving.IsWaiting));
+
+        // Turned off again, or no icon to come back from: as it was before, with the question when something is running.
+        goesBehind = false;
+        shown.Close();
+        WindowThread.Pump();
+        Assert.Equal((isWorking ? 0 : 1, isWorking ? 1 : 0), (closed, _dialogs.Choices.Count));
+    });
+
+    [Fact]
+    public void A_window_that_goes_behind_the_icon_closes_when_it_is_replaced_and_when_devserver_really_ends() => WindowThread.Run(() =>
+    {
+        foreach (var isReplaced in new[] { true, false })
+        {
+            var shown = new Window();
+            var closed = 0;
+            shown.Closed += (_, _) => closed++;
+            App.App.KeepWhileWorking(shown, _leaving, () => isReplaced ? null : shown, () => true);
+
+            if (!isReplaced)
+            {
+                _leaving.Ask();
+                Assert.True(_leaving.IsDecided);
+            }
+
+            shown.Close();
+            Assert.Equal(1, closed);
+        }
+    });
+
     [Fact]
     public void Closing_the_window_asks_instead_but_a_window_that_was_replaced_just_closes() => WindowThread.Run(() =>
     {

@@ -39,15 +39,7 @@ public sealed class OperationPlanningTests
     /// <summary>A planner over the declarations this build actually ships.</summary>
     private static (DeclaredOperationPlanner Planner, DeclaredStepPlanResolver Resolver, PackageCatalog Catalog) Shipped()
     {
-        var directory = Path.Combine(ContentDirectory, "Declarations");
-
-        Assert.True(
-            Directory.Exists(directory),
-            $"Shipped declarations were not copied to the output at {directory}.");
-
-        var catalog = PackageCatalog.Load(
-            Directory.EnumerateFiles(directory, "*.json")
-                .ToDictionary(file => Path.GetFileName(file) ?? file, File.ReadAllText, StringComparer.Ordinal));
+        var catalog = ShippedDeclarations.Catalog;
 
         var provider = new PackageCatalogProvider();
         provider.Set(catalog);

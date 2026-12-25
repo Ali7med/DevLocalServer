@@ -61,8 +61,51 @@
       "file": "{root}/logs/mongodb.log"
     }
   ],
+  "databases": {
+    "user": "",
+    "programs": "mongodb-tools",
+    "makesItself": true,
+    "own": ["admin", "config", "local"],
+    "connect": {
+      "port": 27017,
+      "password": "@secret",
+      "change": { "--port={port}": ["--port={port}", "--username={user}", "--authenticationDatabase=admin", "--config={secret}"] },
+      "encrypted": { "--host={host}": ["--host={host}", "--ssl", "--tlsInsecure"] }
+    },
+    "list": {
+      "executable": "@mongodb",
+      "arguments": ["--host={host}", "--port={port}", "--database=admin", "--command={\"listDatabases\":1,\"nameOnly\":true}", "--answer=databases.name"]
+    },
+    "create": {
+      "executable": "@mongodb",
+      "arguments": ["--host={host}", "--port={port}", "--database={database}", "--command={\"insert\":\"check\",\"documents\":[{\"made\":true}]}"]
+    },
+    "remove": {
+      "executable": "@mongodb",
+      "arguments": ["--host={host}", "--port={port}", "--database={database}", "--command={\"dropDatabase\":1}"]
+    },
+    "content": {
+      "executable": "@mongodb",
+      "arguments": ["--host={host}", "--port={port}", "--database={database}", "--command={\"listCollections\":1,\"nameOnly\":true}", "--answer=cursor.firstBatch.name"]
+    },
+    "save": {
+      "executable": "{programs}/bin/mongodump.exe",
+      "arguments": ["--host={host}", "--port={port}", "--db={database}", "--archive"]
+    },
+    "load": {
+      "executable": "{programs}/bin/mongorestore.exe",
+      "arguments": [
+        "--host={host}", "--port={port}", "--archive", "--stopOnError",
+        "--nsExclude=admin.*", "--nsExclude=config.*", "--nsExclude=local.*", "--nsFrom=$db$.$collection$", "--nsTo={database}.$collection$"
+      ]
+    },
+    "format": { "extension": "archive", "begins": ["m\u00e2\u0099\u0081"] }
+  },
   "defaults": {
     "port": "27017"
+  },
+  "values": {
+    "port": { "kind": "port" }
   },
   "operations": {
     "install": [

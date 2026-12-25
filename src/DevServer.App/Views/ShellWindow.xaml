@@ -30,9 +30,20 @@
         window, so it is inherited once rather than remembered on each label.
     -->
 
+    <Window.InputBindings>
+        <!--
+            As in a browser and in File Explorer. Here and not on the page: what was pressed to open a project is gone from the
+            screen then, the focus is on the window, and a key of the page is not heard.
+        -->
+        <KeyBinding Modifiers="Alt" Key="Left" Command="{Binding GoBackCommand}"/>
+    </Window.InputBindings>
+
     <Window.Resources>
         <DataTemplate DataType="{x:Type vm:HomeViewModel}">
             <views:HomeView/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MailViewModel}">
+            <views:MailView/>
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:PackagesViewModel}">
             <views:PackagesView/>
@@ -125,8 +136,7 @@
                 <ListBox ItemsSource="{Binding NavigationItems}"
                          SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
                          Style="{StaticResource NavigationList}"
-                         Margin="{StaticResource Space.GroupGap}"
-                         VerticalAlignment="Top">
+                         Margin="{StaticResource Space.StackGap}">
                     <ListBox.ItemTemplate>
                         <!--
                             The glyph for a destination is decided here rather than carried
@@ -159,11 +169,6 @@
                                             Value="{StaticResource Icon.Nav.Home}"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
-                                             Value="{x:Type vm:PackagesViewModel}">
-                                    <Setter TargetName="Glyph" Property="Data"
-                                            Value="{StaticResource Icon.Nav.Packages}"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
                                              Value="{x:Type vm:ServicesViewModel}">
                                     <Setter TargetName="Glyph" Property="Data"
                                             Value="{StaticResource Icon.Nav.Services}"/>
@@ -174,29 +179,29 @@
                                             Value="{StaticResource Icon.Nav.Environments}"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
-                                             Value="{x:Type vm:ProjectsViewModel}">
-                                    <Setter TargetName="Glyph" Property="Data"
-                                            Value="{StaticResource Icon.Folder}"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
-                                             Value="{x:Type vm:DiagnosticsViewModel}">
-                                    <Setter TargetName="Glyph" Property="Data"
-                                            Value="{StaticResource Icon.Nav.Diagnostics}"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
-                                             Value="{x:Type vm:LogsViewModel}">
-                                    <Setter TargetName="Glyph" Property="Data"
-                                            Value="{StaticResource Icon.Nav.Logs}"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
                                              Value="{x:Type vm:DownloadsViewModel}">
                                     <Setter TargetName="Glyph" Property="Data"
                                             Value="{StaticResource Icon.Download}"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
-                                             Value="{x:Type vm:DumpsViewModel}">
+                                             Value="{x:Type vm:PackagesViewModel}">
                                     <Setter TargetName="Glyph" Property="Data"
-                                            Value="{StaticResource Icon.Nav.Dumps}"/>
+                                            Value="{StaticResource Icon.Nav.Packages}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
+                                             Value="{x:Type vm:ProjectsViewModel}">
+                                    <Setter TargetName="Glyph" Property="Data"
+                                            Value="{StaticResource Icon.Folder}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
+                                             Value="{x:Type vm:MailViewModel}">
+                                    <Setter TargetName="Glyph" Property="Data"
+                                            Value="{StaticResource Icon.Nav.Mail}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
+                                             Value="{x:Type vm:LogsViewModel}">
+                                    <Setter TargetName="Glyph" Property="Data"
+                                            Value="{StaticResource Icon.Nav.Diagnostics}"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding ViewModelType, Mode=OneTime}"
                                              Value="{x:Type vm:DatabasesViewModel}">
@@ -287,6 +292,49 @@
                                    VerticalAlignment="Center"
                                    AutomationProperties.LiveSetting="Polite"/>
                     </DockPanel>
+                </Border>
+
+                <!-- The pages under one entry of the menu, beside each other. -->
+                <Border DockPanel.Dock="Top" Padding="32,12,32,0">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasTabs}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <ItemsControl ItemsSource="{Binding SelectedItem.Tabs}"
+                                  Focusable="False"
+                                  AutomationProperties.Name="{Binding SelectedItem.Title}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:NavigationItem}">
+                                <pres:OptionButton Style="{StaticResource TabOption}"
+                                                   GroupName="Tabs"
+                                                   IsChecked="{Binding IsCurrent, Mode=OneWay}"
+                                                   Command="{Binding DataContext.ShowTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   CommandParameter="{Binding}"
+                                                   AutomationProperties.Name="{Binding}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Title, Mode=OneTime}" VerticalAlignment="Center"/>
+                                        <Border Style="{StaticResource NavigationRunning}">
+                                            <TextBlock Text="{Binding Running}" Style="{StaticResource NavigationMarkText}"/>
+                                        </Border>
+                                        <Border Style="{StaticResource NavigationNews}">
+                                            <TextBlock Text="{Binding News}" Style="{StaticResource NavigationNewsText}"/>
+                                        </Border>
+                                    </StackPanel>
+                                </pres:OptionButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </Border>
 
                 <ContentControl Content="{Binding CurrentViewModel}"/>

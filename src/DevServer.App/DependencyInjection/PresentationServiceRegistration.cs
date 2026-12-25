@@ -7,6 +7,7 @@ using DevServer.App.Views;
 using DevServer.Core.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace DevServer.App.DependencyInjection;
 
@@ -50,6 +51,9 @@ public static class PresentationServiceRegistration
         // exactly one poll loop no matter how many places resolve either interface.
         services.TryAddSingleton<IServiceHealthWatcher, ServiceHealthWatcher>();
         services.TryAddSingleton<IBackupScheduler, BackupScheduler>();
+        services.TryAddSingleton<ProjectEditor>();
+        services.TryAddSingleton<LatestProjects>();
+        services.TryAddSingleton<TrayProjects>();
         services.TryAddSingleton<ITrayIconService, TrayIconService>();
 
         // One, because it is the application that closes and not one of its windows.
@@ -69,16 +73,36 @@ public static class PresentationServiceRegistration
             provider.GetRequiredService<IProjectActivity>(),
             new DispatcherSynchronizationContext(provider.GetRequiredService<Dispatcher>())));
 
+        // One, because the mark in the menu outlives the page that found what is wrong.
+        services.TryAddSingleton(provider => new ProblemsWatch(
+            provider.GetRequiredService<IServiceHealthWatcher>(),
+            new DispatcherSynchronizationContext(provider.GetRequiredService<Dispatcher>())));
+        services.TryAddSingleton<MailCatcher>();
+
+        services.TryAddSingleton(provider => new SiteChecks(
+            provider.GetRequiredService<ISiteCheck>(),
+            provider.GetRequiredService<IApplicationSettingsService>(),
+            provider.GetRequiredService<ILogger<SiteChecks>>(),
+            new DispatcherSynchronizationContext(provider.GetRequiredService<Dispatcher>())));
+
+        // One, so that both pages that list the catalog know what the other has found.
+        services.TryAddSingleton<CopiesElsewhere>();
+
         // Per view. The shell is resolved again whenever the language changes and the
         // window is rebuilt, so each instance is short-lived by design.
         services.TryAddTransient<ShellViewModel>();
         services.TryAddTransient<UpdateViewModel>();
         services.TryAddTransient<HomeViewModel>();
+        services.TryAddTransient<ServersViewModel>();
 
         // Transient like the rest, and it matters more here: the package list is read when
         // the view appears, so a shared instance would go on showing the catalog as it stood
         // the first time the screen was opened.
         services.TryAddTransient<PackagesViewModel>();
+
+        // The two parts it is made of, and nobody else's.
+        services.TryAddTransient<PackageList>();
+        services.TryAddTransient<PackageSettingsForm>();
 
         // Transient for the same reason, and doubly so: it is navigated to and away from
         // repeatedly within one session, and a shared instance would go on showing which
@@ -112,7 +136,14 @@ public static class PresentationServiceRegistration
         services.TryAddTransient<DownloadsViewModel>();
         services.TryAddTransient<DatabasesViewModel>();
 
+        services.TryAddTransient<MailViewModel>();
+
+        // One for all of them: an import goes on when its page was left.
+        services.TryAddSingleton<DatabaseJobs>();
+
         services.TryAddTransient<SettingsViewModel>();
+        services.TryAddTransient<StorageViewModel>();
+        services.TryAddTransient<KeptDownloadsViewModel>();
         services.TryAddTransient<ShellWindow>();
 
         return services;

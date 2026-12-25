@@ -51,19 +51,18 @@ public sealed partial class PackagesViewModel
     private bool showVersions;
 
     /// <summary>Whether a field says something else than what the installation is using.</summary>
-    public bool HasChanges => HasInstalledSelection && RequiredValues.Any(value => value.IsChanged);
-
-    /// <summary>Whether nothing in the fields is known to be unusable.</summary>
-    private bool AreValuesUsable => RequiredValues.All(value => !value.HasProblem);
+    public bool HasChanges => HasInstalledSelection && _form.HasChanges;
 
     private InstallationRecord? _record;
 
     /// <summary>The reading of the selected installation, while it runs.</summary>
     internal Task ShowingDetails { get; private set; } = Task.CompletedTask;
 
-    internal Task ShowingChoices { get; private set; } = Task.CompletedTask;
+    /// <inheritdoc cref="PackageSettingsForm.ShowingChoices"/>
+    internal Task ShowingChoices => _form.ShowingChoices;
 
-    internal Task CheckingPort { get; private set; } = Task.CompletedTask;
+    /// <inheritdoc cref="PackageSettingsForm.CheckingPort"/>
+    internal Task CheckingPort => _form.CheckingPort;
 
     /// <summary>The reading of the Projects an update takes along, while it runs.</summary>
     internal Task ShowingProjects { get; private set; } = Task.CompletedTask;
@@ -140,22 +139,16 @@ public sealed partial class PackagesViewModel
                 }
             }
 
-            if (_loadedPackageConfiguration?.Values.GetValueOrDefault(PackageText.MailPort) is { Length: > 0 } mail)
+            foreach (var field in RequiredValues.Where(field => field.Place is not null))
             {
-                Add(
-                    Strings.Packages_Place_Mail,
-                    $"127.0.0.1:{mail}",
-                    PackagePlaceKind.Text,
-                    Strings.Format(nameof(Strings.Packages_Place_Mail_Hint), mail));
-            }
-
-            if (_loadedPackageConfiguration?.Values.GetValueOrDefault(PackageText.FilesPort) is { Length: > 0 } files)
-            {
-                Add(
-                    Strings.Packages_Place_Files,
-                    $"127.0.0.1:{files}",
-                    PackagePlaceKind.Text,
-                    Strings.Format(nameof(Strings.Packages_Place_Files_Hint), files));
+                if (_loadedPackageConfiguration?.Values.GetValueOrDefault(field.Name) is { Length: > 0 } other)
+                {
+                    Add(
+                        PackageText.Place(field.Place!) is { Length: > 0 } label ? label : field.Label,
+                        $"127.0.0.1:{other}",
+                        PackagePlaceKind.Text,
+                        PackageText.PlaceHint(field.Place!, other));
+                }
             }
 
             foreach (var file in _settingsFiles.Among(_planner.SettingsFiles(record)))
@@ -260,89 +253,7 @@ public sealed partial class PackagesViewModel
     private void Say(bool opened, string path) =>
         StatusMessage = opened ? string.Empty : Strings.Format(nameof(Strings.Common_FolderMissing), path);
 
-    /// <summary>What is wrong with a field, as far as can be told from the field itself.</summary>
-    private void Check(PackageValue field)
-    {
-        var text = field.Text.Trim();
-
-        // An empty one is said once for the whole form, not in red on a form nobody has filled in yet.
-        field.Problem = text.Length == 0 ? string.Empty : field.Kind switch
-        {
-            PackageValueKind.Port when !IsPort(text) => Strings.Packages_Value_Port_Invalid,
-            PackageValueKind.Folder when !_dialogs.FolderExists(text) => Strings.Packages_Value_Folder_Missing,
-            PackageValueKind.Address when !IsAddress(text) => Strings.Packages_Value_Address_Invalid,
-            _ => string.Empty,
-        };
-    }
-
-    private static bool IsPort(string text) =>
-        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var port) && port is > 0 and <= 65535;
-
-    private static bool IsAddress(string text) =>
-        text.LastIndexOf(':') is > 0 and var colon && IsPort(text[(colon + 1)..]) &&
-        Uri.CheckHostName(text[..colon]) != UriHostNameType.Unknown;
-
-    /// <summary>
-    /// Says who else has a port the user typed. A warning: two web servers on one port are fine as
-    /// long as they are not started together, and that is the user's to decide.
-    /// </summary>
-    private async Task WarnAboutPortAsync(PackageValue field)
-    {
-        field.Warning = string.Empty;
-
-        var text = field.Text.Trim();
-
-        if (field.Kind != PackageValueKind.Port || field.HasProblem || text.Length == 0 ||
-            text == (field.Applied ?? field.Suggestion))
-        {
-            return;
-        }
-
-        try
-        {
-            var port = int.Parse(text, CultureInfo.InvariantCulture);
-            var owners = await PortOwnersAsync(_record, CancellationToken.None).ConfigureAwait(true);
-
-            var holder = owners.GetValueOrDefault(port) ??
-                (await _ports.IsInUseAsync(port).ConfigureAwait(true)
-                    ? await _ports.DescribeListenerAsync(port).ConfigureAwait(true) ?? Strings.Packages_Value_Port_Someone
-                    : null);
-
-            // The answer is about what was typed then; by now there may be another digit.
-            if (holder is not null && field.Text.Trim() == text)
-            {
-                field.Warning = Strings.Format(nameof(Strings.Packages_Value_Port_Taken), holder);
-            }
-        }
-        catch (Exception ex)
-        {
-            _log.LogWarning(ex, "Who has the port could not be established");
-        }
-    }
-
-    /// <summary>Offers what is installed, so that an address is picked and not remembered.</summary>
-    private async Task ShowChoicesAsync(PackageId packageId, IReadOnlyList<PackageValue> fields)
-    {
-        if (fields.FirstOrDefault(field => field.Kind == PackageValueKind.Address) is not { } field)
-        {
-            return;
-        }
-
-        try
-        {
-            foreach (var runtime in await _runtimes.ForAsync(packageId).ConfigureAwait(true))
-            {
-                field.Choices.Add(new PackageValueChoice(field, runtime.Name, runtime.Address));
-            }
-        }
-        catch (Exception ex)
-        {
-            // The field can still be typed into.
-            _log.LogWarning(ex, "The installed runtimes for {PackageId} could not be read", packageId.Value);
-        }
-    }
-
-    private bool CanSaveSettings => IsIdle && HasChanges && AreValuesSupplied && AreValuesUsable;
+    private bool CanSaveSettings => IsIdle && HasChanges && AreValuesSupplied && _form.AreValuesUsable;
 
     /// <summary>
     /// Writes the settings into the server's own files, and restarts it if it was running.
@@ -354,7 +265,16 @@ public sealed partial class PackagesViewModel
     /// </remarks>
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanSaveSettings))]
     private Task SaveSettingsAsync(CancellationToken cancellationToken) =>
-        ApplySettingsAsync(ModulesToFetch(), cancellationToken);
+        ApplySettingsAsync(_form.ModulesToFetch(), cancellationToken);
+
+    private bool CanFetchModule => IsIdle && AreValuesSupplied && _form.AreValuesUsable;
+
+    /// <summary>Replaces a downloaded module with its newer version.</summary>
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanFetchModule))]
+    private Task FetchModuleAsync(PackageModuleItem? module, CancellationToken cancellationToken) =>
+        module is null
+            ? Task.CompletedTask
+            : ApplySettingsAsync([.. _form.ModulesToFetch(), module.Name], cancellationToken);
 
     private Task ApplySettingsAsync(IReadOnlyCollection<string> modules, CancellationToken cancellationToken)
     {
@@ -363,7 +283,7 @@ public sealed partial class PackagesViewModel
             return Task.CompletedTask;
         }
 
-        var values = SuppliedValues([.. RequiredValues]);
+        var values = PackageSettingsForm.Supplied(RequiredValues);
         var before = _loadedPackageConfiguration?.Values;
 
         return RunAsync(
@@ -414,13 +334,7 @@ public sealed partial class PackagesViewModel
     private bool CanUndoSettings => IsIdle && HasChanges;
 
     [RelayCommand(CanExecute = nameof(CanUndoSettings))]
-    private void UndoSettings()
-    {
-        foreach (var field in RequiredValues)
-        {
-            field.Text = field.Applied ?? field.Suggestion ?? string.Empty;
-        }
-    }
+    private void UndoSettings() => _form.Undo();
 
     /// <summary>The installations that hand work to the address this one has just left.</summary>
     private async Task<IReadOnlyList<string>> StillUsingAsync(
@@ -433,24 +347,12 @@ public sealed partial class PackagesViewModel
             return [];
         }
 
-        var names = new List<string>();
-
-        foreach (var row in InstalledRows.ToArray())
-        {
-            foreach (var record in await _versions.InstalledAsync(row.PackageId, cancellationToken).ConfigureAwait(true))
-            {
-                var read = await _configuration
-                    .ReadAsync(record.PackageId, record.Version, record.InstallRoot, cancellationToken)
-                    .ConfigureAwait(true);
-
-                if (read.Value?.Values.Values.Contains($"127.0.0.1:{old}") == true)
-                {
-                    names.Add($"{row.Name} {record.Version}");
-                }
-            }
-        }
-
-        return names;
+        return
+        [
+            .. (await _installed.ListAsync(cancellationToken).ConfigureAwait(true))
+                .Where(entry => entry.Subject.ConfigurationValues.Values.Contains($"127.0.0.1:{old}"))
+                .Select(entry => entry.Title),
+        ];
     }
 
     private Task<ServiceReport> StartAsync(ServiceSubject subject, CancellationToken cancellationToken) =>

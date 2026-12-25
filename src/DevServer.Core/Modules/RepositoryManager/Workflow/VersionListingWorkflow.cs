@@ -159,7 +159,7 @@ internal sealed class VersionListingWorkflow
                 .IsCachedAsync(summary.PackageId, version.Version, version.Location, cancellationToken)
                 .ConfigureAwait(false);
 
-            var availability = await AvailabilityAsync(
+            var (availability, size) = await AvailabilityAsync(
                 version,
                 inLocalCache,
                 cacheEnabled,
@@ -173,6 +173,7 @@ internal sealed class VersionListingWorkflow
                 InLocalCache = inLocalCache,
                 Availability = availability,
                 Ended = version.Ended,
+                SizeInBytes = size,
             });
         }
 
@@ -207,7 +208,7 @@ internal sealed class VersionListingWorkflow
     /// the user to different places (`06` Repository Availability).
     /// </para>
     /// </remarks>
-    private async Task<VersionAvailability> AvailabilityAsync(
+    private async Task<(VersionAvailability Availability, long? Size)> AvailabilityAsync(
         PackageVersionSummary version,
         bool inLocalCache,
         bool cacheEnabled,
@@ -217,7 +218,7 @@ internal sealed class VersionListingWorkflow
     {
         if (!IsRetrievableLocation(version.Location))
         {
-            return VersionAvailability.UnusableLocation;
+            return (VersionAvailability.UnusableLocation, null);
         }
 
         var integrity = await _integrity.LookupAsync(version.IntegrityReference, cancellationToken)
@@ -233,7 +234,7 @@ internal sealed class VersionListingWorkflow
                 throw new OperationCanceledException(cancellationToken);
             }
 
-            return VersionAvailability.NoPublishedIntegrity;
+            return (VersionAvailability.NoPublishedIntegrity, null);
         }
 
         // The cache is a location the user can switch off, so a present artifact behind a
@@ -242,7 +243,7 @@ internal sealed class VersionListingWorkflow
         // developer on a train still sees what they can install.
         if (inLocalCache && cacheEnabled)
         {
-            return VersionAvailability.Cached;
+            return (VersionAvailability.Cached, integrity.Value.SizeInBytes);
         }
 
         if (officialEnabled)
@@ -250,7 +251,7 @@ internal sealed class VersionListingWorkflow
             // The official repository answered — the catalog this version was read from is
             // its answer — so a cache that could not be consulted costs the user nothing
             // here beyond a download they might have been spared.
-            return VersionAvailability.Obtainable;
+            return (VersionAvailability.Obtainable, integrity.Value.SizeInBytes);
         }
 
         if (cacheEnabled && cacheUnavailable)
@@ -258,12 +259,12 @@ internal sealed class VersionListingWorkflow
             // The only repository left is switched on and could not be reached. Calling that
             // "switched off" would send the user to change a setting that is already what
             // they want it to be.
-            return VersionAvailability.RepositoryUnavailable;
+            return (VersionAvailability.RepositoryUnavailable, integrity.Value.SizeInBytes);
         }
 
         // A choice, not a condition. Reported as its own reason because the fix is one
         // setting away, and a user told "unavailable" would go looking at their network.
-        return VersionAvailability.NoEnabledRepository;
+        return (VersionAvailability.NoEnabledRepository, integrity.Value.SizeInBytes);
     }
 
     /// <summary>Whether this application will retrieve from the location as the declaration names it.</summary>

@@ -105,6 +105,11 @@
     "extensions": "curl,fileinfo,gd,gd2,intl,mbstring,exif,mysqli,openssl,pdo_mysql,pdo_pgsql,pgsql,pdo_sqlite,zip"
   },
 
+  "values": {
+    "port": { "kind": "port" },
+    "extensions": { "kind": "modules" }
+  },
+
   "operations": {
     "install": [
       { "kind": "extractArchive", "strip": 0 },

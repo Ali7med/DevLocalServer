@@ -1,3 +1,6 @@
+using DevServer.App.DependencyInjection;
+using DevServer.App.Services;
+using DevServer.App.ViewModels;
 using DevServer.Core.Abstractions;
 using DevServer.Core.DependencyInjection;
 using DevServer.Core.Modules.EnvironmentManager;
@@ -138,11 +141,16 @@ public sealed class CompositionTests
     [InlineData(typeof(IDatabases))]
     [InlineData(typeof(ISiteNames))]
     [InlineData(typeof(IProjectBlueprints))]
+    [InlineData(typeof(IProjectPreparation))]
+    [InlineData(typeof(IProjectLogs))]
     [InlineData(typeof(IProblemFixes))]
     [InlineData(typeof(IProjectImporter))]
     [InlineData(typeof(IDatabaseBackups))]
     [InlineData(typeof(IProjectCreator))]
     [InlineData(typeof(IProjectSettings))]
+    [InlineData(typeof(IInstalledServices))]
+    [InlineData(typeof(IInstalledChanges))]
+    [InlineData(typeof(IKeptDiskUsage))]
     public void The_capabilities_that_belong_to_no_module_resolve_too(Type contract)
     {
         // §8.2 Category A: an outward contract owned by nothing in §6. They are registered
@@ -153,6 +161,21 @@ public sealed class CompositionTests
         using var services = Compose(directory);
 
         Assert.NotNull(services.GetRequiredService(contract));
+    }
+
+    [Fact]
+    public void What_every_page_asks_for_is_registered()
+    {
+        // Nothing is made here, so no window and no dispatcher is needed: the container only checks that it
+        // could. A page that asks for something nobody registered fails when the user opens it.
+        using var directory = new TemporaryDirectory();
+        var services = Collection(directory);
+        services.AddPresentation();
+
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+
+        Assert.Same(provider.GetRequiredService<CopiesElsewhere>(), provider.GetRequiredService<CopiesElsewhere>());
+        Assert.NotSame(provider.GetRequiredService<PackageList>(), provider.GetRequiredService<PackageList>());
     }
 
     [Fact]

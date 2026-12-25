@@ -237,6 +237,34 @@
                 </StackPanel>
             </StackPanel>
         </DataTemplate>
+
+        <DataTemplate x:Key="KeptRow">
+            <StackPanel>
+                <Border Style="{StaticResource Divider}"/>
+                <Grid MinHeight="{StaticResource Size.Row}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="3*"/>
+                        <ColumnDefinition Width="1.4*"/>
+                        <ColumnDefinition Width="2*"/>
+                        <ColumnDefinition Width="40"/>
+                    </Grid.ColumnDefinitions>
+                    <WrapPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name, Mode=OneTime}" Style="{StaticResource BodyText}" Margin="{StaticResource Space.InlineGapEnd}"/>
+                        <TextBlock Text="{Binding Version, Mode=OneTime}" Style="{StaticResource PathText}" VerticalAlignment="Center"/>
+                    </WrapPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding Size, Mode=OneTime}" Style="{StaticResource SecondaryText}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding State, Mode=OneTime}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    <Button Grid.Column="3"
+                            Style="{StaticResource IconButton}"
+                            Command="{Binding DataContext.Kept.DeleteOneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            pres:Glyph.Data="{StaticResource Icon.Delete}"
+                            ToolTip="{x:Static res:Strings.Kept_DeleteOne}"
+                            AutomationProperties.Name="{x:Static res:Strings.Kept_DeleteOne}"
+                            AutomationProperties.HelpText="{Binding Title, Mode=OneTime}"/>
+                </Grid>
+            </StackPanel>
+        </DataTemplate>
     </UserControl.Resources>
 
     <ScrollViewer Style="{StaticResource PageScroll}">
@@ -293,6 +321,43 @@
                                   AutomationProperties.Name="{x:Static res:Strings.Downloads_Earlier}"/>
                 </StackPanel>
             </Border>
+
+            <!-- What stayed on this computer of all that (CR-106). -->
+            <StackPanel DataContext="{Binding Kept}">
+                <TextBlock Text="{x:Static res:Strings.Kept_Heading}" Style="{StaticResource SectionHeading}"/>
+                <Border Style="{StaticResource SectionCard}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding Summary}" Style="{StaticResource BodyText}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{x:Static res:Strings.Kept_Description}"
+                                   Style="{StaticResource CaptionText}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource Space.TightGap}"/>
+                        <TextBlock Text="{Binding Folder, Mode=OneTime}"
+                                   Style="{StaticResource PathText}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource Space.StackGap}"/>
+                        <WrapPanel Margin="{StaticResource Space.BlockGap}">
+                            <Button Content="{Binding UnusedText}"
+                                    Command="{Binding DeleteUnusedCommand}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Margin="{StaticResource Space.InlineGapEnd}"/>
+                            <Button Content="{x:Static res:Strings.Kept_DeleteAll}"
+                                    Command="{Binding DeleteAllCommand}"
+                                    Style="{StaticResource SubtleButton}"
+                                    Margin="{StaticResource Space.InlineGapEnd}"/>
+                            <Button Content="{x:Static res:Strings.Common_OpenFolder}"
+                                    Command="{Binding OpenFolderCommand}"
+                                    Style="{StaticResource SubtleButton}"/>
+                        </WrapPanel>
+                        <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource StatusLine}" AutomationProperties.LiveSetting="Polite"/>
+                        <ItemsControl ItemsSource="{Binding Files}"
+                                      ItemTemplate="{StaticResource KeptRow}"
+                                      Margin="{StaticResource Space.BlockGap}"
+                                      Focusable="False"
+                                      AutomationProperties.Name="{x:Static res:Strings.Kept_Heading}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

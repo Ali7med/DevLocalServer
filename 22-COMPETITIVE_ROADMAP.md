@@ -6,7 +6,7 @@ Date: 2026-12-22
 
 Goal: a developer picks DevServer over XAMPP, Laragon and Herd on Windows, and stays.
 
-This builds on `21-FEATURE_ADOPTION_PLAN.md`. The owner's eleven decisions there still
+This builds on [`21`](docs/history/21-FEATURE_ADOPTION_PLAN.md). The owner's eleven decisions there still
 stand and nothing they kept is dropped. What changes is the order, because of what was
 tested today.
 
@@ -62,10 +62,10 @@ Size: S small, M medium, L large. A phase closes only when its gate has been run
 
 | # | Work | Size |
 |---|---|---|
-| 0.1 | Commit today's two fixes | S |
+| 0.1 | Commit today's two fixes — **done 2026-12-22** | S |
 | 0.2 | Keep the end-to-end run in the repository — **done 2026-12-22**, `tests/DevServer.EndToEnd`, 42 checks | M |
 | 0.3 | Stop running PHP as `SYSTEM` (D1) — **built 2026-12-22**, see CR-49 | L |
-| 0.4 | Second download address per version — **done 2026-12-22**, except Git, whose vendor has only one. `installer/check-links.ps1` checks every link; its weekly GitHub run starts once the workflow is pushed | S |
+| 0.4 | Second download address per version — **done 2026-12-22**, except Git, whose vendor has only one. `installer/check-links.ps1` checks every link; GitHub runs it every week | S |
 | 0.5 | MariaDB for real: start, write data, stop, restart, data still there — **proven 2026-12-22** with 11.8.8 | M |
 | 0.6 | PHP extensions real projects need: `mysqli`, `fileinfo`, `gd`, `intl`, `pdo_sqlite`, `exif` — **on since 2026-12-22**. The user's own settings survive a repair and an update — **done** | M |
 | 0.6a | PHP could not open any HTTPS address: it ships without a list of trusted certificates — **fixed 2026-12-22**, on all four versions. The list ages, so replacing `Content/Templates/cacert.pem` is a step of every release | S |
@@ -179,10 +179,10 @@ answered with Garnet on 2026-12-23 (CR-71). Apache left that list on 2026-12-22 
 - B: leave MySQL out and offer MariaDB only.
 
 **D4 — Amend the locked documents?** — ✅ **Answered 2026-12-22: yes, done** (CR-51). R6 in `13`
-ruled out virtual hosts and HTTPS, and `01` and `09` did not list them.
+ruled out virtual hosts and HTTPS, and `01` and `09` did not list them. `13` and `21` are in [`docs/history`](docs/history/README.md) now.
 
 **Numbering:** `21` reserved CR-43 to CR-53, but CR-43 to CR-48 have since been used for other
-questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; sites took CR-53; provider versions took CR-54; HTTPS took CR-55 and the database pages took CR-56; automatic environments took CR-57; the terminal took CR-58; the package details took CR-59; the version per project took CR-60; service rows took CR-61; the PHP extensions took CR-62; the logs took CR-63; Mailpit took CR-64; new projects took CR-65; database backups took CR-66; importing took CR-67; fixes beside failures took CR-68; the environment file took CR-69; `.test` took CR-70; new requests start at **CR-71**.
+questions. D1 took **CR-49**; D2 took CR-50, D4 took CR-51; self-update took CR-52; sites took CR-53; provider versions took CR-54; HTTPS took CR-55 and the database pages took CR-56; automatic environments took CR-57; the terminal took CR-58; the package details took CR-59; the version per project took CR-60; service rows took CR-61; the PHP extensions took CR-62; the logs took CR-63; Mailpit took CR-64; new projects took CR-65; database backups took CR-66; importing took CR-67; fixes beside failures took CR-68; the environment file took CR-69; `.test` took CR-70. Every number since is in the [index of `14`](14-SOLUTION_ARCHITECTURE.md#index-of-the-decisions); a new request takes the next one there.
 
 ---
 

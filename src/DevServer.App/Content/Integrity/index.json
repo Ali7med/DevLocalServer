@@ -291,6 +291,14 @@
       "publishedBy": "https://downloads.mongodb.org/current.json"
     },
     {
+      "reference": "mongodb-tools/100.20.1",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "5a1a8aa2c87ca0685ffdcad403601b110d495d44afe579473b8f75ec46621c80",
+      "sizeInBytes": 45744557,
+      "publishedBy": "https://downloads.mongodb.org/tools/db/release.json"
+    },
+    {
       "reference": "dotnet/10.0.16",
       "algorithm": "sha512",
       "status": "published",
@@ -347,6 +355,54 @@
       "hash": "41a4b9f08f537c33dc70892575895db00d2ce3e9206df407946205de3f5e9415",
       "sizeInBytes": 868799,
       "publishedBy": "https://api.github.com/repos/phpredis/phpredis/releases/tags/6.4.0"
+    },
+    {
+      "reference": "php-pdo-sqlsrv/8.6.5.14.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "34183dc2d56a6d1d4059e2e150270801cab14fe51888bdce3162484ea56a0b9c",
+      "sizeInBytes": 4053494,
+      "publishedBy": "https://api.github.com/repos/microsoft/msphpsql/releases/tags/v5.14.0"
+    },
+    {
+      "reference": "php-pdo-sqlsrv/8.5.5.14.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "34183dc2d56a6d1d4059e2e150270801cab14fe51888bdce3162484ea56a0b9c",
+      "sizeInBytes": 4053494,
+      "publishedBy": "https://api.github.com/repos/microsoft/msphpsql/releases/tags/v5.14.0"
+    },
+    {
+      "reference": "php-pdo-sqlsrv/8.4.5.14.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "34183dc2d56a6d1d4059e2e150270801cab14fe51888bdce3162484ea56a0b9c",
+      "sizeInBytes": 4053494,
+      "publishedBy": "https://api.github.com/repos/microsoft/msphpsql/releases/tags/v5.14.0"
+    },
+    {
+      "reference": "php-sqlsrv/8.6.5.14.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "34183dc2d56a6d1d4059e2e150270801cab14fe51888bdce3162484ea56a0b9c",
+      "sizeInBytes": 4053494,
+      "publishedBy": "https://api.github.com/repos/microsoft/msphpsql/releases/tags/v5.14.0"
+    },
+    {
+      "reference": "php-sqlsrv/8.5.5.14.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "34183dc2d56a6d1d4059e2e150270801cab14fe51888bdce3162484ea56a0b9c",
+      "sizeInBytes": 4053494,
+      "publishedBy": "https://api.github.com/repos/microsoft/msphpsql/releases/tags/v5.14.0"
+    },
+    {
+      "reference": "php-sqlsrv/8.4.5.14.0",
+      "algorithm": "sha256",
+      "status": "published",
+      "hash": "34183dc2d56a6d1d4059e2e150270801cab14fe51888bdce3162484ea56a0b9c",
+      "sizeInBytes": 4053494,
+      "publishedBy": "https://api.github.com/repos/microsoft/msphpsql/releases/tags/v5.14.0"
     },
     {
       "reference": "php-mongodb/8.5.2.6.0",

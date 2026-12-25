@@ -49,14 +49,14 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:ImportSourceItem}">
-                                    <RadioButton Content="{Binding Name, Mode=OneTime}"
-                                                 ToolTip="{Binding Folder, Mode=OneTime}"
-                                                 GroupName="ImportSource"
-                                                 IsChecked="{Binding IsChosen, Mode=OneWay}"
-                                                 Command="{Binding DataContext.ChooseCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                 CommandParameter="{Binding}"
-                                                 Style="{StaticResource SegmentedOption}"
-                                                 Margin="{StaticResource Space.WrapItemGap}"/>
+                                    <pres:OptionButton Content="{Binding Name, Mode=OneTime}"
+                                                       ToolTip="{Binding Folder, Mode=OneTime}"
+                                                       GroupName="ImportSource"
+                                                       IsChecked="{Binding IsChosen, Mode=OneWay}"
+                                                       Command="{Binding DataContext.ChooseCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                       CommandParameter="{Binding}"
+                                                       Style="{StaticResource SegmentedOption}"
+                                                       Margin="{StaticResource Space.WrapItemGap}"/>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

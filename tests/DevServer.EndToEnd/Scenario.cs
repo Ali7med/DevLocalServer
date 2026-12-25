@@ -64,7 +64,7 @@ internal class Scenario : IAsyncDisposable
     public virtual async Task ExecuteAsync(CancellationToken cancellationToken)
     {
         var registry = _services.GetRequiredService<IServiceRegistry>().GetType();
-        Require(_report.Check("services use the production registry", registry == typeof(UserServiceRegistry), registry.Name));
+        Require(_report.Check("services use the production registry", registry == typeof(DevServer.Core.Capabilities.OutsideServiceRegistry), registry.Name));
 
         await LoadAsync(cancellationToken);
         Site.Write(_site, _ports[Database]);
@@ -165,6 +165,7 @@ internal class Scenario : IAsyncDisposable
         services.AddSingleton<IUserPathRegistry, UntouchedUserPath>();
         services.AddSingleton<IMachinePathRegistry, UntouchedMachinePath>();
         services.AddSingleton<ICertificateTrust, UntouchedTrust>();
+        services.AddSingleton<IWindowsServices, NoWindowsServices>();
         replace?.Invoke(services);
 
         services.AddInfrastructure();

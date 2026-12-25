@@ -325,6 +325,10 @@ public sealed class ProjectImporter : IProjectImporter
             return OperationResult<ImportedSite>.Failure([.. registered.Problems]);
         }
 
+        // It is on the list from here on, and its settings are still those of the old tool. Nobody starts or prepares
+        // it before they are written.
+        using var finishing = _activity.Begin(ProjectJobKind.SetUp, site.Name, project.Id, CancellationToken.None);
+
         Note(ImportOmissionKind.Folders, copied.Value?.Folders);
         Note(ImportOmissionKind.Links, copied.Value?.Links);
 

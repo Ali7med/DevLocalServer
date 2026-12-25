@@ -42,7 +42,52 @@ public interface IApprovalService
     /// remove.
     /// </remarks>
     Task<ApprovalDecision> RequestAsync(ApprovalRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>The same question, with the answer for <see cref="ApprovalRequest.Kept"/> as well.</summary>
+    /// <remarks>Whoever cannot ask that has not been told to take it away, so it is kept.</remarks>
+    async Task<ApprovalAnswer> AskAsync(ApprovalRequest request, CancellationToken cancellationToken = default) =>
+        new(await RequestAsync(request, cancellationToken).ConfigureAwait(false), TakesKept: false);
+
+    /// <summary>
+    /// Asks once for several changes that belong together, such as everything a new Project needs.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// It replaces the questions and not the approval. Every operation still asks through <see cref="RequestAsync"/>
+    /// before it changes anything, and is answered from what was approved here only when it asks for exactly that:
+    /// the same operation, on the same component, with the same effects, and once. One that turns out to do anything
+    /// else is asked about on its own.
+    /// </para>
+    /// <para>
+    /// Refused unless it is implemented, so that whoever refuses everything refuses this too.
+    /// </para>
+    /// </remarks>
+    /// <returns>What was approved, for as long as it is held. Null when the answer was no.</returns>
+    Task<IDisposable?> RequestTogetherAsync(ApprovalBundle bundle, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IDisposable?>(null);
 }
+
+/// <summary>Several changes that are asked about in one question.</summary>
+public sealed record ApprovalBundle
+{
+    /// <summary>A stable code for what they are for, never a sentence.</summary>
+    public required string PurposeCode { get; init; }
+
+    /// <summary>What they are done for, as a Project's name. Empty when they are for themselves.</summary>
+    public string Subject { get; init; } = string.Empty;
+
+    public required IReadOnlyList<ApprovalItem> Items { get; init; }
+
+    /// <summary>What is done as well that is no operation on a Package, already in words. Empty for nothing.</summary>
+    public IReadOnlyList<string> Notes { get; init; } = [];
+}
+
+/// <param name="TakesKept">Whether the user chose that what is kept otherwise goes too.</param>
+public sealed record ApprovalAnswer(ApprovalDecision Decision, bool TakesKept);
+
+/// <param name="Name">What to call it: the product and its version.</param>
+/// <param name="DownloadBytes">What has to be fetched for it. Zero when it is here, and null when nobody says.</param>
+public sealed record ApprovalItem(string Name, ApprovalRequest Request, long? DownloadBytes = null);
 
 /// <summary>The user's answer.</summary>
 public enum ApprovalDecision
@@ -88,6 +133,15 @@ public sealed record ApprovalRequest
     /// covers both, and plain approval never includes it.
     /// </summary>
     public IReadOnlyList<ApprovalEffect> Optional { get; init; } = [];
+
+    /// <summary>What stays although it belongs to what goes, so that nobody has to wonder. Null when there is nothing.</summary>
+    public ApprovalEffect? Kept { get; init; }
+
+    /// <summary>
+    /// Whether the user can choose in the same question that <see cref="Kept"/> goes too. It goes with either way to say
+    /// yes, and nothing but that choice includes it.
+    /// </summary>
+    public bool OffersKept { get; init; }
 }
 
 /// <summary>One intended change.</summary>
@@ -222,4 +276,10 @@ public enum ApprovalEffectKind
 
     /// <summary>A folder will be moved to the Recycle Bin, where the user can bring it back from.</summary>
     Recycle = 11,
+
+    /// <summary>A database stays on its server.</summary>
+    KeepDatabase = 12,
+
+    /// <summary>A database stays on its server, and has to: something else uses it too.</summary>
+    KeepSharedDatabase = 13,
 }

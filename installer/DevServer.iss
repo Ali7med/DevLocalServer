@@ -3,8 +3,8 @@
 ;
 ;  Produces a PER-USER installer for DevServer: no UAC at install time, install
 ;  root under %LOCALAPPDATA%\Programs\DevServer, matching CR-13's standard-user
-;  posture. Elevation stays on-demand at runtime (service registration, machine
-;  PATH) exactly as the running application already does it — the installer never
+;  posture. Elevation stays on-demand at runtime (machine PATH, .test names)
+;  exactly as the running application already does it — the installer never
 ;  elevates.
 ;
 ;  The one supported way to compile this is installer\build-installer.ps1, which
@@ -75,6 +75,9 @@ DefaultDirName={localappdata}\Programs\{#AppName}
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 
+; The language of Windows, without a question. It is asked for only where Windows speaks neither of the two.
+ShowLanguageDialog=auto
+
 ; win-x64 self-contained payload → install and run in 64-bit mode on 64-bit Windows.
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -117,6 +120,12 @@ UninstallDisplayIcon={app}\{#AppExeName}
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+; The compiler's own file, official since Inno Setup 6.4.1. It also turns the wizard from right to left.
+Name: "arabic"; MessagesFile: "compiler:Languages\Arabic.isl"
+
+[CustomMessages]
+english.StillRunning=DevServer or one of its services is still running. Stop them in DevServer, then try again.
+arabic.StillRunning=ما زال DevServer أو إحدى خدماته قيد التشغيل. أوقفها من داخل DevServer، ثم حاول مجدداً.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -176,7 +185,7 @@ begin
   Result := '';
   if not CloseDevServer() then
   begin
-    Result := 'DevServer or one of its services is still running. Stop them in DevServer, then try again.';
+    Result := CustomMessage('StillRunning');
     // The window may already be closed by now, and nothing else would bring it back.
     if StartedByDevServer() then
       Exec(ExpandConstant('{app}\{#AppExeName}'), '', '', SW_SHOWNORMAL, ewNoWait, ExitCode);
@@ -197,11 +206,27 @@ begin
     Exec(ExpandConstant('{app}\{#AppExeName}'), Arguments, '', SW_HIDE, ewWaitUntilTerminated, ExitCode);
 end;
 
+// The switch "Start DevServer when I sign in" (CR-105). An entry of another copy is not ours to remove.
+procedure RemoveStartWithWindows();
+var
+  Command: String;
+begin
+  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'DevServer', Command) and
+     (Pos(Lowercase(ExpandConstant('{app}\{#AppExeName}')), Lowercase(Command)) > 0) then
+  begin
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'DevServer');
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', 'DevServer');
+  end;
+end;
+
 function InitializeUninstall(): Boolean;
 begin
   Result := CloseDevServer();
   if not Result then
-    SuppressibleMsgBox('DevServer or one of its services is still running. Stop them in DevServer, then try again.', mbError, MB_OK, IDOK)
+    SuppressibleMsgBox(CustomMessage('StillRunning'), mbError, MB_OK, IDOK)
   else
+  begin
     RemoveLocalHttps();
+    RemoveStartWithWindows();
+  end;
 end;

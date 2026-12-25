@@ -21,6 +21,9 @@ public interface IProjectBlueprints
     /// </summary>
     Task<bool> IsMetAsync(ProjectId projectId, ProjectBlueprint blueprint, CancellationToken cancellationToken = default);
 
+    /// <summary>The Packages <see cref="BuildAsync"/> would install or finds there, for the question that is asked before it.</summary>
+    Task<IReadOnlyList<WantedPackage>> PackagesAsync(ProjectId projectId, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Installs what is missing, gives the Project its Environment, its database and its settings, and
     /// does the work a copy of such a Project needs. Doing it again changes nothing that is right.

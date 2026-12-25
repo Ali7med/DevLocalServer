@@ -47,7 +47,7 @@ internal sealed class TestAppPaths : IAppPaths
 
     public string OperationalStoreFile { get; }
 
-    public string InstallationContentDirectory { get; }
+    public string InstallationContentDirectory { get; init; }
 
     public OperationResult EnsureDirectories()
     {

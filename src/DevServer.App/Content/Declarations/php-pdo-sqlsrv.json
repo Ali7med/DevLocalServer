@@ -1,0 +1,34 @@
+{
+  "id": "php-pdo-sqlsrv",
+  "name": "SQL Server driver for PHP (PDO)",
+  "type": "DevelopmentTool",
+  "partOf": "php",
+  "revision": "1",
+  "versions": [
+    {
+      "version": "8.6.5.14.0",
+      "source": "https://github.com/microsoft/msphpsql/releases/download/v5.14.0/Windows_5.14.0RTW.zip",
+      "reference": "php-pdo-sqlsrv/8.6.5.14.0"
+    },
+    {
+      "version": "8.5.5.14.0",
+      "source": "https://github.com/microsoft/msphpsql/releases/download/v5.14.0/Windows_5.14.0RTW.zip",
+      "reference": "php-pdo-sqlsrv/8.5.5.14.0"
+    },
+    {
+      "version": "8.4.5.14.0",
+      "source": "https://github.com/microsoft/msphpsql/releases/download/v5.14.0/Windows_5.14.0RTW.zip",
+      "reference": "php-pdo-sqlsrv/8.4.5.14.0"
+    }
+  ],
+  "discovery": {},
+  "operations": {
+    "install": [
+      {
+        "kind": "placeArtifact",
+        "target": "ext/php_pdo_sqlsrv.dll",
+        "entry": "php_pdo_sqlsrv_{lineDigits}_nts_x64.dll"
+      }
+    ]
+  }
+}

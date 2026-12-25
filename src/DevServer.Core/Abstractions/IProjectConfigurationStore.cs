@@ -143,4 +143,22 @@ public sealed record ProjectConfiguration
     /// Kept here, because what is left then looks like any other Project and does not start.
     /// </summary>
     public bool IsUnfinished { get; init; }
+
+    /// <summary>
+    /// Whether what is unfinished is only its preparing. Its files are the user's then: it is prepared again, and
+    /// never made again.
+    /// </summary>
+    public bool IsPreparing { get; init; }
+
+    /// <summary>
+    /// A database that was made for it and did not get its tables yet, or null. Without this it would be taken for
+    /// a complete one the next time.
+    /// </summary>
+    public string? UnfilledDatabase { get; init; }
+
+    /// <summary>
+    /// Folders that were not there although the work that gives them was done, because this Project keeps them
+    /// elsewhere. They are not missed again.
+    /// </summary>
+    public IReadOnlyList<string> NotMissed { get; init; } = [];
 }

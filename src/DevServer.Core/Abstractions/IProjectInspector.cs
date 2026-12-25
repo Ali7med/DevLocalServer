@@ -28,6 +28,13 @@ namespace DevServer.Core.Abstractions;
 /// </remarks>
 public interface IProjectInspector
 {
+    /// <summary>
+    /// The folders directly in this one that could be projects, by name. Not those that are hidden, that lead
+    /// elsewhere, or that every project has inside it.
+    /// </summary>
+    Task<IReadOnlyList<string>> FoldersAsync(string fullPath, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<string>>([]);
+
     /// <summary>The declared commands that fit what is in this folder, one for each identifier (CR-78).</summary>
     Task<IReadOnlyList<ProjectProcessMark>> ProcessesAsync(
         string location,

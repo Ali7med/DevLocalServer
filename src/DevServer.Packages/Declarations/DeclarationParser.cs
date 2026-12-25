@@ -118,6 +118,7 @@ public static class DeclarationParser
             OnPath = root.TryGetProperty("onPath", out var onPath) && onPath.ValueKind == JsonValueKind.True,
             VersionFiles = ReadStrings(root, "versionFiles"),
             Secrets = ReadStrings(root, "secrets"),
+            Values = ReadValueDeclarations(root),
             OnlyWhereUsed = root.TryGetProperty("onlyWhereUsed", out var onlyWhereUsed) && onlyWhereUsed.ValueKind == JsonValueKind.True,
             DescriptionCode = GetString(root, "descriptionCode"),
             Revision = GetString(root, "revision") ?? string.Empty,
@@ -294,7 +295,7 @@ public static class DeclarationParser
             Connections = readable
                 ? [.. ReadArray(connections, "to", element => PackageId.TryCreate(GetString(element, "id"), out var id)
                     ? new ToolConnection(
-                        id.Value, GetString(element, "user") ?? string.Empty, GetString(element, "open") ?? string.Empty)
+                        id.Value, GetString(element, "user") ?? string.Empty, GetString(element, "open") ?? string.Empty, GetString(element, "openDatabase"))
                     : null).OfType<ToolConnection>()]
                 : [],
         };
@@ -330,9 +331,29 @@ public static class DeclarationParser
             ? new DatabaseProgram(GetString(program, "executable") ?? string.Empty, ReadStrings(program, "arguments"))
             : new DatabaseProgram(string.Empty, []);
 
+        static IReadOnlyDictionary<string, IReadOnlyList<string>>? ReadLists(JsonElement element, string name) =>
+            element.TryGetProperty(name, out var lists) && lists.ValueKind == JsonValueKind.Object
+                ? lists.EnumerateObject().ToDictionary(entry => entry.Name, entry => ReadStrings(lists, entry.Name), StringComparer.Ordinal)
+                : null;
+
         return new DatabasesDeclaration
         {
+            Programs = PackageId.TryCreate(GetString(databases, "programs"), out var programs) ? programs.Value : null,
+            MakesItself = databases.TryGetProperty("makesItself", out var makes) && makes.ValueKind == JsonValueKind.True,
+            Format = databases.TryGetProperty("format", out var format) && format.ValueKind == JsonValueKind.Object &&
+                GetString(format, "extension") is { Length: > 0 } extension && ReadStrings(format, "begins") is { Count: > 0 } begins
+                    ? new DatabaseFormat(extension, begins)
+                    : null,
             User = GetString(databases, "user") ?? string.Empty,
+            Connect = databases.TryGetProperty("connect", out var connect) && connect.ValueKind == JsonValueKind.Object
+                ? new DatabaseConnectDeclaration(
+                    connect.TryGetProperty("port", out var usual) && usual.TryGetInt32(out var port) ? port : 0,
+                    GetString(connect, "password") ?? string.Empty,
+                    ReadLists(connect, "change") ?? new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal))
+                {
+                    Encrypted = ReadLists(connect, "encrypted"),
+                }
+                : null,
             Own = ReadStrings(databases, "own"),
             Environment = ReadEnvironment(databases),
             List = Read("list"),
@@ -344,6 +365,43 @@ public static class DeclarationParser
             Remove = Read("remove"),
             Save = Read("save"),
             Load = Read("load"),
+            Content = databases.TryGetProperty("content", out _) ? Read("content") : null,
+            Ready = databases.TryGetProperty("ready", out _) ? Read("ready") : null,
+            Import = databases.TryGetProperty("import", out var import)
+                ? import.ValueKind == JsonValueKind.Object
+                    ? new DatabaseImportDeclaration(ReadOne(import), ReadStrings(import, "syntax"))
+                    {
+                        LeaveOut = ReadStrings(import, "leaveOut"),
+                        Accounts = ReadStrings(import, "accounts"),
+                        Lines = ReadStrings(import, "lines"),
+                        Naming = ReadStrings(import, "naming"),
+                        DataAfter = ReadStrings(import, "dataAfter"),
+                        Cut = ReadStrings(import, "cut"),
+                        Refuse = ReadStrings(import, "refuse"),
+                        RefuseStart = ReadStrings(import, "refuseStart"),
+                        Before = ReadStrings(import, "before"),
+                        After = ReadStrings(import, "after"),
+                        OtherFormats = ReadStrings(import, "otherFormats"),
+                    }
+                    : new DatabaseImportDeclaration(ReadOne(import), [])
+                : null,
+            Rescue = databases.TryGetProperty("rescue", out var rescue) && rescue.ValueKind == JsonValueKind.Object
+                ? new DatabaseRescueDeclaration(
+                    ReadStrings(rescue, "signs"),
+                    ReadStrings(rescue, "otherReasons"),
+                    ReadStrings(rescue, "arguments"),
+                    rescue.TryGetProperty("make", out var make) ? ReadOne(make) : new DatabaseProgram(string.Empty, []),
+                    ReadStrings(rescue, "own"),
+                    rescue.TryGetProperty("tables", out var tables) ? ReadOne(tables) : new DatabaseProgram(string.Empty, []),
+                    GetString(rescue, "without") ?? string.Empty,
+                    ReadArray(rescue, "attempts", way => new DatabaseRescueWay(
+                        ReadStrings(way, "arguments"),
+                        ReadStrings(way, "remove"),
+                        ReadStrings(way, "take"),
+                        way.TryGetProperty("bring", out var bring) ? ReadOne(bring) : null,
+                        GetString(way, "tableFile") ?? string.Empty,
+                        way.TryGetProperty("losesExtras", out var loses) && loses.ValueKind == JsonValueKind.True)))
+                : null,
         };
     }
 
@@ -672,6 +730,39 @@ public static class DeclarationParser
         }
 
         return defaults;
+    }
+
+    /// <summary>Reads what is said about each value.</summary>
+    /// <remarks>
+    /// What cannot be read becomes a kind that does not exist, which the validator refuses: a typing mistake
+    /// here must not quietly turn a port into a text.
+    /// </remarks>
+    private static IReadOnlyDictionary<string, ValueDeclaration> ReadValueDeclarations(JsonElement root)
+    {
+        var values = new Dictionary<string, ValueDeclaration>(StringComparer.Ordinal);
+
+        if (!root.TryGetProperty("values", out var declared))
+        {
+            return values;
+        }
+
+        if (declared.ValueKind != JsonValueKind.Object)
+        {
+            values["values"] = new ValueDeclaration(string.Empty, null);
+            return values;
+        }
+
+        foreach (var value in declared.EnumerateObject())
+        {
+            values[value.Name] = value.Value.ValueKind == JsonValueKind.Object
+                ? new ValueDeclaration(Word(value.Value, "kind"), Word(value.Value, "place"))
+                : new ValueDeclaration(string.Empty, null);
+        }
+
+        return values;
+
+        static string? Word(JsonElement element, string name) =>
+            element.TryGetProperty(name, out _) ? GetString(element, name) ?? string.Empty : null;
     }
 
     /// <summary>

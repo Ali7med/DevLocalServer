@@ -97,7 +97,7 @@ internal static class ProjectStarter
 
         var outcome = await ServiceSweep
             .StopAsync(
-                [.. subjects.Where(entry => !needed.Contains((entry.Key, entry.Value.Installation.Version))).Select(entry => entry.Key)],
+                [.. subjects.Where(entry => IsOurs(entry.Value) && !needed.Contains((entry.Key, entry.Value.Installation.Version))).Select(entry => entry.Key)],
                 DeclaredRequirements.From(dependencies),
                 (packageId, token) => Stop(subjects[packageId], services, token),
                 cancellationToken)
@@ -142,7 +142,7 @@ internal static class ProjectStarter
 
         var down = await ServiceSweep
             .StopAsync(
-                members,
+                [.. members.Where(member => IsOurs(subjects[member]))],
                 requires,
                 (packageId, token) => Stop(subjects[packageId], services, token),
                 cancellationToken)
@@ -231,6 +231,9 @@ internal static class ProjectStarter
 
         return ServiceOutcome.Started(report, ProblemCodes.ProjectServiceStartFailed, Component);
     }
+
+    /// <summary>One that somebody else installed is not stopped with a Project: other programs use it too (CR-107).</summary>
+    private static bool IsOurs(ServiceSubject subject) => subject.Installation.Outside is null;
 
     /// <summary>One service stopped.</summary>
     private static async Task<OperationResult> Stop(

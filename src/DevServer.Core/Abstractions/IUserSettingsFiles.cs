@@ -8,4 +8,7 @@ public interface IUserSettingsFiles
     /// other is lost work, so no other is offered.
     /// </summary>
     IReadOnlyList<string> Among(IReadOnlyList<string> files);
+
+    /// <summary>What the user wrote in one of them, or null when that cannot be read.</summary>
+    string? UserPartOf(string file) => null;
 }

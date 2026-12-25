@@ -15,6 +15,8 @@ internal sealed class FileDeclarationSource : IDeclarationSource
     private const string DeclarationsFolder = "Declarations";
     private const string TemplatesFolder = "Templates";
     private const string ProjectTypesFile = "ProjectTypes.json";
+    private const string PageProblemsFile = "PageProblems.json";
+    private const string OutsideServersFile = "OutsideServers.json";
 
     private readonly IAppPaths _paths;
     private readonly ILogger<FileDeclarationSource> _log;
@@ -102,17 +104,25 @@ internal sealed class FileDeclarationSource : IDeclarationSource
     }
 
     /// <inheritdoc />
-    public async Task<string?> ReadProjectTypesAsync(CancellationToken cancellationToken = default)
+    public Task<string?> ReadProjectTypesAsync(CancellationToken cancellationToken = default) => ReadAsync(ProjectTypesFile, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<string?> ReadPageProblemsAsync(CancellationToken cancellationToken = default) => ReadAsync(PageProblemsFile, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<string?> ReadOutsideServersAsync(CancellationToken cancellationToken = default) => ReadAsync(OutsideServersFile, cancellationToken);
+
+    private async Task<string?> ReadAsync(string file, CancellationToken cancellationToken)
     {
         try
         {
             return await File
-                .ReadAllTextAsync(Path.Combine(_paths.InstallationContentDirectory, ProjectTypesFile), cancellationToken)
+                .ReadAllTextAsync(Path.Combine(_paths.InstallationContentDirectory, file), cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _log.LogWarning(ex, "{File} could not be read", ProjectTypesFile);
+            _log.LogWarning(ex, "{File} could not be read", file);
             return null;
         }
     }

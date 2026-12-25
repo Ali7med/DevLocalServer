@@ -48,9 +48,13 @@
                              Style="{StaticResource FormTextInput}"/>
 
                     <TextBlock Text="{x:Static res:Strings.Projects_Field_Type}" Style="{StaticResource ControlLabel}"/>
-                    <TextBox Text="{Binding NewProjectType, UpdateSourceTrigger=PropertyChanged}"
-                             AutomationProperties.Name="{x:Static res:Strings.Projects_Field_Type}"
-                             Style="{StaticResource FormInput}"/>
+                    <ComboBox ItemsSource="{Binding KindChoices}"
+                              SelectedItem="{Binding NewKind, Mode=TwoWay}"
+                              DisplayMemberPath="Name"
+                              Style="{StaticResource FluentComboBox}"
+                              Width="{StaticResource Size.FormField}"
+                              HorizontalAlignment="Left"
+                              AutomationProperties.Name="{x:Static res:Strings.Projects_Field_Type}"/>
                     <TextBlock Text="{x:Static res:Strings.Projects_Field_Type_Help}"
                                Style="{StaticResource CaptionText}"
                                MaxWidth="{StaticResource Size.ProseWidth}"

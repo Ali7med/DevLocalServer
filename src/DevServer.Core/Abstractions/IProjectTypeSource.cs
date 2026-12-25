@@ -46,6 +46,22 @@ public sealed record ProjectTypeMarks
     /// <summary>How a new one is made, or null when the application makes none of this kind.</summary>
     public ProjectRecipe? Create { get; init; }
 
+    /// <summary>What a copy from a repository needs before it runs, or null when nothing is known about that.</summary>
+    public ProjectRestore? Restore
+    {
+        get => field ?? Create?.Restore;
+        init;
+    }
+
+    /// <summary>Whether it can be told from its folder what one of this kind still lacks.</summary>
+    public bool SaysWhatItNeeds => !IsApp || Restore is not null;
+
+    /// <summary>Whether there is a step that makes the tables of its database.</summary>
+    public bool MakesTables => Restore?.Finish.Any(work => work.When == WorkTime.NewDatabase) == true;
+
+    /// <summary>The logs its own code writes.</summary>
+    public IReadOnlyList<ProjectLogMark> Logs { get; init; } = [];
+
     /// <summary>
     /// The commands that can run with it (CR-78). Of several with one identifier the first that fits is used.
     /// </summary>
@@ -57,6 +73,14 @@ public sealed record ProjectTypeMarks
     /// <summary>What its commands find in their environment. <c>{port}</c> is that of its own program.</summary>
     public IReadOnlyDictionary<string, string> Environment { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }
+
+/// <param name="File">Where it is in the Project. The name may hold a <c>*</c>, for a set with one file for each day.</param>
+/// <param name="Needs">
+/// Settings that have to be on before anything is written, all in the Project's own settings file. Empty for one that
+/// is always written.
+/// </param>
+/// <param name="Off">Settings that go with them, and are turned off where the file says nothing about them.</param>
+public sealed record ProjectLogMark(string File, IReadOnlyList<string> Needs, IReadOnlyList<string> Off);
 
 /// <summary>A JSON manifest and a package its <c>require</c> section has to name.</summary>
 public sealed record RequiredPackage(string File, string Package);

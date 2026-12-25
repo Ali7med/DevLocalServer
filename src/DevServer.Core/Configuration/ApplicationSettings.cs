@@ -33,6 +33,13 @@ public sealed record ApplicationSettings
     public AppTheme Theme { get; init; } = AppTheme.Dark;
 
     /// <summary>
+    /// How <see cref="AppTheme.Windows"/> is written to the file, where <see cref="Theme"/> is then the one that was shown.
+    /// A version from before that choice takes the whole file for damaged when it meets a word it does not know, and
+    /// begins again without any setting. Only the file has this: in the application it is always false.
+    /// </summary>
+    public bool ThemeFollowsWindows { get; init; }
+
+    /// <summary>
     /// Download Location (05-CONFIGURATION_SYSTEM.md). <see langword="null"/> means
     /// "use the application default", which the paths service resolves. Storing null
     /// rather than the resolved default keeps one authoritative value: a user who never
@@ -81,8 +88,26 @@ public sealed record ApplicationSettings
     /// <summary>Whether what pages show with dump() is caught (CR-72).</summary>
     public bool CatchDumps { get; init; }
 
+    /// <summary>Whether the first page of a Project is asked for once after it was started.</summary>
+    public bool ChecksSites { get; init; } = true;
+
     /// <summary>The services that ran when the overview last looked (CR-82).</summary>
     public IReadOnlyList<string> LastServices { get; init; } = [];
+
+    /// <summary>
+    /// Whether environments and the full list of services are shown under Tools. Null until it was decided, which
+    /// happens once: on for whoever has made an environment of their own, and off for everybody else.
+    /// </summary>
+    public bool? ShowAdvanced { get; init; }
+
+    /// <summary>Whether DevServer goes on behind its tray icon when its window is closed.</summary>
+    public bool KeepInTray { get; init; }
+
+    /// <summary>The program a project's code is opened in, by the name it is known under, or null for the first one found.</summary>
+    public string? Editor { get; init; }
+
+    /// <summary>The projects the user was at last, the latest one first.</summary>
+    public IReadOnlyList<string> LatestProjects { get; init; } = [];
 
     /// <summary>The settings schema version this build writes.</summary>
     public const int CurrentSettingsVersion = 1;
@@ -117,7 +142,12 @@ public sealed record ApplicationSettings
         BackupsKept == other.BackupsKept &&
         BackupFolder == other.BackupFolder &&
         CatchDumps == other.CatchDumps &&
+        ShowAdvanced == other.ShowAdvanced &&
+        KeepInTray == other.KeepInTray &&
+        Editor == other.Editor &&
+        ChecksSites == other.ChecksSites &&
         LastServices.SequenceEqual(other.LastServices, StringComparer.Ordinal) &&
+        LatestProjects.SequenceEqual(other.LatestProjects, StringComparer.Ordinal) &&
         VisiblePackages.SequenceEqual(other.VisiblePackages, StringComparer.Ordinal);
 
     public override int GetHashCode()
@@ -134,8 +164,12 @@ public sealed record ApplicationSettings
         hash.Add(BackupsKept);
         hash.Add(BackupFolder);
         hash.Add(CatchDumps);
+        hash.Add(ShowAdvanced);
+        hash.Add(KeepInTray);
+        hash.Add(Editor);
+        hash.Add(ChecksSites);
 
-        foreach (var package in LastServices.Concat(VisiblePackages))
+        foreach (var package in LastServices.Concat(LatestProjects).Concat(VisiblePackages))
         {
             hash.Add(package, StringComparer.Ordinal);
         }

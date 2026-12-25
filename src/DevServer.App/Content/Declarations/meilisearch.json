@@ -23,6 +23,10 @@
   "defaults": {
     "port": "7700"
   },
+  "values": {
+    "port": { "kind": "port" },
+    "key": { "kind": "text" }
+  },
   "secrets": ["key"],
   "page": "/",
   "discovery": {

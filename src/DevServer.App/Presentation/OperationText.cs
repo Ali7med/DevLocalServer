@@ -28,13 +28,14 @@ internal static class OperationText
     /// <summary>Describes a result that did not simply succeed.</summary>
     /// <param name="result">The finished operation.</param>
     /// <param name="fallback">What to say when the result carries no problem to describe.</param>
-    public static string Describe(OperationResult result, string fallback)
+    /// <param name="known">The reason, where more is known about it than the problem says. Or null.</param>
+    public static string Describe(OperationResult result, string fallback, string? known = null)
     {
         ArgumentNullException.ThrowIfNull(result);
 
-        var reason = result.Problems.Count > 0
+        var reason = known ?? (result.Problems.Count > 0
             ? ProblemText.Describe(result.Problems[0])
-            : fallback;
+            : fallback);
 
         return result.IsPartial
             ? string.Format(

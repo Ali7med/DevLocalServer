@@ -17,6 +17,9 @@
     <ProjectReference Include="..\..\src\DevServer.Packages\DevServer.Packages.csproj" />
     <ProjectReference Include="..\..\src\DevServer.Infrastructure\DevServer.Infrastructure.csproj" />
 
+    <!-- Its real window, which one of the runs uses. The unit tests refer to it for the same reason. -->
+    <ProjectReference Include="..\..\src\DevServer.App\DevServer.App.csproj" />
+
     <!-- Build order only. The target below lays it out, as DevServer.App.csproj does. -->
     <ProjectReference Include="..\..\src\DevServer.ServiceHost\DevServer.ServiceHost.csproj"
                       ReferenceOutputAssembly="false"

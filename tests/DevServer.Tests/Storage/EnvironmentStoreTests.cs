@@ -322,7 +322,7 @@ public sealed class EnvironmentStoreTests
         // removes a Package, and is thereafter a record asserting Ready about an Environment
         // that is not — wrong in a way nothing corrects and nobody sees, because the row
         // looks exactly as it did when it was true.
-        Assert.Equal(new[] { "EnvironmentId", "Name", "CreatedAt" }, environment);
+        Assert.Equal(new[] { "EnvironmentId", "Name", "CreatedAt", "IsAutomatic" }, environment);
         Assert.Equal(new[] { "EnvironmentId", "PackageId", "Version", "Ordinal" }, supplied);
 
         // And the same rule stated the way it would be broken, so the failure names the rule
@@ -604,6 +604,38 @@ public sealed class EnvironmentStoreTests
 
         Assert.False(result.IsSuccess);
         Assert.Contains(result.Problems, p => p.Code == ProblemCodes.EnvironmentReadFailed);
+    }
+
+    // ---- Who made it ----
+
+    [Fact]
+    public async Task Who_made_an_environment_is_kept_and_told_by_its_name_for_one_from_an_earlier_version()
+    {
+        using var fixture = await Fixture.OpenAsync();
+        SuppliedPackage[] parts = [new() { PackageId = Package("php"), Version = "8.6.1" }, new() { PackageId = Package("nginx"), Version = "1.31.3" }];
+        await AddAsync("made", "PHP 8.6.1, nginx 1.31.3", true);
+        await AddAsync("own", "PHP 8.6.1, nginx 1.31.3", false);
+        await AddAsync("old", "PHP 8.6.1, nginx 1.31.3", false);
+        await AddAsync("old-own", "My own", false);
+
+        using (var connection = new SqliteConnection($"Data Source={fixture.DatabaseFile}"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE DevelopmentEnvironment SET IsAutomatic = NULL WHERE EnvironmentId LIKE 'old%';";
+            command.ExecuteNonQuery();
+        }
+
+        var store = await fixture.ReopenAsync();
+        Assert.Equal(["made", "old"], (await store.GetAllAsync()).Where(environment => environment.IsAutomatic).Select(environment => environment.Id.Value).Order());
+
+        // Whoever gives it a name wants to keep it.
+        var old = (await store.GetAsync(Id("old"))).Value!;
+        await store.ReplaceAsync(old with { IsAutomatic = false });
+        Assert.False((await store.GetAsync(Id("old"))).Value!.IsAutomatic);
+
+        async Task AddAsync(string id, string name, bool isAutomatic) => Assert.True((await fixture.Store.AddAsync(
+            new DevelopmentEnvironment { Id = Id(id), Name = name, Supplies = parts, CreatedAt = Origin, IsAutomatic = isAutomatic })).IsSuccess);
     }
 
     // ---- The identity itself ----

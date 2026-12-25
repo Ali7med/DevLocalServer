@@ -31,6 +31,39 @@ namespace DevServer.Infrastructure.Projects;
 /// </remarks>
 internal sealed class FileSystemProjectInspector : IProjectInspector
 {
+    /// <summary>More than anybody keeps beside each other, and enough to be no reason to wait.</summary>
+    private const int MostFolders = 300;
+
+    /// <summary>What a project has inside it, and is none itself.</summary>
+    private static readonly string[] Parts = ["node_modules", "vendor"];
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<string>> FoldersAsync(string fullPath, CancellationToken cancellationToken = default) => Task.Run<IReadOnlyList<string>>(
+        () =>
+        {
+            try
+            {
+                return
+                [
+                    .. new DirectoryInfo(fullPath)
+                        .EnumerateDirectories("*", new EnumerationOptions
+                        {
+                            IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
+                        })
+                        .Where(folder => !folder.Name.StartsWith('.') && !Parts.Contains(folder.Name, StringComparer.OrdinalIgnoreCase))
+                        .Take(MostFolders)
+                        .OrderBy(folder => folder.Name, StringComparer.OrdinalIgnoreCase)
+                        .Select(folder => folder.FullName),
+                ];
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log.LogWarning(ex, "The folders in {Folder} could not be listed", fullPath);
+                return [];
+            }
+        },
+        cancellationToken);
+
     /// <summary>Names this component in a <see cref="Problem"/>.</summary>
     private const string Component = "ProjectInspector";
 
