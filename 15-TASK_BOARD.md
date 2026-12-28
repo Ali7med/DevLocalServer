@@ -14,7 +14,7 @@ Checked against the code on 2026-12-24.
 
 | Question | Holds | How it is today |
 |---|---|---|
-| [CR-8](14-SOLUTION_ARCHITECTURE.md#cr-8) — which Windows certificate, or none for the first release | T-604 | The installer is built and unsigned. Windows says "unknown publisher". Signing is a prepared step of the build |
+| [CR-8](14-SOLUTION_ARCHITECTURE.md#cr-8) — which Windows certificate, or none for the first release | T-604 | The installer is built and unsigned. Windows says "unknown publisher", and where Smart App Control of Windows 11 is on it blocks the installer without a way past (seen on a clean Windows 11, 2026-12-28). Signing is a prepared step of the build |
 | [CR-21](14-SOLUTION_ARCHITECTURE.md#cr-21) — what a Development Profile is, and which module has it | T-311 | Nothing is built. `01` still promises it for Version 1 |
 | [CR-44](14-SOLUTION_ARCHITECTURE.md#cr-44) — may the Health Manager ask the Project Manager, only to read | T-501 | Diagnostics does not look for a project that lacks a package, and says so |
 | [CR-10](14-SOLUTION_ARCHITECTURE.md#cr-10) — an invalid declaration | — | Left out and reported; the other packages work |

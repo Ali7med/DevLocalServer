@@ -797,3 +797,6 @@ wants encryption with a certificate of its own. Both ways to sign in (SCRAM-SHA-
 **The list of certificate authorities for PHP** is Mozilla's of 2026-12-03, as every release asks. Seven that Mozilla dropped are gone: two of Buypass, two of QuoVadis, Certigna and two of emSign. None was missing.
 
 **Not proven:** an installed copy that updates itself from GitHub, which needs a release after this one, and a clean computer (T-605).
+
+**Found on a clean Windows 11** (Windows Sandbox): Smart App Control was on and refused the installer, 0.1.0 as well, because it has no certificate. "Run anyway" is not offered there. Only a certificate changes that, so CR-8 weighs more than
+it did. On a computer without it the installer puts all 799 files in place unchanged. The uninstaller and an installation over 0.1.0 were not tried.

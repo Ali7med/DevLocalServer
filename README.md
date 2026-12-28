@@ -9,7 +9,8 @@ In **English and Arabic**, with full right-to-left layout.
 > **Status: early release.** The installer is on the
 > [releases page](https://github.com/Ali7med/DevLocalServer/releases/latest). It is for Windows 10 and 11
 > (64-bit), needs no administrator and brings all it needs with it. It is not signed with a Windows certificate yet, so
-> Windows may say "unknown publisher": choose *More info*, then *Run anyway*. Installed copies offer
+> Windows may say "unknown publisher": choose *More info*, then *Run anyway*. Where Smart App Control
+> of Windows 11 is on, Windows blocks it for the same reason, without a way past. Installed copies offer
 > later versions themselves. What comes next is in the [roadmap](22-COMPETITIVE_ROADMAP.md).
 
 ---
