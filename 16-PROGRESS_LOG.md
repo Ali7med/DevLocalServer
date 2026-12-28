@@ -787,3 +787,13 @@ wants encryption with a certificate of its own. Both ways to sign in (SCRAM-SHA-
 **Rejected:** MongoDB's shell and its driver, for four short commands. An empty new database: MongoDB has none.
 
 **Not proven:** MongoDB 9.0 and 7.0, and MongoDB Atlas, whose `mongodb+srv` addresses are not understood.
+
+---
+
+# 2026-12-28 — 0.2.0, the first release
+
+**Version:** 0.1.0 to 0.2.0, the first one published on GitHub. The installer is signed for updates and not with a Windows certificate ([CR-8](14-SOLUTION_ARCHITECTURE.md#cr-8)).
+
+**The list of certificate authorities for PHP** is Mozilla's of 2026-12-03, as every release asks. Seven that Mozilla dropped are gone: two of Buypass, two of QuoVadis, Certigna and two of emSign. None was missing.
+
+**Not proven:** an installed copy that updates itself from GitHub, which needs a release after this one, and a clean computer (T-605).

@@ -40,7 +40,7 @@ The last seven stop no work.
 | T-603 Accessibility | Keys, headings and field borders are done (CR-95). Left: 125% and 150%, moving to another monitor with the window open, a screen reader, and hover, focus and animations under a real mouse. Themes, Arabic and contrast were checked on every page on 2026-12-23 |
 | T-604 Signing | After CR-8 |
 | T-605 Clean computer | Install and run on a clean Windows 10 and a clean Windows 11, and see the uninstaller remove the trusted certificate. Under five minutes to the first working site |
-| T-606 Self-update | Built (CR-52). Left: an update from a real GitHub release, because none has been published |
+| T-606 Self-update | Built (CR-52). 0.2.0 is the first release on GitHub. Left: an installed copy that updates itself from the one after it |
 | T-607 Documents | Read `00` to `12`, `14` and `17` once more against the code. The history was set apart and the links are tested since 2026-12-24 |
 | T-608 Release criteria | The list in `09`, at the end |
 | Gates of phases 0 to 3 in `22` | None has been run. They need a clean computer, a week of real use, five other people, and ten ways to break it |

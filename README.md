@@ -6,10 +6,11 @@ administrator rights for the servers.
 
 In **English and Arabic**, with full right-to-left layout.
 
-> **Status: working preview, not released.** PHP, nginx and MariaDB install, run and talk to
-> each other, and each project has its own address. There is no published release yet. What
-> comes next is in the
-> [roadmap](22-COMPETITIVE_ROADMAP.md).
+> **Status: early release.** The installer is on the
+> [releases page](https://github.com/Ali7med/DevLocalServer/releases/latest). It is for Windows 10 and 11
+> (64-bit), needs no administrator and brings all it needs with it. It is not signed with a Windows certificate yet, so
+> Windows may say "unknown publisher": choose *More info*, then *Run anyway*. Installed copies offer
+> later versions themselves. What comes next is in the [roadmap](22-COMPETITIVE_ROADMAP.md).
 
 ---
 
